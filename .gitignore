@@ -29,3 +29,7 @@ release-keystore*
 /ROADMAP.md
 /doc/0[1-9]_*.md
 /doc/[1-9][0-9]_*.md
+
+# Python cache
+__pycache__/
+*.py[cod]
