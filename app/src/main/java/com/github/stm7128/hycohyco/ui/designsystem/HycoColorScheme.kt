@@ -67,4 +67,10 @@ object HycoTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalHycoColors.current
+
+    /** 現在のテーマに応じた統合タイポグラフィ */
+    val typography: HycoTypography
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalHycoTypography.current
 }

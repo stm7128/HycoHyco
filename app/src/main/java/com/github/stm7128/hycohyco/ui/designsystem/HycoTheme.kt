@@ -118,7 +118,21 @@ fun HycoTheme(
     ) {
         MiuixTheme(controller = miuixController) {
             MaterialTheme(colorScheme = effectiveM3Scheme) {
+                val miuixTextStyles = MiuixTheme.textStyles
+                val materialTypography = MaterialTheme.typography
+                val hycoTypography = remember(
+                    themeSettings.themeMode,
+                    miuixTextStyles,
+                    materialTypography
+                ) {
+                    createHycoTypography(
+                        themeMode = themeSettings.themeMode,
+                        miuixTextStyles = miuixTextStyles,
+                        materialTypography = materialTypography
+                    )
+                }
                 CompositionLocalProvider(
+                    LocalHycoTypography provides hycoTypography,
                     LocalContentColor provides hycoColorScheme.onBackground,
                     MiuixLocalContentColor provides hycoColorScheme.onBackground,
                     content = content
