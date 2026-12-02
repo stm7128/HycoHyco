@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.library.MylistDetailSheet
 import com.github.stm7128.hycohyco.ui.series.SeriesDetailSheet
@@ -31,6 +32,7 @@ internal fun MainShellAuxiliaryOverlays(
     openedUserId: Long?,
     onCloseUserPage: () -> Unit,
     onPlayVideoFromUser: (String) -> Unit,
+    onOpenShortFromUser: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideoFromUser(id) },
     openedMylistId: Long? = null,
     onCloseMylist: () -> Unit = {},
     onPlayVideoFromMylist: (String) -> Unit = {},
@@ -75,6 +77,10 @@ internal fun MainShellAuxiliaryOverlays(
             onVideoClick = { videoId ->
                 onCloseUserPage()
                 onPlayVideoFromUser(videoId)
+            },
+            onShortClick = { videoId, queue ->
+                onCloseUserPage()
+                onOpenShortFromUser(videoId, queue)
             },
             onDismissFinished = onDismissFinished
         )

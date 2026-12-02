@@ -5,7 +5,7 @@ Repository interface contracts decoupling the domain and UI layers from concrete
 
 ## Interface
 - `[AuthRepository.kt:AuthRepository]` - Observes `userSession` `Flow` and provides `importSessionCookie`, `refreshProfile`, and `logout`.
-- `[CloudLibraryRepository.kt:CloudLibraryRepository]` - Contract for watch later, official mylists, follow feed, owner videos/profile/series/public mylists, following/followers, user search, cloud watch history, like history, and nicoru receive/send history.
+- `[CloudLibraryRepository.kt:CloudLibraryRepository]` - あとで見る・公式マイリスト・フォロー新着・投稿者動画/ショート (`getOwnerVideos` / `getOwnerShorts`)・プロフィール・シリーズ・公開マイリスト・フォロー/フォロワー・ユーザー検索・クラウド各種履歴の契約。
 - `[DownloadRepository.kt:DownloadRepository]` - Observes and updates offline download records (`getAllDownloads`, `getDownload`, `getDownloadFlow`, `insertOrUpdate`, `updateProgress`, `updateStatus`, `markCompleted`, `deleteDownload`, `getTotalDownloadSizeBytes`, `loadLocalComments`).
 - `[InteractionRepository.kt:InteractionRepository]` - Contract for video likes (`likeVideo`, `unlikeVideo`), user follow (`followUser`, `unfollowUser`, `isUserFollowed`), comments (`postComment`, `deleteComment`), and nicoru (`postNicoru`, `deleteNicoru`).
 - `[LibraryRepository.kt:LibraryRepository]` - Contract for local watch history, local playlists and playlist items, search history/pinned tags, and `notifyDataChanged`.

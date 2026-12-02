@@ -120,6 +120,10 @@ internal fun ShortsDialogsAndSheets(
                     onOpenBaseVideo(clickedId)
                 }
             },
+            onShortClick = { clickedId, queue ->
+                onDismissOwner()
+                viewModel.openShortById(clickedId, context, queue)
+            },
             onDismissFinished = onDismissFinished
         )
     }

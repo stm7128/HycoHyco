@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
@@ -27,8 +28,17 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.compose.koinInject
 
+private enum class UserDetailTab {
+    VIDEOS,
+    SHORTS,
+    SERIES,
+    MYLISTS,
+    FOLLOWEES,
+    FOLLOWERS
+}
+
 /**
- * 投稿者・ユーザー詳細情報ボトムシート（投稿動画・シリーズ・マイリスト・フォロー中・フォロワー）
+ * 投稿者・ユーザー詳細情報ボトムシート（投稿動画・ショート・シリーズ・マイリスト・フォロー中・フォロワー）
  */
 @Composable
 fun UserDetailSheet(
@@ -37,6 +47,7 @@ fun UserDetailSheet(
     initialNickname: String = "",
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
+    onShortClick: (videoId: String, queue: List<VideoSummary>) -> Unit = { id, _ -> onVideoClick(id) },
     onDismissFinished: () -> Unit = {},
     cloudLibraryRepository: CloudLibraryRepository = koinInject()
 ) {
@@ -51,8 +62,20 @@ fun UserDetailSheet(
     var showSeriesShareSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == 3) state.ensureFolloweesLoaded()
-        else if (selectedTab == 4) state.ensureFollowersLoaded()
+        when (UserDetailTab.entries.getOrNull(selectedTab)) {
+            UserDetailTab.FOLLOWEES -> state.ensureFolloweesLoaded()
+            UserDetailTab.FOLLOWERS -> state.ensureFollowersLoaded()
+            else -> Unit
+        }
+    }
+
+    val openSelectedItem: (VideoSummary, List<VideoSummary>) -> Unit = { video, queue ->
+        onDismissRequest()
+        if (video.isShort) {
+            onShortClick(video.contentId, queue.filter { it.isShort }.ifEmpty { listOf(video) })
+        } else {
+            onVideoClick(video.contentId)
+        }
     }
 
     val canPopStack = userStack.size > 1
@@ -93,12 +116,12 @@ fun UserDetailSheet(
                 onFolloweesClick = {
                     state.selectedSeries = null
                     state.selectedMylist = null
-                    selectedTab = 3
+                    selectedTab = UserDetailTab.FOLLOWEES.ordinal
                 },
                 onFollowersClick = {
                     state.selectedSeries = null
                     state.selectedMylist = null
-                    selectedTab = 4
+                    selectedTab = UserDetailTab.FOLLOWERS.ordinal
                 },
                 onUserClick = { newId -> userStack = userStack + newId },
                 onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
@@ -110,6 +133,7 @@ fun UserDetailSheet(
                     ?: "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
                 val tabs = listOf(
                     "動画 (${state.videos.size}${if (state.hasMoreVideos) "+" else ""})",
+                    "ショート (${state.shorts.size}${if (state.hasMoreShorts) "+" else ""})",
                     "シリーズ (${state.seriesList.size})",
                     "マイリスト (${state.mylists.size})",
                     "フォロー中 (${state.followees.size}${if (state.hasMoreFollowees) "+" else ""})",
@@ -136,10 +160,7 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectSeries(null) },
-                        onVideoClick = { videoId ->
-                            onDismissRequest()
-                            onVideoClick(videoId)
-                        },
+                        onVideoItemClick = openSelectedItem,
                         onShareClick = { showSeriesShareSheet = true }
                     )
                 } else if (state.selectedMylist != null) {
@@ -149,46 +170,52 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectMylist(null) },
-                        onVideoClick = { videoId ->
-                            onDismissRequest()
-                            onVideoClick(videoId)
-                        },
+                        onVideoItemClick = openSelectedItem,
                         onShareClick = { showMylistShareSheet = true }
                     )
                 } else {
-                    when (selectedTab) {
-                        0 -> UserVideosTab(
+                    when (UserDetailTab.entries.getOrNull(selectedTab)) {
+                        UserDetailTab.VIDEOS -> UserVideosTab(
                             videos = state.videos,
                             isLoadingMore = state.isLoadingMoreVideos,
                             hasMore = state.hasMoreVideos,
                             onLoadMore = { state.loadMoreVideos() },
-                            onVideoClick = {
+                            onVideoItemClick = openSelectedItem
+                        )
+                        UserDetailTab.SHORTS -> UserVideosTab(
+                            videos = state.shorts,
+                            isLoadingMore = state.isLoadingMoreShorts,
+                            hasMore = state.hasMoreShorts,
+                            onLoadMore = { state.loadMoreShorts() },
+                            emptyMessage = "ショート動画がありません",
+                            onVideoItemClick = { video, sortedQueue ->
                                 onDismissRequest()
-                                onVideoClick(it)
+                                onShortClick(video.contentId, sortedQueue)
                             }
                         )
-                        1 -> UserSeriesTab(
+                        UserDetailTab.SERIES -> UserSeriesTab(
                             seriesList = state.seriesList,
                             onSeriesClick = { state.selectSeries(it) }
                         )
-                        2 -> UserMylistsTab(
+                        UserDetailTab.MYLISTS -> UserMylistsTab(
                             mylists = state.mylists,
                             onMylistClick = { state.selectMylist(it) }
                         )
-                        3 -> UserFolloweesTab(
+                        UserDetailTab.FOLLOWEES -> UserFolloweesTab(
                             followees = state.followees,
                             isLoadingMore = state.isLoadingMoreFollowees,
                             hasMore = state.hasMoreFollowees,
                             onLoadMore = { state.loadMoreFollowees() },
                             onUserClick = { newId -> userStack = userStack + newId }
                         )
-                        4 -> UserFollowersTab(
+                        UserDetailTab.FOLLOWERS -> UserFollowersTab(
                             followers = state.followers,
                             isLoadingMore = state.isLoadingMoreFollowers,
                             hasMore = state.hasMoreFollowers,
                             onLoadMore = { state.loadMoreFollowers() },
                             onUserClick = { newId -> userStack = userStack + newId }
                         )
+                        null -> Unit
                     }
                 }
             }

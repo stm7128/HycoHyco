@@ -8,8 +8,8 @@ Main application shell orchestrating bottom-tab navigation, the top bar, standar
 - `[MainShellTopBar.kt:MainShellTopBar]` - Top app bar displaying the app icon + `"HycoHyco"` on `MainTab.HOME` and `selectedTab.title` on other tabs.
 - `[MainShellScreen.kt:MainShellScreen]` - タブ画面切替・全画面／画面向き同期・`HycoOverlayHost`（`hasActiveOverlay` 伝搬による戻る操作抑止）・`HycoDarkThemeScope(enabled = isFullscreen)` 常駐配置を統括する最上位シェル。
 - `[MainShellOverlayHelpers.kt]` - `launchSearchTagFromShell`・`launchShortOpenFromShell`・`sanitizeSelectedTab` を提供する `internal` ヘルパー。
-- `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）および `HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` / `MylistDetailSheet` / `SeriesDetailSheet` 統合ホスト（PiP 時は即時閉じ抑止）。
-- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP）・`FloatingMiniPlayer`・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
+- `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）および `HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`（`onOpenShortFromUser` 連続キュー配線付き） / `MylistDetailSheet` / `SeriesDetailSheet` 統合ホスト（PiP 時は即時閉じ抑止）。
+- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
 
 ## Invariants
 - `[MainShellScreen.kt:MainShellScreen]` enforces mutually exclusive playback between the standard player and Shorts: entering `MainTab.SHORTS` or opening a Short calls `playerViewModel.closePlayer()`, while playing a standard video closes Shorts overlays/playback and navigates away from `MainTab.SHORTS` to `MainTab.HOME`.

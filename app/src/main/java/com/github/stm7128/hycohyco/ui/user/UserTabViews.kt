@@ -44,7 +44,7 @@ import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 
 /**
- * ユーザー投稿動画タブ (無限スクロール対応)
+ * ユーザー投稿動画 / ショート一覧タブ (リスト表示・ソート・無限スクロール対応)
  */
 @Composable
 fun UserVideosTab(
@@ -52,11 +52,13 @@ fun UserVideosTab(
     isLoadingMore: Boolean = false,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
-    onVideoClick: (String) -> Unit
+    emptyMessage: String = "投稿動画がありません",
+    onVideoClick: (String) -> Unit = {},
+    onVideoItemClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null
 ) {
     if (videos.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("投稿動画がありません", color = HycoTheme.colors.onSurfaceVariant)
+            Text(emptyMessage, color = HycoTheme.colors.onSurfaceVariant)
         }
     } else {
         var selectedSort by remember { mutableStateOf(VideoSortOrder.REGISTERED_AT_DESC) }
@@ -94,7 +96,16 @@ fun UserVideosTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(sortedVideos, key = { it.contentId }) { video ->
-                    VideoItemCard(video = video, onClick = { onVideoClick(video.contentId) })
+                    VideoItemCard(
+                        video = video,
+                        onClick = {
+                            if (onVideoItemClick != null) {
+                                onVideoItemClick(video, sortedVideos)
+                            } else {
+                                onVideoClick(video.contentId)
+                            }
+                        }
+                    )
                 }
 
                 if (isLoadingMore) {

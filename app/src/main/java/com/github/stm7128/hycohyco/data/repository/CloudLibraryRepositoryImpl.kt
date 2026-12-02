@@ -90,6 +90,15 @@ class CloudLibraryRepositoryImpl(
         return userApiClient.fetchUserVideos(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
     }
 
+    override suspend fun getOwnerShorts(
+        userId: Long,
+        page: Int,
+        sortKey: String,
+        sortOrder: String
+    ): Result<List<VideoSummary>> {
+        return userApiClient.fetchUserShorts(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
+    }
+
     override suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile> {
         return userApiClient.fetchOwnerProfile(userId)
     }

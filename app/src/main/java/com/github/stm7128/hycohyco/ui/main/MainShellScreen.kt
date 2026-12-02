@@ -229,7 +229,8 @@ fun MainShellScreen(
                             onDefaultHomeModeChanged = onDefaultHomeModeChanged,
                             gestureMode = gestureMode,
                             onGestureModeChanged = onGestureModeChanged,
-                            onPlayVideo = { id -> playStandardOrShort(id, null, false) }
+                            onPlayVideo = { id -> playStandardOrShort(id, null, false) },
+                            onOpenShort = openShort
                         )
                     }
                 }
@@ -242,6 +243,7 @@ fun MainShellScreen(
             onOpenBaseVideoFromShorts = openBaseVideoFromShorts, onSearchShortTag = searchShortTag,
             openedUserId = openedUserId, onCloseUserPage = onCloseUserPage,
             onPlayVideoFromUser = { id -> playStandardOrShort(id, null, false) },
+            onOpenShortFromUser = openShort,
             openedMylistId = openedMylistId, onCloseMylist = onCloseMylist,
             onPlayVideoFromMylist = { id -> playStandardOrShort(id, null, false) },
             openedSeriesId = openedSeriesId, onCloseSeries = onCloseSeries,
@@ -254,6 +256,7 @@ fun MainShellScreen(
                 isInPip = isInPip, isFullscreen = isFullscreen, hasActiveOverlay = hasActiveOverlay,
                 onToggleFullscreen = toggleFullscreen,
                 onPlayVideo = { id -> playStandardOrShort(id, null, false) },
+                onOpenShort = openShort,
                 onSearchTag = searchVideoTag, onOpenMylist = onOpenMylist,
                 onOpenSeries = onOpenSeries, context = context
             )

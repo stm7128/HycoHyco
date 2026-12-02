@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
@@ -49,6 +50,7 @@ fun PlayerSheetContent(
     onRepeatToggle: (Boolean) -> Unit = {},
     onQualitySelected: (String) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onAddNgUserId: (String) -> Unit = {},
     onAddNgWord: (String) -> Unit = {},
     onOpenAddToPlaylist: () -> Unit = {},
@@ -230,6 +232,7 @@ fun PlayerSheetContent(
             onAddToPlaylist = onAddToPlaylist,
             onCreateAndAddToPlaylist = onCreateAndAddToPlaylist,
             onPlayVideo = onPlayVideo,
+            onOpenShort = onOpenShort,
             onDismissLikeThanks = onDismissLikeThanks,
             onCloseCommentInput = onCloseCommentInput,
             onSubmitComment = onSubmitComment,

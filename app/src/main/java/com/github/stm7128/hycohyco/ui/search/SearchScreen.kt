@@ -171,6 +171,10 @@ fun SearchScreen(
                 selectedUser = null
                 onPlayVideo(videoId)
             },
+            onShortClick = { videoId, queue ->
+                selectedUser = null
+                onOpenShort(videoId, queue)
+            },
             onDismissFinished = onDismissFinished
         )
     }

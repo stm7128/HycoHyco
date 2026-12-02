@@ -262,7 +262,10 @@ data class FollowingUserItemDto(
 
 fun CloudVideoItemDto.toVideoSummary(): VideoSummary {
     val thumb = thumbnail?.largeUrl?.ifBlank { thumbnail.middleUrl ?: thumbnail.url }
-        ?: thumbnail?.url.orEmpty()
+        ?: thumbnail?.url?.ifBlank { thumbnail.shortUrl.orEmpty() }
+        ?: thumbnail?.shortUrl.orEmpty()
+    val resolvedContentType = contentType?.takeIf { it.isNotBlank() }
+        ?: if (id.startsWith("ss", ignoreCase = true)) "short" else "long"
     return VideoSummary(
         contentId = id,
         title = title,
@@ -274,6 +277,8 @@ fun CloudVideoItemDto.toVideoSummary(): VideoSummary {
         thumbnailUrl = thumb,
         startTime = registeredAt,
         ownerName = owner?.name.orEmpty(),
-        ownerId = owner?.id.orEmpty()
+        ownerId = owner?.id.orEmpty(),
+        contentType = resolvedContentType,
+        shortThumbnailUrl = thumbnail?.shortUrl.orEmpty()
     )
 }

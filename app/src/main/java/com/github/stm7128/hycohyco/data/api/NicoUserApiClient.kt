@@ -30,7 +30,8 @@ class NicoUserApiClient(
         page: Int = 1,
         pageSize: Int = 25,
         sortKey: String = "registeredAt",
-        sortOrder: String = "desc"
+        sortOrder: String = "desc",
+        selectContentType: String? = null
     ): Result<List<VideoSummary>> = suspendRunCatching {
         val response = httpClient.get("https://nvapi.nicovideo.jp/v3/users/$userId/videos") {
             applyNicoHeaders()
@@ -38,10 +39,33 @@ class NicoUserApiClient(
             parameter("page", page)
             parameter("sortKey", sortKey)
             parameter("sortOrder", sortOrder)
+            if (!selectContentType.isNullOrBlank()) {
+                parameter("selectContentType", selectContentType)
+            }
         }
         response.ensureSuccess("fetchUserVideos")
         val dto: UserVideosRootDto = decodeResponse(response.bodyAsText())
         dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
+    }
+
+    /** 指定した投稿者のニコニコショート一覧を取得する */
+    suspend fun fetchUserShorts(
+        userId: Long,
+        page: Int = 1,
+        pageSize: Int = 25,
+        sortKey: String = "registeredAt",
+        sortOrder: String = "desc"
+    ): Result<List<VideoSummary>> = fetchUserVideos(
+        userId = userId,
+        page = page,
+        pageSize = pageSize,
+        sortKey = sortKey,
+        sortOrder = sortOrder,
+        selectContentType = CONTENT_TYPE_SHORT
+    )
+
+    companion object {
+        private const val CONTENT_TYPE_SHORT = "short"
     }
 
     /** 投稿者の詳細プロフィールを取得する */

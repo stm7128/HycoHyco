@@ -501,9 +501,12 @@ sequenceDiagram
 - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}`
 - **取得可能データ**: `nickname`, `icons.large`, `description` (自己紹介文 HTML), `followerCount`
 
-### 8.2 投稿者の投稿動画一覧
-- **URL**: `GET https://nvapi.nicovideo.jp/v3/users/{userId}/videos?pageSize={pageSize}&page={page}`
-- **レスポンス**: `data.items[].essential` に動画情報および統計情報 (`count`) が完全に入った状態で返却される。
+### 8.2 投稿者の投稿動画・ショート一覧
+- **URL**: `GET https://nvapi.nicovideo.jp/v3/users/{userId}/videos?pageSize={pageSize}&page={page}&sortKey={sortKey}&sortOrder={sortOrder}`
+- **コンテンツ種別フィルタ**:
+  - `selectContentType` 未指定、または `selectContentType=long`: 通常動画のみを返却（ショート動画は含まれない）。
+  - `selectContentType=short`: 投稿者のショート動画一覧のみを返却（`ss...` ID、`contentType="short"`、`thumbnail.shortUrl` 付き）。※ `selectContentType=shorts` は HTTP 400。
+- **レスポンス**: `data.items[].essential` に動画情報・種別・統計情報 (`count`) が完全に入った状態で返却される。
 
 ### 8.3 ユーザーシリーズ一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}/series`

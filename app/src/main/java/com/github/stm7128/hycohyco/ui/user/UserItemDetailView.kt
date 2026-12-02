@@ -39,7 +39,8 @@ fun UserItemDetailView(
     videos: List<VideoSummary>,
     isLoading: Boolean,
     onBack: () -> Unit,
-    onVideoClick: (String) -> Unit,
+    onVideoClick: (String) -> Unit = {},
+    onVideoItemClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onShareClick: (() -> Unit)? = null
 ) {
     val colors = HycoTheme.colors
@@ -101,7 +102,13 @@ fun UserItemDetailView(
                 items(videos, key = { it.contentId }) { video ->
                     VideoItemCard(
                         video = video,
-                        onClick = { onVideoClick(video.contentId) }
+                        onClick = {
+                            if (onVideoItemClick != null) {
+                                onVideoItemClick(video, videos)
+                            } else {
+                                onVideoClick(video.contentId)
+                            }
+                        }
                     )
                 }
             }

@@ -140,7 +140,8 @@ data class WatchThumbnailDto(
     val middleUrl: String? = null,
     val largeUrl: String? = null,
     val ogp: String? = null,
-    val short: String? = null
+    val short: String? = null,
+    val shortUrl: String? = null
 )
 
 @Serializable

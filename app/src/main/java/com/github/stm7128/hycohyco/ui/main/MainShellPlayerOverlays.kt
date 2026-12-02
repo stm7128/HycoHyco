@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.player.*
 
 /**
@@ -24,6 +25,7 @@ internal fun MainShellPlayerOverlays(
     hasActiveOverlay: Boolean = false,
     onToggleFullscreen: () -> Unit,
     onPlayVideo: (String) -> Unit,
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onSearchTag: (String) -> Unit,
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
@@ -72,6 +74,7 @@ internal fun MainShellPlayerOverlays(
             onRepeatToggle = { enabled -> playerViewModel.setRepeatOne(enabled) },
             onQualitySelected = { qId -> playerViewModel.changeQuality(qId) },
             onPlayVideo = onPlayVideo,
+            onOpenShort = onOpenShort,
             onOpenMylist = onOpenMylist,
             onOpenSeries = onOpenSeries,
             onAddNgUserId = { userId -> playerViewModel.addNgUserId(userId) },

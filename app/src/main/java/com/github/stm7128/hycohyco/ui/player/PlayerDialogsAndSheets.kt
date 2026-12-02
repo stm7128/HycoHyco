@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.compose.runtime.Composable
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 
@@ -24,6 +25,7 @@ fun PlayerDialogsAndSheets(
     onAddToPlaylist: (String) -> Unit,
     onCreateAndAddToPlaylist: (String) -> Unit,
     onPlayVideo: (String) -> Unit,
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onDismissLikeThanks: () -> Unit = {},
     onCloseCommentInput: () -> Unit = {},
     onSubmitComment: (String, List<String>) -> Unit = { _, _ -> },
@@ -100,6 +102,10 @@ fun PlayerDialogsAndSheets(
             onVideoClick = { videoId ->
                 onDismissOwnerSheet()
                 onPlayVideo(videoId)
+            },
+            onShortClick = { videoId, queue ->
+                onDismissOwnerSheet()
+                onOpenShort(videoId, queue)
             },
             onDismissFinished = onDismissFinished
         )

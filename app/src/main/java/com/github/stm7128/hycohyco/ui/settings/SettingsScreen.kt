@@ -29,6 +29,7 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
@@ -61,6 +62,7 @@ fun SettingsScreen(
     gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
     onGestureModeChanged: (PlayerGestureMode) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     authRepository: AuthRepository = koinInject(),
     playerPreferencesDataSource: PlayerPreferencesDataSource = koinInject(),
     ngPreferencesDataSource: NgPreferencesDataSource = koinInject(),
@@ -224,6 +226,10 @@ fun SettingsScreen(
             userId = userId,
             onDismissRequest = { profileUserId = null },
             onVideoClick = onPlayVideo,
+            onShortClick = { videoId, queue ->
+                profileUserId = null
+                onOpenShort(videoId, queue)
+            },
             onDismissFinished = onDismissFinished
         )
     }

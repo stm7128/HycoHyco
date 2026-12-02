@@ -18,6 +18,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+private const val USER_VIDEO_PAGE_SIZE = 25
+private const val USER_RELATION_PAGE_SIZE = 100
+
 /**
  * ユーザー詳細画面の状態管理・ページネーションホルダー
  */
@@ -28,6 +31,7 @@ class UserDetailState(
 ) {
     var profile by mutableStateOf<OwnerProfile?>(null)
     var videos by mutableStateOf<List<VideoSummary>>(emptyList())
+    var shorts by mutableStateOf<List<VideoSummary>>(emptyList())
     var seriesList by mutableStateOf<List<UserSeries>>(emptyList())
     var mylists by mutableStateOf<List<CloudMylist>>(emptyList())
     var followees by mutableStateOf<List<OwnerProfile>>(emptyList())
@@ -45,6 +49,10 @@ class UserDetailState(
     var hasMoreVideos by mutableStateOf(true)
     var isLoadingMoreVideos by mutableStateOf(false)
 
+    var shortsPage by mutableIntStateOf(1)
+    var hasMoreShorts by mutableStateOf(true)
+    var isLoadingMoreShorts by mutableStateOf(false)
+
     var followeesPage by mutableIntStateOf(1)
     var hasMoreFollowees by mutableStateOf(true)
     var isLoadingMoreFollowees by mutableStateOf(false)
@@ -61,22 +69,36 @@ class UserDetailState(
         coroutineScope.launch {
             isLoading = true
             videosPage = 1
+            shortsPage = 1
             followeesPage = 1
             followersPage = 1
+            hasMoreVideos = true
+            hasMoreShorts = true
             isFolloweesLoaded = false
             isFollowersLoaded = false
 
             coroutineScope {
                 val profileDeferred = async { repo.getOwnerProfile(userId) }
                 val videosDeferred = async { repo.getOwnerVideos(userId, page = 1) }
+                val shortsDeferred = async { repo.getOwnerShorts(userId, page = 1) }
                 val seriesDeferred = async { repo.getOwnerSeries(userId) }
                 val mylistsDeferred = async { repo.getOwnerPublicMylists(userId) }
 
                 profileDeferred.await().onSuccess { profile = it }
-                videosDeferred.await().onSuccess {
-                    videos = it
-                    hasMoreVideos = it.size >= 25
-                }
+                videosDeferred.await().fold(
+                    onSuccess = {
+                        videos = it
+                        hasMoreVideos = it.size >= USER_VIDEO_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreVideos = false }
+                )
+                shortsDeferred.await().fold(
+                    onSuccess = {
+                        shorts = it
+                        hasMoreShorts = it.size >= USER_VIDEO_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreShorts = false }
+                )
                 seriesDeferred.await().onSuccess { seriesList = it }
                 mylistsDeferred.await().onSuccess { mylists = it }
             }
@@ -119,24 +141,65 @@ class UserDetailState(
     }
 
     fun loadMoreVideos() {
-        if (isLoadingMoreVideos || !hasMoreVideos) return
+        loadNextVideoPage(
+            currentItems = videos,
+            currentPage = videosPage,
+            isLoadingMore = isLoadingMoreVideos,
+            hasMore = hasMoreVideos,
+            setLoadingMore = { isLoadingMoreVideos = it },
+            setHasMore = { hasMoreVideos = it },
+            fetchPage = { page -> repo.getOwnerVideos(userId, page = page) },
+            onAppended = { merged, nextPage ->
+                videos = merged
+                videosPage = nextPage
+            }
+        )
+    }
+
+    /** 投稿者ショート一覧の追加ページを読み込む */
+    fun loadMoreShorts() {
+        loadNextVideoPage(
+            currentItems = shorts,
+            currentPage = shortsPage,
+            isLoadingMore = isLoadingMoreShorts,
+            hasMore = hasMoreShorts,
+            setLoadingMore = { isLoadingMoreShorts = it },
+            setHasMore = { hasMoreShorts = it },
+            fetchPage = { page -> repo.getOwnerShorts(userId, page = page) },
+            onAppended = { merged, nextPage ->
+                shorts = merged
+                shortsPage = nextPage
+            }
+        )
+    }
+
+    private fun loadNextVideoPage(
+        currentItems: List<VideoSummary>,
+        currentPage: Int,
+        isLoadingMore: Boolean,
+        hasMore: Boolean,
+        setLoadingMore: (Boolean) -> Unit,
+        setHasMore: (Boolean) -> Unit,
+        fetchPage: suspend (Int) -> Result<List<VideoSummary>>,
+        onAppended: (List<VideoSummary>, Int) -> Unit
+    ) {
+        if (isLoadingMore || !hasMore) return
         coroutineScope.launch {
-            isLoadingMoreVideos = true
-            val nextPage = videosPage + 1
-            repo.getOwnerVideos(userId, page = nextPage).fold(
+            setLoadingMore(true)
+            val nextPage = currentPage + 1
+            fetchPage(nextPage).fold(
                 onSuccess = { newItems ->
                     if (newItems.isEmpty()) {
-                        hasMoreVideos = false
+                        setHasMore(false)
                     } else {
-                        val existingIds = videos.map { it.contentId }.toSet()
-                        videos = videos + newItems.filterNot { it.contentId in existingIds }
-                        videosPage = nextPage
-                        if (newItems.size < 25) hasMoreVideos = false
+                        val existingIds = currentItems.map { it.contentId }.toSet()
+                        onAppended(currentItems + newItems.filterNot { it.contentId in existingIds }, nextPage)
+                        if (newItems.size < USER_VIDEO_PAGE_SIZE) setHasMore(false)
                     }
                 },
-                onFailure = { hasMoreVideos = false }
+                onFailure = { setHasMore(false) }
             )
-            isLoadingMoreVideos = false
+            setLoadingMore(false)
         }
     }
 
