@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +39,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * ニコニコショート 全画面縦スワイプ (VerticalPager) 視聴画面
@@ -116,7 +116,7 @@ fun ShortsPagerScreen(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
+                    HycoText(
                         text = uiState.errorMessage ?: "ショート動画を読み込めませんでした",
                         color = Color.White,
                         fontSize = 14.sp

@@ -17,16 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CommentsDisabled
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +36,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショートプレイヤー上部のバッジ＆閉じる・弾幕切替バー
@@ -80,15 +75,15 @@ internal fun ShortsTopBar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isOverlayMode) {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
+                    HycoIconButton(onClick = onClose) {
+                        HycoIcon(
+                            imageVector = HycoIcons.Close,
                             contentDescription = "閉じる",
                             tint = Color.White
                         )
                     }
                 }
-                Surface(
+                HycoSurface(
                     color = Color.Black.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(16.dp)
                 ) {
@@ -96,14 +91,14 @@ internal fun ShortsTopBar(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
+                        HycoIcon(
+                            imageVector = HycoIcons.Bolt,
                             contentDescription = null,
                             tint = Color(0xFF38BDF8),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        HycoText(
                             text = "ニコニコショート",
                             color = Color.White,
                             fontSize = 12.sp,
@@ -114,16 +109,16 @@ internal fun ShortsTopBar(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenDetail) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
+                HycoIconButton(onClick = onOpenDetail) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Info,
                         contentDescription = "概要・詳細",
                         tint = Color.White
                     )
                 }
-                IconButton(onClick = onToggleDanmaku) {
-                    Icon(
-                        imageVector = if (isDanmakuEnabled) Icons.AutoMirrored.Filled.Comment else Icons.Default.CommentsDisabled,
+                HycoIconButton(onClick = onToggleDanmaku) {
+                    HycoIcon(
+                        imageVector = if (isDanmakuEnabled) HycoIcons.Comment else HycoIcons.CommentsDisabled,
                         contentDescription = if (isDanmakuEnabled) "弾幕ON" else "弾幕OFF",
                         tint = if (isDanmakuEnabled) Color.White else Color.White.copy(alpha = 0.5f)
                     )
@@ -150,14 +145,14 @@ internal fun ShortActionButton(
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
-        Icon(
+        HycoIcon(
             imageVector = icon,
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(26.dp)
         )
         Spacer(modifier = Modifier.height(3.dp))
-        Text(
+        HycoText(
             text = label,
             color = Color.White,
             fontSize = 11.sp,

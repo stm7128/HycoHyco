@@ -15,14 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +26,12 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.player.CommentRowItem
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショートプレイヤー用のコメント一覧＆投稿トリガーボトムシート
@@ -68,22 +66,22 @@ fun ShortsCommentSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "コメント (${comments.size})",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
+                HycoIconButton(onClick = onDismiss) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Close,
                         contentDescription = "閉じる",
                         tint = colors.onSurfaceVariant
                     )
                 }
             }
 
-            HorizontalDivider(color = colors.onSurfaceVariant.copy(alpha = 0.15f))
+            HycoHorizontalDivider(color = colors.onSurfaceVariant.copy(alpha = 0.15f))
 
             if (comments.isEmpty()) {
                 Box(
@@ -92,7 +90,7 @@ fun ShortsCommentSheet(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = "コメントはまだありません",
                         color = colors.onSurfaceVariant,
                         fontSize = 13.sp
@@ -121,11 +119,11 @@ fun ShortsCommentSheet(
                 }
             }
 
-            HorizontalDivider(color = colors.onSurfaceVariant.copy(alpha = 0.15f))
+            HycoHorizontalDivider(color = colors.onSurfaceVariant.copy(alpha = 0.15f))
             Spacer(modifier = Modifier.height(8.dp))
 
             // 下部コメント投稿バー
-            Surface(
+            HycoSurface(
                 color = colors.surfaceContainer,
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
@@ -141,13 +139,13 @@ fun ShortsCommentSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
+                    HycoText(
                         text = "コメントを追加...",
                         color = colors.onSurfaceVariant,
                         fontSize = 14.sp
                     )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                    HycoIcon(
+                        imageVector = HycoIcons.Send,
                         contentDescription = "投稿",
                         tint = colors.primary,
                         modifier = Modifier.size(18.dp)

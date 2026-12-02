@@ -12,12 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +34,10 @@ import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショート動画 VerticalPager の 1 ページ分表示コンポーザブル
@@ -129,7 +127,7 @@ internal fun ShortPageContent(
                 modifier = Modifier.size(40.dp).align(Alignment.Center)
             )
         } else if (isCurrentSettled && uiState.errorMessage != null) {
-            Text(
+            HycoText(
                 text = uiState.errorMessage,
                 color = Color.White,
                 fontSize = 14.sp,
@@ -143,9 +141,9 @@ internal fun ShortPageContent(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
         ) {
-            Surface(color = Color.Black.copy(alpha = 0.55f), shape = CircleShape) {
-                Icon(
-                    imageVector = if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            HycoSurface(color = Color.Black.copy(alpha = 0.55f), shape = CircleShape) {
+                HycoIcon(
+                    imageVector = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.padding(16.dp).size(36.dp)
