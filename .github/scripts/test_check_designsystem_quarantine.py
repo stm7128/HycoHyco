@@ -1,0 +1,149 @@
+"""check_designsystem_quarantine.py の単体テスト。"""
+
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_designsystem_quarantine as checker  # noqa: E402
+
+PKG_BASE = Path("app/src/main/java/com/github/stm7128/hycohyco")
+
+
+class QuarantineCheckerTest(unittest.TestCase):
+    def _write_kt(self, root: Path, rel: str, content: str) -> None:
+        target = root / PKG_BASE / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    def test_ignores_comments_and_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/home/SafeScreen.kt",
+                '''
+                package com.github.stm7128.hycohyco.ui.home
+                // import top.yukonga.miuix.kmp.basic.Button
+                /* outer /* Color(0xFF0095FF) MaterialTheme.colorScheme */ ModalBottomSheet */
+                val text = "import androidx.compose.material3.AlertDialog"
+                val raw = """
+                    Color(0xFF00C8FF)
+                """
+                '''.strip(),
+            )
+            self.assertEqual([], checker.run_checks(root, stage=1))
+
+    def test_main_tab_not_false_positive_for_m3_tab(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/main/MainTab.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.main
+                enum class MainTab { HOME, SHORTS, SEARCH }
+                fun isTab(tab: MainTab) = tab == MainTab.HOME
+                """.strip(),
+            )
+            self.assertEqual([], checker.run_checks(root, stage=1))
+
+    def test_detects_m3_alias_and_wildcard_and_qualified_tab(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/search/BadSearch.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.search
+                import androidx.compose.material3.Button as M3Button
+                import androidx.compose.material3.*
+                fun demo() {
+                    androidx.compose.material3.Tab(selected = true, onClick = {}) {}
+                }
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=1)
+            rules = [v.rule for v in violations]
+            self.assertEqual(
+                ["STAGE1_BANNED_M3", "STAGE1_BANNED_M3_WILDCARD", "STAGE1_BANNED_M3"],
+                rules,
+            )
+
+    def test_blocks_external_miuix_and_widget_ui_libs_in_stage0(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/player/Leak.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.player
+                import top.yukonga.miuix.kmp.basic.Card
+                """.strip(),
+            )
+            self._write_kt(
+                root,
+                "ui/widget/BadWidget.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.widget
+                import androidx.compose.material3.Text
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=0)
+            self.assertEqual(
+                {"NO_EXTERNAL_MIUIX", "NO_WIDGET_UI_LIB"},
+                {v.rule for v in violations},
+            )
+
+    def test_reverse_dep_new_blocked_legacy_only_allowed_in_stage0(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/designsystem/components/HycoAsyncImage.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.designsystem.components
+                import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
+                """.strip(),
+            )
+            self._write_kt(
+                root,
+                "ui/designsystem/components/HycoOverlayHost.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.designsystem.components
+                import com.github.stm7128.hycohyco.ui.player.PlayerSheetContent
+                """.strip(),
+            )
+            stage0 = checker.run_checks(root, stage=0)
+            self.assertEqual(1, len(stage0))
+            self.assertIn("HycoOverlayHost.kt", stage0[0].file_path)
+
+            stage1 = checker.run_checks(root, stage=1)
+            self.assertEqual(2, len(stage1))
+
+    def test_detects_color_scheme_and_hardcoded_blues_and_window_dialog(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/player/BadColors.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.player
+                import androidx.compose.material3.MaterialTheme
+                import androidx.compose.ui.window.Dialog
+                val c1 = Color(0xFF0095FF)
+                val c2 = Color(0xFF00C8FF)
+                fun bg() = MaterialTheme.colorScheme.surface
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=1)
+            rules = {v.rule for v in violations}
+            self.assertEqual(
+                {"STAGE1_BANNED_M3", "STAGE1_BANNED_HARDCODED_BLUE", "STAGE1_BANNED_COLOR_TOKEN"},
+                rules,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
