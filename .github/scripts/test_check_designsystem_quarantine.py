@@ -174,6 +174,66 @@ class QuarantineCheckerTest(unittest.TestCase):
             self.assertEqual(2, len(violations))
             self.assertTrue(all(v.rule == "STAGE1_BANNED_M3" for v in violations))
 
+    def test_stage4_bans_all_remaining_m3_and_material_icons_outside_designsystem(self) -> None:
+        self.assertTrue(checker.ENABLE_STAGE_4_FULL_PURGE)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/player/LegacyM3Usage.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.player
+                import androidx.compose.material3.Text
+                import androidx.compose.material3.Surface
+                import androidx.compose.material.icons.Icons
+                import androidx.compose.material.icons.filled.Close
+                fun render() {
+                    val icon = Icons.Default.Close
+                    val style = MaterialTheme.typography.bodyMedium
+                    androidx.compose.material3.HorizontalDivider()
+                }
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=4)
+            rules = {v.rule for v in violations}
+            self.assertEqual(
+                {
+                    "STAGE4_BANNED_M3_ALL",
+                    "STAGE4_BANNED_MATERIAL_ICONS",
+                    "STAGE4_BANNED_TYPOGRAPHY_TOKEN",
+                },
+                rules,
+            )
+            self.assertEqual(7, len(violations))
+
+    def test_stage4_allows_m3_and_icons_inside_designsystem(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/designsystem/components/HycoText.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.designsystem.components
+                import androidx.compose.material3.Text
+                import androidx.compose.material.icons.Icons
+                import top.yukonga.miuix.kmp.basic.Text as MiuixText
+                """.strip(),
+            )
+            self.assertEqual([], checker.run_checks(root, stage=4))
+
+    def test_main_defaults_to_stage4_blocks_legacy_surface(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/home/SurfaceLeak.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.home
+                import androidx.compose.material3.Surface
+                """.strip(),
+            )
+            self.assertEqual(1, checker.main(["--root", str(root)]))
+
 
 if __name__ == "__main__":
     unittest.main()

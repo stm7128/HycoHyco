@@ -12,6 +12,9 @@ import sys
 # Stage 1E 完了により常時有効化
 ENABLE_STAGE_1_CONTAINER_BAN = True
 
+# Stage 4 (M-Purge) 完了により既定で全 Material 3 / Material Icons 隔離を強制
+ENABLE_STAGE_4_FULL_PURGE = True
+
 # Stage 1B 完了により ui/designsystem/ 内の逆依存例外はゼロ化
 STAGE_1B_LEGACY_REVERSE_DEP_ALLOWLIST: frozenset[str] = frozenset()
 
@@ -38,6 +41,25 @@ INLINE_BANNED_M3_RE = re.compile(
 INLINE_WINDOW_DIALOG_RE = re.compile(r"\bandroidx\.compose\.ui\.window\.Dialog\b")
 INLINE_MATERIAL_COLORSCHEME_RE = re.compile(r"\bMaterialTheme\s*\.\s*colorScheme\b")
 INLINE_HARDCODED_BLUE_RE = re.compile(r"(?i)\bColor\s*\(\s*0xFF00(?:95|C8)FF\s*\)")
+INLINE_ANY_M3_RE = re.compile(r"\bandroidx\.compose\.material3\.([A-Za-z_][A-Za-z0-9_]*)\b")
+INLINE_ANY_MATERIAL_ICONS_RE = re.compile(r"\bandroidx\.compose\.material\.icons\.")
+INLINE_MATERIAL_ICONS_OBJECT_RE = re.compile(
+    r"\bIcons\s*\.\s*(?:Default|Filled|Outlined|Rounded|Sharp|AutoMirrored)\b"
+)
+INLINE_MATERIAL_TYPOGRAPHY_RE = re.compile(r"\bMaterialTheme\s*\.\s*typography\b")
+
+# Stage 4 禁止 M3 シンボル追加ヒント
+STAGE4_REPLACEMENT_HINTS: dict[str, str] = {
+    "Text": "HycoText",
+    "Icon": "HycoIcon",
+    "IconButton": "HycoIconButton",
+    "Surface": "HycoSurface",
+    "HorizontalDivider": "HycoHorizontalDivider",
+    "VerticalDivider": "HycoVerticalDivider",
+    "MaterialTheme": "HycoTheme.colors / HycoTheme.typography",
+    "LocalContentColor": "HycoSurface / HycoTheme.colors",
+    "LocalTextStyle": "HycoTheme.typography",
+}
 
 # Stage 1 禁止 M3 シンボル -> 代替 Hyco* ヒント
 M3_REPLACEMENT_HINTS: dict[str, str] = {
@@ -264,6 +286,22 @@ def inspect_file(file_path: Path, repo_root: Path, stage: int) -> list[Violation
                                 M3_REPLACEMENT_HINTS[symbol],
                             )
                         )
+                    elif stage >= 4:
+                        violations.append(
+                            Violation(
+                                display_path, lineno, "STAGE4_BANNED_M3_ALL",
+                                f"ui/designsystem/ 外での Material 3 API 直接 import ({fqn})",
+                                STAGE4_REPLACEMENT_HINTS.get(symbol, "ui/designsystem/ 内の Hyco* ラッパー"),
+                            )
+                        )
+                elif stage >= 4 and fqn.startswith("androidx.compose.material.icons."):
+                    violations.append(
+                        Violation(
+                            display_path, lineno, "STAGE4_BANNED_MATERIAL_ICONS",
+                            f"ui/designsystem/ 外での Material Icons 直接 import ({fqn})",
+                            "HycoIcons",
+                        )
+                    )
             continue
 
         # import 行以外の完全修飾呼び出し・トークン検査
@@ -295,7 +333,9 @@ def inspect_file(file_path: Path, repo_root: Path, stage: int) -> list[Violation
             )
 
         if stage >= 1 and not in_designsystem:
+            matched_stage1_spans: set[tuple[int, int]] = set()
             for match in INLINE_BANNED_M3_RE.finditer(line):
+                matched_stage1_spans.add(match.span())
                 sym = match.group(1)
                 hint = M3_REPLACEMENT_HINTS.get(sym, "ui/designsystem/ の Hyco* ラッパー")
                 violations.append(
@@ -305,6 +345,38 @@ def inspect_file(file_path: Path, repo_root: Path, stage: int) -> list[Violation
                         hint,
                     )
                 )
+
+            if stage >= 4:
+                for match in INLINE_ANY_M3_RE.finditer(line):
+                    if any(s <= match.start() and match.end() <= e for s, e in matched_stage1_spans):
+                        continue
+                    sym = match.group(1)
+                    hint = STAGE4_REPLACEMENT_HINTS.get(sym, "ui/designsystem/ 内の Hyco* ラッパー")
+                    violations.append(
+                        Violation(
+                            display_path, lineno, "STAGE4_BANNED_M3_ALL",
+                            f"ui/designsystem/ 外での Material 3 完全修飾参照 ({sym})",
+                            hint,
+                        )
+                    )
+
+                if INLINE_ANY_MATERIAL_ICONS_RE.search(line) or INLINE_MATERIAL_ICONS_OBJECT_RE.search(line):
+                    violations.append(
+                        Violation(
+                            display_path, lineno, "STAGE4_BANNED_MATERIAL_ICONS",
+                            "ui/designsystem/ 外での Material Icons 直接参照",
+                            "HycoIcons",
+                        )
+                    )
+
+                if INLINE_MATERIAL_TYPOGRAPHY_RE.search(line):
+                    violations.append(
+                        Violation(
+                            display_path, lineno, "STAGE4_BANNED_TYPOGRAPHY_TOKEN",
+                            "ui/designsystem/ 外での MaterialTheme.typography 直接参照",
+                            "HycoTheme.typography",
+                        )
+                    )
 
             if INLINE_WINDOW_DIALOG_RE.search(line):
                 violations.append(
@@ -351,12 +423,13 @@ def run_checks(repo_root: Path, stage: int) -> list[Violation]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="HycoHyco デザインシステム隔離チェック")
     parser.add_argument("--root", type=Path, default=Path("."), help="リポジトリルートパス")
+    default_stage = 4 if ENABLE_STAGE_4_FULL_PURGE else (1 if ENABLE_STAGE_1_CONTAINER_BAN else 0)
     parser.add_argument(
         "--stage",
         type=int,
-        choices=(0, 1),
-        default=1 if ENABLE_STAGE_1_CONTAINER_BAN else 0,
-        help="適用ステージ (0: 境界/Miuix のみ, 1: Stage 1 コンテナ/色全面検査)",
+        choices=(0, 1, 4),
+        default=default_stage,
+        help="適用ステージ (0: 境界/Miuix のみ, 1: Stage 1 コンテナ/色検査, 4: Stage 4 全 M3/Icons 全面禁止)",
     )
     args = parser.parse_args(argv)
 
