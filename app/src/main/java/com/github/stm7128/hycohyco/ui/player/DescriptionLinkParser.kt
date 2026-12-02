@@ -41,22 +41,25 @@ object DescriptionLinkParser {
     private val SERIES_LINK_REGEX = Pattern.compile("""(?:https?://(?:www\.)?nicovideo\.jp/)?series/(\d+)""", Pattern.CASE_INSENSITIVE)
     private val URL_REGEX = Pattern.compile("""https?://[^\s<>"']+""")
 
-    private val LINK_STYLE = TextLinkStyles(
-        style = SpanStyle(
-            color = Color(0xFF0095FF),
-            textDecoration = TextDecoration.Underline,
-            fontWeight = FontWeight.Medium
-        )
-    )
-
     /**
      * 概要欄 HTML 文字列を、装飾スタイルとクリック可能リンクを持つ AnnotatedString へ変換する
+     *
+     * @param linkColor インラインリンクに適用するアクセント色（Stage 1E 完了時に必須引数へ統一予定）
      */
     fun parseDescription(
         rawHtml: String,
-        handlers: DescriptionLinkHandlers
+        handlers: DescriptionLinkHandlers,
+        linkColor: Color = Color(0xFF007AFF)
     ): AnnotatedString {
         if (rawHtml.isBlank()) return AnnotatedString("")
+
+        val linkStyles = TextLinkStyles(
+            style = SpanStyle(
+                color = linkColor,
+                textDecoration = TextDecoration.Underline,
+                fontWeight = FontWeight.Medium
+            )
+        )
 
         // 1. 基本的な HTML タグの整形とプレーンテキスト＋スタイル範囲の抽出
         val (plainText, styles) = parseHtmlTags(rawHtml)
@@ -73,7 +76,7 @@ object DescriptionLinkParser {
             }
 
             // インラインリンクを検出して追加
-            applyInlineLinks(plainText, handlers)
+            applyInlineLinks(plainText, handlers, linkStyles)
         }
     }
 
@@ -159,7 +162,8 @@ object DescriptionLinkParser {
 
     private fun AnnotatedString.Builder.applyInlineLinks(
         text: String,
-        handlers: DescriptionLinkHandlers
+        handlers: DescriptionLinkHandlers,
+        linkStyles: TextLinkStyles
     ) {
         // 1. 動画ID (sm1234 等)
         val videoMatcher = VIDEO_ID_REGEX.matcher(text)
@@ -167,7 +171,7 @@ object DescriptionLinkParser {
             val id = videoMatcher.group()
             val link = LinkAnnotation.Clickable(
                 tag = "video:$id",
-                styles = LINK_STYLE,
+                styles = linkStyles,
                 linkInteractionListener = { handlers.onPlayVideo(id) }
             )
             addLink(link, videoMatcher.start(), videoMatcher.end())
@@ -184,7 +188,7 @@ object DescriptionLinkParser {
 
             val link = LinkAnnotation.Clickable(
                 tag = "seek:$posMs",
-                styles = LINK_STYLE,
+                styles = linkStyles,
                 linkInteractionListener = { handlers.onSeekTo(posMs) }
             )
             addLink(link, timeMatcher.start(), timeMatcher.end())
@@ -196,7 +200,7 @@ object DescriptionLinkParser {
             val uid = userMatcher.group(1)?.toLongOrNull() ?: continue
             val link = LinkAnnotation.Clickable(
                 tag = "user:$uid",
-                styles = LINK_STYLE,
+                styles = linkStyles,
                 linkInteractionListener = { handlers.onUserClick(uid) }
             )
             addLink(link, userMatcher.start(), userMatcher.end())
@@ -208,7 +212,7 @@ object DescriptionLinkParser {
             val mid = mylistMatcher.group(1)?.toLongOrNull() ?: continue
             val link = LinkAnnotation.Clickable(
                 tag = "mylist:$mid",
-                styles = LINK_STYLE,
+                styles = linkStyles,
                 linkInteractionListener = { handlers.onMylistClick(mid) }
             )
             addLink(link, mylistMatcher.start(), mylistMatcher.end())
@@ -221,7 +225,7 @@ object DescriptionLinkParser {
             if (!rawUrl.contains("/watch/") && !rawUrl.contains("/user/") && !rawUrl.contains("/mylist/")) {
                 val link = LinkAnnotation.Clickable(
                     tag = "url:$rawUrl",
-                    styles = LINK_STYLE,
+                    styles = linkStyles,
                     linkInteractionListener = { handlers.onOpenUrl(rawUrl) }
                 )
                 addLink(link, urlMatcher.start(), urlMatcher.end())

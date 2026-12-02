@@ -21,18 +21,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,21 +37,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 
 /**
  * 動画共有・URL/ID コピー用ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerShareSheet(
+    visible: Boolean = true,
     detail: VideoDetail,
     currentPositionMs: Long,
     useNicovideoGay: Boolean,
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val currentSeconds = (currentPositionMs / 1000L).coerceAtLeast(0L)
     val host = if (useNicovideoGay) "www.nicovideo.gay" else "www.nicovideo.jp"
@@ -80,9 +79,10 @@ fun PlayerShareSheet(
         onDismissRequest()
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -101,7 +101,7 @@ fun PlayerShareSheet(
                     text = "動画の共有",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 IconButton(onClick = onDismissRequest) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
@@ -113,7 +113,7 @@ fun PlayerShareSheet(
                 text = detail.title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = HycoTheme.colors.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -121,7 +121,7 @@ fun PlayerShareSheet(
             Text(
                 text = "${detail.id}  •  ${detail.ownerName}",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = HycoTheme.colors.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -174,13 +174,13 @@ private fun ShareActionRow(
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
-        color = androidx.compose.ui.graphics.Color.Transparent
+        color = Color.Transparent
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -189,12 +189,12 @@ private fun ShareActionRow(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 Text(
                     text = description,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = HycoTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -211,6 +212,9 @@ fun PlayerGestureBox(
         content()
 
         // ジェスチャーフィードバック HUD
-        PlayerGestureHud(overlayState = overlayState)
+        PlayerGestureHud(
+            overlayState = overlayState,
+            accentColor = HycoTheme.colors.primary
+        )
     }
 }

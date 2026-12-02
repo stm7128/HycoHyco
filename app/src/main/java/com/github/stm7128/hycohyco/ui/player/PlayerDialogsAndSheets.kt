@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.compose.runtime.Composable
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 
 /**
@@ -38,41 +39,43 @@ fun PlayerDialogsAndSheets(
     onAutoEnterPipChange: (Boolean) -> Unit = {},
 ) {
     // 1. 再生・画質・速度設定シート
-    if (uiState.isSettingsSheetVisible) {
-        PlayerSettingsSheet(
-            onDismissRequest = onCloseSettings,
-            currentSpeed = uiState.playbackSpeed,
-            onSpeedSelected = onSpeedSelected,
-            isRepeatEnabled = uiState.isRepeatOne,
-            onRepeatToggle = onRepeatToggle,
-            availableQualities = uiState.videoDetail?.availableQualities.orEmpty(),
-            selectedQualityId = uiState.selectedQualityId,
-            onQualitySelected = onQualitySelected,
-            gestureMode = uiState.gestureMode,
-            onGestureModeSelected = onGestureModeSelected,
-            onDownloadSelected = onDownloadVideo,
-            isAutoplayEnabled = uiState.isAutoplayEnabled,
-            onAutoplayToggle = onAutoplayToggle,
-            isResumePlaybackEnabled = uiState.isResumePlaybackEnabled,
-            onResumePlaybackToggle = onResumePlaybackToggle,
-            doubleTapSeekSeconds = uiState.doubleTapSeekSeconds,
-            onDoubleTapSeekSecondsChange = onDoubleTapSeekSecondsChange,
-            useNicovideoGay = uiState.useNicovideoGay,
-            onUseNicovideoGayChange = onUseNicovideoGayChange,
-            currentTimerMode = uiState.sleepTimerMode,
-            remainingTimerSeconds = uiState.sleepTimerRemainingSeconds,
-            onTimerModeSelected = onTimerModeSelected,
-            isCoexistAudio = uiState.isCoexistAudio,
-            onCoexistAudioChange = onCoexistAudioChange,
-            isAutoEnterPip = uiState.isAutoEnterPip,
-            onAutoEnterPipChange = onAutoEnterPipChange,
-        )
-    }
+    PlayerSettingsSheet(
+        visible = uiState.isSettingsSheetVisible,
+        onDismissRequest = onCloseSettings,
+        currentSpeed = uiState.playbackSpeed,
+        onSpeedSelected = onSpeedSelected,
+        isRepeatEnabled = uiState.isRepeatOne,
+        onRepeatToggle = onRepeatToggle,
+        availableQualities = uiState.videoDetail?.availableQualities.orEmpty(),
+        selectedQualityId = uiState.selectedQualityId,
+        onQualitySelected = onQualitySelected,
+        gestureMode = uiState.gestureMode,
+        onGestureModeSelected = onGestureModeSelected,
+        onDownloadSelected = onDownloadVideo,
+        isAutoplayEnabled = uiState.isAutoplayEnabled,
+        onAutoplayToggle = onAutoplayToggle,
+        isResumePlaybackEnabled = uiState.isResumePlaybackEnabled,
+        onResumePlaybackToggle = onResumePlaybackToggle,
+        doubleTapSeekSeconds = uiState.doubleTapSeekSeconds,
+        onDoubleTapSeekSecondsChange = onDoubleTapSeekSecondsChange,
+        useNicovideoGay = uiState.useNicovideoGay,
+        onUseNicovideoGayChange = onUseNicovideoGayChange,
+        currentTimerMode = uiState.sleepTimerMode,
+        remainingTimerSeconds = uiState.sleepTimerRemainingSeconds,
+        onTimerModeSelected = onTimerModeSelected,
+        isCoexistAudio = uiState.isCoexistAudio,
+        onCoexistAudioChange = onCoexistAudioChange,
+        isAutoEnterPip = uiState.isAutoEnterPip,
+        onAutoEnterPipChange = onAutoEnterPipChange,
+    )
 
     // 2. プレイリスト追加シート
-    if (uiState.isAddToPlaylistSheetVisible) {
+    HycoAnimatedOverlaySlot(
+        targetState = if (uiState.isAddToPlaylistSheetVisible) uiState.videoDetail else null
+    ) { visible, detail, onDismissFinished ->
         AddToPlaylistSheet(
-            videoDetail = uiState.videoDetail,
+            visible = visible,
+            videoDetail = detail,
             playlists = uiState.availablePlaylists,
             userMylists = uiState.userMylists,
             playlistMessage = uiState.playlistMessage,
@@ -82,10 +85,11 @@ fun PlayerDialogsAndSheets(
             onAddToPlaylist = onAddToPlaylist,
             onCreateAndAdd = onCreateAndAddToPlaylist,
             onClearMessage = onClearPlaylistMessage,
+            onDismissFinished = onDismissFinished,
         )
     }
 
-    // 3. 投稿者プロフィール・ユーザー詳細シート
+    // 3. 投稿者プロフィール・ユーザー詳細シート（Stage 1E で常駐化）
     selectedOwnerInfo?.let { (ownerId, ownerName) ->
         UserDetailSheet(
             userId = ownerId,
@@ -99,20 +103,21 @@ fun PlayerDialogsAndSheets(
     }
 
     // 4. いいね！お礼メッセージダイアログ
-    uiState.likeThanksMessage?.let { thanksMsg ->
+    HycoAnimatedOverlaySlot(targetState = uiState.likeThanksMessage) { visible, thanksMsg, onDismissFinished ->
         LikeThanksDialog(
+            visible = visible,
             thanksMessage = thanksMsg,
             ownerName = uiState.videoDetail?.ownerName.orEmpty(),
-            onDismissRequest = onDismissLikeThanks
+            onDismissRequest = onDismissLikeThanks,
+            onDismissFinished = onDismissFinished
         )
     }
 
     // 5. コメント投稿ボトムシート
-    if (uiState.isCommentInputSheetVisible) {
-        CommentInputSheet(
-            onDismissRequest = onCloseCommentInput,
-            onSubmitComment = onSubmitComment,
-            isSubmitting = uiState.isCommentSubmitting
-        )
-    }
+    CommentInputSheet(
+        visible = uiState.isCommentInputSheetVisible,
+        onDismissRequest = onCloseCommentInput,
+        onSubmitComment = onSubmitComment,
+        isSubmitting = uiState.isCommentSubmitting
+    )
 }

@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
  * コメント一覧の1行表示アイテム
@@ -51,9 +51,11 @@ fun CommentRowItem(
     isCurrentPlaying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val primaryColor = HycoTheme.colors.primary
+
     // ニコる件数に応じた公式準拠 5段階ヒートマップ背景色
     val backgroundColor = when {
-        isCurrentPlaying -> Color(0xFF0095FF).copy(alpha = 0.16f)
+        isCurrentPlaying -> primaryColor.copy(alpha = 0.16f)
         comment.nicoruCount >= 30 -> Color(0xFFFFB300).copy(alpha = 0.38f)
         comment.nicoruCount >= 10 -> Color(0xFFFFB300).copy(alpha = 0.24f)
         comment.nicoruCount >= 5  -> Color(0xFFFFB300).copy(alpha = 0.14f)
@@ -91,7 +93,7 @@ fun CommentRowItem(
                 }
                 Text(
                     text = comment.body,
-                    color = if (isCurrentPlaying) Color(0xFF0095FF) else textColor,
+                    color = if (isCurrentPlaying) primaryColor else textColor,
                     fontSize = 13.sp,
                     fontWeight = if (isCurrentPlaying || isNicorued) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 2,
@@ -104,7 +106,7 @@ fun CommentRowItem(
             // 再生時間 (mm:ss)
             Text(
                 text = formatDuration(comment.vposMs),
-                color = if (isCurrentPlaying) Color(0xFF0095FF) else secondaryColor,
+                color = if (isCurrentPlaying) primaryColor else secondaryColor,
                 fontSize = 11.sp,
                 fontWeight = if (isCurrentPlaying) FontWeight.Bold else FontWeight.Normal
             )
@@ -122,7 +124,7 @@ fun CommentRowItem(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "コメントを削除",
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        tint = HycoTheme.colors.error.copy(alpha = 0.7f),
                         modifier = Modifier.size(16.dp)
                     )
                 }

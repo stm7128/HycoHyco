@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,40 +8,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoQualityOption
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 
 private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 
 /**
  * 動画再生設定ボトムシート（画質・再生速度・リピート再生）
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerSettingsSheet(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     currentSpeed: Float,
     onSpeedSelected: (Float) -> Unit,
@@ -70,12 +63,12 @@ fun PlayerSettingsSheet(
     onCoexistAudioChange: (Boolean) -> Unit = {},
     isAutoEnterPip: Boolean = true,
     onAutoEnterPipChange: (Boolean) -> Unit = {},
+    onDismissFinished: () -> Unit = {},
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -95,7 +88,7 @@ fun PlayerSettingsSheet(
                     text = "再生設定",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 IconButton(onClick = onDismissRequest) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
@@ -109,7 +102,7 @@ fun PlayerSettingsSheet(
                 text = "再生速度",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = HycoTheme.colors.onSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(

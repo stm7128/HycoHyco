@@ -17,9 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +34,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 
 /**
  * 視聴画面の投稿者カード（アイコン・ニックネーム・ユーザーID・フォローボタン）
@@ -78,13 +77,13 @@ fun VideoOwnerCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                        .background(HycoTheme.colors.primary.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.AccountCircle,
                         contentDescription = "投稿者",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = HycoTheme.colors.primary,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -137,7 +136,7 @@ private fun FollowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val primaryColor = HycoTheme.colors.primary
     val buttonBackground = if (isFollowed) {
         HycoTheme.colors.surfaceContainer
     } else {
@@ -146,7 +145,7 @@ private fun FollowButton(
     val contentColor = if (isFollowed) {
         HycoTheme.colors.onSurface
     } else {
-        MaterialTheme.colorScheme.onPrimary
+        HycoTheme.colors.overVideoContent
     }
 
     Surface(
@@ -166,7 +165,7 @@ private fun FollowButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSubmitting) {
-                CircularProgressIndicator(
+                HycoProgressIndicator(
                     color = contentColor,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(14.dp)

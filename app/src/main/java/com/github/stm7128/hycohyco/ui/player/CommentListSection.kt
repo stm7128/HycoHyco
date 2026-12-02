@@ -41,6 +41,8 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSlider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
@@ -150,15 +152,14 @@ fun CommentListSection(
                 )
             }
 
-            if (showPastLogDialog) {
-                PastCommentDatePickerDialog(
-                    onDateSelected = { ts, label ->
-                        showPastLogDialog = false
-                        onLoadPastComments(ts, label)
-                    },
-                    onDismiss = { showPastLogDialog = false }
-                )
-            }
+            PastCommentDatePickerDialog(
+                visible = showPastLogDialog,
+                onDateSelected = { ts, label ->
+                    showPastLogDialog = false
+                    onLoadPastComments(ts, label)
+                },
+                onDismiss = { showPastLogDialog = false }
+            )
 
             // 展開時: 弾幕・NG設定パネル
             AnimatedVisibility(visible = isSettingsExpanded) {
@@ -219,7 +220,7 @@ fun CommentListSection(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF0095FF),
+                            color = HycoTheme.colors.primary,
                             shadowElevation = 4.dp,
                             modifier = Modifier.clickable {
                                 isUserScrollingPaused = false
@@ -251,17 +252,25 @@ fun CommentListSection(
     }
 
     // コメント長押し時の NG 登録ボトムシート
-    CommentNgSheet(
-        comment = selectedCommentForNg,
-        onDismiss = { selectedCommentForNg = null },
-        onAddNgUserId = onAddNgUserId,
-        onAddNgWord = onAddNgWord,
-    )
+    HycoAnimatedOverlaySlot(targetState = selectedCommentForNg) { visible, comment, onDismissFinished ->
+        CommentNgSheet(
+            visible = visible,
+            comment = comment,
+            onDismiss = { selectedCommentForNg = null },
+            onAddNgUserId = onAddNgUserId,
+            onAddNgWord = onAddNgWord,
+            onDismissFinished = onDismissFinished,
+        )
+    }
 
     // 自コメント削除確認ダイアログ
-    CommentDeleteDialog(
-        comment = commentToDelete,
-        onDismissRequest = { commentToDelete = null },
-        onConfirmDelete = onDeleteComment
-    )
+    HycoAnimatedOverlaySlot(targetState = commentToDelete) { visible, comment, onDismissFinished ->
+        CommentDeleteDialog(
+            visible = visible,
+            comment = comment,
+            onDismissRequest = { commentToDelete = null },
+            onConfirmDelete = onDeleteComment,
+            onDismissFinished = onDismissFinished,
+        )
+    }
 }

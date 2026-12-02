@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 
@@ -52,12 +52,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                     text = "1曲リピート再生",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 Text(
                     text = "動画終了時に自動で最初から再生します",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             HycoSwitch(
@@ -79,12 +79,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                     text = "次の動画を自動再生",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 Text(
                     text = "動画終了時に次のシリーズ動画を連続再生します",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             HycoSwitch(
@@ -106,12 +106,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                     text = "前回の続きから再生",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 Text(
                     text = "動画を開いたときに前回の再生位置から自動で再開します",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -129,12 +129,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                 text = "スライド操作（音量・輝度）",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = HycoTheme.colors.onSurface
             )
             Text(
                 text = gestureMode.description,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = HycoTheme.colors.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -159,12 +159,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                 text = "ダブルタップのスキップ秒数",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = HycoTheme.colors.onSurface
             )
             Text(
                 text = "画面左右ダブルタップでスキップする秒数（現在: ${doubleTapSeekSeconds}秒）",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = HycoTheme.colors.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -194,12 +194,12 @@ fun PlayerSettingsPlaybackOptionsSection(
                     text = "共有URLを nicovideo.gay に置換",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
                 Text(
                     text = "X (Twitter) や Discord でサムネイル付き埋め込みが表示されるリンクで共有",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

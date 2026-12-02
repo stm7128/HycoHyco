@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
  * コントロール非表示時でも直接タップ・ドラッグでシークできるインタラクティブ極細シークバー
@@ -50,6 +51,7 @@ fun InteractiveMiniBottomSeekBar(
         targetValue = if (isDragging) 5.dp else 2.5.dp,
         label = "MiniBarHeight"
     )
+    val primaryColor = HycoTheme.colors.primary
 
     Box(
         modifier = modifier
@@ -125,7 +127,7 @@ fun InteractiveMiniBottomSeekBar(
 
             // 3. 再生進捗
             drawRect(
-                color = Color(0xFF0095FF),
+                color = primaryColor,
                 size = Size(width * displayRatio, height)
             )
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 
 /**
@@ -55,12 +56,14 @@ object DanmakuHeatmapHelper {
      * @param playedRatio 再生済み割合 (0.0f〜1.0f)
      * @param topY 波形の上端 Y 座標
      * @param bottomY 波形の下端 (シークバー上端) Y 座標
+     * @param accentColor 再生済み領域のベースアクセント色
      */
     fun DrawScope.drawHeatmapWave(
         density: FloatArray,
         playedRatio: Float,
         topY: Float,
-        bottomY: Float
+        bottomY: Float,
+        accentColor: Color
     ) {
         if (density.isEmpty()) return
 
@@ -104,8 +107,8 @@ object DanmakuHeatmapHelper {
                 path = fullPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF00C8FF).copy(alpha = 0.70f),
-                        Color(0xFF0095FF).copy(alpha = 0.45f)
+                        lerp(accentColor, Color.White, 0.25f).copy(alpha = 0.70f),
+                        accentColor.copy(alpha = 0.45f)
                     ),
                     startY = topY,
                     endY = bottomY

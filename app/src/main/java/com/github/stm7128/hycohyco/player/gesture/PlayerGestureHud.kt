@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun BoxScope.PlayerGestureHud(
     overlayState: PlayerGestureOverlay,
+    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
     // 長押し2倍速インジケーター（画面上部中央・コンパクトピル）
@@ -61,7 +62,7 @@ fun BoxScope.PlayerGestureHud(
             Icon(
                 imageVector = Icons.Default.FastForward,
                 contentDescription = "倍速",
-                tint = Color(0xFF0095FF),
+                tint = accentColor,
                 modifier = Modifier.size(16.dp)
             )
             Text(

@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import kotlinx.coroutines.delay
 
 /**
@@ -26,12 +27,16 @@ fun BoxScope.PlayerFeedbackOverlay(
     onDismissShareSheet: () -> Unit,
     onClearUserFeedbackMessage: () -> Unit,
 ) {
-    if (isShareSheetVisible && uiState.videoDetail != null) {
+    HycoAnimatedOverlaySlot(
+        targetState = if (isShareSheetVisible) uiState.videoDetail else null
+    ) { visible, detail, onDismissFinished ->
         PlayerShareSheet(
-            detail = uiState.videoDetail,
+            visible = visible,
+            detail = detail,
             currentPositionMs = uiState.playbackState.currentPositionMs,
             useNicovideoGay = uiState.useNicovideoGay,
-            onDismissRequest = onDismissShareSheet
+            onDismissRequest = onDismissShareSheet,
+            onDismissFinished = onDismissFinished
         )
     }
 

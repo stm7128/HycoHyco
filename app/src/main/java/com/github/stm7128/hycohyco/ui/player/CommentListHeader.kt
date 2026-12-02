@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -31,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 
 /**
  * コメント一覧のヘッダーバー
@@ -71,7 +72,7 @@ fun CommentListHeader(
             Icon(
                 imageVector = Icons.Default.ChatBubbleOutline,
                 contentDescription = null,
-                tint = Color(0xFF0095FF),
+                tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -83,10 +84,9 @@ fun CommentListHeader(
             )
             if (isLoading) {
                 Spacer(modifier = Modifier.width(8.dp))
-                CircularProgressIndicator(
+                HycoProgressIndicator(
                     modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = Color(0xFF0095FF)
+                    strokeWidth = 2.dp
                 )
             }
         }
@@ -124,7 +124,7 @@ fun CommentListHeader(
             // 自動スクロール（動画時間追従）トグルボタン
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (isAutoScrollEnabled) Color(0xFF0095FF).copy(alpha = 0.12f) else Color.Transparent,
+                color = if (isAutoScrollEnabled) HycoTheme.colors.primary.copy(alpha = 0.12f) else Color.Transparent,
                 modifier = Modifier.clickable { onToggleAutoScroll() }
             ) {
                 Row(
@@ -134,13 +134,13 @@ fun CommentListHeader(
                     Icon(
                         imageVector = if (isAutoScrollEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
                         contentDescription = if (isAutoScrollEnabled) "自動追従中" else "自動追従オフ",
-                        tint = if (isAutoScrollEnabled) Color(0xFF0095FF) else secondaryColor.copy(alpha = 0.6f),
+                        tint = if (isAutoScrollEnabled) HycoTheme.colors.primary else secondaryColor.copy(alpha = 0.6f),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "追従",
-                        color = if (isAutoScrollEnabled) Color(0xFF0095FF) else secondaryColor.copy(alpha = 0.6f),
+                        color = if (isAutoScrollEnabled) HycoTheme.colors.primary else secondaryColor.copy(alpha = 0.6f),
                         fontSize = 11.sp,
                         fontWeight = if (isAutoScrollEnabled) FontWeight.Bold else FontWeight.Normal
                     )
@@ -157,7 +157,7 @@ fun CommentListHeader(
                 Icon(
                     imageVector = Icons.Default.Tune,
                     contentDescription = "弾幕・NG設定",
-                    tint = if (isSettingsExpanded) Color(0xFF0095FF) else secondaryColor,
+                    tint = if (isSettingsExpanded) HycoTheme.colors.primary else secondaryColor,
                     modifier = Modifier.size(18.dp)
                 )
             }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
  * 映像再生サーフェス上に重ねて表示する操作オーバーレイコントロール
@@ -177,7 +178,7 @@ fun VideoPlayerControlsOverlay(
                             Surface(
                                 onClick = onToggleSidePanel,
                                 shape = RoundedCornerShape(50),
-                                color = if (isSidePanelOpen) Color(0xFF0095FF) else Color.White.copy(alpha = 0.16f),
+                                color = if (isSidePanelOpen) HycoTheme.colors.primary else Color.White.copy(alpha = 0.16f),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

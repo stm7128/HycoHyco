@@ -21,10 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSeriesItem
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 
 /**
  * YouTube スタイルの次枠自動再生カウントダウンオーバーレイ
@@ -78,10 +78,10 @@ fun NextVideoCountdownOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(24.dp)) {
-                            CircularProgressIndicator(
+                            HycoProgressIndicator(
                                 progress = { countdownSeconds.toFloat() / totalCountdownSeconds.toFloat() },
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = Color.White.copy(alpha = 0.2f),
+                                color = HycoTheme.colors.primary,
+                                trackColor = HycoTheme.colors.overVideoMutedContent.copy(alpha = 0.25f),
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.fillMaxWidth()
                             )

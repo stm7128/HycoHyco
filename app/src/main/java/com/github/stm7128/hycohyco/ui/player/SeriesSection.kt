@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSeriesItem
 import com.github.stm7128.hycohyco.domain.model.VideoSeriesNav
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 
 /**
@@ -44,12 +45,11 @@ fun SeriesSection(
     modifier: Modifier = Modifier
 ) {
     HycoCard(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             // シリーズヘッダー
             Row(
@@ -59,7 +59,7 @@ fun SeriesSection(
                 Icon(
                     imageVector = Icons.Default.VideoLibrary,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = HycoTheme.colors.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
@@ -133,14 +133,14 @@ private fun SeriesNavCard(
             Icon(
                 imageVector = if (isPrev) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = if (isPrev) "前の動画" else "次の動画",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
+                color = HycoTheme.colors.primary
             )
         }
 

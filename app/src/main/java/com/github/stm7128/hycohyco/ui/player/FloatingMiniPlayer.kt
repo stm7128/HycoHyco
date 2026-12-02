@@ -20,8 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,11 +175,11 @@ fun FloatingMiniPlayer(
 
         // バッファリングインジケーター
         if (playbackState.isBuffering) {
-            CircularProgressIndicator(
+            HycoProgressIndicator(
                 modifier = Modifier
                     .size(24.dp)
                     .align(Alignment.Center),
-                color = Color.White,
+                color = HycoTheme.colors.overVideoContent,
                 strokeWidth = 2.dp
             )
         }

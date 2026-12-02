@@ -43,16 +43,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
-import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
-import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 
 private val SIDE_PANEL_BG = Color(0xFF141414)
-private val ACCENT_BLUE = Color(0xFF0095FF)
 private val LIKE_PINK = Color(0xFFFF4081)
 private val MUTED_TEXT = Color(0xFFA6A6A6)
 
@@ -79,82 +75,73 @@ fun FullscreenSidePanel(
     modifier: Modifier = Modifier,
 ) {
     var activeTab by remember { mutableStateOf(PlayerBottomTab.RECOMMENDS) }
-    val currentThemeMode = LocalAppThemeMode.current
     val safeEndInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
 
-    // 全画面黒背景に馴染むようパネル内部は常にダークテーマを適用する
-    HycoTheme(
-        themeSettings = ThemeSettings(
-            themeMode = currentThemeMode,
-            darkThemeConfig = DarkThemeConfig.DARK
-        )
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(SIDE_PANEL_BG)
+            .windowInsetsPadding(safeEndInsets)
     ) {
-        Row(
-            modifier = modifier
+        Box(
+            modifier = Modifier
+                .width(1.dp)
                 .fillMaxHeight()
-                .background(SIDE_PANEL_BG)
-                .windowInsetsPadding(safeEndInsets)
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(Color.White.copy(alpha = 0.1f))
+                .background(Color.White.copy(alpha = 0.1f))
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            SidePanelHeader(
+                activeTab = activeTab,
+                recommendCount = uiState.recommendVideos.size,
+                commentCount = uiState.comments.size,
+                isLiked = uiState.isLiked,
+                onSelectTab = { activeTab = it },
+                onToggleLike = onToggleLike,
+                onOpenCommentInput = onOpenCommentInput,
+                onClosePanel = onClosePanel,
             )
 
-            Column(modifier = Modifier.fillMaxSize()) {
-                SidePanelHeader(
-                    activeTab = activeTab,
-                    recommendCount = uiState.recommendVideos.size,
-                    commentCount = uiState.comments.size,
-                    isLiked = uiState.isLiked,
-                    onSelectTab = { activeTab = it },
-                    onToggleLike = onToggleLike,
-                    onOpenCommentInput = onOpenCommentInput,
-                    onClosePanel = onClosePanel,
-                )
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            when (activeTab) {
+                PlayerBottomTab.RECOMMENDS -> {
+                    SidePanelRecommendList(
+                        videos = uiState.recommendVideos,
+                        isLoading = uiState.isRecommendLoading,
+                        onPlayVideo = onPlayVideo,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-                when (activeTab) {
-                    PlayerBottomTab.RECOMMENDS -> {
-                        SidePanelRecommendList(
-                            videos = uiState.recommendVideos,
-                            isLoading = uiState.isRecommendLoading,
-                            onPlayVideo = onPlayVideo,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    PlayerBottomTab.COMMENTS -> {
-                        CommentListSection(
-                            comments = uiState.comments,
-                            isLoading = uiState.isCommentLoading,
-                            danmakuSettings = uiState.danmakuSettings,
-                            ngConfig = uiState.ngConfig,
-                            onSeekTo = onSeekTo,
-                            onUpdateAlpha = onUpdateDanmakuAlpha,
-                            onUpdateNgConfig = onUpdateNgConfig,
-                            onUpdateDanmakuSettings = onUpdateDanmakuSettings,
-                            textColor = Color.White,
-                            secondaryColor = MUTED_TEXT,
-                            currentPositionMs = uiState.playbackState.currentPositionMs,
-                            isPlaying = uiState.playbackState.isPlaying,
-                            onAddNgUserId = onAddNgUserId,
-                            onAddNgWord = onAddNgWord,
-                            onDeleteComment = onDeleteComment,
-                            onToggleNicoru = onToggleNicoru,
-                            pastLogDateLabel = uiState.pastLogDateLabel,
-                            onLoadPastComments = onLoadPastComments,
-                            onResetToLatestComments = onResetToLatestComments,
-                            maxHeight = null,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(8.dp)
-                        )
-                    }
+                PlayerBottomTab.COMMENTS -> {
+                    CommentListSection(
+                        comments = uiState.comments,
+                        isLoading = uiState.isCommentLoading,
+                        danmakuSettings = uiState.danmakuSettings,
+                        ngConfig = uiState.ngConfig,
+                        onSeekTo = onSeekTo,
+                        onUpdateAlpha = onUpdateDanmakuAlpha,
+                        onUpdateNgConfig = onUpdateNgConfig,
+                        onUpdateDanmakuSettings = onUpdateDanmakuSettings,
+                        textColor = Color.White,
+                        secondaryColor = MUTED_TEXT,
+                        currentPositionMs = uiState.playbackState.currentPositionMs,
+                        isPlaying = uiState.playbackState.isPlaying,
+                        onAddNgUserId = onAddNgUserId,
+                        onAddNgWord = onAddNgWord,
+                        onDeleteComment = onDeleteComment,
+                        onToggleNicoru = onToggleNicoru,
+                        pastLogDateLabel = uiState.pastLogDateLabel,
+                        onLoadPastComments = onLoadPastComments,
+                        onResetToLatestComments = onResetToLatestComments,
+                        maxHeight = null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(8.dp)
+                    )
                 }
             }
         }
@@ -229,7 +216,7 @@ private fun SidePanelTabChip(
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (selected) ACCENT_BLUE else Color.White.copy(alpha = 0.1f),
+        color = if (selected) HycoTheme.colors.primary else Color.White.copy(alpha = 0.1f),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick)

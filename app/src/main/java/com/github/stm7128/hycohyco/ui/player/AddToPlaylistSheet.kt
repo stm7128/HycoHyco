@@ -1,8 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,15 +18,9 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,14 +38,16 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 
 /**
  * 動画を公式クラウド（あとで見る・マイリスト）またはローカルプレイリストへ保存する統合ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistSheet(
+    visible: Boolean = true,
     videoDetail: VideoDetail?,
     playlists: List<LocalPlaylist>,
     userMylists: List<CloudMylist> = emptyList(),
@@ -64,20 +58,20 @@ fun AddToPlaylistSheet(
     onAddToPlaylist: (String) -> Unit = {},
     onCreateAndAdd: (String) -> Unit = {},
     onClearMessage: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    if (videoDetail == null) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
     var isCreatingNew by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible && videoDetail != null,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
+        if (videoDetail == null) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -105,10 +99,11 @@ fun AddToPlaylistSheet(
             if (playlistMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 HycoCard(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.CloudDone, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(20.dp))
@@ -124,22 +119,15 @@ fun AddToPlaylistSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             // タブ切り替え: 公式クラウド / 端末ローカル
-            TabRow(
+            HycoTabRow(
+                tabs = listOf(
+                    "公式クラウド (${userMylists.size + 1})",
+                    "端末ローカル (${playlists.size})"
+                ),
                 selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("公式クラウド (${userMylists.size + 1})", fontSize = 13.sp) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("端末ローカル (${playlists.size})", fontSize = 13.sp) }
-                )
-            }
+                onTabSelected = { selectedTab = it },
+                scrollable = false
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -153,10 +141,11 @@ fun AddToPlaylistSheet(
                     item {
                         HycoCard(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = onAddToWatchLater
+                            onClick = onAddToWatchLater,
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Default.AccessTime, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(26.dp))
@@ -193,10 +182,11 @@ fun AddToPlaylistSheet(
                         items(userMylists, key = { it.id }) { mylist ->
                             HycoCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = { onAddToMylist(mylist.id) }
+                                onClick = { onAddToMylist(mylist.id) },
+                                contentPadding = PaddingValues(12.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.Default.Folder, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
@@ -246,8 +236,12 @@ fun AddToPlaylistSheet(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().height(200.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(playlists, key = { it.id }) { playlist ->
-                            HycoCard(modifier = Modifier.fillMaxWidth(), onClick = { onAddToPlaylist(playlist.id) }) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HycoCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onAddToPlaylist(playlist.id) },
+                                contentPadding = PaddingValues(12.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {

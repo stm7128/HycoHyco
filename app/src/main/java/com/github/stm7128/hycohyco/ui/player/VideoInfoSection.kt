@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
@@ -213,8 +213,9 @@ private fun DescriptionCard(
     onOpenUrl: (String) -> Unit
 ) {
     var isExpanded by remember { mutableStateOf(false) }
+    val linkColor = HycoTheme.colors.primary
 
-    val annotatedDescription = remember(detail.description) {
+    val annotatedDescription = remember(detail.description, linkColor) {
         DescriptionLinkParser.parseDescription(
             rawHtml = detail.description,
             handlers = DescriptionLinkHandlers(
@@ -224,7 +225,8 @@ private fun DescriptionCard(
                 onMylistClick = onMylistClick,
                 onSeriesClick = onSeriesClick,
                 onOpenUrl = onOpenUrl
-            )
+            ),
+            linkColor = linkColor
         )
     }
 
@@ -241,7 +243,7 @@ private fun DescriptionCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = detail.id,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = linkColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
