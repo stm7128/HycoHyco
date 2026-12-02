@@ -2,21 +2,14 @@ package com.github.stm7128.hycohyco.ui.settings
 
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 
 /**
  * 設定画面のアプリ情報セクション
@@ -42,30 +35,25 @@ fun SettingsAppInfoSection(
         }.getOrNull().orEmpty().ifBlank { "1.0.0" }
     }
 
-    Column(modifier = modifier) {
-        Text(
-            text = "アプリ情報",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = HycoTheme.colors.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+    HycoPreferenceSection(
+        title = "アプリ情報",
+        modifier = modifier
+    ) {
+        HycoInfoPreference(
+            title = "アプリ名",
+            summary = "HycoHyco (ハイコハイコ)"
         )
-
-        HycoCard {
-            Column {
-                HycoPreferenceRow(
-                    title = "アプリ名",
-                    summary = "HycoHyco (ハイコハイコ)"
-                )
-                HycoPreferenceRow(
-                    title = "バージョン",
-                    summary = versionName
-                )
-                HycoPreferenceRow(
-                    title = "デザインシステム",
-                    summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) "HyperOS (miuix)" else "Material You (Material 3)"
-                )
+        HycoInfoPreference(
+            title = "バージョン",
+            summary = versionName
+        )
+        HycoInfoPreference(
+            title = "デザインシステム",
+            summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
+                "HyperOS (miuix)"
+            } else {
+                "Material You (Material 3)"
             }
-        }
+        )
     }
 }

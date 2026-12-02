@@ -31,6 +31,7 @@ INLINE_BANNED_M3_RE = re.compile(
     r"(ModalBottomSheet\w*|rememberModalBottomSheetState|AlertDialog|TabRow|ScrollableTabRow|"
     r"Tab|Slider\w*|Button|ButtonDefaults|OutlinedButton|TextButton|"
     r"CircularProgressIndicator|LinearProgressIndicator|"
+    r"DropdownMenu\w*|ExposedDropdownMenu\w*|"
     r"OutlinedTextField\w*|DatePicker\w*|rememberDatePickerState|SelectableDates|"
     r"ExperimentalMaterial3Api)\b"
 )
@@ -55,6 +56,10 @@ M3_REPLACEMENT_HINTS: dict[str, str] = {
     "TextButton": "HycoTextButton",
     "CircularProgressIndicator": "HycoProgressIndicator",
     "LinearProgressIndicator": "HycoLinearProgressIndicator",
+    "DropdownMenu": "HycoDropdownPreference",
+    "DropdownMenuItem": "HycoDropdownPreference",
+    "ExposedDropdownMenuBox": "HycoDropdownPreference",
+    "ExposedDropdownMenuDefaults": "HycoDropdownPreference",
     "OutlinedTextField": "HycoTextField",
     "OutlinedTextFieldDefaults": "HycoTextField",
     "DatePicker": "HycoDatePickerDialog",

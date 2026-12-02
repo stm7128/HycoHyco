@@ -218,17 +218,19 @@
 | `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
 | `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |
-| `components/HycoControls.kt` | 共通スイッチ・設定行アイテム（`HycoSwitch`, `HycoPreferenceRow` 等） |
+| `components/HycoControls.kt` | 共通スイッチ `HycoSwitch` および `internal` M3 設定行ヘルパー `HycoPreferenceRow` |
 | `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`, `HycoDatePickerDialog`） |
+| `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
 | `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
 | `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
 | `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
+| `components/HycoPreferences.kt` | `miuix-preference` 準拠の設定セクション見出し・カードグループ・スイッチ/アロー/情報設定行・区切り線ラッパー群 |
 | `components/HycoProgress.kt` | 共通円形・線形進捗インジケータ（`HycoProgressIndicator`, `HycoLinearProgressIndicator`） |
 | `components/HycoPullToRefresh.kt` | `MiuixPullToRefresh` と M3 `PullToRefreshBox` を統合した Pull-to-Refresh コンテナ |
 | `components/HycoScaffold.kt` | 共通 Scaffold ラッパー（`popupHost = {}` でルート `HycoOverlayHost` へ委譲） |
 | `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet`（`allowPartialExpand` 対応） |
 | `components/HycoTwoStageSheet.kt` | HyperOS 向け 2 段階スナップ（動画が見える中間高さ 64% ⇔ 全展開 94%）ボトムシート実装 |
-| `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` |
+| `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` および `SliderPreference` 対応 `HycoSliderPreference` |
 | `components/HycoTabs.kt` | 等幅／可変長横スクロールピル対応の共通タブバー `HycoTabRow` |
 | `components/PastCommentDatePickerUtils.kt` | 過去ログ日付ピッカー用の JST 境界・年範囲計算純粋ロジック（JVM テスト対象） |
 

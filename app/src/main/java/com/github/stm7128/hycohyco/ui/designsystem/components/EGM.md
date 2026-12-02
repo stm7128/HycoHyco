@@ -12,11 +12,13 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[PastCommentDatePickerUtils.kt]` - 過去ログ日付ピッカーの JST 境界・年範囲・選択可否判定の純粋 Kotlin ユーティリティ。
 - `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー（HyperOS `scrollable = true` 時は可変長ピルの `LazyRow` で文字切れを防止）。
 - `[HycoProgress.kt:HycoProgressIndicator]`, `[HycoProgress.kt:HycoLinearProgressIndicator]` - 不定・確定両対応の進捗インジケータ（動画上トークン色上書き対応）。
-- `[HycoSlider.kt:HycoSlider]` - デュアルテーマ共通スライダーラッパー。
+- `[HycoSlider.kt:HycoSlider]`, `[HycoSlider.kt:HycoSliderPreference]` - デュアルテーマ共通スライダーおよび `SliderPreference` 対応設定行ラッパー。
+- `[HycoPreferences.kt:HycoPreferenceSection]`, `[HycoPreferences.kt:HycoPreferenceDivider]`, `[HycoPreferences.kt:HycoSwitchPreference]`, `[HycoPreferences.kt:HycoArrowPreference]`, `[HycoPreferences.kt:HycoInfoPreference]` - `miuix-preference`（`SwitchPreference` / `ArrowPreference` / `BasicComponent` / `SmallTitle`）準拠のデュアルテーマ設定グループ・行アイテム群。
+- `[HycoDropdownPreference.kt:HycoDropdownPreference]` - HyperOS 時 `OverlayDropdownPreference(renderInRootScaffold = true)` ＋ `TrackOverlayPresence`、Material You 時 `DropdownMenu` を用いる単一選択設定行と純粋インデックス解決ヘルパー。
 - `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。
 - `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／強調表示対応ボタン群。
-- `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoPreferenceRow]` - 共通トグルスイッチおよび設定項目行。
+- `[HycoControls.kt:HycoSwitch]` - 共通トグルスイッチ（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
 - `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - `label`/`maxLines`/`visualTransformation`/`isError` 対応テキスト入力およびフィルターチップ。
 - `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
 - `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。
@@ -25,7 +27,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - すべての共通コンテナ／操作部品は `LocalAppThemeMode.current`（`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`）で分岐し、`LocalContentColor` と Miuix `LocalContentColor` の双方を提供してコントラスト欠落を防ぐ。
 - `[HycoSheet.kt:HycoModalBottomSheet]`・`[HycoDialog.kt]` は `renderInRootScaffold = true` と `TrackOverlayPresence(visible)` により `[HycoOverlayHost.kt:HycoOverlayHost]` 最前面 `MiuixPopupHost`（`HycoDarkThemeScope` 適用）へ統合描画される。
 - `[HycoBounceModifier.kt:hycoBounceClick]` はリップル競合を防ぐため既定リップルを抑止（`indication = null`）する。
-- `[HycoOverlayHost.kt]` 内の純粋スロット状態遷移関数（`reduceOverlaySlotOnTarget`, `reduceOverlaySlotOnDismissFinished`）および `[PastCommentDatePickerUtils.kt]` は JVM 単体テストで検証される。
+- `[HycoOverlayHost.kt]` 内の純粋スロット状態遷移関数（`reduceOverlaySlotOnTarget`, `reduceOverlaySlotOnDismissFinished`）、`[HycoDropdownPreference.kt]` のインデックス解決関数（`resolveDropdownSelectionIndex`, `resolveFloatOptionIndex`）、および `[PastCommentDatePickerUtils.kt]` は JVM 単体テストで検証される。
 
 ## Side Effects
 - UI 描画および `LocalOverlayCount` の増減追跡以外の副作用（通信・ストレージ永続化・Android Context 操作）は持たない。

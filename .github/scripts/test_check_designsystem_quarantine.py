@@ -153,9 +153,26 @@ class QuarantineCheckerTest(unittest.TestCase):
                 """
                 package com.github.stm7128.hycohyco.ui.home
                 import androidx.compose.material3.Button
+                import androidx.compose.material3.DropdownMenu
                 """.strip(),
             )
             self.assertEqual(1, checker.main(["--root", str(root)]))
+
+    def test_detects_dropdown_menu_ban_in_stage1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/settings/DropdownLeak.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.settings
+                import androidx.compose.material3.DropdownMenu
+                import androidx.compose.material3.DropdownMenuItem
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=1)
+            self.assertEqual(2, len(violations))
+            self.assertTrue(all(v.rule == "STAGE1_BANNED_M3" for v in violations))
 
 
 if __name__ == "__main__":

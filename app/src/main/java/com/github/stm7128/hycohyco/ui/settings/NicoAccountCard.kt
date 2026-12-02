@@ -44,14 +44,40 @@ fun NicoAccountCard(
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    wrapInCard: Boolean = true,
     onProfileClick: ((Long) -> Unit)? = null
 ) {
+    val content: @Composable () -> Unit = {
+        NicoAccountCardContent(
+            userSession = userSession,
+            onLoginClick = onLoginClick,
+            onLogoutClick = onLogoutClick,
+            onProfileClick = onProfileClick
+        )
+    }
+    if (wrapInCard) {
+        HycoCard(
+            modifier = modifier,
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            content()
+        }
+    } else {
+        Column(modifier = modifier.fillMaxWidth()) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NicoAccountCardContent(
+    userSession: UserSession,
+    onLoginClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onProfileClick: ((Long) -> Unit)?
+) {
     val colors = HycoTheme.colors
-    HycoCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.padding(16.dp)) {
             if (userSession.isLoggedIn) {
                 Row(
                     modifier = Modifier
@@ -163,5 +189,4 @@ fun NicoAccountCard(
                 }
             }
         }
-    }
 }

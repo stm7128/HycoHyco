@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
@@ -33,9 +30,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -92,22 +88,17 @@ fun SettingsScreen(
             .padding(16.dp)
     ) {
         // 1. ニコニコアカウント設定カード
-        Text(
-            text = "ニコニコアカウント",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = HycoTheme.colors.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-        )
+        HycoPreferenceSection(title = "ニコニコアカウント") {
+            NicoAccountCard(
+                userSession = userSession,
+                wrapInCard = false,
+                onLoginClick = { isLoginSheetVisible = true },
+                onLogoutClick = { scope.launch { authRepository.logout() } },
+                onProfileClick = { userId -> profileUserId = userId }
+            )
+        }
 
-        NicoAccountCard(
-            userSession = userSession,
-            onLoginClick = { isLoginSheetVisible = true },
-            onLogoutClick = { scope.launch { authRepository.logout() } },
-            onProfileClick = { userId -> profileUserId = userId }
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 2. 外観・テーマ設定
         SettingsThemeSection(
@@ -118,7 +109,7 @@ fun SettingsScreen(
             onAmoledBlackChanged = onAmoledBlackChanged
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 3. ホーム・プレイヤーグローバル・共有設定
         SettingsGeneralSection(
@@ -156,7 +147,7 @@ fun SettingsScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 4. 弾幕・コメント表示設定
         SettingsDanmakuSection(
@@ -166,7 +157,7 @@ fun SettingsScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 5. コメント NG フィルター設定
         SettingsNgFilterSection(
@@ -176,38 +167,28 @@ fun SettingsScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 6. デフォルト画質設定
-        Text(
-            text = "デフォルト画質設定",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = HycoTheme.colors.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-        )
-
-        HycoCard {
-            Column {
-                HycoPreferenceRow(
-                    title = "Wi-Fi 接続時の画質",
-                    summary = defaultQualityWifi.label,
-                    onClick = { activeQualitySheet = QualitySheetTarget.WIFI }
-                )
-                HycoPreferenceRow(
-                    title = "モバイルデータ通信時の画質",
-                    summary = defaultQualityCellular.label,
-                    onClick = { activeQualitySheet = QualitySheetTarget.CELLULAR }
-                )
-            }
+        HycoPreferenceSection(title = "デフォルト画質設定") {
+            HycoArrowPreference(
+                title = "Wi-Fi 接続時の画質",
+                summary = defaultQualityWifi.label,
+                onClick = { activeQualitySheet = QualitySheetTarget.WIFI }
+            )
+            HycoArrowPreference(
+                title = "モバイルデータ通信時の画質",
+                summary = defaultQualityCellular.label,
+                onClick = { activeQualitySheet = QualitySheetTarget.CELLULAR }
+            )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 7. データ管理・バックアップ
         SettingsBackupSection()
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // 8. アプリ情報
         SettingsAppInfoSection(themeSettings = themeSettings)

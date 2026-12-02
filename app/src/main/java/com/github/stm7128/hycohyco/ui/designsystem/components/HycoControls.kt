@@ -75,29 +75,31 @@ fun HycoSwitch(
  * @param trailing 末尾に配置する Composable（スイッチやアイコンなど）
  */
 @Composable
-fun HycoPreferenceRow(
+internal fun HycoPreferenceRow(
     title: String,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
     val themeMode = LocalAppThemeMode.current
+    val alpha = if (enabled) 1f else 0.38f
     val titleColor = when (themeMode) {
         AppThemeMode.HYPER_OS -> top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface
         AppThemeMode.MATERIAL_YOU -> MaterialTheme.colorScheme.onSurface
-    }
+    }.copy(alpha = alpha)
     val summaryColor = when (themeMode) {
         AppThemeMode.HYPER_OS -> top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary
         AppThemeMode.MATERIAL_YOU -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    }.copy(alpha = alpha)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(enabled = enabled, onClick = onClick)
                 } else {
                     Modifier
                 }
