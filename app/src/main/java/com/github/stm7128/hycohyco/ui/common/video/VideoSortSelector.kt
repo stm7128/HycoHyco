@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +26,10 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ニコニコ公式準拠の並び替え（ソート）セレクターバー
@@ -56,7 +53,7 @@ fun VideoSortBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (totalCount != null) {
-            Text(
+            HycoText(
                 text = "全 $totalCount 件",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -66,7 +63,7 @@ fun VideoSortBar(
             Spacer(modifier = Modifier.width(1.dp))
         }
 
-        Surface(
+        HycoSurface(
             shape = RoundedCornerShape(20.dp),
             color = HycoTheme.colors.surfaceContainer.copy(alpha = 0.85f),
             modifier = Modifier
@@ -77,21 +74,21 @@ fun VideoSortBar(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.SwapVert,
+                HycoIcon(
+                    imageVector = HycoIcons.SwapVert,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                     tint = HycoTheme.colors.primary
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(
+                HycoText(
                     text = selectedSort.getLabel(isWatchLater),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = HycoTheme.colors.onSurface
                 )
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
+                HycoIcon(
+                    imageVector = HycoIcons.ArrowDropDown,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = HycoTheme.colors.onSurfaceVariant
@@ -134,7 +131,7 @@ fun VideoSortBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
         ) {
-            Text(
+            HycoText(
                 text = "並び替え",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -155,7 +152,7 @@ fun VideoSortBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        HycoText(
                             text = order.getLabel(isWatchLater),
                             fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -166,8 +163,8 @@ fun VideoSortBottomSheet(
                             }
                         )
                         if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
+                            HycoIcon(
+                                imageVector = HycoIcons.Check,
                                 contentDescription = "選択中",
                                 tint = HycoTheme.colors.primary,
                                 modifier = Modifier.size(20.dp)

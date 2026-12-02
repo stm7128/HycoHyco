@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * ホーム画面「おすすめ」タブ用フィードビュー
@@ -65,13 +65,13 @@ fun HomeRecommendFeedView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = if (isUserLoggedIn) "あなたへのおすすめ" else "おすすめ動画",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onBackground
                 )
-                Text(
+                HycoText(
                     text = if (isUserLoggedIn) {
                         "視聴傾向をもとにおすすめの動画を表示中"
                     } else {
@@ -127,7 +127,7 @@ fun HomeRecommendFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = colors.error, fontSize = 13.sp)
+                                HycoText(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
@@ -143,7 +143,7 @@ fun HomeRecommendFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
+                                HycoText(
                                     text = "おすすめ動画がありません",
                                     color = colors.onBackgroundVariant,
                                     fontSize = 14.sp
@@ -181,7 +181,7 @@ fun HomeRecommendFeedView(
                                     }
                                 )
                                 if (!item.reasonTag.isNullOrBlank()) {
-                                    Text(
+                                    HycoText(
                                         text = "おすすめタグ: #${item.reasonTag}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,

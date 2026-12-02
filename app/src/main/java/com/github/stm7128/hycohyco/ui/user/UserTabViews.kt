@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +36,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザー投稿動画 / ショート一覧タブ (リスト表示・ソート・無限スクロール対応)
@@ -58,7 +55,7 @@ fun UserVideosTab(
 ) {
     if (videos.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(emptyMessage, color = HycoTheme.colors.onSurfaceVariant)
+            HycoText(emptyMessage, color = HycoTheme.colors.onSurfaceVariant)
         }
     } else {
         var selectedSort by remember { mutableStateOf(VideoSortOrder.REGISTERED_AT_DESC) }
@@ -136,7 +133,7 @@ fun UserSeriesTab(
     val colors = HycoTheme.colors
     if (seriesList.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("シリーズがありません", color = colors.onSurfaceVariant)
+            HycoText("シリーズがありません", color = colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -154,14 +151,14 @@ fun UserSeriesTab(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
+                        HycoIcon(HycoIcons.VideoLibrary, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = series.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(text = "${series.itemsCount} 本の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                            HycoText(text = series.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            HycoText(text = "${series.itemsCount} 本の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        HycoIcon(
+                            imageVector = HycoIcons.ArrowForwardIos,
                             contentDescription = null,
                             tint = colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(16.dp)
@@ -184,7 +181,7 @@ fun UserMylistsTab(
     val colors = HycoTheme.colors
     if (mylists.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("公開マイリストがありません", color = colors.onSurfaceVariant)
+            HycoText("公開マイリストがありません", color = colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -202,14 +199,14 @@ fun UserMylistsTab(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
+                        HycoIcon(HycoIcons.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = mylist.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                            HycoText(text = mylist.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            HycoText(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        HycoIcon(
+                            imageVector = HycoIcons.ArrowForwardIos,
                             contentDescription = null,
                             tint = colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(16.dp)

@@ -16,16 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +31,10 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画一覧・検索結果・ランキング・ライブラリ表示用の共通統一動画カード
@@ -70,7 +64,7 @@ fun VideoItemCard(
     val titleColor = HycoTheme.colors.onSurface
     val subtitleColor = HycoTheme.colors.onSurfaceVariant
 
-    Surface(
+    HycoSurface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(cardCornerRadius))
@@ -106,7 +100,7 @@ fun VideoItemCard(
                             .background(color = HycoTheme.colors.overVideoScrim, shape = badgeShape)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text(
+                        HycoText(
                             text = video.formattedDuration,
                             color = HycoTheme.colors.overVideoContent,
                             fontSize = 10.sp,
@@ -141,9 +135,9 @@ fun VideoItemCard(
                     .padding(vertical = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
+                HycoText(
                     text = video.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = HycoTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 17.sp
                     ),
@@ -158,14 +152,14 @@ fun VideoItemCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
+                        HycoIcon(
+                            imageVector = HycoIcons.Person,
                             contentDescription = "投稿者",
                             modifier = Modifier.size(12.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text(
+                        HycoText(
                             text = video.ownerName,
                             fontSize = 11.sp,
                             color = subtitleColor,
@@ -182,55 +176,55 @@ fun VideoItemCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
+                        HycoIcon(
+                            imageVector = HycoIcons.PlayArrow,
                             contentDescription = "再生数",
                             modifier = Modifier.size(12.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(1.dp))
-                        Text(text = video.formattedViewCount, fontSize = 10.5.sp, color = subtitleColor)
+                        HycoText(text = video.formattedViewCount, fontSize = 10.5.sp, color = subtitleColor)
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Comment,
+                        HycoIcon(
+                            imageVector = HycoIcons.Comment,
                             contentDescription = "コメント数",
                             modifier = Modifier.size(11.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(2.dp))
-                        Text(text = video.formattedCommentCount, fontSize = 10.5.sp, color = subtitleColor)
+                        HycoText(text = video.formattedCommentCount, fontSize = 10.5.sp, color = subtitleColor)
                     }
 
                     if (video.likeCounter > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.ThumbUp,
+                            HycoIcon(
+                                imageVector = HycoIcons.ThumbUp,
                                 contentDescription = "いいね数",
                                 modifier = Modifier.size(10.5.dp),
                                 tint = subtitleColor
                             )
                             Spacer(modifier = Modifier.width(2.dp))
-                            Text(text = video.formattedLikeCount, fontSize = 10.5.sp, color = subtitleColor)
+                            HycoText(text = video.formattedLikeCount, fontSize = 10.5.sp, color = subtitleColor)
                         }
                     }
 
                     if (video.mylistCounter > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Bookmark,
+                            HycoIcon(
+                                imageVector = HycoIcons.Bookmark,
                                 contentDescription = "マイリスト数",
                                 modifier = Modifier.size(10.5.dp),
                                 tint = subtitleColor
                             )
                             Spacer(modifier = Modifier.width(1.dp))
-                            Text(text = video.formattedMylistCount, fontSize = 10.5.sp, color = subtitleColor)
+                            HycoText(text = video.formattedMylistCount, fontSize = 10.5.sp, color = subtitleColor)
                         }
                     }
 
                     if (!progressDurationText.isNullOrBlank()) {
-                        Text(
+                        HycoText(
                             text = progressDurationText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
@@ -239,7 +233,7 @@ fun VideoItemCard(
                             softWrap = false
                         )
                     } else if (video.formattedRelativeTime.isNotBlank()) {
-                        Text(
+                        HycoText(
                             text = video.formattedRelativeTime,
                             fontSize = 10.sp,
                             color = subtitleColor.copy(alpha = 0.8f),

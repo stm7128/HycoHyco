@@ -11,13 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +31,10 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザー詳細画面のプロフィールヘッダー
@@ -77,8 +74,8 @@ fun UserHeaderSection(
                         modifier = Modifier.size(56.dp).clip(CircleShape)
                     )
                 } else {
-                    Icon(
-                        Icons.Default.AccountCircle,
+                    HycoIcon(
+                        HycoIcons.AccountCircle,
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(56.dp)
@@ -91,13 +88,13 @@ fun UserHeaderSection(
                     val displayName = profile?.nickname?.takeIf { it.isNotBlank() }
                         ?: fallbackName.takeIf { it.isNotBlank() }
                         ?: "ユーザー $userId"
-                    Text(
+                    HycoText(
                         text = displayName,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
                     )
-                    Text(
+                    HycoText(
                         text = "ユーザーID: $userId",
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
@@ -112,7 +109,7 @@ fun UserHeaderSection(
                         } else null
 
                         if (displayFollowerCount != null) {
-                            Text(
+                            HycoText(
                                 text = "フォロワー: ${displayFollowerCount}人 ›",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -121,7 +118,7 @@ fun UserHeaderSection(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                         }
-                        Text(
+                        HycoText(
                             text = "フォロー中: ${followeesCount}人 ›",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -133,15 +130,15 @@ fun UserHeaderSection(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showShareSheet = true }) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
+                HycoIconButton(onClick = { showShareSheet = true }) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Share,
                         contentDescription = "共有",
                         tint = colors.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onClose) {
+                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
         }
@@ -161,7 +158,7 @@ fun UserHeaderSection(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            HycoText(
                 text = annotated,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,

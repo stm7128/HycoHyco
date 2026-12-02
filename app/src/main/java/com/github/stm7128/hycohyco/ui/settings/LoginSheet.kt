@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +35,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import kotlinx.coroutines.launch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private enum class LoginMode {
     WEB_LOGIN,
@@ -107,13 +104,13 @@ fun LoginSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    HycoText(
                         text = if (mode == LoginMode.WEB_LOGIN) "ニコニコ公式ログイン" else "Cookie直接貼り付け",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
                     )
-                    Text(
+                    HycoText(
                         text = if (mode == LoginMode.WEB_LOGIN) {
                             "ログインが完了すると自動でセッションを保存して閉じます"
                         } else {
@@ -124,8 +121,8 @@ fun LoginSheet(
                     )
                 }
 
-                IconButton(onClick = onDismissRequest) {
-                    Icon(Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
@@ -134,7 +131,7 @@ fun LoginSheet(
                     modifier = Modifier.padding(vertical = 8.dp),
                     contentPadding = PaddingValues(12.dp)
                 ) {
-                    Text(
+                    HycoText(
                         text = errorMessage.orEmpty(),
                         color = colors.error,
                         fontSize = 13.sp
@@ -152,7 +149,7 @@ fun LoginSheet(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         HycoProgressIndicator(color = colors.primary)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
+                        HycoText(
                             text = "アカウント情報を取得中...",
                             fontSize = 14.sp,
                             color = colors.onSurfaceVariant
@@ -176,8 +173,8 @@ fun LoginSheet(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             HycoTextButton(onClick = { errorMessage = null; mode = LoginMode.COOKIE_IMPORT }) {
-                                Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("Cookie直接貼り付けでログイン", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                                HycoIcon(HycoIcons.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                                HycoText("Cookie直接貼り付けでログイン", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                     }
@@ -206,7 +203,7 @@ fun LoginSheet(
                             enabled = !isLoading,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Cookie でログイン", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            HycoText("Cookie でログイン", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -214,8 +211,8 @@ fun LoginSheet(
                             onClick = { errorMessage = null; mode = LoginMode.WEB_LOGIN },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Webログイン画面に戻る", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                            HycoIcon(HycoIcons.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+                            HycoText("Webログイン画面に戻る", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                         }
                         Spacer(modifier = Modifier.weight(1f))
                     }

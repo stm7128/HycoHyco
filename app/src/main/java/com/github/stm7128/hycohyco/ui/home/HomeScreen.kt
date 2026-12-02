@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +41,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import org.koin.androidx.compose.koinViewModel
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * ホーム画面（おすすめ / 人気動画ランキング / フォロー新着 / ショート）
@@ -141,7 +140,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
+                        HycoText(
                             text = "人気ランキング",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
@@ -242,9 +241,9 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     item {
-                                        Text(
+                                        HycoText(
                                             text = state.message,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = HycoTheme.typography.bodyMedium,
                                             color = HycoTheme.colors.error
                                         )
                                         Spacer(modifier = Modifier.height(12.dp))

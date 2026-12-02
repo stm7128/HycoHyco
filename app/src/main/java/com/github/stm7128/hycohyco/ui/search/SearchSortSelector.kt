@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +26,10 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 検索画面用の並び替えセレクターボタン
@@ -46,7 +43,7 @@ fun SearchSortSelectorButton(
     val colors = HycoTheme.colors
     var showSheet by remember { mutableStateOf(false) }
 
-    Surface(
+    HycoSurface(
         shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainer.copy(alpha = 0.7f),
         modifier = modifier.clip(RoundedCornerShape(20.dp)).clickable { showSheet = true }
@@ -55,21 +52,21 @@ fun SearchSortSelectorButton(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.SwapVert,
+            HycoIcon(
+                imageVector = HycoIcons.SwapVert,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = colors.primary
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
+            HycoText(
                 text = selectedSort.displayName,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface
             )
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
+            HycoIcon(
+                imageVector = HycoIcons.ArrowDropDown,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = colors.onSurfaceVariant
@@ -111,7 +108,7 @@ fun SearchSortBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
         ) {
-            Text(
+            HycoText(
                 text = "検索結果の並び替え",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -130,15 +127,15 @@ fun SearchSortBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
+                        HycoText(
                             text = s.displayName,
                             fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) colors.primary else colors.onSurface
                         )
                         if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
+                            HycoIcon(
+                                imageVector = HycoIcons.Check,
                                 contentDescription = "選択中",
                                 tint = colors.primary,
                                 modifier = Modifier.size(20.dp)

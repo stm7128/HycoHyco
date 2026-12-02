@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -33,6 +31,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 検索画面のコンテンツ領域（初期履歴・ローディング・空/エラー・動画/ユーザー結果＆Pull-to-Refresh）
@@ -78,9 +77,9 @@ internal fun SearchResultsContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = "該当する動画が見つかりませんでした",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = HycoTheme.typography.bodyLarge,
                         color = HycoTheme.colors.onSurfaceVariant
                     )
                 }
@@ -92,9 +91,9 @@ internal fun SearchResultsContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = uiState.message,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = HycoTheme.typography.bodyMedium,
                         color = HycoTheme.colors.error
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -156,7 +155,7 @@ internal fun SearchResultsContent(
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                     HycoTextButton(onClick = onLoadMore) {
-                                        Text("さらに読み込む", fontSize = 13.sp)
+                                        HycoText("さらに読み込む", fontSize = 13.sp)
                                     }
                                 }
                             }

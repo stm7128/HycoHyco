@@ -15,13 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +33,11 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceDivi
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private val NG_SCORE_LEVELS = listOf(
     -100 to "強 (-100)",
@@ -156,7 +154,7 @@ private fun NgTagEditorBlock(
     val colors = HycoTheme.colors
 
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(
+        HycoText(
             text = title,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
@@ -171,13 +169,13 @@ private fun NgTagEditorBlock(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onSubmit() }),
             trailingIcon = {
-                IconButton(
+                HycoIconButton(
                     onClick = onSubmit,
                     enabled = inputValue.isNotBlank(),
                     modifier = Modifier.size(28.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
+                    HycoIcon(
+                        imageVector = HycoIcons.Add,
                         contentDescription = "追加",
                         tint = if (inputValue.isNotBlank()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.4f)
                     )
@@ -188,7 +186,7 @@ private fun NgTagEditorBlock(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (tags.isEmpty()) {
-            Text(
+            HycoText(
                 text = emptyLabel,
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariant
@@ -200,7 +198,7 @@ private fun NgTagEditorBlock(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 tags.forEach { tag ->
-                    Surface(
+                    HycoSurface(
                         shape = RoundedCornerShape(16.dp),
                         color = colors.surfaceContainer,
                         modifier = Modifier.clickable { onRemoveTag(tag) }
@@ -209,14 +207,14 @@ private fun NgTagEditorBlock(
                             modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
+                            HycoText(
                                 text = tag,
                                 fontSize = 12.sp,
                                 color = colors.onSurface
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Default.Close,
+                            HycoIcon(
+                                imageVector = HycoIcons.Close,
                                 contentDescription = "$tag を削除",
                                 tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(14.dp)

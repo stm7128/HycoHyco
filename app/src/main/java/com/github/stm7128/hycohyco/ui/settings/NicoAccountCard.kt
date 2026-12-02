@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +28,9 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ニコニコアカウントの状態表示・ログイン/ログアウト操作カード
@@ -99,8 +96,8 @@ private fun NicoAccountCardContent(
                                 .clip(CircleShape)
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
+                        HycoIcon(
+                            imageVector = HycoIcons.AccountCircle,
                             contentDescription = null,
                             tint = colors.primary,
                             modifier = Modifier.size(48.dp)
@@ -111,7 +108,7 @@ private fun NicoAccountCardContent(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
+                            HycoText(
                                 text = userSession.nickname,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
@@ -124,7 +121,7 @@ private fun NicoAccountCardContent(
                                         .background(Color(0xFFE53935), RoundedCornerShape(4.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text(
+                                    HycoText(
                                         text = "PREMIUM",
                                         color = Color.White,
                                         fontSize = 10.sp,
@@ -133,7 +130,7 @@ private fun NicoAccountCardContent(
                                 }
                             }
                         }
-                        Text(
+                        HycoText(
                             text = "ID: ${userSession.userId} • プロフィールを見る ›",
                             fontSize = 12.sp,
                             color = colors.primary
@@ -147,9 +144,9 @@ private fun NicoAccountCardContent(
                         isOutlined = true,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        HycoIcon(HycoIcons.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("ログアウト", fontSize = 12.sp)
+                        HycoText("ログアウト", fontSize = 12.sp)
                     }
                 }
             } else {
@@ -157,21 +154,21 @@ private fun NicoAccountCardContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
+                    HycoIcon(
+                        imageVector = HycoIcons.AccountCircle,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        HycoText(
                             text = "未ログイン (ゲスト利用中)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onSurface
                         )
-                        Text(
+                        HycoText(
                             text = "ログインするとセンシティブ動画の解放やあとで見る同期が利用できます",
                             fontSize = 11.sp,
                             color = colors.onSurfaceVariant
@@ -183,9 +180,9 @@ private fun NicoAccountCardContent(
                     onClick = onLoginClick,
                     modifier = Modifier.fillMaxWidth().height(42.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                    HycoIcon(HycoIcons.Login, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("ログインする", fontWeight = FontWeight.Bold)
+                    HycoText("ログインする", fontWeight = FontWeight.Bold)
                 }
             }
         }

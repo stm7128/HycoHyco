@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +26,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ホーム画面各タブで共通利用するヘッダー更新ボタン
@@ -43,7 +42,7 @@ internal fun HomeRefreshButton(
     modifier: Modifier = Modifier
 ) {
     val colors = HycoTheme.colors
-    IconButton(
+    HycoIconButton(
         onClick = onClick,
         enabled = !isLoading,
         modifier = modifier.size(36.dp)
@@ -55,8 +54,8 @@ internal fun HomeRefreshButton(
                 color = colors.primary
             )
         } else {
-            Icon(
-                imageVector = Icons.Default.Refresh,
+            HycoIcon(
+                imageVector = HycoIcons.Refresh,
                 contentDescription = "更新",
                 tint = colors.onBackgroundVariant,
                 modifier = Modifier.size(20.dp)
@@ -84,7 +83,7 @@ fun HomeFollowFeedView(
 
     if (!isUserLoggedIn) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
+            HycoText(
                 text = "設定画面からログインすると、フォロー中の投稿者の新着動画タイムラインが表示されます",
                 color = colors.onBackgroundVariant,
                 fontSize = 13.sp,
@@ -102,7 +101,7 @@ fun HomeFollowFeedView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            HycoText(
                 text = if (followFeed.isNotEmpty()) {
                     "フォロー新着 (${followFeed.size}件)"
                 } else {
@@ -138,7 +137,7 @@ fun HomeFollowFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = colors.error, fontSize = 13.sp)
+                                HycoText(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
@@ -154,7 +153,7 @@ fun HomeFollowFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
+                                HycoText(
                                     text = "フォロー中の投稿者の新着動画はありません",
                                     color = colors.onBackgroundVariant,
                                     fontSize = 14.sp

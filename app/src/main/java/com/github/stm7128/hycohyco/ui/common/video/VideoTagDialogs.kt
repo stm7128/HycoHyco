@@ -10,12 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +28,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画タグ長押し時のアクションメニューダイアログ
@@ -75,14 +72,14 @@ internal fun VideoTagActionDialog(
         onDismiss = if (confirmDelete) { { confirmDelete = false } } else null,
         bodyContent = {
             if (confirmDelete) {
-                Text(
+                HycoText(
                     text = "タグ「${tag.name}」をこの動画から削除しますか？",
                     fontSize = 14.sp,
                     color = colors.onSurface
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
+                    HycoText(
                         text = buildString {
                             append(if (tag.isLocked) "ロックされたタグ" else "一般タグ")
                             if (tag.isNicodicArticleExists) append("・大百科記事あり")
@@ -91,7 +88,7 @@ internal fun VideoTagActionDialog(
                         color = colors.onSurfaceVariant
                     )
                     if (!tag.nicodicSummary.isNullOrBlank()) {
-                        Text(
+                        HycoText(
                             text = tag.nicodicSummary,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
@@ -101,7 +98,7 @@ internal fun VideoTagActionDialog(
                         )
                     }
                     TagDialogActionItem(
-                        icon = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
+                        icon = { HycoIcon(HycoIcons.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
                         label = "このタグで検索する",
                         labelColor = colors.onSurface,
                         onClick = {
@@ -110,7 +107,7 @@ internal fun VideoTagActionDialog(
                         }
                     )
                     TagDialogActionItem(
-                        icon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
+                        icon = { HycoIcon(HycoIcons.OpenInNew, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
                         label = if (tag.isNicodicArticleExists) {
                             "ニコニコ大百科の記事を開く"
                         } else {
@@ -124,7 +121,7 @@ internal fun VideoTagActionDialog(
                     )
                     if (isEditable && !tag.isLocked) {
                         TagDialogActionItem(
-                            icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(18.dp)) },
+                            icon = { HycoIcon(HycoIcons.DeleteOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(18.dp)) },
                             label = "このタグを削除する",
                             labelColor = colors.error,
                             onClick = { confirmDelete = true }
@@ -154,7 +151,7 @@ private fun TagDialogActionItem(
         ) {
             icon()
             Spacer(modifier = Modifier.width(10.dp))
-            Text(text = label, color = labelColor, fontSize = 14.sp)
+            HycoText(text = label, color = labelColor, fontSize = 14.sp)
         }
     }
 }
@@ -208,7 +205,7 @@ internal fun AddVideoTagDialog(
                     )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
+                HycoText(
                     text = "※ 1件ずつ追加してください（既存のロックや上限数を超える場合は登録できません）。",
                     fontSize = 11.sp,
                     color = colors.onSurfaceVariant

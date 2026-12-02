@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +39,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import java.net.URLEncoder
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画・ニコニコショート共通の折り返しタグチップ一覧コンポーネント
@@ -95,14 +93,14 @@ fun VideoTagChipGroup(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
+                HycoText(
                     text = "タグ (${tags.size})",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurfaceVariant
                 )
                 if (hasR18Tag) {
-                    Text(
+                    HycoText(
                         text = "R-18",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -120,7 +118,7 @@ fun VideoTagChipGroup(
                     )
                 }
             }
-            Text(
+            HycoText(
                 text = "長押しで大百科・操作",
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariant.copy(alpha = 0.75f)
@@ -190,7 +188,7 @@ private fun VideoTagChip(
         colors.outline.copy(alpha = 0.45f)
     }
 
-    Surface(
+    HycoSurface(
         shape = shape,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
@@ -203,8 +201,8 @@ private fun VideoTagChip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (tag.isLocked) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
+                HycoIcon(
+                    imageVector = HycoIcons.Lock,
                     contentDescription = "ロックタグ",
                     tint = colors.primary,
                     modifier = Modifier.size(12.dp)
@@ -212,7 +210,7 @@ private fun VideoTagChip(
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
-            Text(
+            HycoText(
                 text = tag.name,
                 fontSize = 12.sp,
                 fontWeight = if (tag.isLocked) FontWeight.SemiBold else FontWeight.Normal,
@@ -231,7 +229,7 @@ private fun VideoTagChip(
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = "百",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -253,7 +251,7 @@ private fun AddTagChip(
     val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     val shape = RoundedCornerShape(if (isHyperOs) 10.dp else 16.dp)
 
-    Surface(
+    HycoSurface(
         shape = shape,
         color = Color.Transparent,
         border = BorderStroke(1.dp, colors.primary.copy(alpha = if (enabled) 0.65f else 0.3f)),
@@ -265,14 +263,14 @@ private fun AddTagChip(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
+            HycoIcon(
+                imageVector = HycoIcons.Add,
                 contentDescription = "タグを追加",
                 tint = colors.primary,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(3.dp))
-            Text(
+            HycoText(
                 text = "タグ追加",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

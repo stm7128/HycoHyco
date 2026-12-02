@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +28,9 @@ import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザー検索結果一覧リスト
@@ -45,7 +44,7 @@ fun UserSearchResultList(
 ) {
     if (users.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("該当するユーザーが見つかりませんでした", color = HycoTheme.colors.onSurfaceVariant)
+            HycoText("該当するユーザーが見つかりませんでした", color = HycoTheme.colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -92,8 +91,8 @@ fun UserSearchItemCard(
                     modifier = Modifier.size(48.dp).clip(CircleShape)
                 )
             } else {
-                Icon(
-                    Icons.Default.AccountCircle,
+                HycoIcon(
+                    HycoIcons.AccountCircle,
                     contentDescription = null,
                     tint = colors.primary,
                     modifier = Modifier.size(48.dp)
@@ -103,19 +102,19 @@ fun UserSearchItemCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = user.nickname,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = "ID: ${user.id}" + if (user.followerCount > 0) " • フォロワー: ${user.followerCount}" else "",
                     fontSize = 12.sp,
                     color = colors.onSurfaceVariant
                 )
                 if (user.description.isNotBlank()) {
-                    Text(
+                    HycoText(
                         text = user.description,
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant,

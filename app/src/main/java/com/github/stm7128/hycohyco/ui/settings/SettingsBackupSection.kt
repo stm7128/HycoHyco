@@ -4,10 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +21,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 設定画面のデータ管理・バックアップセクション
@@ -108,8 +106,8 @@ fun SettingsBackupSection(
                 exportLauncher.launch("hycohyco_backup_$dateStr.json")
             },
             trailing = {
-                Icon(
-                    imageVector = Icons.Default.FileUpload,
+                HycoIcon(
+                    imageVector = HycoIcons.FileUpload,
                     contentDescription = "エクスポート",
                     tint = HycoTheme.colors.primary
                 )
@@ -124,8 +122,8 @@ fun SettingsBackupSection(
                 importLauncher.launch(arrayOf("application/json", "*/*"))
             },
             trailing = {
-                Icon(
-                    imageVector = Icons.Default.FileDownload,
+                HycoIcon(
+                    imageVector = HycoIcons.FileDownload,
                     contentDescription = "インポート",
                     tint = HycoTheme.colors.primary
                 )

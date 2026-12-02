@@ -11,13 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +21,11 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザー詳細シート内でのシリーズまたはマイリストの動画一覧ドリルダウンビュー
@@ -51,21 +49,21 @@ fun UserItemDetailView(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            HycoIconButton(onClick = onBack) {
+                HycoIcon(
+                    imageVector = HycoIcons.ArrowBack,
                     contentDescription = "戻る"
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 if (subtitle.isNotBlank()) {
-                    Text(
+                    HycoText(
                         text = subtitle,
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant,
@@ -74,16 +72,16 @@ fun UserItemDetailView(
                 }
             }
             if (onShareClick != null) {
-                IconButton(onClick = onShareClick) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
+                HycoIconButton(onClick = onShareClick) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Share,
                         contentDescription = "共有",
                         tint = colors.onSurfaceVariant
                     )
                 }
             }
         }
-        HorizontalDivider()
+        HycoHorizontalDivider()
 
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -91,7 +89,7 @@ fun UserItemDetailView(
             }
         } else if (videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("動画がありません", color = colors.onSurfaceVariant)
+                HycoText("動画がありません", color = colors.onSurfaceVariant)
             }
         } else {
             LazyColumn(

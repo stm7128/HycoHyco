@@ -20,12 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +38,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
 import kotlinx.coroutines.delay
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private const val TAG = "NicoWebLogin"
 
@@ -138,17 +136,17 @@ fun NicoWebLoginView(
                 modifier = Modifier.weight(1f).height(38.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                HycoIcon(HycoIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("ログイン完了 (Cookie取得)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                HycoText("ログイン完了 (Cookie取得)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.width(8.dp))
-            IconButton(
+            HycoIconButton(
                 onClick = { webViewInstance?.reload() },
                 modifier = Modifier.size(38.dp)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "再読み込み")
+                HycoIcon(HycoIcons.Refresh, contentDescription = "再読み込み")
             }
         }
 

@@ -20,14 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +33,10 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 初回起動時のテーマ選択画面
@@ -59,7 +55,7 @@ fun ThemeSetupScreen(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    HycoSurface(
         modifier = modifier.fillMaxSize(),
         color = HycoTheme.colors.background
     ) {
@@ -76,18 +72,18 @@ fun ThemeSetupScreen(
             ) {
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Text(
+                HycoText(
                     text = "ようこそ HycoHyco へ",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = HycoTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
+                HycoText(
                     text = "アプリのデザインスタイルを選択してください。\n後から設定画面でいつでも切り替えられます。",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = HycoTheme.typography.bodyMedium,
                     color = HycoTheme.colors.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -98,7 +94,7 @@ fun ThemeSetupScreen(
                 ThemeOptionCard(
                     title = "HyperOS スタイル",
                     subtitle = "Xiaomi HyperOS 風のスクワークル角丸と\nすりガラス質感のモダンなデザイン",
-                    icon = Icons.Default.PhoneAndroid,
+                    icon = HycoIcons.PhoneAndroid,
                     isSelected = themeSettings.themeMode == AppThemeMode.HYPER_OS,
                     onClick = { onSelectThemeMode(AppThemeMode.HYPER_OS) }
                 )
@@ -109,7 +105,7 @@ fun ThemeSetupScreen(
                 ThemeOptionCard(
                     title = "Material You スタイル",
                     subtitle = "壁紙と連動する Dynamic Color と\nGoogle Pixel ライクなフラットデザイン",
-                    icon = Icons.Default.ColorLens,
+                    icon = HycoIcons.ColorLens,
                     isSelected = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU,
                     onClick = { onSelectThemeMode(AppThemeMode.MATERIAL_YOU) }
                 )
@@ -168,7 +164,7 @@ private fun ThemeOptionCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
+            HycoIcon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (isSelected) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant,
@@ -178,15 +174,15 @@ private fun ThemeOptionCard(
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = HycoTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                HycoText(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = HycoTheme.typography.bodySmall,
                     color = HycoTheme.colors.onSurfaceVariant
                 )
             }
@@ -196,8 +192,8 @@ private fun ThemeOptionCard(
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
+                HycoIcon(
+                    imageVector = HycoIcons.CheckCircle,
                     contentDescription = "選択中",
                     tint = HycoTheme.colors.primary,
                     modifier = Modifier.size(24.dp)
@@ -217,16 +213,16 @@ private fun LiveThemePreview(themeMode: AppThemeMode) {
         cornerRadius = if (themeMode == AppThemeMode.HYPER_OS) 20.dp else 12.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
+            HycoText(
                 text = "プレビュー: ${if (themeMode == AppThemeMode.HYPER_OS) "HyperOS" else "Material You"}",
-                style = MaterialTheme.typography.labelMedium,
+                style = HycoTheme.typography.labelMedium,
                 color = HycoTheme.colors.primary,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
+            HycoText(
                 text = "公式アプリより軽く、あなたの好みにフィットするUI体験",
-                style = MaterialTheme.typography.bodyMedium
+                style = HycoTheme.typography.bodyMedium
             )
         }
     }

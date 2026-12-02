@@ -8,9 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 端末の最大ヒープメモリの 1/8 を割り当てたサムネイル画像 LRU キャッシュ (16MB〜64MB)
@@ -138,8 +137,8 @@ fun HycoAsyncImage(
                         )
                     }
                     error -> {
-                        Icon(
-                            imageVector = Icons.Default.BrokenImage,
+                        HycoIcon(
+                            imageVector = HycoIcons.BrokenImage,
                             contentDescription = "画像読み込みエラー",
                             tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(32.dp)

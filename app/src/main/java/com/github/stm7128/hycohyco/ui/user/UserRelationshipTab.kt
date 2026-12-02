@@ -15,11 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -37,6 +32,9 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザーのフォロー中クリエイタータブ (無限スクロール対応)
@@ -95,7 +93,7 @@ fun UserRelationshipUsersTab(
     val colors = HycoTheme.colors
     if (users.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(emptyMessage, color = colors.onSurfaceVariant)
+            HycoText(emptyMessage, color = colors.onSurfaceVariant)
         }
     } else {
         val listState = rememberLazyListState()
@@ -140,8 +138,8 @@ fun UserRelationshipUsersTab(
                                     .clip(CircleShape)
                             )
                         } else {
-                            Icon(
-                                Icons.Default.Person,
+                            HycoIcon(
+                                HycoIcons.Person,
                                 contentDescription = null,
                                 tint = colors.primary,
                                 modifier = Modifier.size(44.dp)
@@ -149,16 +147,16 @@ fun UserRelationshipUsersTab(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = user.nickname, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            HycoText(text = user.nickname, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             if (user.followerCount > 0) {
-                                Text(
+                                HycoText(
                                     text = "フォロワー: ${user.followerCount} 人",
                                     fontSize = 11.sp,
                                     color = colors.primary
                                 )
                             }
                             if (user.description.isNotBlank()) {
-                                Text(
+                                HycoText(
                                     text = user.description,
                                     fontSize = 12.sp,
                                     color = colors.onSurfaceVariant,
@@ -167,8 +165,8 @@ fun UserRelationshipUsersTab(
                                 )
                             }
                         }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        HycoIcon(
+                            HycoIcons.ArrowForwardIos,
                             contentDescription = null,
                             tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
