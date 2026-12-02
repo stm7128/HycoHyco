@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -88,7 +89,7 @@ fun HycoTopBar(
             val barColor = when (blurState?.mode) {
                 HycoChromeBlurMode.LIVE_MIUIX_BLUR -> Color.Transparent
                 HycoChromeBlurMode.TRANSLUCENT_FALLBACK -> blurState.translucentSurfaceColor
-                HycoChromeBlurMode.SOLID, null -> MiuixTheme.colorScheme.surface
+                HycoChromeBlurMode.SOLID, null -> resolveChromeSurfaceBaseColor(HycoTheme.colors)
             }
             val showHairline = blurState != null && blurState.mode != HycoChromeBlurMode.SOLID
             Column(modifier = modifier) {
@@ -138,7 +139,7 @@ fun HycoBottomBar(
             val barColor = when (blurState?.mode) {
                 HycoChromeBlurMode.LIVE_MIUIX_BLUR -> Color.Transparent
                 HycoChromeBlurMode.TRANSLUCENT_FALLBACK -> blurState.translucentSurfaceColor
-                HycoChromeBlurMode.SOLID, null -> MiuixTheme.colorScheme.surface
+                HycoChromeBlurMode.SOLID, null -> resolveChromeSurfaceBaseColor(HycoTheme.colors)
             }
             MiuixNavigationBar(
                 modifier = modifier.hycoChromeBarSurface(blurState),

@@ -62,6 +62,7 @@ fun HycoScaffold(
                     topBar = topBar,
                     bottomBar = bottomBar,
                     popupHost = {},
+                    containerColor = HycoTheme.colors.background,
                     content = wrappedContent
                 )
             }

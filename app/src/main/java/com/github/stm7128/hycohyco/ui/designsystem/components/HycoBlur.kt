@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoColorScheme
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalThemeSettings
@@ -65,6 +66,12 @@ internal data class HycoChromeBlurState(
 
 internal val LocalHycoChromeBlur = staticCompositionLocalOf<HycoChromeBlurState?> { null }
 
+/**
+ * HyperOS クローム（TopBar / BottomBar）の基準色（AMOLED 時 `#000000`、通常時 `surface`）を解決する純粋関数。
+ */
+internal fun resolveChromeSurfaceBaseColor(colors: HycoColorScheme): Color =
+    if (colors.background == Color.Black) Color.Black else colors.surface
+
 private const val LIVE_BLUR_TINT_ALPHA = 0.72f
 private const val FALLBACK_TRANSLUCENT_ALPHA = 0.92f
 private const val HAIRLINE_DIVIDER_ALPHA = 0.55f
@@ -96,7 +103,8 @@ internal fun rememberHycoChromeBlurState(
         null
     }
 
-    val tintColor = colors.surface.copy(alpha = LIVE_BLUR_TINT_ALPHA)
+    val barBaseColor = resolveChromeSurfaceBaseColor(colors)
+    val tintColor = barBaseColor.copy(alpha = LIVE_BLUR_TINT_ALPHA)
     val blurColors = if (mode == HycoChromeBlurMode.LIVE_MIUIX_BLUR) {
         BlurDefaults.blurColors(
             blendColors = listOf(BlendColorEntry(tintColor, BlurBlendMode.SrcOver))
@@ -105,8 +113,8 @@ internal fun rememberHycoChromeBlurState(
         null
     }
 
-    val translucentColor = remember(colors.surface) {
-        colors.surface.copy(alpha = FALLBACK_TRANSLUCENT_ALPHA)
+    val translucentColor = remember(barBaseColor) {
+        barBaseColor.copy(alpha = FALLBACK_TRANSLUCENT_ALPHA)
     }
     val dividerColor = remember(colors.outline) {
         colors.outline.copy(alpha = HAIRLINE_DIVIDER_ALPHA)
