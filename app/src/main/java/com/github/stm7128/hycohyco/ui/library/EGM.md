@@ -1,0 +1,41 @@
+# ui/library
+
+## Overview
+Implements the Library feature of HycoHyco, unifying local device watch history, local playlists, offline downloads, and authenticated Niconico cloud resources (cloud watch history, like history, passive/active nicoru history, Watch Later, and official mylists including standalone deep-link mylist sheets).
+
+## Interface
+- `[LibraryUiState.kt:LibrarySubTab]` - Top-level tab enum (`HISTORY`, `MYLIST`, `DOWNLOADS`).
+- `[LibraryUiState.kt:HistorySubTab]` - History sub-tab enum (`LOCAL`, `CLOUD_WATCH`, `CLOUD_LIKE`, `CLOUD_NICORU_PASSIVE`, `CLOUD_NICORU_ACTIVE`).
+- `[LibraryUiState.kt:MylistSubTab]` - Mylist sub-tab enum (`LOCAL`, `WATCH_LATER`, `CLOUD_MYLIST`).
+- `[LibraryUiState.kt:LibraryUiState]` - Immutable UI state for local/cloud history, playlists, mylists, downloads, pagination cursors, and transient `actionMessage`.
+- `[LibraryViewModel.kt:LibraryViewModel]` - ViewModel managing local/offline state, metadata enrichment, and tab navigation (`selectSubTab`, `deleteDownload`, `deleteHistoryItem`, `clearAllHistory`, `openPlaylistDetail`, `closePlaylistDetail`, `createPlaylist`, `deletePlaylist`, `removeVideoFromPlaylist`).
+- `[LibraryCloudHistoryOperations.kt]` - `LibraryViewModel` extensions for cloud history tabs (`selectHistorySubTab`, `refreshSelectedHistoryIfCloud`, `loadHistoryTabIfNeeded`, `loadCloudWatchHistory`, `deleteCloudWatchHistoryItem`, `clearAllCloudWatchHistory`, `loadCloudLikeHistory`, `unlikeHistoryVideo`, `toggleNicoruByVideoOwner`, `loadNicoruPassiveHistory`, `loadNicoruActiveHistory`, `deleteNicoruSendHistory`).
+- `[LibraryCloudMylistOperations.kt]` - `LibraryViewModel` extensions for Watch Later and cloud mylists (`selectMylistSubTab`, `refreshCloudData`, `openCloudMylist`, `closeCloudMylist`, `deleteWatchLaterItem`, `deleteCloudMylistItem`, `clearActionMessage`).
+- `[LibraryScreen.kt:LibraryScreen]` - Top-level composable routing between detail views and main library sub-tabs.
+- `[LibraryTabContainers.kt:HistoryContainer]` / `[LibraryTabContainers.kt:MylistContainer]` - `internal` sub-tab containers enforcing login gating for cloud tabs.
+- `[WatchHistoryViews.kt:HistoryListView]` / `[WatchHistoryViews.kt:toVideoSummary]` - Local watch history list with clear-all dialog and summary mapper.
+- `[CloudHistoryViews.kt:CloudWatchHistoryView]` / `[CloudHistoryViews.kt:CloudLikeHistoryView]` - Paginated cloud watch and like history views.
+- `[CloudNicoruHistoryViews.kt:CloudNicoruHistoryView]` / `[CloudNicoruHistoryCard.kt:NicoruHistoryCard]` - Paginated passive/active nicoru history view and `internal` item card.
+- `[CloudHistoryPagingComponents.kt]` - `internal` `CloudHistoryStateScaffold`, `EndlessScrollEffect`, and `pagingFooterItem`.
+- `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` - Local playlist management, sorting, and sequential/shuffle playback views.
+- `[CloudLibraryViews.kt:WatchLaterListView]` / `[CloudLibraryViews.kt:CloudMylistListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - Cloud Watch Later and mylist list/detail views with sorting and URL sharing.
+- `[MylistDetailSheet.kt:MylistDetailSheet]` - Standalone `ModalBottomSheet` (injects `CloudLibraryRepository` via Koin) for direct `mylistId` inspection.
+- `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - Offline download list showing total storage usage, progress indicators, and deletion.
+- Subdirectories: None.
+
+## Invariants
+- `[LibraryViewModel.kt:LibraryViewModel.selectSubTab]` / `[LibraryCloudHistoryOperations.kt:selectHistorySubTab]` / `[LibraryCloudMylistOperations.kt:selectMylistSubTab]` - Cancel active `cloudHistoryJob` or `cloudMylistJob` before switching tabs to prevent stale responses from mutating the active view, and reset `activePlaylist` / `activeCloudMylist`.
+- `[LibraryScreen.kt:LibraryScreen]` - Registers `BackHandler(enabled = !isPlayerExpanded)` only when `activePlaylist != null` or `activeCloudMylist != null` so back presses do not hijack the expanded player.
+- `[LibraryTabContainers.kt:HistoryContainer]` / `[LibraryTabContainers.kt:MylistContainer]` - Render `LoginPromptBox` instead of cloud content when `!uiState.isUserLoggedIn`, while keeping `LOCAL` tabs accessible offline.
+- `[LibraryCloudHistoryOperations.kt]` - `loadCloudWatchHistory`, `loadCloudLikeHistory`, `loadNicoruPassiveHistory`, and `loadNicoruActiveHistory` guard against concurrent loads and stop paging when `nextCursor == null` (or `!cloudLikeHasMore`), deduplicating merged lists by `itemId`, `contentId`, or `id`.
+- `[LibraryViewModel.kt:LibraryViewModel.enrichHistoryItems]` / `[LibraryViewModel.kt:LibraryViewModel.enrichPlaylistVideos]` - Only fetch summaries for items with `viewCounter <= 0` absent from `videoSummaryCache`, preserving non-`ID:` owner names.
+- `[MylistDetailSheet.kt:MylistDetailSheet]` - Falls back to `repo.getMylistVideos(mylistId)` if `repo.getMylistDetail(mylistId)` fails before entering the error state.
+
+## Side Effects
+- `[LibraryViewModel.kt:LibraryViewModel]` - Observes `libraryRepository.getWatchHistory`, `libraryRepository.getPlaylists`, `offlineDownloadManager?.allDownloads`, and `authRepository?.userSession` in `viewModelScope`; mutates local storage (`deleteWatchHistory`, `clearAllWatchHistory`, `createPlaylist`, `deletePlaylist`, `removeVideoFromPlaylist`) and deletes offline files via `offlineDownloadManager?.deleteDownload`.
+- `[LibraryCloudHistoryOperations.kt]` / `[LibraryCloudMylistOperations.kt]` - Perform optimistic UI deletions followed by remote API calls (`deleteCloudWatchHistory`, `unlikeCloudVideo`, `deleteNicoruSendItem`, `deleteWatchLaterItem`, `deleteMylistItem`), reloading from server on failure.
+- `[LibraryScreen.kt:LibraryScreen]` - Displays Android `Toast` messages from `uiState.actionMessage` and clears them via `clearActionMessage()`.
+- `[MylistDetailSheet.kt:MylistDetailSheet]` - Fetches remote mylist details/videos directly via `CloudLibraryRepository`.
+
+## Verification
+- Run: `./gradlew :app:assembleDebug`

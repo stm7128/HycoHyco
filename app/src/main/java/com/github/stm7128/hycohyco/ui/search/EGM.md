@@ -1,0 +1,31 @@
+# ui/search
+
+## Overview
+Implements video, tag, short, and user search for HycoHyco, including local search history/popular tag discovery, URL/ID direct-jump shortcuts, 14-option sort selection, pull-to-refresh, and infinite-scroll pagination.
+
+## Interface
+- `[SearchViewModel.kt:SearchUiState]` - Sealed UI state (`Idle`, `Loading`, `Success`, `UserSuccess`, `Empty`, `Error`).
+- `[SearchViewModel.kt:SearchViewModel]` - ViewModel exposing `query`, `target`, `sort`, `isShortsTagSearch`, `uiState`, `isRefreshing`, `searchHistory`, and actions `onQueryChange`, `onTargetChange`, `onSortChange`, `search`, `refresh`, `loadNextPage`, `searchTag`, `togglePinSearch`, `deleteSearchHistory`, `clearSearchHistory`.
+- `[SearchScreen.kt:SearchScreen]` - Root search screen combining the query bar, `DirectVideoJumpCard`, `SearchTarget` chips, `SearchSortSelectorButton`, `SearchResultsContent`, and `UserDetailSheet`.
+- `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Conditional direct navigation card powered by `NicoUrlParser.parse(query)` for video, short, user, mylist, and series inputs.
+- `[SearchHistorySection.kt:POPULAR_TAGS]` / `[SearchHistorySection.kt:SearchHistorySection]` - Pinned/recent search history chips and preset popular tags displayed when `SearchUiState.Idle`.
+- `[SearchSortSelector.kt:SearchSortSelectorButton]` / `[SearchSortSelector.kt:SearchSortBottomSheet]` - Sort selector pill and `ModalBottomSheet` over `SearchSort.entries`.
+- `[UserSearchViews.kt:UserSearchResultList]` / `[UserSearchViews.kt:UserSearchItemCard]` - User search result list and profile card.
+- `[SearchResultsContent.kt:SearchResultsContent]` - `internal` state dispatcher and infinite-scroll `LazyColumn`.
+- Subdirectories: None.
+
+## Invariants
+- `[SearchViewModel.kt:SearchViewModel.onQueryChange]` / `[SearchViewModel.kt:SearchViewModel.onTargetChange]` - Clear `_isShortsTagSearch` to `false` on manual query edits or target tab changes; `[SearchViewModel.kt:SearchViewModel.searchTag]` sets `_isShortsTagSearch = isShorts` and switches `target` to `SearchTarget.SHORTS` or `SearchTarget.TAG_EXACT`.
+- `[SearchViewModel.kt:SearchViewModel.search]` - Blank trimmed queries reset `uiState` to `SearchUiState.Idle` and `isRefreshing` to `false` without executing network requests; valid queries cancel prior `loadMoreJob` and `searchJob` and reset `currentOffset = 0`, `currentShortPage = 1`.
+- `[SearchViewModel.kt:SearchViewModel.loadNextPage]` - Runs only when `uiState` is `SearchUiState.Success` with `hasMore == true`, `!isLoadingMore`, non-blank query, and `target != SearchTarget.USER`; deduplicates appended items via `.distinctBy { it.contentId }` and sets `hasMore = nextList.size >= pageSize` (`pageSize = 30`).
+- `[SearchResultsContent.kt:SearchResultsContent]` - Triggers `onLoadMore` automatically when `lastVisible >= totalItems - 3`, and routes clicks on `SearchTarget.SHORTS` or `video.isShort` to `onOpenShort`.
+- `[SearchScreen.kt:SearchScreen]` - Hides `SearchSortSelectorButton` when `target == SearchTarget.USER`.
+- `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Emits no UI when `NicoUrlParser.parse(query)` returns `null`.
+
+## Side Effects
+- `[SearchViewModel.kt:SearchViewModel]` - Observes `libraryRepository.getSearchHistory()` continuously in `viewModelScope`; mutates local search history via `libraryRepository` (`recordSearch`, `togglePinSearch`, `deleteSearch`, `clearSearchHistory`).
+- `[SearchViewModel.kt:SearchViewModel]` - Executes network requests via `videoRepository.searchVideos`, `videoRepository.searchShorts`, and `cloudLibraryRepository.searchUsers`, and logs pagination errors via `android.util.Log`.
+- `[SearchScreen.kt:SearchScreen]` - Clears keyboard focus via `LocalFocusManager.current.clearFocus()` on search actions, history selection, and popular tag clicks.
+
+## Verification
+- Run: `./gradlew :app:assembleDebug`

@@ -1,0 +1,12 @@
+# data
+
+## Overview
+ニコニコ動画の外部 Web API 通信、シリアライズ用 DTO、ローカル設定/SQLite 永続化、SAF バックアップ、HLS オフラインダウンロード、および Domain 層 `Repository` インターフェースの実装群を集約するデータ層パッケージ。
+
+## Subdirectories & Boundaries
+- `api`: [./api/EGM.md](./api/EGM.md) - Ktor / OkHttp 共通クライアントとニコニコ各種 Web API（Watch v3 / Domand HLS、nvcomment、検索、レコメンド、ショート、アカウント、クラウドライブラリ/履歴、ユーザー、タグ、大百科、インタラクション）通信クライアント群。
+- `backup`: [./backup/EGM.md](./backup/EGM.md) - アプリ設定とローカルライブラリデータの SAF JSON 一括エクスポート/インポート機能。
+- `download`: [./download/EGM.md](./download/EGM.md) - Domand HLS の AES-128-CBC 復号・fMP4 結合・ローカル VOD プレイリスト生成と Foreground Service によるオフラインダウンロード管理。
+- `local`: [./local/EGM.md](./local/EGM.md) - Preferences DataStore による認証・NG・プレイヤー/弾幕・テーマ設定永続化データソース（配下に SQLite 層 [./local/db/EGM.md](./local/db/EGM.md) を含む）。
+- `model`: [./model/EGM.md](./model/EGM.md) - 各外部 API 向けの `@Serializable` DTO 群とドメインモデル変換・エラー整形ヘルパー。
+- `repository`: [./repository/EGM.md](./repository/EGM.md) - `domain/repository` 実装群、Watch v3 キャッシュ（`WatchDataCache`）、タグ編集リトライヘルパー、および `VideoDetailMapper`。
