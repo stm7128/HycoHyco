@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,6 +45,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 /**
  * 動画一覧・検索結果・ランキング・ライブラリ表示用の共通統一動画カード
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoItemCard(
     video: VideoSummary,
@@ -172,9 +175,10 @@ fun VideoItemCard(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,13 +234,17 @@ fun VideoItemCard(
                             text = progressDurationText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFFE53935)
+                            color = Color(0xFFE53935),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     } else if (video.formattedRelativeTime.isNotBlank()) {
                         Text(
                             text = video.formattedRelativeTime,
                             fontSize = 10.sp,
-                            color = subtitleColor.copy(alpha = 0.8f)
+                            color = subtitleColor.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

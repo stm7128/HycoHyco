@@ -97,6 +97,7 @@ fun ShortsDetailSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         Column(

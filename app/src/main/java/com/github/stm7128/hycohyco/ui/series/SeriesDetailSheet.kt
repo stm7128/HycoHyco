@@ -116,6 +116,7 @@ fun SeriesDetailSheet(
         visible = visible,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         Column(

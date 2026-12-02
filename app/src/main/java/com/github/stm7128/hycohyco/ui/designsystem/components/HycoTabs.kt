@@ -1,15 +1,30 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
@@ -36,15 +51,48 @@ fun HycoTabRow(
         AppThemeMode.HYPER_OS -> {
             SurfaceContentColorBridge {
                 if (scrollable) {
-                    MiuixTabRow(
-                        tabs = tabs,
-                        selectedTabIndex = selectedTabIndex,
-                        onTabSelected = onTabSelected,
+                    val listState = rememberLazyListState()
+                    val colors = HycoTheme.colors
+                    LaunchedEffect(selectedTabIndex, tabs.size) {
+                        if (selectedTabIndex in tabs.indices) {
+                            listState.animateScrollToItem(selectedTabIndex)
+                        }
+                    }
+                    // Miuix TabRow はタブ幅上限・最小幅で均等圧縮されるため、可変長見出しは横スクロールピルで全文表示する
+                    LazyRow(
+                        state = listState,
                         modifier = modifier.fillMaxWidth(),
-                        minWidth = MiuixTabRowDefaults.TabRowMinWidth,
-                        maxWidth = MiuixTabRowDefaults.TabRowMaxWidth,
-                        itemSpacing = 8.dp
-                    )
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(tabs) { index, title ->
+                            val isSelected = selectedTabIndex == index
+                            Surface(
+                                onClick = { onTabSelected(index) },
+                                shape = RoundedCornerShape(MiuixTabRowDefaults.TabRowCornerRadius),
+                                color = if (isSelected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainer,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.dp else 0.5.dp,
+                                    color = if (isSelected) colors.primary.copy(alpha = 0.65f) else colors.outline.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) colors.primary else colors.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else {
                     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
                         val spacing = 4.dp

@@ -42,6 +42,7 @@ fun CommentNgSheet(
         visible = visible && comment != null,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         if (comment == null) return@HycoModalBottomSheet

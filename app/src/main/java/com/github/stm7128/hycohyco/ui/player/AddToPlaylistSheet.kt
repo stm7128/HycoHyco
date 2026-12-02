@@ -69,6 +69,7 @@ fun AddToPlaylistSheet(
         visible = visible && videoDetail != null,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         if (videoDetail == null) return@HycoModalBottomSheet

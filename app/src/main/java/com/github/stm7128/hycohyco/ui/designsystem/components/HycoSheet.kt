@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
@@ -26,6 +28,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
  * @param onDismissFinished 閉鎖アニメーション完了時の通知
  * @param modifier コンテンツ装飾用修飾子
  * @param title 任意のシート見出し文字列（null の場合はヘッダを表示しない）
+ * @param allowPartialExpand true の場合、動画が見える中間高さで一度停止し、上スワイプで全展開できる 2 段階シートとして動作する
  * @param content シート内部コンテンツ
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,28 +39,39 @@ fun HycoModalBottomSheet(
     onDismissFinished: () -> Unit = {},
     modifier: Modifier = Modifier,
     title: String? = null,
+    allowPartialExpand: Boolean = false,
     content: @Composable () -> Unit
 ) {
     TrackOverlayPresence(visible = visible)
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            OverlayBottomSheet(
-                show = visible,
-                modifier = modifier,
-                title = title,
-                backgroundColor = HycoTheme.colors.surface,
-                onDismissRequest = onDismissRequest,
-                onDismissFinished = onDismissFinished,
-                defaultWindowInsetsPadding = false,
-                renderInRootScaffold = true
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .navigationBarsPadding()
+            if (allowPartialExpand && title == null) {
+                HyperOsTwoStageBottomSheet(
+                    visible = visible,
+                    onDismissRequest = onDismissRequest,
+                    onDismissFinished = onDismissFinished,
+                    modifier = modifier,
+                    content = content
+                )
+            } else {
+                OverlayBottomSheet(
+                    show = visible,
+                    modifier = modifier,
+                    title = title,
+                    backgroundColor = HycoTheme.colors.surface,
+                    onDismissRequest = onDismissRequest,
+                    onDismissFinished = onDismissFinished,
+                    defaultWindowInsetsPadding = false,
+                    renderInRootScaffold = true
                 ) {
-                    SurfaceContentColorBridge(content)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .imePadding()
+                            .navigationBarsPadding()
+                    ) {
+                        SurfaceContentColorBridge(content)
+                    }
                 }
             }
         }
@@ -68,13 +82,18 @@ fun HycoModalBottomSheet(
                 onDismissFinished = onDismissFinished
             )
             if (visible) {
-                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !allowPartialExpand)
                 ModalBottomSheet(
                     onDismissRequest = onDismissRequest,
                     sheetState = sheetState,
                     modifier = modifier,
                     containerColor = HycoTheme.colors.surface,
-                    contentColor = HycoTheme.colors.onSurface
+                    contentColor = HycoTheme.colors.onSurface,
+                    scrimColor = if (allowPartialExpand) {
+                        Color.Black.copy(alpha = 0.22f)
+                    } else {
+                        BottomSheetDefaults.ScrimColor
+                    }
                 ) {
                     Column(
                         modifier = Modifier

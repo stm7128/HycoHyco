@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（257 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（258 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -226,9 +226,10 @@
 | `components/HycoProgress.kt` | 共通円形・線形進捗インジケータ（`HycoProgressIndicator`, `HycoLinearProgressIndicator`） |
 | `components/HycoPullToRefresh.kt` | `MiuixPullToRefresh` と M3 `PullToRefreshBox` を統合した Pull-to-Refresh コンテナ |
 | `components/HycoScaffold.kt` | 共通 Scaffold ラッパー（`popupHost = {}` でルート `HycoOverlayHost` へ委譲） |
-| `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet` |
+| `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet`（`allowPartialExpand` 対応） |
+| `components/HycoTwoStageSheet.kt` | HyperOS 向け 2 段階スナップ（動画が見える中間高さ 64% ⇔ 全展開 94%）ボトムシート実装 |
 | `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` |
-| `components/HycoTabs.kt` | 等幅／スクロール切替対応の共通タブバー `HycoTabRow` |
+| `components/HycoTabs.kt` | 等幅／可変長横スクロールピル対応の共通タブバー `HycoTabRow` |
 | `components/PastCommentDatePickerUtils.kt` | 過去ログ日付ピッカー用の JST 境界・年範囲計算純粋ロジック（JVM テスト対象） |
 
 ### 6.3 ホーム画面 (`ui/home/`)

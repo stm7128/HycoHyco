@@ -6,10 +6,11 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 ## Interface
 - `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡。
 - `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲）。
-- `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（IME/ナビゲーションバー対応）。
+- `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（IME/ナビゲーションバー対応、`allowPartialExpand` で 2 段階停止切替）。
+- `[HycoTwoStageSheet.kt:HyperOsTwoStageBottomSheet]` - HyperOS モード時に `MiuixPopupUtils.DialogLayout` 上へ「動画が見える中間高さ (64%) ⇔ 全展開 (94%) ⇔ スワイプ閉じ」の 2 段階スナップシートを描画する `internal` 実装。
 - `[HycoDialog.kt:HycoAlertDialog]`, `[HycoDialog.kt:HycoCustomDialog]`, `[HycoDialog.kt:HycoDatePickerDialog]` - 常駐 `visible` 契約のアラート／カスタム／過去ログ日付ピッカーダイアログ（M3 `DatePicker` 隔離）。
 - `[PastCommentDatePickerUtils.kt]` - 過去ログ日付ピッカーの JST 境界・年範囲・選択可否判定の純粋 Kotlin ユーティリティ。
-- `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー。
+- `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー（HyperOS `scrollable = true` 時は可変長ピルの `LazyRow` で文字切れを防止）。
 - `[HycoProgress.kt:HycoProgressIndicator]`, `[HycoProgress.kt:HycoLinearProgressIndicator]` - 不定・確定両対応の進捗インジケータ（動画上トークン色上書き対応）。
 - `[HycoSlider.kt:HycoSlider]` - デュアルテーマ共通スライダーラッパー。
 - `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。

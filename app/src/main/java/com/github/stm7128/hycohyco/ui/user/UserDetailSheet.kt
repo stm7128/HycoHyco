@@ -61,7 +61,8 @@ fun UserDetailSheet(
     HycoModalBottomSheet(
         visible = visible,
         onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true
     ) {
         // シリーズ/マイリスト詳細、またはユーザー遷移スタックの戻る処理 (C-10: シート再帰破綻根絶)
         BackHandler(enabled = visible && (hasDrillDown || canPopStack)) {
