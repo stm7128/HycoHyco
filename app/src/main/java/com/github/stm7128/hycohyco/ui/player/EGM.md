@@ -34,7 +34,7 @@ Implements the video player presentation layer, state orchestration, layouts (ex
   - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenSidePanelHeader.kt:SidePanelHeader]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal)
   - `[FloatingMiniPlayer.kt:FloatingMiniPlayer]`
   - `[PlayerPredictiveBack.kt:PlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:rememberPlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:PlayerPredictiveBackHandler]`, `[PlayerPredictiveBack.kt:playerPredictiveBackGraphics]`
-  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
+  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[PlayerGestureHud.kt:PlayerGestureHud]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
   - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`
   - `[NextVideoCountdownOverlay.kt:NextVideoCountdownOverlay]`, `[PlayerFeedbackOverlay.kt:PlayerFeedbackOverlay]`
 - **Info, Comments, Recommends & Sheets/Dialogs**:

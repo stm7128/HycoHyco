@@ -23,6 +23,10 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - `label`/`maxLines`/`visualTransformation`/`isError` 対応テキスト入力およびフィルターチップ。
 - `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
 - `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。
+- `[HycoText.kt:HycoText]` - `String` / `AnnotatedString` 両対応のデュアルテーマ共通テキスト。
+- `[HycoIcon.kt:HycoIcon]` / `[HycoIconButton.kt:HycoIconButton]` - `LocalContentColor`・Miuix `LocalContentColor` 同期付きのデュアルテーマ共通アイコンおよびアイコンボタン。
+- `[HycoDivider.kt:HycoHorizontalDivider]`, `[HycoDivider.kt:HycoVerticalDivider]` - デュアルテーマ共通水平／垂直区切り線。
+- `[HycoSurface.kt:HycoSurface]` - クリック／非クリック両対応のデュアルテーマ共通サーフェス（背景色に応じた前景色と両 `LocalContentColor` の同期提供）。
 
 ## Invariants
 - すべての共通コンテナ／操作部品は `LocalAppThemeMode.current`（`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`）で分岐し、`LocalContentColor` と Miuix `LocalContentColor` の双方を提供してコントラスト欠落を防ぐ。

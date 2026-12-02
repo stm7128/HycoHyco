@@ -181,8 +181,7 @@
 | `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測に基づく衝突回避レーン割り当てエンジン |
 | `danmaku/DanmakuCanvas.kt` | 事前確保 `Paint`/`Typeface` による 120fps ゼロアロケーション弾幕 Canvas レンダラー（黒文字白縁取り対応） |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
-| `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化検知コンテナ |
-| `gesture/PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
+| `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知・ウィジェット連携を行う Foreground Service |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
@@ -214,16 +213,20 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（動画上 HUD トークン `overVideo*` 含む） |
+| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（動画上 HUD トークン `overVideo*` 含む）・`HycoTheme` アクセサ |
 | `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色を適用するスコープラッパー |
 | `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
+| `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
 | `components/HycoBlur.kt` | API 33+ 限定 `miuix-blur` 隔離・`resolveChromeBlurMode` 状態解決・ライブブラー修飾子 |
 | `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
 | `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |
 | `components/HycoControls.kt` | 共通スイッチ `HycoSwitch` および `internal` M3 設定行ヘルパー `HycoPreferenceRow` |
 | `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`, `HycoDatePickerDialog`） |
+| `components/HycoDivider.kt` | デュアルテーマ共通区切り線（`HycoHorizontalDivider`, `HycoVerticalDivider`） |
 | `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
+| `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
+| `components/HycoIconButton.kt` | デュアルテーマ共通アイコンボタン（`HycoIconButton`） |
 | `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
 | `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
 | `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
@@ -232,10 +235,13 @@
 | `components/HycoPullToRefresh.kt` | `MiuixPullToRefresh` と M3 `PullToRefreshBox` を統合した Pull-to-Refresh コンテナ |
 | `components/HycoScaffold.kt` | 共通 Scaffold ラッパー（`popupHost = {}` でルート `HycoOverlayHost` へ委譲） |
 | `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet`（`allowPartialExpand` 対応） |
+| `components/HycoSurface.kt` | デュアルテーマ共通サーフェス（`HycoSurface` クリック／非クリック版、前景色・`LocalContentColor` 同期） |
 | `components/HycoTwoStageSheet.kt` | HyperOS 向け 2 段階スナップ（動画が見える中間高さ 64% ⇔ 全展開 94%）ボトムシート実装 |
 | `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` および `SliderPreference` 対応 `HycoSliderPreference` |
 | `components/HycoTabs.kt` | 等幅／可変長横スクロールピル対応の共通タブバー `HycoTabRow` |
+| `components/HycoText.kt` | デュアルテーマ共通テキスト描画（`HycoText` `String` / `AnnotatedString` 版） |
 | `components/PastCommentDatePickerUtils.kt` | 過去ログ日付ピッカー用の JST 境界・年範囲計算純粋ロジック（JVM テスト対象） |
+| `icons/HycoIcons.kt` | 全画面共通のセマンティックアイコンレジストリ `HycoIcons`（内部マップ `HycoMiuixIconMap` / `HycoMaterialIconMap`） |
 
 ### 6.3 ホーム画面 (`ui/home/`)
 
@@ -314,7 +320,8 @@
 | `FullscreenSidePanelHeader.kt` | 全画面サイドパネル上部のタブ・クイック操作・閉じるヘッダー |
 | `FullscreenRecommendList.kt` | 全画面サイドパネル内「関連動画」タブの大型 16:9 サムネイル動画リスト |
 | `FloatingMiniPlayer.kt` | 画面内をドラッグ移動できる YouTube スタイル 16:9 リアルタイム映像＋弾幕フローティング小窓 |
-| `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`keepScreenOn` を統合した再生サーフェス |
+| `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`PlayerGestureHud`・`keepScreenOn` を統合した再生サーフェス |
+| `PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
 | `VideoPlayerStatusOverlay.kt` | プレイヤーサーフェス上のバッファリング／エラー再試行ステータスオーバーレイ |
 | `VideoPlayerControlsOverlay.kt` | 再生/一時停止・シークバー・設定/PiP/弾幕/自動再生・全画面切替・サイドパネル開閉オーバーレイ |
 | `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画に対応したスマート動画シークバー |
