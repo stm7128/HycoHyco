@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * オフラインダウンロード一覧画面
@@ -49,21 +48,21 @@ fun DownloadListView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(32.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.DownloadDone,
+                HycoIcon(
+                    imageVector = HycoIcons.DownloadDone,
                     contentDescription = null,
                     tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(64.dp)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
+                HycoText(
                     text = "ダウンロード済みの動画はありません",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     color = HycoTheme.colors.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                HycoText(
                     text = "動画再生中の⚙設定シートから、\n120fps弾幕付きでオフライン保存できます",
                     fontSize = 12.sp,
                     color = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
@@ -91,13 +90,13 @@ fun DownloadListView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    HycoText(
                         text = "保存済み (${downloads.size}件)",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = HycoTheme.colors.onBackground
                     )
-                    Text(
+                    HycoText(
                         text = "使用容量: $totalSizeText",
                         fontSize = 12.sp,
                         color = HycoTheme.colors.primary,

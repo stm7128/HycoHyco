@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 履歴統合コンテナ (端末履歴 / クラウド視聴 / いいね！ / ニコられた / ニコった)
@@ -189,7 +189,7 @@ internal fun MylistContainer(
 @Composable
 private fun LoginPromptBox(message: String) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
+        HycoText(
             text = message,
             color = HycoTheme.colors.onBackgroundVariant,
             fontSize = 13.sp,

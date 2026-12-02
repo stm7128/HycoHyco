@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +35,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ローカルプレイリスト詳細（動画一覧 & 連続再生）画面
@@ -75,16 +73,16 @@ fun PlaylistDetailView(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            HycoIconButton(onClick = onBack) {
+                HycoIcon(
+                    imageVector = HycoIcons.ArrowBack,
                     contentDescription = "戻る",
                     tint = HycoTheme.colors.onBackground
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = playlistTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
@@ -92,7 +90,7 @@ fun PlaylistDetailView(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
+                HycoText(
                     text = "${videos.size} 件の動画",
                     fontSize = 12.sp,
                     color = HycoTheme.colors.onBackgroundVariant
@@ -124,7 +122,7 @@ fun PlaylistDetailView(
 
         if (videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
+                HycoText(
                     text = "このプレイリストにはまだ動画がありません",
                     color = HycoTheme.colors.onBackgroundVariant,
                     fontSize = 13.sp
@@ -142,12 +140,12 @@ fun PlaylistDetailView(
                         onClick = { onPlayItem(originalIndex) },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         trailingAction = {
-                            IconButton(
+                            HycoIconButton(
                                 onClick = { onRemoveItem(video.contentId) },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
+                                HycoIcon(
+                                    imageVector = HycoIcons.DeleteOutline,
                                     contentDescription = "削除",
                                     tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(18.dp)

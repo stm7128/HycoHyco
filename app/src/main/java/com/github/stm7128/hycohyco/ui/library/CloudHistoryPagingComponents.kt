@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -26,6 +25,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * クラウド履歴各ビュー共通の状態表示スキャフォールド (ローディング / エラー / 空状態 / コンテンツ)
@@ -56,7 +56,7 @@ internal fun CloudHistoryStateScaffold(
             ) {
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                        Text(errorMessage, color = HycoTheme.colors.error, fontSize = 13.sp)
+                        HycoText(errorMessage, color = HycoTheme.colors.error, fontSize = 13.sp)
                         Spacer(modifier = Modifier.height(8.dp))
                         HycoTextButton(text = "再試行", onClick = onRetry)
                     }
@@ -75,7 +75,7 @@ internal fun CloudHistoryStateScaffold(
             ) {
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                        Text(emptyText, color = HycoTheme.colors.onBackgroundVariant, fontSize = 14.sp)
+                        HycoText(emptyText, color = HycoTheme.colors.onBackgroundVariant, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(8.dp))
                         HycoTextButton(text = "更新", onClick = onRetry)
                     }
@@ -125,7 +125,7 @@ internal fun LazyListScope.pagingFooterItem(
     } else if (hasMore) {
         item(key = "_paging_more_") {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                HycoTextButton(onClick = onLoadMore) { Text("さらに読み込む", fontSize = 13.sp) }
+                HycoTextButton(onClick = onLoadMore) { HycoText("さらに読み込む", fontSize = 13.sp) }
             }
         }
     }

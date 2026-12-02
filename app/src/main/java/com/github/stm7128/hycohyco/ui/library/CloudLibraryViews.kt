@@ -15,17 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.WatchLater
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +36,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 公式「あとで見る」一覧表示
@@ -83,14 +76,14 @@ fun WatchLaterListView(
             ) {
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.WatchLater,
+                        HycoIcon(
+                            imageVector = HycoIcons.WatchLater,
                             contentDescription = null,
                             tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
+                        HycoText(
                             text = "「あとで見る」に動画はありません",
                             color = colors.onSurfaceVariant,
                             fontSize = 14.sp
@@ -132,9 +125,9 @@ fun WatchLaterListView(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         trailingAction = onDeleteVideo?.let { onDelete ->
                             {
-                                IconButton(onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
+                                HycoIconButton(onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }) {
+                                    HycoIcon(
+                                        imageVector = HycoIcons.Delete,
                                         contentDescription = "削除",
                                         tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
                                         modifier = Modifier.size(20.dp)
@@ -182,7 +175,7 @@ fun CloudMylistListView(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 item {
-                    Text(
+                    HycoText(
                         text = "公式マイリストがありません",
                         color = colors.onSurfaceVariant,
                         fontSize = 14.sp
@@ -213,8 +206,8 @@ fun CloudMylistListView(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Folder,
+                    HycoIcon(
+                        imageVector = HycoIcons.Folder,
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(32.dp)
@@ -222,7 +215,7 @@ fun CloudMylistListView(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
+                            HycoText(
                                 text = mylist.name,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
@@ -230,8 +223,8 @@ fun CloudMylistListView(
                             )
                             if (!mylist.isPublic) {
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
+                                HycoIcon(
+                                    imageVector = HycoIcons.Lock,
                                     contentDescription = "非公開",
                                     tint = colors.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
@@ -239,21 +232,21 @@ fun CloudMylistListView(
                             }
                         }
                         if (mylist.description.isNotBlank()) {
-                            Text(
+                            HycoText(
                                 text = mylist.description,
                                 fontSize = 12.sp,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
-                        Text(
+                        HycoText(
                             text = "${mylist.itemsCount} 本の動画",
                             fontSize = 11.sp,
                             color = colors.primary
                         )
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    HycoIcon(
+                        imageVector = HycoIcons.ArrowForwardIos,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)

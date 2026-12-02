@@ -13,12 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +31,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ニコられた / ニコった 履歴統合ビュー
@@ -71,9 +69,9 @@ fun CloudNicoruHistoryView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.SentimentSatisfiedAlt, contentDescription = null, tint = Color(0xFFFFB300), modifier = Modifier.size(16.dp))
+                    HycoIcon(HycoIcons.SentimentSatisfiedAlt, contentDescription = null, tint = Color(0xFFFFB300), modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
+                    HycoText(
                         text = if (totalReceiveCount != null) "合計 ${totalReceiveCount}回" else "ニコられた履歴",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -81,11 +79,11 @@ fun CloudNicoruHistoryView(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("投稿者のみ", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                    HycoText("投稿者のみ", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
                     Spacer(modifier = Modifier.width(6.dp))
                     HycoSwitch(checked = byVideoOwner, onCheckedChange = onToggleByVideoOwner)
-                    IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
+                    HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                        HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -95,9 +93,9 @@ fun CloudNicoruHistoryView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("ニコった履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
+                HycoText("ニコった履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                    HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }

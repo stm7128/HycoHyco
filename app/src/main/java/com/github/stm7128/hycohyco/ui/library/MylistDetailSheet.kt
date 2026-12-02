@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +41,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomShe
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * URL/ディープリンク/概要欄から直接指定されたマイリストを単体表示するボトムシート
@@ -132,7 +129,7 @@ fun MylistDetailSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    HycoText(
                         text = mylist?.name ?: "マイリスト #$mylistId",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -140,24 +137,24 @@ fun MylistDetailSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
+                    HycoText(
                         text = "mylist/$mylistId • 全 ${rawVideos.size} 件",
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = { showShareSheet = true }) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
+                HycoIconButton(onClick = { showShareSheet = true }) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Share,
                         contentDescription = "共有",
                         tint = colors.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = onDismissRequest) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Close,
                         contentDescription = "閉じる",
                         tint = colors.onSurfaceVariant
                     )
@@ -167,7 +164,7 @@ fun MylistDetailSheet(
             // マイリスト説明文
             val description = mylist?.description.orEmpty().trim()
             if (description.isNotBlank()) {
-                Text(
+                HycoText(
                     text = description,
                     fontSize = 13.sp,
                     color = colors.onSurfaceVariant,
@@ -212,15 +209,15 @@ fun MylistDetailSheet(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
+                            HycoText(
                                 text = errorMessage ?: "読み込みに失敗しました",
                                 color = colors.error,
                                 fontSize = 14.sp
                             )
                             HycoButton(onClick = { loadMylist() }) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                HycoIcon(HycoIcons.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("再試行")
+                                HycoText("再試行")
                             }
                         }
                     }
@@ -233,7 +230,7 @@ fun MylistDetailSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        HycoText(
                             text = "マイリストに動画が登録されていません",
                             color = colors.onSurfaceVariant,
                             fontSize = 14.sp

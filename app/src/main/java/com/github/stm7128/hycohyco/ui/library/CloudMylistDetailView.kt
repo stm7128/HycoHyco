@@ -11,13 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +33,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 公式マイリスト詳細（マイリスト内動画一覧）画面
@@ -66,19 +63,19 @@ fun CloudMylistDetailView(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBackClick) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る")
+            HycoIconButton(onClick = onBackClick) {
+                HycoIcon(HycoIcons.ArrowBack, contentDescription = "戻る")
             }
-            Text(
+            HycoText(
                 text = mylist.name,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = { showShareSheet = true }) {
-                Icon(
-                    imageVector = Icons.Default.Share,
+            HycoIconButton(onClick = { showShareSheet = true }) {
+                HycoIcon(
+                    imageVector = HycoIcons.Share,
                     contentDescription = "共有",
                     tint = colors.onSurfaceVariant
                 )
@@ -101,7 +98,7 @@ fun CloudMylistDetailView(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     item {
-                        Text(
+                        HycoText(
                             text = "マイリストに動画はありません",
                             color = colors.onSurfaceVariant,
                             fontSize = 14.sp
@@ -139,9 +136,9 @@ fun CloudMylistDetailView(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             trailingAction = onDeleteVideo?.let { onDelete ->
                                 {
-                                    IconButton(onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
+                                    HycoIconButton(onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }) {
+                                        HycoIcon(
+                                            imageVector = HycoIcons.Delete,
                                             contentDescription = "削除",
                                             tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(20.dp)

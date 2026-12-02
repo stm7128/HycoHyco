@@ -11,11 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +28,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 視聴履歴一覧表示ビュー
@@ -50,7 +49,7 @@ fun HistoryListView(
 
     if (historyItems.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
+            HycoText(
                 text = "視聴履歴はありません",
                 color = HycoTheme.colors.onBackgroundVariant,
                 fontSize = 14.sp
@@ -65,10 +64,10 @@ fun HistoryListView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                IconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
+                HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                HycoIconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
+                    HycoIcon(
+                        imageVector = HycoIcons.DeleteOutline,
                         contentDescription = "全消去",
                         tint = HycoTheme.colors.error,
                         modifier = Modifier.size(18.dp)
@@ -88,12 +87,12 @@ fun HistoryListView(
                         progressFraction = item.progressRatio,
                         progressDurationText = "${formatDuration(item.lastPositionMs)} / ${formatDuration(item.durationMs)}",
                         trailingAction = {
-                            IconButton(
+                            HycoIconButton(
                                 onClick = { onDeleteHistory(item.videoId) },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
+                                HycoIcon(
+                                    imageVector = HycoIcons.DeleteOutline,
                                     contentDescription = "削除",
                                     tint = HycoTheme.colors.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
