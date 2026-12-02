@@ -19,11 +19,12 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[CloudHistoryPagingComponents.kt]` - `internal` `CloudHistoryStateScaffold`, `EndlessScrollEffect`, and `pagingFooterItem`.
 - `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` - Local playlist management, sorting, and sequential/shuffle playback views.
 - `[CloudLibraryViews.kt:WatchLaterListView]` / `[CloudLibraryViews.kt:CloudMylistListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - Cloud Watch Later and mylist list/detail views with sorting and URL sharing.
-- `[MylistDetailSheet.kt:MylistDetailSheet]` - Standalone `ModalBottomSheet` (injects `CloudLibraryRepository` via Koin) for direct `mylistId` inspection.
-- `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - Offline download list showing total storage usage, progress indicators, and deletion.
+- `[MylistDetailSheet.kt:MylistDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約・Koin で `CloudLibraryRepository` 注入・内部 `HycoUrlShareSheet` 常駐）による単体マイリスト表示シート。
+- `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - 合計容量・`HycoLinearProgressIndicator`・`HycoCard(contentPadding)` を用いるオフライン保存一覧／カード。
 - Subdirectories: None.
 
 ## Invariants
+- 履歴全削除・いいね解除・ニコる解除の確認ダイアログ（`[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudNicoruHistoryViews.kt]`）は `HycoAlertDialog`／`HycoAnimatedOverlaySlot` で常駐管理し、`[MylistDetailSheet.kt:MylistDetailSheet]` は `LaunchedEffect(mylistId, visible)` により表示時のみ再読込する。
 - `[LibraryViewModel.kt:LibraryViewModel.selectSubTab]` / `[LibraryCloudHistoryOperations.kt:selectHistorySubTab]` / `[LibraryCloudMylistOperations.kt:selectMylistSubTab]` - Cancel active `cloudHistoryJob` or `cloudMylistJob` before switching tabs to prevent stale responses from mutating the active view, and reset `activePlaylist` / `activeCloudMylist`.
 - `[LibraryScreen.kt:LibraryScreen]` - Registers `BackHandler(enabled = !isPlayerExpanded)` only when `activePlaylist != null` or `activeCloudMylist != null` so back presses do not hijack the expanded player.
 - `[LibraryTabContainers.kt:HistoryContainer]` / `[LibraryTabContainers.kt:MylistContainer]` - Render `LoginPromptBox` instead of cloud content when `!uiState.isUserLoggedIn`, while keeping `LOCAL` tabs accessible offline.

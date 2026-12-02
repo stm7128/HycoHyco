@@ -8,8 +8,8 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 - `MainActivity.kt:MainActivity` — `ComponentActivity` host configuring edge-to-edge rendering, `POST_NOTIFICATIONS` permission checks (API 33+), Deep Link / `ACTION_SEND` intent parsing via `NicoUrlParser`, first-launch vs main shell switching under `HycoTheme`, auto-PiP entry in `onUserLeaveHint`, and PiP dismissal cleanup.
 - `MainViewModel.kt:ThemeUiState` — Sealed UI state (`Loading`, `Success(settings: ThemeSettings)`).
 - `MainViewModel.kt:MainViewModel` — Shared `ViewModel` managing `uiState: StateFlow<ThemeUiState>`, `selectedTab: StateFlow<MainTab>`, `openedUserId`, `openedMylistId`, `openedSeriesId`, `gestureMode`, `showShortsBottomTab`, and asynchronous `ThemeRepository` / `PlayerPreferencesDataSource` updates.
-- `./common/EGM.md` — Shared URL formatting, clipboard copy, and `HycoUrlShareSheet` modal.
-- `./designsystem/EGM.md` — Dual design system (`HycoTheme`, `HycoColorScheme`, and HyperOS/Material You UI wrappers in `./designsystem/components/EGM.md`).
+- `./common/EGM.md` — 共有 URL 生成・クリップボード・`HycoUrlShareSheet`・`HycoAsyncImage`、および `./common/video/EGM.md`（動画共通 UI 部品）。
+- `./designsystem/EGM.md` — デュアルデザインシステム（`HycoTheme`, `HycoDarkThemeScope`, `HycoColorScheme`, `./designsystem/components/EGM.md`）。
 - `./home/EGM.md` — Home feeds (`RECOMMEND`, `RANKING`, `FOLLOW`, `SHORTS`).
 - `./library/EGM.md` — Local watch history, playlists, offline downloads, and authenticated Niconico cloud histories/mylists.
 - `./main/EGM.md` — Main navigation scaffold (`MainShellScreen`), top bar, and overlay hosts.

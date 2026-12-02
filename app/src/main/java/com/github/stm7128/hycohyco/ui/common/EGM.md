@@ -1,18 +1,23 @@
 # ui/common
 
 ## Overview
-Shared cross-feature UI utilities and common modal sheets, providing standardized `nicovideo.jp` URL construction, system share intents, clipboard copying, and the URL share bottom sheet.
+複数機能パッケージ間で共有する UI ユーティリティおよび共通モーダル／画像ローダーを提供するパッケージ。正規 `nicovideo.jp` URL 生成、OS 共有・クリップボードコピー、URL 共有シート、および `HycoAsyncImage` と動画共通部品サブパッケージ（`./video/EGM.md`）をホストする。
 
 ## Interface
-- `[HycoUrlShareSheet.kt:HycoShareUtils]` - Singleton helper with `userUrl`, `mylistUrl`, `seriesUrl`, `shareText`, and `copyToClipboard`.
-- `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `ModalBottomSheet` presenting system share, URL copy, and raw ID copy actions for users, mylists, and series.
+- `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
+- `[HycoUrlShareSheet.kt:HycoShareUtils]` - `userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
+- `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で OS 共有・URL コピー・生 ID コピーを提供する共通シート。
+- `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。
 
 ## Invariants
-- `[HycoUrlShareSheet.kt:HycoShareUtils]` always generates canonical `https://www.nicovideo.jp/...` URLs for `userUrl`, `mylistUrl`, and `seriesUrl`.
+- `[HycoUrlShareSheet.kt:HycoShareUtils]` は `userUrl`・`mylistUrl`・`seriesUrl` に対し常に正規 URL `https://www.nicovideo.jp/...` を生成する。
+- `[HycoAsyncImage.kt:HycoAsyncImage]` は共有 `LruCache`（`imageMemoryCache`）を `Runtime.getRuntime().maxMemory()` の `1/8` 基準で 16MB〜64MB に制限し、キャッシュ済みの場合は `Crossfade` をスキップする。
+- `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` は常駐 `visible` 契約に従い、`HycoModalBottomSheet` 経由で `HycoOverlayHost` へ描画する。
 
 ## Side Effects
-- `[HycoUrlShareSheet.kt:HycoShareUtils.shareText]` starts an Android `Intent.ACTION_SEND` chooser activity via `context.startActivity`.
-- `[HycoUrlShareSheet.kt:HycoShareUtils.copyToClipboard]` writes to the system `ClipboardManager` (`setPrimaryClip`) and displays a short `Toast`.
+- `[HycoAsyncImage.kt:HycoAsyncImage]` は `HycoHttpClientProvider.sharedKtorClient` を用いて `Dispatchers.IO` 上で HTTP GET を行い、`inFlightRequests` と `imageMemoryCache` を更新する。
+- `[HycoUrlShareSheet.kt:HycoShareUtils.shareText]` は `Intent.ACTION_SEND` チューザを起動し、`[HycoUrlShareSheet.kt:HycoShareUtils.copyToClipboard]` は `ClipboardManager` 書き込みと `Toast` 表示を行う。
 
 ## Verification
-- Run: `./gradlew :app:assembleDebug`
+- Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
+- Run: `python .github/scripts/check_designsystem_quarantine.py`

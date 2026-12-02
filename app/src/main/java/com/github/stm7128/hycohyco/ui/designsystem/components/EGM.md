@@ -1,32 +1,34 @@
 # ui/designsystem/components
 
 ## Overview
-Dual-design-system UI component library supporting both HyperOS (Miuix) and Material You (Material 3) modes, alongside shared video cards, sorting controls, tag chips/dialogs, bounce click modifiers, and an in-memory cached async image loader.
+HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対応する純粋 UI コンポーネント／オーバーレイ統合ホスト群。ドメインモデル（`ThemeSettings` 以外）・通信エンジンへの依存を持たない。
 
 ## Interface
-- `[HycoAsyncImage.kt:HycoAsyncImage]` - Lightweight Ktor-backed async image composable with downsampling and `LruCache` memory caching.
-- `[HycoBounceModifier.kt:hycoBounceClick]` - `Modifier` extension providing spring-animated press-scale feedback (`pressedScale` default `0.96f`).
-- `[HycoCard.kt:HycoCard]` - Dual-theme card wrapper (`MiuixCard` vs Material 3 `Card`) with unified content color locals.
-- `[HycoControls.kt:HycoButton]`, `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoPreferenceRow]` - Dual-theme button, toggle switch, and settings preference row.
-- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]`, `[HycoInputs.kt:HycoSlider]` - Dual-theme text input, capsule/M3 filter chip, and slider.
-- `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - Paired HyperOS/Material You icon definitions (`Home`, `Shorts`, `Search`, `Library`, `Settings`) and navigation bars.
-- `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - Dual-theme pull-to-refresh container (`MiuixPullToRefresh` vs M3 `PullToRefreshBox`).
-- `[HycoScaffold.kt:HycoScaffold]` - Dual-theme scaffold wrapping `MiuixScaffold` or M3 `Scaffold`.
-- `[VideoItemCard.kt:VideoItemCard]` - Unified video list item card displaying 16:9 thumbnail, duration badge, optional watch progress bar, owner, stats, and optional trailing action.
-- `[VideoSortSelector.kt:VideoSortBar]`, `[VideoSortSelector.kt:VideoSortBottomSheet]` - Video sort bar and modal bottom sheet backed by `VideoSortOrder`.
-- `[VideoTagChipGroup.kt:VideoTagChipGroup]` - Flow-wrapping video tag chip group with lock/R-18/Nicodic (`百`) badges and add/delete triggers.
-- `[VideoTagDialogs.kt:VideoTagActionDialog]`, `[VideoTagDialogs.kt:AddVideoTagDialog]` - Internal `AlertDialog`s for tag actions (search, Nicodic, delete confirmation) and adding new tags.
+- `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡。
+- `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲）。
+- `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（IME/ナビゲーションバー対応）。
+- `[HycoDialog.kt:HycoAlertDialog]`, `[HycoDialog.kt:HycoCustomDialog]`, `[HycoDialog.kt:HycoDatePickerDialog]` - 常駐 `visible` 契約のアラート／カスタム／過去ログ日付ピッカーダイアログ（M3 `DatePicker` 隔離）。
+- `[PastCommentDatePickerUtils.kt]` - 過去ログ日付ピッカーの JST 境界・年範囲・選択可否判定の純粋 Kotlin ユーティリティ。
+- `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー。
+- `[HycoProgress.kt:HycoProgressIndicator]`, `[HycoProgress.kt:HycoLinearProgressIndicator]` - 不定・確定両対応の進捗インジケータ（動画上トークン色上書き対応）。
+- `[HycoSlider.kt:HycoSlider]` - デュアルテーマ共通スライダーラッパー。
+- `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。
+- `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード。
+- `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／強調表示対応ボタン群。
+- `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoPreferenceRow]` - 共通トグルスイッチおよび設定項目行。
+- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - `label`/`maxLines`/`visualTransformation`/`isError` 対応テキスト入力およびフィルターチップ。
+- `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
+- `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。
 
 ## Invariants
-- `[HycoCard.kt:HycoCard]`, `[HycoControls.kt:HycoButton]`, `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoPreferenceRow]`, `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]`, `[HycoInputs.kt:HycoSlider]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]`, `[HycoPullToRefresh.kt:HycoPullToRefreshBox]`, `[HycoScaffold.kt:HycoScaffold]`, `[VideoItemCard.kt:VideoItemCard]`, and `[VideoTagChipGroup.kt:VideoTagChipGroup]` branch on `LocalAppThemeMode.current` (`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`).
-- `[HycoCard.kt:HycoCard]` and `[HycoScaffold.kt:HycoScaffold]` provide both Material 3 `LocalContentColor` and Miuix `MiuixLocalContentColor` to keep foreground contrast consistent across theme modes.
-- `[HycoBounceModifier.kt:hycoBounceClick]` suppresses default ripple (`indication = null`) so spring scaling does not conflict with ripple animations.
-- `[HycoAsyncImage.kt:HycoAsyncImage]` caps the shared `LruCache` (`imageMemoryCache`) between 16MB and 64MB (`1/8` of `Runtime.getRuntime().maxMemory()`) and skips `Crossfade` when a cached `ImageBitmap` is already available.
-- `[VideoTagChipGroup.kt:VideoTagChipGroup]` renders nothing when `tags.isEmpty() && !isEditable`; `[VideoTagDialogs.kt:VideoTagActionDialog]` restricts deletion to `isEditable && !tag.isLocked`.
+- すべての共通コンテナ／操作部品は `LocalAppThemeMode.current`（`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`）で分岐し、`LocalContentColor` と Miuix `LocalContentColor` の双方を提供してコントラスト欠落を防ぐ。
+- `[HycoSheet.kt:HycoModalBottomSheet]`・`[HycoDialog.kt]` は `renderInRootScaffold = true` と `TrackOverlayPresence(visible)` により `[HycoOverlayHost.kt:HycoOverlayHost]` 最前面 `MiuixPopupHost`（`HycoDarkThemeScope` 適用）へ統合描画される。
+- `[HycoBounceModifier.kt:hycoBounceClick]` はリップル競合を防ぐため既定リップルを抑止（`indication = null`）する。
+- `[HycoOverlayHost.kt]` 内の純粋スロット状態遷移関数（`reduceOverlaySlotOnTarget`, `reduceOverlaySlotOnDismissFinished`）および `[PastCommentDatePickerUtils.kt]` は JVM 単体テストで検証される。
 
 ## Side Effects
-- `[HycoAsyncImage.kt:HycoAsyncImage]` performs network HTTP GET requests via `HycoHttpClientProvider.sharedKtorClient` on `Dispatchers.IO`, tracks concurrent loads in `inFlightRequests`, and mutates the process-wide `imageMemoryCache`.
-- `[VideoTagChipGroup.kt:VideoTagChipGroup]` invokes `PipHelper.enterPip(activity)` and opens an external browser URI via `LocalUriHandler.openUri` (`https://dic.nicovideo.jp/a/...`) when `onOpenNicodic` is `null`.
+- UI 描画および `LocalOverlayCount` の増減追跡以外の副作用（通信・ストレージ永続化・Android Context 操作）は持たない。
 
 ## Verification
-- Run: `./gradlew :app:assembleDebug`
+- Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
+- Run: `python .github/scripts/check_designsystem_quarantine.py`

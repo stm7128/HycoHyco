@@ -4,11 +4,11 @@
 Settings feature UI managing Niconico account authentication (WebView login and cookie import), dual-theme and dark/AMOLED preferences, general player/home/sharing behavior, danmaku display settings, comment NG filters, default network video quality, JSON backup/restore, and app info.
 
 ## Interface
-- `[SettingsScreen.kt:SettingsScreen]` - Top-level scrollable settings screen wiring `AuthRepository`, `PlayerPreferencesDataSource`, `NgPreferencesDataSource`, `LoginSheet`, `UserDetailSheet`, and `QualitySelectorSheet`.
-- `[NicoAccountCard.kt:NicoAccountCard]` - Account status card showing guest login CTA or user profile/PREMIUM badge and logout action.
-- `[LoginSheet.kt:LoginSheet]` - `ModalBottomSheet` supporting Niconico WebView login (`NicoWebLoginView`) and direct `user_session` cookie paste.
-- `[NicoWebLoginView.kt:NicoWebLoginView]` - `AndroidView` WebView wrapper that extracts `user_session` cookies automatically or on manual trigger.
-- `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `ModalBottomSheet` selecting `QualityPreference` for Wi-Fi or cellular playback.
+- `[SettingsScreen.kt:SettingsScreen]` - `AuthRepository`・`PlayerPreferencesDataSource`・`NgPreferencesDataSource` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`・`QualitySelectorSheet` を配線する設定ルート画面。
+- `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード。
+- `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付を切り替えるログインシート。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` - `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
+- `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` - Appearance section for `AppThemeMode`, Dynamic Color, `DarkThemeConfig`, and AMOLED pure black.
 - `[SettingsGeneralSection.kt:SettingsGeneralSection]` - Home startup tab, Shorts bottom tab visibility, `PlayerGestureMode`, double-tap seek seconds, autoplay, resume, auto-PiP, audio coexistence, and `nicovideo.gay` share toggle.
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - Danmaku enablement, opacity slider, font scale, speed scale, and `DanmakuAreaMode` controls.

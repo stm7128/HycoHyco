@@ -5,8 +5,8 @@ Touch gesture overlay container and visual HUD feedback components handling tap-
 
 ## Interface
 - `[PlayerGestureState.kt:PlayerGestureOverlay]` - Sealed interface representing active HUD states (`None`, `Brightness(percent)`, `Volume(percent)`, `Seek(deltaSeconds)`, `Speed2x`).
-- `[PlayerGestureBox.kt:PlayerGestureBox]` - `@Composable` gesture wrapper detecting taps, double-taps, long-press 2.0x playback, vertical brightness/volume drags, and downward swipe minimization, hosting `PlayerGestureHud`.
-- `[PlayerGestureHud.kt:PlayerGestureHud]` - `@Composable` `BoxScope` extension rendering the top-center `2.0x` pill (`Speed2x`) and centered brightness/volume/seek indicator box.
+- `[PlayerGestureBox.kt:PlayerGestureBox]` - タップ・ダブルタップシーク・長押し 2.0x 倍速・縦ドラッグ輝度/音量・下スワイプ最小化を検知し、`HycoTheme.colors.primary` を `accentColor` として `PlayerGestureHud` へ渡すジェスチャーコンテナ。
+- `[PlayerGestureHud.kt:PlayerGestureHud]` - 上部中央 `2.0x` ピルおよび中央の輝度/音量/シーク HUD を描画する `BoxScope` 拡張（`player -> ui` 逆依存回避のため `accentColor: Color` を引数で受け取る）。
 
 ## Invariants
 - `[PlayerGestureBox.kt:PlayerGestureBox]` enables brightness/volume vertical drag only when `gestureMode == PlayerGestureMode.ALWAYS` or (`gestureMode == PlayerGestureMode.FULLSCREEN_ONLY && isFullscreen`), and only when `offset.y < size.height * 0.78f` (excluding the bottom 22% seekbar zone).

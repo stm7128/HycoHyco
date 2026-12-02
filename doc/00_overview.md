@@ -88,8 +88,8 @@ app/src/main/java/com/github/stm7128/hycohyco/
  ├── ui/
  │    ├── MainActivity.kt       # Compose ホスト・PiP/Intent/エッジツーエッジ制御
  │    ├── MainViewModel.kt      # アプリ全体のテーマ設定管理
- │    ├── common/               # 共有 URL シート等の共通 UI
- │    ├── designsystem/         # HycoTheme・カラーシステム・デュアルテーマ UI コンポーネント群
+ │    ├── common/               # 共有シート・非同期画像ローダー・video/ (共通動画カード/ソート/タグ)
+ │    ├── designsystem/         # HycoTheme・ダークスコープ・単一ウィンドウオーバーレイ・共通ラップ部品群
  │    ├── home/                 # おすすめ / ランキング / フォロー新着 / ショートグリッド
  │    ├── library/              # 端末履歴 / クラウド各種履歴 / プレイリスト / DL 管理
  │    ├── main/                 # メインシェル (トップバー / ボトムナビ / オーバーレイ配線)
