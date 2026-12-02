@@ -11,7 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 /**
  * 展開プレイヤー向け Predictive Back (予測型戻る) 状態
@@ -37,12 +39,21 @@ class PlayerPredictiveBackState {
     }
 
     /**
-     * アニメーション状態を初期状態へスムーズに復帰する
+     * キャンセル時にアニメーション状態を並列スプリングで初期状態へスムーズに復帰する
      */
-    suspend fun reset() {
-        scale.animateTo(1f, spring())
-        cornerRadius.animateTo(0f, spring())
-        translationY.animateTo(0f, spring())
+    suspend fun reset() = coroutineScope {
+        launch { scale.animateTo(1f, spring()) }
+        launch { cornerRadius.animateTo(0f, spring()) }
+        launch { translationY.animateTo(0f, spring()) }
+    }
+
+    /**
+     * 再展開時などにアニメーション状態を遅延なしで初期値へ戻す
+     */
+    suspend fun snapReset() {
+        scale.snapTo(1f)
+        cornerRadius.snapTo(0f)
+        translationY.snapTo(0f)
     }
 }
 
@@ -72,8 +83,7 @@ fun PlayerPredictiveBackHandler(
             progress.collect { backEvent ->
                 state.update(backEvent.progress)
             }
-            // スワイプが確定して完了した際
-            state.reset()
+            // スワイプまたは戻る操作確定時は待たずに即時コールバックし、退出アニメへ直結させる
             onComplete()
         } catch (e: CancellationException) {
             // ユーザーが画面端へ指を戻してキャンセルした際

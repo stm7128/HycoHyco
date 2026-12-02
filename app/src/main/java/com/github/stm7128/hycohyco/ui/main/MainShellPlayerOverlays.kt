@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.player.*
@@ -33,6 +34,11 @@ internal fun MainShellPlayerOverlays(
 ) {
     // Android 14/15 予測型戻る（Predictive Back）によるプレイヤー縮小制御
     val predictiveBackState = rememberPlayerPredictiveBackState()
+    LaunchedEffect(playerUiState.displayMode, isFullscreen) {
+        if (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isFullscreen) {
+            predictiveBackState.snapReset()
+        }
+    }
     val isPredictiveBackEnabled = !hasActiveOverlay && !isFullscreen && !isInPip &&
         playerUiState.displayMode == PlayerDisplayMode.EXPANDED
     PlayerPredictiveBackHandler(
