@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,13 +19,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,6 +40,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
@@ -49,9 +48,9 @@ import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
 /**
  * ショート動画のタイトル全文・統計情報・概要欄・オフライン保存操作ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShortsDetailSheet(
+    visible: Boolean,
     detail: VideoDetail,
     isOwnerFollowed: Boolean,
     downloadItem: DownloadedVideoItem?,
@@ -65,13 +64,14 @@ fun ShortsDetailSheet(
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val colors = HycoTheme.colors
     val uriHandler = LocalUriHandler.current
+    val linkColor = colors.primary
 
-    val annotatedDescription = remember(detail.description) {
+    val annotatedDescription = remember(detail.description, linkColor) {
         DescriptionLinkParser.parseDescription(
             rawHtml = detail.description,
             handlers = DescriptionLinkHandlers(
@@ -88,14 +88,15 @@ fun ShortsDetailSheet(
                     onOpenOwnerProfile(uid, "")
                 },
                 onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
-            )
+            ),
+            linkColor = linkColor
         )
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surface,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -169,6 +170,7 @@ fun ShortsDetailSheet(
             // 投稿者カード
             HycoCard(
                 modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp),
                 onClick = if (detail.ownerId > 0L) {
                     {
                         onDismiss()
@@ -177,7 +179,7 @@ fun ShortsDetailSheet(
                 } else null
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HycoAsyncImage(
@@ -217,13 +219,14 @@ fun ShortsDetailSheet(
             if (baseVideo != null && baseVideo.videoId.isNotBlank()) {
                 HycoCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
                     onClick = {
                         onDismiss()
                         onPlayLinkedVideo(baseVideo.videoId)
                     }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.PlayCircleOutline, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))

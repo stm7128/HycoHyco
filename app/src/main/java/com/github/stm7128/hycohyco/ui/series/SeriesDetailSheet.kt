@@ -17,15 +17,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,22 +42,27 @@ import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
  * URL/ディープリンク/検索バー/概要欄から直接指定されたシリーズを単体表示するボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SeriesDetailSheet(
+    visible: Boolean,
     seriesId: Long,
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {},
     repo: CloudLibraryRepository = koinInject()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = HycoTheme.colors
     val coroutineScope = rememberCoroutineScope()
 
     var isLoading by remember { mutableStateOf(true) }
@@ -105,18 +104,18 @@ fun SeriesDetailSheet(
         }
     }
 
-    LaunchedEffect(seriesId) {
-        loadSeries()
+    LaunchedEffect(seriesId, visible) {
+        if (visible) loadSeries()
     }
 
     val displayVideos = remember(rawVideos, selectedSort) {
         rawVideos.applySort(selectedSort)
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -136,14 +135,14 @@ fun SeriesDetailSheet(
                         text = series?.title ?: "シリーズ #$seriesId",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "series/$seriesId • 全 ${rawVideos.size} 本",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
 
@@ -151,7 +150,7 @@ fun SeriesDetailSheet(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "共有",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
 
@@ -159,7 +158,7 @@ fun SeriesDetailSheet(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "閉じる",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
             }
@@ -170,7 +169,7 @@ fun SeriesDetailSheet(
                 Text(
                     text = description,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -197,7 +196,7 @@ fun SeriesDetailSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
 
@@ -214,10 +213,10 @@ fun SeriesDetailSheet(
                         ) {
                             Text(
                                 text = errorMessage ?: "読み込みに失敗しました",
-                                color = MaterialTheme.colorScheme.error,
+                                color = colors.error,
                                 fontSize = 14.sp
                             )
-                            Button(onClick = { loadSeries() }) {
+                            HycoButton(onClick = { loadSeries() }) {
                                 Icon(Icons.Default.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("再試行")
@@ -235,7 +234,7 @@ fun SeriesDetailSheet(
                     ) {
                         Text(
                             text = "シリーズに動画が登録されていません",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.onSurfaceVariant,
                             fontSize = 14.sp
                         )
                     }
@@ -264,14 +263,13 @@ fun SeriesDetailSheet(
         }
     }
 
-    if (showShareSheet) {
-        HycoUrlShareSheet(
-            headerTitle = "シリーズを共有",
-            title = series?.title ?: "シリーズ #$seriesId",
-            url = HycoShareUtils.seriesUrl(seriesId),
-            rawId = seriesId.toString(),
-            idLabel = "シリーズID",
-            onDismissRequest = { showShareSheet = false }
-        )
-    }
+    HycoUrlShareSheet(
+        visible = showShareSheet,
+        headerTitle = "シリーズを共有",
+        title = series?.title ?: "シリーズ #$seriesId",
+        url = HycoShareUtils.seriesUrl(seriesId),
+        rawId = seriesId.toString(),
+        idLabel = "シリーズID",
+        onDismissRequest = { showShareSheet = false }
+    )
 }

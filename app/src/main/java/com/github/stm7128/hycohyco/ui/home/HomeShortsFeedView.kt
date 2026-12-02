@@ -21,12 +21,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 
 /**
@@ -86,7 +85,7 @@ fun HomeShortsFeedView(
             when {
                 isLoading && videos.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
                 errorMessage != null && videos.isEmpty() -> {
@@ -97,9 +96,9 @@ fun HomeShortsFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                Text(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -118,7 +117,7 @@ fun HomeShortsFeedView(
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }

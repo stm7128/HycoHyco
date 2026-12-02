@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +38,8 @@ import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 
 /**
  * ショート動画 VerticalPager の 1 ページ分表示コンポーザブル
@@ -123,8 +124,8 @@ internal fun ShortPageContent(
         }
 
         if (isCurrentSettled && (uiState.isLoadingCurrentVideo || playbackState.isBuffering)) {
-            CircularProgressIndicator(
-                color = Color.White,
+            HycoProgressIndicator(
+                color = HycoTheme.colors.overVideoContent,
                 modifier = Modifier.size(40.dp).align(Alignment.Center)
             )
         } else if (isCurrentSettled && uiState.errorMessage != null) {

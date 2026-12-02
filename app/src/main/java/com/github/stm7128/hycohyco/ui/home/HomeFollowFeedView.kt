@@ -15,12 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 
 /**
@@ -49,7 +48,7 @@ internal fun HomeRefreshButton(
         modifier = modifier.size(36.dp)
     ) {
         if (isLoading) {
-            CircularProgressIndicator(
+            HycoProgressIndicator(
                 modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
                 color = colors.primary
@@ -125,7 +124,7 @@ fun HomeFollowFeedView(
             when {
                 isLoading && followFeed.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
 
@@ -137,9 +136,9 @@ fun HomeFollowFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                Text(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -159,7 +158,7 @@ fun HomeFollowFeedView(
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("更新する") }
+                                HycoTextButton(text = "更新する", onClick = onRefresh)
                             }
                         }
                     }

@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
  * 検索バーに動画 ID や URL が入力された際に表示する直接再生ショートカットカード
@@ -55,6 +55,8 @@ fun DirectVideoJumpCard(
         is NicoParsedIntent.PlayShort, is NicoParsedIntent.PlayVideo -> Icons.Default.PlayCircleOutline
     }
 
+    val colors = HycoTheme.colors
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -69,7 +71,7 @@ fun DirectVideoJumpCard(
                     is NicoParsedIntent.OpenSeries -> onOpenSeries(parsed.seriesId)
                 }
             },
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        color = colors.primary.copy(alpha = 0.14f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -78,13 +80,13 @@ fun DirectVideoJumpCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = colors.primary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )

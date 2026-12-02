@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.user
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +37,9 @@ import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.applySort
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 
@@ -57,7 +56,7 @@ fun UserVideosTab(
 ) {
     if (videos.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("投稿動画がありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("投稿動画がありません", color = HycoTheme.colors.onSurfaceVariant)
         }
     } else {
         var selectedSort by remember { mutableStateOf(VideoSortOrder.REGISTERED_AT_DESC) }
@@ -106,7 +105,7 @@ fun UserVideosTab(
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            HycoProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         }
                     }
                 }
@@ -123,9 +122,10 @@ fun UserSeriesTab(
     seriesList: List<UserSeries>,
     onSeriesClick: (UserSeries) -> Unit = {}
 ) {
+    val colors = HycoTheme.colors
     if (seriesList.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("シリーズがありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("シリーズがありません", color = colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -135,24 +135,24 @@ fun UserSeriesTab(
         ) {
             items(seriesList, key = { it.id }) { series ->
                 HycoCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSeriesClick(series) }
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    onClick = { onSeriesClick(series) }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = series.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(text = "${series.itemsCount} 本の動画", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = "${series.itemsCount} 本の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            tint = colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -170,9 +170,10 @@ fun UserMylistsTab(
     mylists: List<CloudMylist>,
     onMylistClick: (CloudMylist) -> Unit = {}
 ) {
+    val colors = HycoTheme.colors
     if (mylists.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("公開マイリストがありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("公開マイリストがありません", color = colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -182,24 +183,24 @@ fun UserMylistsTab(
         ) {
             items(mylists, key = { it.id }) { mylist ->
                 HycoCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onMylistClick(mylist) }
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    onClick = { onMylistClick(mylist) }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = mylist.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            tint = colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(16.dp)
                         )
                     }

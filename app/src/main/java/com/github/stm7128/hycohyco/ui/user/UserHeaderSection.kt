@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +35,7 @@ import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
 
@@ -57,6 +57,7 @@ fun UserHeaderSection(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = HycoTheme.colors
     var isDescExpanded by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
 
@@ -79,7 +80,7 @@ fun UserHeaderSection(
                     Icon(
                         Icons.Default.AccountCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = colors.primary,
                         modifier = Modifier.size(56.dp)
                     )
                 }
@@ -94,12 +95,12 @@ fun UserHeaderSection(
                         text = displayName,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colors.onSurface
                     )
                     Text(
                         text = "ユーザーID: $userId",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -115,7 +116,7 @@ fun UserHeaderSection(
                                 text = "フォロワー: ${displayFollowerCount}人 ›",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = colors.primary,
                                 modifier = Modifier.clickable { onFollowersClick() }
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -124,7 +125,7 @@ fun UserHeaderSection(
                             text = "フォロー中: ${followeesCount}人 ›",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = colors.primary,
                             modifier = Modifier.clickable { onFolloweesClick() }
                         )
                     }
@@ -136,7 +137,7 @@ fun UserHeaderSection(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "共有",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = onClose) {
@@ -146,14 +147,16 @@ fun UserHeaderSection(
         }
 
         if (profile?.description?.isNotBlank() == true) {
-            val annotated = remember(profile.description) {
+            val linkColor = colors.primary
+            val annotated = remember(profile.description, linkColor) {
                 DescriptionLinkParser.parseDescription(
                     rawHtml = profile.description,
                     handlers = DescriptionLinkHandlers(
                         onPlayVideo = onPlayVideo,
                         onUserClick = onUserClick,
                         onOpenUrl = onOpenUrl
-                    )
+                    ),
+                    linkColor = linkColor
                 )
             }
 
@@ -162,7 +165,7 @@ fun UserHeaderSection(
                 text = annotated,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
                 maxLines = if (isDescExpanded) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { isDescExpanded = !isDescExpanded }
@@ -170,17 +173,16 @@ fun UserHeaderSection(
         }
     }
 
-    if (showShareSheet) {
-        val displayName = profile?.nickname?.takeIf { it.isNotBlank() }
-            ?: fallbackName.takeIf { it.isNotBlank() }
-            ?: "ユーザー $userId"
-        HycoUrlShareSheet(
-            headerTitle = "ユーザーを共有",
-            title = displayName,
-            url = HycoShareUtils.userUrl(userId),
-            rawId = userId.toString(),
-            idLabel = "ユーザーID",
-            onDismissRequest = { showShareSheet = false }
-        )
-    }
+    val shareTitle = profile?.nickname?.takeIf { it.isNotBlank() }
+        ?: fallbackName.takeIf { it.isNotBlank() }
+        ?: "ユーザー $userId"
+    HycoUrlShareSheet(
+        visible = showShareSheet,
+        headerTitle = "ユーザーを共有",
+        title = shareTitle,
+        url = HycoShareUtils.userUrl(userId),
+        rawId = userId.toString(),
+        idLabel = "ユーザーID",
+        onDismissRequest = { showShareSheet = false }
+    )
 }

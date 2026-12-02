@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.library.MylistDetailSheet
 import com.github.stm7128.hycohyco.ui.series.SeriesDetailSheet
 import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
@@ -24,6 +25,7 @@ internal fun MainShellAuxiliaryOverlays(
     shortsViewModel: ShortsViewModel,
     shortsUiState: ShortsUiState,
     isInPip: Boolean,
+    hasActiveOverlay: Boolean,
     onOpenBaseVideoFromShorts: (String) -> Unit,
     onSearchShortTag: (String) -> Unit,
     openedUserId: Long?,
@@ -57,45 +59,56 @@ internal fun MainShellAuxiliaryOverlays(
             isOverlayMode = true,
             onClose = { shortsViewModel.closeOverlay() },
             onOpenBaseVideo = onOpenBaseVideoFromShorts,
+            hasActiveOverlay = hasActiveOverlay,
             onSearchShortTag = onSearchShortTag
         )
     }
 
-    if (!isInPip) {
-        // ユーザーページ Deep Link 起動時の投稿者詳細シート
-        openedUserId?.let { userId ->
-            UserDetailSheet(
-                userId = userId,
-                onDismissRequest = onCloseUserPage,
-                onVideoClick = { videoId ->
-                    onCloseUserPage()
-                    onPlayVideoFromUser(videoId)
-                }
-            )
-        }
+    // ユーザーページ Deep Link 起動時の投稿者詳細シート
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedUserId else null
+    ) { visible, userId, onDismissFinished ->
+        UserDetailSheet(
+            visible = visible,
+            userId = userId,
+            onDismissRequest = onCloseUserPage,
+            onVideoClick = { videoId ->
+                onCloseUserPage()
+                onPlayVideoFromUser(videoId)
+            },
+            onDismissFinished = onDismissFinished
+        )
+    }
 
-        // マイリスト Deep Link / 共有 / 検索直接展開時のマイリスト詳細シート
-        openedMylistId?.let { mylistId ->
-            MylistDetailSheet(
-                mylistId = mylistId,
-                onDismissRequest = onCloseMylist,
-                onVideoClick = { videoId ->
-                    onCloseMylist()
-                    onPlayVideoFromMylist(videoId)
-                }
-            )
-        }
+    // マイリスト Deep Link / 共有 / 検索直接展開時のマイリスト詳細シート
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedMylistId else null
+    ) { visible, mylistId, onDismissFinished ->
+        MylistDetailSheet(
+            visible = visible,
+            mylistId = mylistId,
+            onDismissRequest = onCloseMylist,
+            onVideoClick = { videoId ->
+                onCloseMylist()
+                onPlayVideoFromMylist(videoId)
+            },
+            onDismissFinished = onDismissFinished
+        )
+    }
 
-        // シリーズ Deep Link / 共有 / 検索直接展開時のシリーズ詳細シート
-        openedSeriesId?.let { seriesId ->
-            SeriesDetailSheet(
-                seriesId = seriesId,
-                onDismissRequest = onCloseSeries,
-                onVideoClick = { videoId ->
-                    onCloseSeries()
-                    onPlayVideoFromSeries(videoId)
-                }
-            )
-        }
+    // シリーズ Deep Link / 共有 / 検索直接展開時のシリーズ詳細シート
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedSeriesId else null
+    ) { visible, seriesId, onDismissFinished ->
+        SeriesDetailSheet(
+            visible = visible,
+            seriesId = seriesId,
+            onDismissRequest = onCloseSeries,
+            onVideoClick = { videoId ->
+                onCloseSeries()
+                onPlayVideoFromSeries(videoId)
+            },
+            onDismissFinished = onDismissFinished
+        )
     }
 }

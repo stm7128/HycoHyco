@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +22,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.WatchLater
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +39,9 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.applySort
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
@@ -60,9 +58,11 @@ fun WatchLaterListView(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = HycoTheme.colors
+
     if (isLoading && videos.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+            HycoProgressIndicator(modifier = Modifier.size(36.dp))
         }
         return
     }
@@ -83,13 +83,13 @@ fun WatchLaterListView(
                         Icon(
                             imageVector = Icons.Default.WatchLater,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "「あとで見る」に動画はありません",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.onSurfaceVariant,
                             fontSize = 14.sp
                         )
                     }
@@ -130,7 +130,7 @@ fun WatchLaterListView(
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = "削除",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -154,9 +154,11 @@ fun CloudMylistListView(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = HycoTheme.colors
+
     if (isLoading && mylists.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+            HycoProgressIndicator(modifier = Modifier.size(36.dp))
         }
         return
     }
@@ -175,7 +177,7 @@ fun CloudMylistListView(
                 item {
                     Text(
                         text = "公式マイリストがありません",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.onSurfaceVariant,
                         fontSize = 14.sp
                     )
                 }
@@ -194,19 +196,17 @@ fun CloudMylistListView(
             HycoCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .clickable { onMylistClick(mylist) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                onClick = { onMylistClick(mylist) }
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = colors.primary,
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(modifier = Modifier.width(14.dp))
@@ -216,14 +216,14 @@ fun CloudMylistListView(
                                 text = mylist.name,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.onSurface
                             )
                             if (!mylist.isPublic) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = "非公開",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = colors.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -232,20 +232,20 @@ fun CloudMylistListView(
                             Text(
                                 text = mylist.description,
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = colors.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
                         Text(
                             text = "${mylist.itemsCount} 本の動画",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = colors.primary
                         )
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
                 }

@@ -32,6 +32,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
@@ -159,15 +160,18 @@ fun SearchScreen(
         )
     }
 
-    selectedUser?.let { (userId, nickname) ->
+    HycoAnimatedOverlaySlot(targetState = selectedUser) { visible, userPair, onDismissFinished ->
+        val (userId, nickname) = userPair
         UserDetailSheet(
+            visible = visible,
             userId = userId,
             initialNickname = nickname,
             onDismissRequest = { selectedUser = null },
             onVideoClick = { videoId ->
                 selectedUser = null
                 onPlayVideo(videoId)
-            }
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 }

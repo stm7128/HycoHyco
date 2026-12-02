@@ -41,7 +41,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
  */
 @Composable
 fun LikeThanksDialog(
-    visible: Boolean = true,
+    visible: Boolean,
     thanksMessage: String,
     onDismissRequest: () -> Unit,
     ownerName: String = "",

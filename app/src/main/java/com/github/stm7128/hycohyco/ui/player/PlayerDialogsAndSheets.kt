@@ -89,16 +89,19 @@ fun PlayerDialogsAndSheets(
         )
     }
 
-    // 3. 投稿者プロフィール・ユーザー詳細シート（Stage 1E で常駐化）
-    selectedOwnerInfo?.let { (ownerId, ownerName) ->
+    // 3. 投稿者プロフィール・ユーザー詳細シート
+    HycoAnimatedOverlaySlot(targetState = selectedOwnerInfo) { visible, ownerInfo, onDismissFinished ->
+        val (ownerId, ownerName) = ownerInfo
         UserDetailSheet(
+            visible = visible,
             userId = ownerId,
             initialNickname = ownerName,
             onDismissRequest = onDismissOwnerSheet,
             onVideoClick = { videoId ->
                 onDismissOwnerSheet()
                 onPlayVideo(videoId)
-            }
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 

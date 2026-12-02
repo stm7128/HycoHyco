@@ -45,7 +45,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomShe
  */
 @Composable
 fun PlayerShareSheet(
-    visible: Boolean = true,
+    visible: Boolean,
     detail: VideoDetail,
     currentPositionMs: Long,
     useNicovideoGay: Boolean,

@@ -218,11 +218,13 @@ fun SettingsScreen(
         onLoginSuccess = { isLoginSheetVisible = false }
     )
 
-    profileUserId?.let { userId ->
+    HycoAnimatedOverlaySlot(targetState = profileUserId) { visible, userId, onDismissFinished ->
         UserDetailSheet(
+            visible = visible,
             userId = userId,
             onDismissRequest = { profileUserId = null },
-            onVideoClick = onPlayVideo
+            onVideoClick = onPlayVideo,
+            onDismissFinished = onDismissFinished
         )
     }
 

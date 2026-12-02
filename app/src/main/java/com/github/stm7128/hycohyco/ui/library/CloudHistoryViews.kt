@@ -24,17 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +44,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
@@ -141,21 +137,19 @@ fun CloudWatchHistoryView(
         }
     }
 
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text("アカウント視聴履歴を全削除") },
-            text = { Text("ニコニコアカウント上の視聴履歴をすべて削除しますか？この操作は元に戻せません。") },
-            confirmButton = {
-                TextButton(onClick = { showClearDialog = false; onClearAll() }) {
-                    Text("すべて削除", color = HycoTheme.colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("キャンセル") }
-            }
-        )
-    }
+    HycoAlertDialog(
+        visible = showClearDialog,
+        onDismissRequest = { showClearDialog = false },
+        title = "アカウント視聴履歴を全削除",
+        message = "ニコニコアカウント上の視聴履歴をすべて削除しますか？この操作は元に戻せません。",
+        confirmText = "すべて削除",
+        onConfirm = {
+            showClearDialog = false
+            onClearAll()
+        },
+        dismissText = "キャンセル",
+        isDestructive = true
+    )
 }
 
 /**
@@ -251,19 +245,21 @@ fun CloudLikeHistoryView(
         }
     }
 
-    unlikeTarget?.let { target ->
-        AlertDialog(
+    HycoAnimatedOverlaySlot(targetState = unlikeTarget) { visible, target, onDismissFinished ->
+        HycoAlertDialog(
+            visible = visible,
             onDismissRequest = { unlikeTarget = null },
-            title = { Text("「いいね！」を解除") },
-            text = { Text("「${target.video.title}」のいいね！を取り消しますか？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val vid = target.video.contentId
-                    unlikeTarget = null
-                    onUnlikeVideo(vid)
-                }) { Text("解除する", color = HycoTheme.colors.error) }
+            title = "「いいね！」を解除",
+            message = "「${target.video.title}」のいいね！を取り消しますか？",
+            confirmText = "解除する",
+            onConfirm = {
+                val vid = target.video.contentId
+                unlikeTarget = null
+                onUnlikeVideo(vid)
             },
-            dismissButton = { TextButton(onClick = { unlikeTarget = null }) { Text("キャンセル") } }
+            dismissText = "キャンセル",
+            isDestructive = true,
+            onDismissFinished = onDismissFinished
         )
     }
 }

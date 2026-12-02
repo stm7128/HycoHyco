@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,7 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 
 val POPULAR_TAGS = listOf(
     "VOCALOID", "東方", "歌ってみた", "ゲーム実況", "アニメ", "sm9", "レッツゴー！陰陽師"
@@ -36,6 +37,7 @@ fun SearchHistorySection(
     onSelectPopularTag: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = HycoTheme.colors
     Column(modifier = modifier) {
         // 1. ピン留め / 検索履歴
         if (searchHistory.isNotEmpty()) {
@@ -48,10 +50,13 @@ fun SearchHistorySection(
                     text = "検索履歴 & ピン留め",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colors.onSurface
                 )
-                TextButton(onClick = onClearAllHistory) {
-                    Text("履歴を消去", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HycoTextButton(
+                    onClick = onClearAllHistory,
+                    contentColor = colors.onSurfaceVariant
+                ) {
+                    Text("履歴を消去", fontSize = 11.sp)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -77,7 +82,7 @@ fun SearchHistorySection(
             text = "注目のタグ",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = colors.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(

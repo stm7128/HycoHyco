@@ -82,6 +82,7 @@ object HycoShareUtils {
  */
 @Composable
 fun HycoUrlShareSheet(
+    visible: Boolean,
     headerTitle: String,
     title: String,
     url: String,
@@ -89,7 +90,6 @@ fun HycoUrlShareSheet(
     idLabel: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    visible: Boolean = true,
     onDismissFinished: () -> Unit = {}
 ) {
     val context = LocalContext.current

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,12 +53,11 @@ internal fun NicoruHistoryCard(
 ) {
     val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     val cardRadius = if (isHyperOs) 18.dp else 12.dp
-    val cardBg = if (isHyperOs) HycoTheme.colors.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
-    val cardBorder = if (isHyperOs) {
-        BorderStroke(0.5.dp, HycoTheme.colors.outline.copy(alpha = 0.25f))
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-    }
+    val cardBg = HycoTheme.colors.surfaceContainer
+    val cardBorder = BorderStroke(
+        width = if (isHyperOs) 0.5.dp else 1.dp,
+        color = HycoTheme.colors.outline.copy(alpha = if (isHyperOs) 0.25f else 0.55f)
+    )
     val gold = Color(0xFFFFB300)
 
     Surface(

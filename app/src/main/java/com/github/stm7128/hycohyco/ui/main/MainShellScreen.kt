@@ -194,6 +194,7 @@ fun MainShellScreen(
                             isOverlayMode = false,
                             onClose = { onSelectTab(MainTab.HOME) },
                             onOpenBaseVideo = openBaseVideoFromShorts,
+                            hasActiveOverlay = hasActiveOverlay,
                             onSearchShortTag = searchShortTag
                         )
 
@@ -236,7 +237,8 @@ fun MainShellScreen(
         }
 
         MainShellAuxiliaryOverlays(
-            shortsViewModel = shortsViewModel, shortsUiState = shortsUiState, isInPip = isInPip,
+            shortsViewModel = shortsViewModel, shortsUiState = shortsUiState,
+            isInPip = isInPip, hasActiveOverlay = hasActiveOverlay,
             onOpenBaseVideoFromShorts = openBaseVideoFromShorts, onSearchShortTag = searchShortTag,
             openedUserId = openedUserId, onCloseUserPage = onCloseUserPage,
             onPlayVideoFromUser = { id -> playStandardOrShort(id, null, false) },

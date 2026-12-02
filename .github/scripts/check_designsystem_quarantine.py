@@ -9,8 +9,8 @@ from pathlib import Path
 import re
 import sys
 
-# Stage 1E 完了時に True へ切り替える（--stage 1 で事前検証可能）
-ENABLE_STAGE_1_CONTAINER_BAN = False
+# Stage 1E 完了により常時有効化
+ENABLE_STAGE_1_CONTAINER_BAN = True
 
 # Stage 1B 完了により ui/designsystem/ 内の逆依存例外はゼロ化
 STAGE_1B_LEGACY_REVERSE_DEP_ALLOWLIST: frozenset[str] = frozenset()

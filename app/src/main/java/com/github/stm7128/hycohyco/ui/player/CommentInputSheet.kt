@@ -62,7 +62,7 @@ private enum class ColorChoice(val label: String, val command: String?, val colo
  */
 @Composable
 fun CommentInputSheet(
-    visible: Boolean = true,
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     onSubmitComment: (body: String, commands: List<String>) -> Unit,
     isSubmitting: Boolean,

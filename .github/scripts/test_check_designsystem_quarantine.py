@@ -143,6 +143,20 @@ class QuarantineCheckerTest(unittest.TestCase):
                 rules,
             )
 
+    def test_main_defaults_to_stage1_when_enabled(self) -> None:
+        self.assertTrue(checker.ENABLE_STAGE_1_CONTAINER_BAN)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/home/Leak.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.home
+                import androidx.compose.material3.Button
+                """.strip(),
+            )
+            self.assertEqual(1, checker.main(["--root", str(root)]))
+
 
 if __name__ == "__main__":
     unittest.main()

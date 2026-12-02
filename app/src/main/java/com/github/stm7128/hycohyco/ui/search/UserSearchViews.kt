@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 
 /**
@@ -44,7 +43,7 @@ fun UserSearchResultList(
 ) {
     if (users.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("該当するユーザーが見つかりませんでした", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("該当するユーザーが見つかりませんでした", color = HycoTheme.colors.onSurfaceVariant)
         }
     } else {
         LazyColumn(
@@ -68,9 +67,14 @@ fun UserSearchItemCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    HycoCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+    val colors = HycoTheme.colors
+    HycoCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp),
+        onClick = onClick
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (user.iconUrl.isNotBlank()) {
@@ -84,7 +88,7 @@ fun UserSearchItemCard(
                 Icon(
                     Icons.Default.AccountCircle,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = colors.primary,
                     modifier = Modifier.size(48.dp)
                 )
             }
@@ -96,18 +100,18 @@ fun UserSearchItemCard(
                     text = user.nickname,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colors.onSurface
                 )
                 Text(
                     text = "ID: ${user.id}" + if (user.followerCount > 0) " • フォロワー: ${user.followerCount}" else "",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.onSurfaceVariant
                 )
                 if (user.description.isNotBlank()) {
                     Text(
                         text = user.description,
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

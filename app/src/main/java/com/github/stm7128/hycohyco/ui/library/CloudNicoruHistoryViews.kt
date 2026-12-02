@@ -16,11 +16,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 
@@ -139,19 +139,21 @@ fun CloudNicoruHistoryView(
         }
     }
 
-    deleteTarget?.let { target ->
-        AlertDialog(
+    HycoAnimatedOverlaySlot(targetState = deleteTarget) { visible, target, onDismissFinished ->
+        HycoAlertDialog(
+            visible = visible,
             onDismissRequest = { deleteTarget = null },
-            title = { Text("ニコるを取り消す") },
-            text = { Text("コメント「${target.commentBody}」へのニコるを解除し、履歴から削除しますか？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val id = target.id
-                    deleteTarget = null
-                    onDeleteNicoruSend(id)
-                }) { Text("削除する", color = HycoTheme.colors.error) }
+            title = "ニコるを取り消す",
+            message = "コメント「${target.commentBody}」へのニコるを解除し、履歴から削除しますか？",
+            confirmText = "削除する",
+            onConfirm = {
+                val id = target.id
+                deleteTarget = null
+                onDeleteNicoruSend(id)
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("キャンセル") } }
+            dismissText = "キャンセル",
+            isDestructive = true,
+            onDismissFinished = onDismissFinished
         )
     }
 }

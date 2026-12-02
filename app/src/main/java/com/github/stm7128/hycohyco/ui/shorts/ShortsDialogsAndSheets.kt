@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.player.AddToPlaylistSheet
 import com.github.stm7128.hycohyco.ui.player.CommentInputSheet
 import com.github.stm7128.hycohyco.ui.player.LikeThanksDialog
@@ -23,9 +24,11 @@ internal fun ShortsDialogsAndSheets(
     onOpenBaseVideo: (String) -> Unit,
     onSearchShortTag: (String) -> Unit = {}
 ) {
-    val activeDetail = uiState.activeDetail
-    if (uiState.isDetailSheetVisible && activeDetail != null) {
+    HycoAnimatedOverlaySlot(
+        targetState = if (uiState.isDetailSheetVisible) uiState.activeDetail else null
+    ) { visible, activeDetail, onDismissFinished ->
         ShortsDetailSheet(
+            visible = visible,
             detail = activeDetail,
             isOwnerFollowed = uiState.isOwnerFollowed,
             downloadItem = uiState.downloadsByVideoId[activeDetail.id],
@@ -44,62 +47,68 @@ internal fun ShortsDialogsAndSheets(
             isTagSubmitting = uiState.isTagSubmitting,
             onTagClick = onSearchShortTag,
             onAddTag = viewModel::addTag,
-            onDeleteTag = viewModel::deleteTag
+            onDeleteTag = viewModel::deleteTag,
+            onDismissFinished = onDismissFinished
         )
     }
 
-    if (uiState.isCommentSheetVisible) {
-        ShortsCommentSheet(
-            comments = uiState.comments,
-            onDismiss = { viewModel.toggleCommentSheet(false) },
-            onSeekTo = viewModel::seekTo,
-            onToggleNicoru = viewModel::toggleNicoru,
-            onOpenCommentInput = { viewModel.toggleCommentInput(true) }
-        )
-    }
+    ShortsCommentSheet(
+        visible = uiState.isCommentSheetVisible,
+        comments = uiState.comments,
+        onDismiss = { viewModel.toggleCommentSheet(false) },
+        onSeekTo = viewModel::seekTo,
+        onToggleNicoru = viewModel::toggleNicoru,
+        onOpenCommentInput = { viewModel.toggleCommentInput(true) }
+    )
 
-    if (uiState.isCommentInputVisible) {
-        CommentInputSheet(
-            isSubmitting = uiState.isCommentSubmitting,
-            onSubmitComment = { body, cmds -> viewModel.submitComment(body, cmds) },
-            onDismissRequest = { viewModel.toggleCommentInput(false) }
-        )
-    }
+    CommentInputSheet(
+        visible = uiState.isCommentInputVisible,
+        isSubmitting = uiState.isCommentSubmitting,
+        onSubmitComment = { body, cmds -> viewModel.submitComment(body, cmds) },
+        onDismissRequest = { viewModel.toggleCommentInput(false) }
+    )
 
-    if (uiState.isPlaylistSheetVisible) {
-        AddToPlaylistSheet(
-            videoDetail = uiState.activeDetail,
-            playlists = uiState.localPlaylists,
-            userMylists = uiState.userMylists,
-            onDismiss = { viewModel.togglePlaylistSheet(false) },
-            onAddToWatchLater = viewModel::addToWatchLater,
-            onAddToMylist = viewModel::addToMylist,
-            onAddToPlaylist = viewModel::addToLocalPlaylist,
-            onCreateAndAdd = viewModel::createPlaylistAndAdd
-        )
-    }
+    AddToPlaylistSheet(
+        visible = uiState.isPlaylistSheetVisible,
+        videoDetail = uiState.activeDetail,
+        playlists = uiState.localPlaylists,
+        userMylists = uiState.userMylists,
+        onDismiss = { viewModel.togglePlaylistSheet(false) },
+        onAddToWatchLater = viewModel::addToWatchLater,
+        onAddToMylist = viewModel::addToMylist,
+        onAddToPlaylist = viewModel::addToLocalPlaylist,
+        onCreateAndAdd = viewModel::createPlaylistAndAdd
+    )
 
-    val detailForShare = uiState.activeDetail
-    if (uiState.isShareSheetVisible && detailForShare != null) {
+    HycoAnimatedOverlaySlot(
+        targetState = if (uiState.isShareSheetVisible) uiState.activeDetail else null
+    ) { visible, detailForShare, onDismissFinished ->
         PlayerShareSheet(
+            visible = visible,
             detail = detailForShare,
             currentPositionMs = animPositionMs,
             useNicovideoGay = uiState.useNicovideoGay,
-            onDismissRequest = { viewModel.toggleShareSheet(false) }
+            onDismissRequest = { viewModel.toggleShareSheet(false) },
+            onDismissFinished = onDismissFinished
         )
     }
 
-    val thanks = uiState.likeThanksMessage
-    if (!thanks.isNullOrBlank()) {
+    HycoAnimatedOverlaySlot(
+        targetState = uiState.likeThanksMessage?.takeIf { it.isNotBlank() }
+    ) { visible, thanks, onDismissFinished ->
         LikeThanksDialog(
+            visible = visible,
             thanksMessage = thanks,
             ownerName = uiState.activeDetail?.ownerName ?: "",
-            onDismissRequest = viewModel::dismissLikeThanks
+            onDismissRequest = viewModel::dismissLikeThanks,
+            onDismissFinished = onDismissFinished
         )
     }
 
-    selectedOwner?.let { (uid, uname) ->
+    HycoAnimatedOverlaySlot(targetState = selectedOwner) { visible, ownerPair, onDismissFinished ->
+        val (uid, uname) = ownerPair
         UserDetailSheet(
+            visible = visible,
             userId = uid,
             initialNickname = uname,
             onDismissRequest = onDismissOwner,
@@ -110,7 +119,8 @@ internal fun ShortsDialogsAndSheets(
                 } else {
                     onOpenBaseVideo(clickedId)
                 }
-            }
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 }

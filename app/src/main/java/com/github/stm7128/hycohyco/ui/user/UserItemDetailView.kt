@@ -14,11 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 
 /**
  * ユーザー詳細シート内でのシリーズまたはマイリストの動画一覧ドリルダウンビュー
@@ -42,6 +42,7 @@ fun UserItemDetailView(
     onVideoClick: (String) -> Unit,
     onShareClick: (() -> Unit)? = null
 ) {
+    val colors = HycoTheme.colors
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -66,7 +67,7 @@ fun UserItemDetailView(
                     Text(
                         text = subtitle,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
@@ -76,7 +77,7 @@ fun UserItemDetailView(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "共有",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
             }
@@ -85,11 +86,11 @@ fun UserItemDetailView(
 
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                HycoProgressIndicator(modifier = Modifier.size(36.dp))
             }
         } else if (videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("動画がありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("動画がありません", color = colors.onSurfaceVariant)
             }
         } else {
             LazyColumn(

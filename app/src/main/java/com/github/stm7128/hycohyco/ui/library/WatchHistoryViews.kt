@@ -12,11 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +28,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
 
@@ -54,76 +53,68 @@ fun HistoryListView(
                 fontSize = 14.sp
             )
         }
-        return
-    }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-            IconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "全消去",
-                    tint = HycoTheme.colors.error,
-                    modifier = Modifier.size(18.dp)
-                )
+    } else {
+        Column(modifier = modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                IconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "全消去",
+                        tint = HycoTheme.colors.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-        }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(historyItems, key = { it.videoId }) { item ->
-                VideoItemCard(
-                    video = item.toVideoSummary(),
-                    onClick = { onPlayVideo(item.videoId) },
-                    progressFraction = item.progressRatio,
-                    progressDurationText = "${formatDuration(item.lastPositionMs)} / ${formatDuration(item.durationMs)}",
-                    trailingAction = {
-                        IconButton(
-                            onClick = { onDeleteHistory(item.videoId) },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "削除",
-                                tint = HycoTheme.colors.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(historyItems, key = { it.videoId }) { item ->
+                    VideoItemCard(
+                        video = item.toVideoSummary(),
+                        onClick = { onPlayVideo(item.videoId) },
+                        progressFraction = item.progressRatio,
+                        progressDurationText = "${formatDuration(item.lastPositionMs)} / ${formatDuration(item.durationMs)}",
+                        trailingAction = {
+                            IconButton(
+                                onClick = { onDeleteHistory(item.videoId) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "削除",
+                                    tint = HycoTheme.colors.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }
 
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text("視聴履歴を全消去") },
-            text = { Text("端末内の視聴履歴をすべて削除しますか？この操作は元に戻せません。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showClearDialog = false
-                    onClearAll()
-                }) {
-                    Text("すべて削除", color = HycoTheme.colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text("キャンセル")
-                }
-            }
-        )
-    }
+    HycoAlertDialog(
+        visible = showClearDialog,
+        onDismissRequest = { showClearDialog = false },
+        title = "視聴履歴を全消去",
+        message = "端末内の視聴履歴をすべて削除しますか？この操作は元に戻せません。",
+        confirmText = "すべて削除",
+        onConfirm = {
+            showClearDialog = false
+            onClearAll()
+        },
+        dismissText = "キャンセル",
+        isDestructive = true
+    )
 }
 
 /**

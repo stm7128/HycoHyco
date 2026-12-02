@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +36,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import org.koin.androidx.compose.koinViewModel
@@ -139,9 +139,10 @@ fun HomeScreen(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { isDirectInputExpanded = !isDirectInputExpanded }) {
-                                Text(if (isDirectInputExpanded) "ID入力を閉じる" else "動画ID直接指定")
-                            }
+                            HycoTextButton(
+                                text = if (isDirectInputExpanded) "ID入力を閉じる" else "動画ID直接指定",
+                                onClick = { isDirectInputExpanded = !isDirectInputExpanded }
+                            )
                             HomeRefreshButton(
                                 isLoading = isRankingRefreshing || uiState is HomeRankingUiState.Loading,
                                 onClick = viewModel::refresh
@@ -216,7 +217,7 @@ fun HomeScreen(
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     when (val state = uiState) {
                         is HomeRankingUiState.Loading -> {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                            HycoProgressIndicator(modifier = Modifier.align(Alignment.Center))
                         }
 
                         is HomeRankingUiState.Error -> {
@@ -234,12 +235,10 @@ fun HomeScreen(
                                         Text(
                                             text = state.message,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.error
+                                            color = HycoTheme.colors.error
                                         )
                                         Spacer(modifier = Modifier.height(12.dp))
-                                        TextButton(onClick = viewModel::refresh) {
-                                            Text("再読み込み")
-                                        }
+                                        HycoTextButton(text = "再読み込み", onClick = viewModel::refresh)
                                     }
                                 }
                             }

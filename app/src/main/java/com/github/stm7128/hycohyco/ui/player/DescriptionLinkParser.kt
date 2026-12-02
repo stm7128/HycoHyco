@@ -44,12 +44,12 @@ object DescriptionLinkParser {
     /**
      * 概要欄 HTML 文字列を、装飾スタイルとクリック可能リンクを持つ AnnotatedString へ変換する
      *
-     * @param linkColor インラインリンクに適用するアクセント色（Stage 1E 完了時に必須引数へ統一予定）
+     * @param linkColor インラインリンクに適用するアクセント色
      */
     fun parseDescription(
         rawHtml: String,
         handlers: DescriptionLinkHandlers,
-        linkColor: Color = Color(0xFF007AFF)
+        linkColor: Color
     ): AnnotatedString {
         if (rawHtml.isBlank()) return AnnotatedString("")
 

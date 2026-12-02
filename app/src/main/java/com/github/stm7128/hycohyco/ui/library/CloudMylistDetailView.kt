@@ -14,10 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
@@ -53,6 +53,7 @@ fun CloudMylistDetailView(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -69,21 +70,21 @@ fun CloudMylistDetailView(
                 text = mylist.name,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = { showShareSheet = true }) {
                 Icon(
                     imageVector = Icons.Default.Share,
                     contentDescription = "共有",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = colors.onSurfaceVariant
                 )
             }
         }
 
         if (isLoading && videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                HycoProgressIndicator(modifier = Modifier.size(36.dp))
             }
         } else if (videos.isEmpty()) {
             HycoPullToRefreshBox(
@@ -99,7 +100,7 @@ fun CloudMylistDetailView(
                     item {
                         Text(
                             text = "マイリストに動画はありません",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.onSurfaceVariant,
                             fontSize = 14.sp
                         )
                     }
@@ -136,7 +137,7 @@ fun CloudMylistDetailView(
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "削除",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -149,14 +150,13 @@ fun CloudMylistDetailView(
         }
     }
 
-    if (showShareSheet) {
-        HycoUrlShareSheet(
-            headerTitle = "マイリストを共有",
-            title = mylist.name,
-            url = HycoShareUtils.mylistUrl(mylist.id),
-            rawId = mylist.id.toString(),
-            idLabel = "マイリストID",
-            onDismissRequest = { showShareSheet = false }
-        )
-    }
+    HycoUrlShareSheet(
+        visible = showShareSheet,
+        headerTitle = "マイリストを共有",
+        title = mylist.name,
+        url = HycoShareUtils.mylistUrl(mylist.id),
+        rawId = mylist.id.toString(),
+        idLabel = "マイリストID",
+        onDismissRequest = { showShareSheet = false }
+    )
 }

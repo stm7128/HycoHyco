@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
@@ -51,6 +52,7 @@ fun ShortsPagerScreen(
     onClose: () -> Unit,
     onOpenBaseVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hasActiveOverlay: Boolean = false,
     onSearchShortTag: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,12 +100,15 @@ fun ShortsPagerScreen(
         }
     }
 
-    BackHandler(enabled = isOverlayMode) { onClose() }
+    BackHandler(enabled = isOverlayMode && !hasActiveOverlay) { onClose() }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         when {
             uiState.isLoadingFeed && uiState.items.isEmpty() -> {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
+                HycoProgressIndicator(
+                    color = HycoTheme.colors.overVideoContent,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             }
 
             uiState.items.isEmpty() -> {

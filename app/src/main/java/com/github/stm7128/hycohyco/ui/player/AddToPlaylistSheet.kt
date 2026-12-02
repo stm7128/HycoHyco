@@ -47,7 +47,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
  */
 @Composable
 fun AddToPlaylistSheet(
-    visible: Boolean = true,
+    visible: Boolean,
     videoDetail: VideoDetail?,
     playlists: List<LocalPlaylist>,
     userMylists: List<CloudMylist> = emptyList(),

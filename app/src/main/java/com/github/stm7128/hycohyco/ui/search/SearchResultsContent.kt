@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -29,7 +27,10 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 
 /**
@@ -67,7 +68,7 @@ internal fun SearchResultsContent(
             }
 
             is SearchUiState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                HycoProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
 
             is SearchUiState.Empty -> {
@@ -79,7 +80,7 @@ internal fun SearchResultsContent(
                     Text(
                         text = "該当する動画が見つかりませんでした",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HycoTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -93,10 +94,10 @@ internal fun SearchResultsContent(
                     Text(
                         text = uiState.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = HycoTheme.colors.error
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    TextButton(onClick = onRetry) { Text("再試行") }
+                    HycoTextButton(text = "再試行", onClick = onRetry)
                 }
             }
 
@@ -142,13 +143,13 @@ internal fun SearchResultsContent(
                         if (uiState.isLoadingMore) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                                    HycoProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                                 }
                             }
                         } else if (uiState.hasMore) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = onLoadMore) {
+                                    HycoTextButton(onClick = onLoadMore) {
                                         Text("さらに読み込む", fontSize = 13.sp)
                                     }
                                 }
