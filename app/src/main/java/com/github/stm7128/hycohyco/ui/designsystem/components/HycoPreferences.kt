@@ -1,23 +1,26 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider as MaterialHorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -30,17 +33,30 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
- * 設定画面のセクション見出し＋角丸カードグループコンテナ。
+ * Material You (M3 Expressive) モード時に設定項目へセグメントカード背景と微小角丸を付与する修飾子。
+ * HyperOS モード時は単一 [HycoCard] 内に配置されるため無加工のまま返す。
+ */
+@Composable
+fun Modifier.hycoPreferenceSegmentSurface(): Modifier {
+    if (LocalAppThemeMode.current != AppThemeMode.MATERIAL_YOU) return this
+    return this
+        .clip(RoundedCornerShape(4.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+}
+
+/**
+ * 設定画面のセクション見出し＋角丸グループコンテナ。
  *
  * HyperOS モード時は Miuix [SmallTitle] と余白ゼロの [HycoCard] で構成し、
- * `miuix-preference` 各行アイテムとカスタムスロットを同一カード内へ整列する。
+ * Material You モード時は M3 Expressive 準拠の分離セグメントリスト（外側角丸 `20.dp`・
+ * 項目間 `2.dp` ギャップ・内側 `4.dp` 角丸・`surfaceContainer` トーナル背景）で描画する。
  */
 @Composable
 fun HycoPreferenceSection(
     title: String,
     modifier: Modifier = Modifier,
     trailingAction: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable () -> Unit
 ) {
     val themeMode = LocalAppThemeMode.current
     Column(modifier = modifier.fillMaxWidth()) {
@@ -61,12 +77,12 @@ fun HycoPreferenceSection(
                 AppThemeMode.MATERIAL_YOU -> {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = HycoTheme.colors.primary,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 4.dp, bottom = 8.dp)
+                            .padding(start = 12.dp, bottom = 8.dp)
                     )
                 }
             }
@@ -77,36 +93,54 @@ fun HycoPreferenceSection(
             }
         }
 
-        HycoCard(contentPadding = PaddingValues(0.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                content = content
-            )
+        when (themeMode) {
+            AppThemeMode.HYPER_OS -> {
+                HycoCard(contentPadding = PaddingValues(0.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        content()
+                    }
+                }
+            }
+
+            AppThemeMode.MATERIAL_YOU -> {
+                val spacingPx = with(LocalDensity.current) { 2.dp.roundToPx() }
+                Layout(
+                    content = content,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                ) { measurables, constraints ->
+                    val relaxed = constraints.copy(minHeight = 0)
+                    val placeables = measurables.map { it.measure(relaxed) }.filter { it.height > 0 }
+                    val totalHeight = if (placeables.isEmpty()) 0 else {
+                        placeables.sumOf { it.height } + spacingPx * (placeables.size - 1)
+                    }
+                    layout(constraints.maxWidth, totalHeight) {
+                        var y = 0
+                        placeables.forEach { placeable ->
+                            placeable.placeRelative(0, y)
+                            y += placeable.height + spacingPx
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 /**
  * 設定カード内のカスタムブロック間・セクション区切り用水平ディバイダ。
+ * Material You モードでは項目自体が 2.dp ギャップで分離されているため非描画（高さ 0）とする。
  */
 @Composable
 fun HycoPreferenceDivider(
     modifier: Modifier = Modifier
 ) {
-    when (LocalAppThemeMode.current) {
-        AppThemeMode.HYPER_OS -> {
-            MiuixHorizontalDivider(
-                modifier = modifier.padding(horizontal = 16.dp),
-                color = HycoTheme.colors.outline.copy(alpha = 0.25f)
-            )
-        }
-
-        AppThemeMode.MATERIAL_YOU -> {
-            MaterialHorizontalDivider(
-                modifier = modifier,
-                color = HycoTheme.colors.outline.copy(alpha = 0.35f)
-            )
-        }
+    if (LocalAppThemeMode.current == AppThemeMode.HYPER_OS) {
+        MiuixHorizontalDivider(
+            modifier = modifier.padding(horizontal = 16.dp),
+            color = HycoTheme.colors.outline.copy(alpha = 0.25f)
+        )
     }
 }
 

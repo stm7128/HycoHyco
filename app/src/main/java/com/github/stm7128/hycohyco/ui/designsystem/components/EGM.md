@@ -14,8 +14,8 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー（HyperOS `scrollable = true` 時は可変長ピルの `LazyRow` で文字切れを防止）。
 - `[HycoProgress.kt:HycoProgressIndicator]`, `[HycoProgress.kt:HycoLinearProgressIndicator]` - 不定・確定両対応の進捗インジケータ（動画上トークン色上書き対応）。
 - `[HycoSlider.kt:HycoSlider]`, `[HycoSlider.kt:HycoSliderPreference]` - デュアルテーマ共通スライダーおよび `SliderPreference` 対応設定行ラッパー。
-- `[HycoPreferences.kt:HycoPreferenceSection]`, `[HycoPreferences.kt:HycoPreferenceDivider]`, `[HycoPreferences.kt:HycoSwitchPreference]`, `[HycoPreferences.kt:HycoArrowPreference]`, `[HycoPreferences.kt:HycoInfoPreference]` - `miuix-preference`（`SwitchPreference` / `ArrowPreference` / `BasicComponent` / `SmallTitle`）準拠のデュアルテーマ設定グループ・行アイテム群。
-- `[HycoDropdownPreference.kt:HycoDropdownPreference]` - HyperOS 時 `OverlayDropdownPreference(renderInRootScaffold = true)` ＋ `TrackOverlayPresence`、Material You 時 `DropdownMenu` を用いる単一選択設定行と純粋インデックス解決ヘルパー。
+- `[HycoPreferences.kt:HycoPreferenceSection]`, `[HycoPreferences.kt:HycoPreferenceDivider]`, `[HycoPreferences.kt:HycoSwitchPreference]`, `[HycoPreferences.kt:HycoArrowPreference]`, `[HycoPreferences.kt:HycoInfoPreference]`, `[HycoPreferences.kt:hycoPreferenceSegmentSurface]` - HyperOS 時は `miuix-preference`（`SwitchPreference` / `ArrowPreference` / `BasicComponent` / `SmallTitle`）準拠の単一カードグループ、Material You 時は外側 `20.dp`／内側 `4.dp`／項目間 `2.dp` ギャップの M3 Expressive セグメントカードリスト。
+- `[HycoDropdownPreference.kt:HycoDropdownPreference]` - HyperOS 時 `OverlayDropdownPreference(renderInRootScaffold = true)` ＋ `TrackOverlayPresence`、Material You 時 trailing 値アンカー付き `DropdownMenu`（`RoundedCornerShape(16.dp)`）を用いる単一選択設定行と純粋インデックス解決ヘルパー。
 - `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。
 - `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／強調表示対応ボタン群。

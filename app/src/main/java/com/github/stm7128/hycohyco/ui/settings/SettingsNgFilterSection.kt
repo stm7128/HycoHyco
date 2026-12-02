@@ -37,6 +37,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.hycoPreferenceSegmentSurface
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private val NG_SCORE_LEVELS = listOf(
@@ -153,7 +154,12 @@ private fun NgTagEditorBlock(
 ) {
     val colors = HycoTheme.colors
 
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hycoPreferenceSegmentSurface()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
         HycoText(
             text = title,
             fontSize = 15.sp,
@@ -200,7 +206,7 @@ private fun NgTagEditorBlock(
                 tags.forEach { tag ->
                     HycoSurface(
                         shape = RoundedCornerShape(16.dp),
-                        color = colors.surfaceContainer,
+                        color = colors.surface,
                         modifier = Modifier.clickable { onRemoveTag(tag) }
                     ) {
                         Row(

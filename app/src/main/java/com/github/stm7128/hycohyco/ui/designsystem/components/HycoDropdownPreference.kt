@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -107,17 +108,18 @@ fun HycoDropdownPreference(
             val colors = HycoTheme.colors
             val contentAlpha = if (enabled) 1f else 0.38f
 
-            Box(modifier = modifier) {
-                HycoPreferenceRow(
-                    title = title,
-                    summary = summary,
-                    enabled = enabled,
-                    onClick = if (enabled) {
-                        { isExpanded = true }
-                    } else {
-                        null
-                    },
-                    trailing = {
+            HycoPreferenceRow(
+                title = title,
+                summary = summary,
+                enabled = enabled,
+                modifier = modifier,
+                onClick = if (enabled) {
+                    { isExpanded = true }
+                } else {
+                    null
+                },
+                trailing = {
+                    Box {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (showValue) {
                                 Text(
@@ -136,43 +138,45 @@ fun HycoDropdownPreference(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
-                )
 
-                DropdownMenu(
-                    expanded = isExpanded && enabled,
-                    onDismissRequest = { isExpanded = false }
-                ) {
-                    items.forEachIndexed { index, label ->
-                        val isSelected = index == safeIndex
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = label,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) colors.primary else colors.onSurface
+                        DropdownMenu(
+                            expanded = isExpanded && enabled,
+                            onDismissRequest = { isExpanded = false },
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            items.forEachIndexed { index, label ->
+                                val isSelected = index == safeIndex
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) colors.primary else colors.onSurface
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = colors.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        isExpanded = false
+                                        onSelectedIndexChange(index)
+                                    }
                                 )
-                            },
-                            trailingIcon = if (isSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = colors.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            onClick = {
-                                isExpanded = false
-                                onSelectedIndexChange(index)
                             }
-                        )
+                        }
                     }
                 }
-            }
+            )
         }
     }
 }
