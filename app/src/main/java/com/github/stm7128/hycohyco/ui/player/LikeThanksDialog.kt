@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +24,10 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCustomDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 投稿者からの「いいね！お礼メッセージ」ダイアログ
@@ -68,8 +67,8 @@ fun LikeThanksDialog(
                     .background(Color(0xFFFF4081).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Favorite,
+                HycoIcon(
+                    imageVector = HycoIcons.Favorite,
                     contentDescription = "いいね",
                     tint = Color(0xFFFF4081),
                     modifier = Modifier.size(28.dp)
@@ -78,7 +77,7 @@ fun LikeThanksDialog(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
+            HycoText(
                 text = "いいね！しました",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
@@ -87,7 +86,7 @@ fun LikeThanksDialog(
 
             if (ownerName.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                HycoText(
                     text = "$ownerName からのメッセージ",
                     fontSize = 12.sp,
                     color = HycoTheme.colors.onSurfaceVariant
@@ -97,12 +96,12 @@ fun LikeThanksDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             // お礼メッセージ本文カード
-            Surface(
+            HycoSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 color = HycoTheme.colors.background.copy(alpha = 0.6f)
             ) {
-                Text(
+                HycoText(
                     text = thanksMessage,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,

@@ -7,11 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +19,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * コメント長押し時に表示する NG 登録ボトムシート
@@ -58,14 +57,14 @@ fun CommentNgSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "コメントの NG 登録",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = HycoTheme.colors.onSurface
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismiss) {
+                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
@@ -74,7 +73,7 @@ fun CommentNgSheet(
             // 対象コメントプレビューカード
             HycoCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    Text(
+                    HycoText(
                         text = comment.body,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
@@ -83,7 +82,7 @@ fun CommentNgSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
+                    HycoText(
                         text = "ユーザーID: ${if (comment.is184) "${comment.userId} (184)" else comment.userId}",
                         fontSize = 12.sp,
                         color = HycoTheme.colors.onSurfaceVariant

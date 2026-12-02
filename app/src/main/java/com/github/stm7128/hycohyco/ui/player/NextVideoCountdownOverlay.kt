@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +32,10 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * YouTube スタイルの次枠自動再生カウントダウンオーバーレイ
@@ -85,14 +83,14 @@ fun NextVideoCountdownOverlay(
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text(
+                            HycoText(
                                 text = "$countdownSeconds",
                                 color = Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(
+                        HycoText(
                             text = "次の動画を自動再生します",
                             color = Color.White,
                             fontSize = 13.sp,
@@ -100,9 +98,9 @@ fun NextVideoCountdownOverlay(
                         )
                     }
 
-                    IconButton(onClick = onCancel, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
+                    HycoIconButton(onClick = onCancel, modifier = Modifier.size(28.dp)) {
+                        HycoIcon(
+                            imageVector = HycoIcons.Close,
                             contentDescription = "キャンセル",
                             tint = Color.White.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp)
@@ -127,7 +125,7 @@ fun NextVideoCountdownOverlay(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    Text(
+                    HycoText(
                         text = nextVideo.title,
                         color = Color.White,
                         fontSize = 12.sp,
@@ -146,7 +144,7 @@ fun NextVideoCountdownOverlay(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    HycoText(
                         text = "キャンセル",
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 13.sp,

@@ -9,11 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +23,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.MILLIS_PER_DAY
 import com.github.stm7128.hycohyco.ui.designsystem.components.calculateCurrentJstYear
 import com.github.stm7128.hycohyco.ui.designsystem.components.calculateTodayJstUtcEndMillis
 import com.github.stm7128.hycohyco.ui.designsystem.components.convertUtcDateMillisToJstEndOfDay
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 過去ログコメント表示中であることを通知し、最新コメントへ戻す操作を提供するバナー
@@ -38,7 +37,7 @@ fun PastLogActiveBanner(
     onResetToLatest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    HycoSurface(
         shape = RoundedCornerShape(10.dp),
         color = Color(0xFFFF9800).copy(alpha = 0.14f),
         modifier = modifier
@@ -53,21 +52,21 @@ fun PastLogActiveBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.History,
+                HycoIcon(
+                    imageVector = HycoIcons.History,
                     contentDescription = null,
                     tint = Color(0xFFFF9800),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                HycoText(
                     text = "$dateLabel 時点の過去ログを表示中",
                     color = Color(0xFFFF9800),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
-            Text(
+            HycoText(
                 text = "最新に戻す",
                 color = HycoTheme.colors.primary,
                 fontSize = 12.sp,

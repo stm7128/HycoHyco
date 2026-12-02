@@ -8,14 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private val LIKE_PINK = Color(0xFFFF4081)
 
@@ -71,25 +68,25 @@ internal fun SidePanelHeader(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onToggleLike, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Default.ThumbUp,
+            HycoIconButton(onClick = onToggleLike, modifier = Modifier.size(34.dp)) {
+                HycoIcon(
+                    imageVector = HycoIcons.ThumbUp,
                     contentDescription = "いいね",
                     tint = if (isLiked) LIKE_PINK else Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(18.dp)
                 )
             }
-            IconButton(onClick = onOpenCommentInput, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
+            HycoIconButton(onClick = onOpenCommentInput, modifier = Modifier.size(34.dp)) {
+                HycoIcon(
+                    imageVector = HycoIcons.Edit,
                     contentDescription = "コメント投稿",
                     tint = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(18.dp)
                 )
             }
-            IconButton(onClick = onClosePanel, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Close,
+            HycoIconButton(onClick = onClosePanel, modifier = Modifier.size(34.dp)) {
+                HycoIcon(
+                    imageVector = HycoIcons.Close,
                     contentDescription = "パネルを閉じる",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
@@ -105,14 +102,14 @@ private fun SidePanelTabChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
+    HycoSurface(
         shape = RoundedCornerShape(50),
         color = if (selected) HycoTheme.colors.primary else Color.White.copy(alpha = 0.1f),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick)
     ) {
-        Text(
+        HycoText(
             text = label,
             color = Color.White,
             fontSize = 11.5.sp,

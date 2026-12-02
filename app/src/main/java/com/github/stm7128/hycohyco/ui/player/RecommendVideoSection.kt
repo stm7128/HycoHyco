@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 視聴画面下部に表示する関連動画 (レコメンド) リストセクション
@@ -55,7 +55,7 @@ fun RecommendVideoSection(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
+                HycoText(
                     text = "関連動画がありません",
                     color = secondaryColor,
                     fontSize = 13.sp

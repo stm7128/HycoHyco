@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -16,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import kotlinx.coroutines.delay
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * プレイヤー画面上の共有ボトムシートおよび操作フィードバック通知バナー
@@ -45,7 +45,7 @@ fun BoxScope.PlayerFeedbackOverlay(
             delay(3000L)
             onClearUserFeedbackMessage()
         }
-        Surface(
+        HycoSurface(
             shape = RoundedCornerShape(24.dp),
             color = Color.Black.copy(alpha = 0.85f),
             modifier = Modifier
@@ -53,7 +53,7 @@ fun BoxScope.PlayerFeedbackOverlay(
                 .padding(bottom = 32.dp)
                 .navigationBarsPadding()
         ) {
-            Text(
+            HycoText(
                 text = msg,
                 color = Color.White,
                 fontSize = 13.sp,

@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -24,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +45,7 @@ fun PlayerGestureBox(
     onMinimize: (() -> Unit)? = null,
     onToggleFullscreen: (() -> Unit)? = null,
     doubleTapSeekSeconds: Int = 10,
+    hudOverlay: @Composable BoxScope.(PlayerGestureOverlay) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -238,10 +239,7 @@ fun PlayerGestureBox(
     ) {
         content()
 
-        // ジェスチャーフィードバック HUD
-        PlayerGestureHud(
-            overlayState = overlayState,
-            accentColor = HycoTheme.colors.primary
-        )
+        // ジェスチャーフィードバック HUD スロット
+        hudOverlay(overlayState)
     }
 }

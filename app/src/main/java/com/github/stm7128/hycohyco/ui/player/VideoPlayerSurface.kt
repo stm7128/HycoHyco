@@ -41,6 +41,7 @@ import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -160,6 +161,12 @@ fun VideoPlayerSurface(
         onToggleFullscreen = onToggleFullscreen,
         doubleTapSeekSeconds = doubleTapSeekSeconds,
         modifier = gestureModifier,
+        hudOverlay = { overlayState ->
+            PlayerGestureHud(
+                overlayState = overlayState,
+                accentColor = HycoTheme.colors.primary,
+            )
+        },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)

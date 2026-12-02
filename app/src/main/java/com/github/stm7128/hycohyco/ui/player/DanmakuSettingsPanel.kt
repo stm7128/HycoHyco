@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +23,8 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSlider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * コメント一覧上部に展開する弾幕詳細カスタマイズ & NG 設定パネル
@@ -42,7 +41,7 @@ fun DanmakuSettingsPanel(
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(top = 10.dp)) {
         // 1. 不透明度
-        Text(
+        HycoText(
             text = "弾幕不透明度: ${(danmakuSettings.alpha * 100).toInt()}%",
             color = textColor,
             fontSize = 13.sp,
@@ -65,7 +64,7 @@ fun DanmakuSettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            HycoText(
                 text = "文字サイズ",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -94,7 +93,7 @@ fun DanmakuSettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            HycoText(
                 text = "流れる速度",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -125,7 +124,7 @@ fun DanmakuSettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            HycoText(
                 text = "表示領域",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -150,13 +149,13 @@ fun DanmakuSettingsPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
+                HycoText(
                     text = "184 (匿名) コメントを非表示",
                     color = textColor,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
+                HycoText(
                     text = "コマンド 184 付きのコメントを一括非表示",
                     color = secondaryColor,
                     fontSize = 11.sp
@@ -171,7 +170,7 @@ fun DanmakuSettingsPanel(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(color = secondaryColor.copy(alpha = 0.2f))
+        HycoHorizontalDivider(color = secondaryColor.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(4.dp))
     }
 }

@@ -15,12 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +29,9 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画詳細情報（タイトル・統計数・投稿者・タグ・概要欄）セクション
@@ -82,7 +79,7 @@ fun VideoInfoSection(
 
     Column(modifier = modifier.fillMaxWidth()) {
         // タイトル
-        Text(
+        HycoText(
             text = detail.title,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
@@ -98,9 +95,9 @@ fun VideoInfoSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatItem(Icons.Default.PlayArrow, "${detail.viewCount} 再生", secondaryColor)
-            StatItem(Icons.AutoMirrored.Filled.Comment, "${detail.commentCount}", secondaryColor)
-            StatItem(Icons.Default.Favorite, "${detail.likeCount}", secondaryColor)
+            StatItem(HycoIcons.PlayArrow, "${detail.viewCount} 再生", secondaryColor)
+            StatItem(HycoIcons.Comment, "${detail.commentCount}", secondaryColor)
+            StatItem(HycoIcons.Favorite, "${detail.likeCount}", secondaryColor)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -182,13 +179,13 @@ private fun StatItem(
     color: Color,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
+        HycoIcon(
             imageVector = icon,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(4.dp))
-        Text(text = text, color = color, fontSize = 12.sp)
+        HycoText(text = text, color = color, fontSize = 12.sp)
     }
 }

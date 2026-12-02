@@ -19,12 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +42,11 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSlider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 展開プレイヤー下部に配置するコメント一覧および弾幕・NG設定セクション
@@ -177,7 +176,7 @@ fun CommentListSection(
 
             // コメントリスト & 追従復帰ボタン
             if (filteredComments.isEmpty() && !isLoading) {
-                Text(
+                HycoText(
                     text = "コメントがありません",
                     color = secondaryColor,
                     fontSize = 13.sp,
@@ -204,7 +203,7 @@ fun CommentListSection(
                                 secondaryColor = secondaryColor,
                                 isCurrentPlaying = (index == currentIndex)
                             )
-                            HorizontalDivider(
+                            HycoHorizontalDivider(
                                 color = secondaryColor.copy(alpha = 0.1f),
                                 thickness = 0.5.dp
                             )
@@ -218,7 +217,7 @@ fun CommentListSection(
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 8.dp)
                     ) {
-                        Surface(
+                        HycoSurface(
                             shape = RoundedCornerShape(16.dp),
                             color = HycoTheme.colors.primary,
                             shadowElevation = 4.dp,
@@ -230,14 +229,14 @@ fun CommentListSection(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDownward,
+                                HycoIcon(
+                                    imageVector = HycoIcons.ArrowDownward,
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(
+                                HycoText(
                                     text = "再生位置へ追従",
                                     color = Color.White,
                                     fontSize = 11.sp,

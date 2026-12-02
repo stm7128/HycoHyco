@@ -17,12 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +34,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private enum class PositionChoice(val label: String, val command: String?) {
     NAKA("通常", null), UE("上", "ue"), SHITA("下", "shita")
@@ -104,15 +102,15 @@ fun CommentInputSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "コメントを投稿",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = HycoTheme.colors.onSurface
                 )
-                IconButton(onClick = onDismissRequest) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Close,
                         contentDescription = "閉じる",
                         tint = HycoTheme.colors.onSurfaceVariant
                     )
@@ -134,7 +132,7 @@ fun CommentInputSheet(
                 }
             ) {
                 val isDarkColor = selectedColor == ColorChoice.BLACK
-                Text(
+                HycoText(
                     text = if (text.isBlank()) "（プレビュー）" else text,
                     color = selectedColor.color,
                     fontSize = when (selectedSize) {
@@ -164,13 +162,13 @@ fun CommentInputSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(
+                    HycoText(
                         text = "184（匿名）で投稿",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         color = HycoTheme.colors.onSurface
                     )
-                    Text(
+                    HycoText(
                         text = "ユーザーIDを暗号化して送信します",
                         fontSize = 12.sp,
                         color = HycoTheme.colors.onSurfaceVariant
@@ -190,7 +188,7 @@ fun CommentInputSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("位置", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
+                HycoText("位置", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
                 PositionChoice.values().forEach { pos ->
                     HycoFilterChip(selected = selectedPosition == pos, onClick = { selectedPosition = pos }, label = pos.label)
                 }
@@ -204,7 +202,7 @@ fun CommentInputSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("サイズ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
+                HycoText("サイズ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
                 SizeChoice.values().forEach { sz ->
                     HycoFilterChip(selected = selectedSize == sz, onClick = { selectedSize = sz }, label = sz.label)
                 }
@@ -234,8 +232,8 @@ fun CommentInputSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
+                            HycoIcon(
+                                imageVector = HycoIcons.Check,
                                 contentDescription = null,
                                 tint = if (col == ColorChoice.WHITE || col == ColorChoice.YELLOW) Color.Black else Color.White,
                                 modifier = Modifier.size(16.dp)

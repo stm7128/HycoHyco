@@ -16,15 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +30,11 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画共有・URL/ID コピー用ボトムシート
@@ -97,19 +93,19 @@ fun PlayerShareSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "動画の共有",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = HycoTheme.colors.onSurface
                 )
-                IconButton(onClick = onDismissRequest) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
             // 動画情報プレビュー
-            Text(
+            HycoText(
                 text = detail.title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -118,7 +114,7 @@ fun PlayerShareSheet(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
+            HycoText(
                 text = "${detail.id}  •  ${detail.ownerName}",
                 fontSize = 12.sp,
                 color = HycoTheme.colors.onSurfaceVariant
@@ -128,7 +124,7 @@ fun PlayerShareSheet(
 
             // 1. 通常共有 (タイトル + URL)
             ShareActionRow(
-                icon = Icons.Default.Share,
+                icon = HycoIcons.Share,
                 title = "通常共有",
                 description = baseVideoUrl,
                 onClick = { shareText("${detail.title} $baseVideoUrl") }
@@ -136,7 +132,7 @@ fun PlayerShareSheet(
 
             // 2. 現在の再生位置から共有 (?from=秒数)
             ShareActionRow(
-                icon = Icons.Default.Schedule,
+                icon = HycoIcons.Schedule,
                 title = "現在の再生位置から共有 (${formatDuration(currentPositionMs)})",
                 description = timedVideoUrl,
                 onClick = { shareText("${detail.title} (${formatDuration(currentPositionMs)}) $timedVideoUrl") }
@@ -144,7 +140,7 @@ fun PlayerShareSheet(
 
             // 3. URL をコピー
             ShareActionRow(
-                icon = Icons.Default.ContentCopy,
+                icon = HycoIcons.ContentCopy,
                 title = "URL をコピー",
                 description = if (currentSeconds > 5L) "再生時間なし: $baseVideoUrl" else baseVideoUrl,
                 onClick = { copyToClipboard("URL", baseVideoUrl) }
@@ -152,7 +148,7 @@ fun PlayerShareSheet(
 
             // 4. 動画 ID をコピー
             ShareActionRow(
-                icon = Icons.Default.ContentCopy,
+                icon = HycoIcons.ContentCopy,
                 title = "動画 ID をコピー",
                 description = detail.id,
                 onClick = { copyToClipboard("動画ID", detail.id) }
@@ -168,7 +164,7 @@ private fun ShareActionRow(
     description: String,
     onClick: () -> Unit
 ) {
-    Surface(
+    HycoSurface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -177,7 +173,7 @@ private fun ShareActionRow(
         color = Color.Transparent
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
+            HycoIcon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = HycoTheme.colors.primary,
@@ -185,13 +181,13 @@ private fun ShareActionRow(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = HycoTheme.colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = description,
                     fontSize = 12.sp,
                     color = HycoTheme.colors.onSurfaceVariant,

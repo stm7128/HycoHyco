@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +12,9 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * コメント投稿シート下部のテキスト入力欄および送信ボタンバー
@@ -41,15 +40,15 @@ internal fun CommentInputBar(
             singleLine = true
         )
         Spacer(modifier = Modifier.width(8.dp))
-        IconButton(onClick = onSend, enabled = canSend) {
+        HycoIconButton(onClick = onSend, enabled = canSend) {
             if (isSubmitting) {
                 HycoProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp
                 )
             } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
+                HycoIcon(
+                    imageVector = HycoIcons.Send,
                     contentDescription = "送信",
                     tint = if (text.isNotBlank()) {
                         HycoTheme.colors.primary

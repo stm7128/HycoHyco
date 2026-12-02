@@ -17,11 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +31,9 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private val MUTED_TEXT = Color(0xFFA6A6A6)
 
@@ -58,7 +56,7 @@ internal fun SidePanelRecommendList(
 
         videos.isEmpty() -> {
             Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "関連動画がありません", color = MUTED_TEXT, fontSize = 13.sp)
+                HycoText(text = "関連動画がありません", color = MUTED_TEXT, fontSize = 13.sp)
             }
         }
 
@@ -111,7 +109,7 @@ private fun FullscreenRecommendCard(
                         .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
-                    Text(
+                    HycoText(
                         text = video.formattedDuration,
                         color = Color.White,
                         fontSize = 10.5.sp,
@@ -123,7 +121,7 @@ private fun FullscreenRecommendCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Text(
+        HycoText(
             text = video.title,
             color = Color.White,
             fontSize = 13.sp,
@@ -144,7 +142,7 @@ private fun FullscreenRecommendCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (video.ownerName.isNotBlank()) {
-                Text(
+                HycoText(
                     text = video.ownerName,
                     color = MUTED_TEXT,
                     fontSize = 11.sp,
@@ -154,29 +152,29 @@ private fun FullscreenRecommendCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                HycoIcon(
+                    imageVector = HycoIcons.PlayArrow,
                     contentDescription = "再生数",
                     tint = MUTED_TEXT,
                     modifier = Modifier.size(11.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
-                Text(text = video.formattedViewCount, color = MUTED_TEXT, fontSize = 11.sp)
+                HycoText(text = video.formattedViewCount, color = MUTED_TEXT, fontSize = 11.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Comment,
+                HycoIcon(
+                    imageVector = HycoIcons.Comment,
                     contentDescription = "コメント数",
                     tint = MUTED_TEXT,
                     modifier = Modifier.size(10.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
-                Text(text = video.formattedCommentCount, color = MUTED_TEXT, fontSize = 11.sp)
+                HycoText(text = video.formattedCommentCount, color = MUTED_TEXT, fontSize = 11.sp)
             }
         }
 
         if (video.formattedRelativeTime.isNotBlank()) {
-            Text(
+            HycoText(
                 text = video.formattedRelativeTime,
                 color = MUTED_TEXT.copy(alpha = 0.8f),
                 fontSize = 10.5.sp,

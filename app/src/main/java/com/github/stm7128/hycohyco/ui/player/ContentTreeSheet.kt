@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +38,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 @Immutable
 data class ContentTreeSheetTarget(
@@ -143,14 +143,14 @@ internal fun ContentTreeSheet(
                 .heightIn(min = 320.dp, max = 560.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Text(
+            HycoText(
                 text = "コンテンツツリー",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface
             )
             if (target.videoTitle.isNotBlank()) {
-                Text(
+                HycoText(
                     text = target.videoTitle,
                     fontSize = 12.sp,
                     color = colors.onSurfaceVariant,
@@ -195,13 +195,13 @@ internal fun ContentTreeSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(activeState.errorMessage, color = colors.error, fontSize = 13.sp)
+                        HycoText(activeState.errorMessage, color = colors.error, fontSize = 13.sp)
                         HycoTextButton(text = "再読み込み", onClick = { loadSide(isParentsTab, reset = true) })
                     }
                 }
                 activeState.items.isEmpty() -> {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
+                        HycoText(
                             text = if (isParentsTab) "親作品の登録はありません" else "子作品の登録はありません",
                             fontSize = 13.sp,
                             color = colors.onSurfaceVariant

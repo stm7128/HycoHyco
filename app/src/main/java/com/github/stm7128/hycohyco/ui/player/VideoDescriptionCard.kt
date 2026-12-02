@@ -8,12 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +24,10 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 概要欄カード（動画ID/投稿日時ヘッダー、HTMLパース＆リンク直タップ、展開時の親作品・子作品表示）
@@ -80,7 +78,7 @@ internal fun DescriptionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    HycoText(
                         text = detail.id,
                         color = linkColor,
                         fontSize = 13.sp,
@@ -88,7 +86,7 @@ internal fun DescriptionCard(
                     )
                     if (detail.registeredAt.isNotBlank()) {
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        HycoText(
                             text = formatRegisteredDate(detail.registeredAt),
                             color = secondaryColor,
                             fontSize = 12.sp,
@@ -96,8 +94,8 @@ internal fun DescriptionCard(
                     }
                 }
 
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                HycoIcon(
+                    imageVector = if (isExpanded) HycoIcons.KeyboardArrowUp else HycoIcons.KeyboardArrowDown,
                     contentDescription = if (isExpanded) "折りたたむ" else "展開する",
                     tint = secondaryColor,
                 )
@@ -105,7 +103,7 @@ internal fun DescriptionCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
+            HycoText(
                 text = annotatedDescription,
                 color = textColor,
                 fontSize = 13.sp,
@@ -116,7 +114,7 @@ internal fun DescriptionCard(
 
             if (isExpanded) {
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = secondaryColor.copy(alpha = 0.2f))
+                HycoHorizontalDivider(color = secondaryColor.copy(alpha = 0.2f))
                 Spacer(modifier = Modifier.height(12.dp))
                 ContentTreeSection(
                     contentTree = contentTree,

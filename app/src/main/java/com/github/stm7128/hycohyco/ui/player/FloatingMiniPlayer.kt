@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import androidx.compose.runtime.Composable
@@ -55,6 +50,8 @@ import com.github.stm7128.hycohyco.player.model.isPlaying
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * YouTube 公式アプリ準拠の操作体系（左上再生停止 / 右上閉じる / 小窓タップでフル展開）と
@@ -195,8 +192,8 @@ fun FloatingMiniPlayer(
                 .clickable { onTogglePlayPause() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            HycoIcon(
+                imageVector = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
                 contentDescription = if (playbackState.isPlaying) "一時停止" else "再生",
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)
@@ -213,8 +210,8 @@ fun FloatingMiniPlayer(
                 .clickable { onClose() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Close,
+            HycoIcon(
+                imageVector = HycoIcons.Close,
                 contentDescription = "閉じる",
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)

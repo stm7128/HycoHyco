@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -19,6 +18,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * [PlayerSheetContent] 用の映像サーフェス描画スロット（ヒートマップ計算＋状態接続）
@@ -115,7 +115,7 @@ internal fun PlayerErrorOverlay(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
+            HycoText(
                 text = errorMessage,
                 color = HycoTheme.colors.error,
                 fontSize = 14.sp

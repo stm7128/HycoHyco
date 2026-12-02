@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +29,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 
 private val SIDE_PANEL_BG = Color(0xFF141414)
 private val MUTED_TEXT = Color(0xFFA6A6A6)
@@ -96,7 +96,7 @@ fun FullscreenSidePanel(
                 onClosePanel = onClosePanel,
             )
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HycoHorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
             when (activeTab) {
                 FullscreenSidePanelTab.OVERVIEW -> {

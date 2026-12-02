@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +17,8 @@ import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * プレイヤーサーフェス中央に重畳表示するバッファリングおよび再生エラーオーバーレイ
@@ -39,7 +39,7 @@ internal fun VideoPlayerStatusOverlay(
     }
 
     if (playbackState is PlaybackState.Error) {
-        Surface(
+        HycoSurface(
             color = HycoTheme.colors.overVideoScrim,
             shape = RoundedCornerShape(12.dp),
             modifier = modifier.padding(16.dp)
@@ -48,7 +48,7 @@ internal fun VideoPlayerStatusOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(16.dp)
             ) {
-                Text(
+                HycoText(
                     text = playbackState.message,
                     color = HycoTheme.colors.overVideoContent,
                     fontSize = 13.sp,

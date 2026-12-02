@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 private const val PREVIEW_ITEM_LIMIT = 4
 
@@ -47,7 +47,7 @@ internal fun ContentTreeSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
+        HycoText(
             text = "親作品・子作品",
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
@@ -63,13 +63,13 @@ internal fun ContentTreeSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HycoProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("コンテンツツリーを読み込み中...", fontSize = 12.sp, color = secondaryColor)
+                    HycoText("コンテンツツリーを読み込み中...", fontSize = 12.sp, color = secondaryColor)
                 }
             }
 
             contentTree == null || (contentTree.parentsTotal == 0 && contentTree.childrenTotal == 0 &&
                 contentTree.parents.isEmpty() && contentTree.children.isEmpty()) -> {
-                Text(
+                HycoText(
                     text = "登録されている親作品・子作品はありません",
                     fontSize = 12.sp,
                     color = secondaryColor
@@ -130,7 +130,7 @@ private fun ContentTreeBucketBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            HycoText(
                 text = headerTitle,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -188,7 +188,7 @@ internal fun ContentTreeItemRow(
                     modifier = Modifier.matchParentSize()
                 )
             } else {
-                Text(
+                HycoText(
                     text = item.kindLabel,
                     fontSize = 10.sp,
                     color = secondaryColor
@@ -199,7 +199,7 @@ internal fun ContentTreeItemRow(
         Spacer(modifier = Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            HycoText(
                 text = item.title,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
@@ -213,7 +213,7 @@ internal fun ContentTreeItemRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
+                HycoText(
                     text = item.kindLabel,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -226,7 +226,7 @@ internal fun ContentTreeItemRow(
                         )
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
-                Text(
+                HycoText(
                     text = item.globalId,
                     fontSize = 10.5.sp,
                     color = secondaryColor,
