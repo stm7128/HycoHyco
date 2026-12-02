@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ fun SettingsThemeSection(
     onDarkThemeConfigChanged: (DarkThemeConfig) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onAmoledBlackChanged: (Boolean) -> Unit,
+    onBlurEnabledChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val darkConfigIndex = DarkThemeConfig.entries.indexOf(themeSettings.darkThemeConfig).coerceAtLeast(0)
@@ -69,5 +71,21 @@ fun SettingsThemeSection(
             onCheckedChange = onAmoledBlackChanged,
             enabled = themeSettings.darkThemeConfig != DarkThemeConfig.LIGHT
         )
+
+        // クロームのすりガラス効果 (Blur) - HyperOS デザイン時のみ表示
+        AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.HYPER_OS) {
+            val isBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            HycoSwitchPreference(
+                title = "クロームのすりガラス効果 (Blur)",
+                summary = if (isBlurSupported) {
+                    "トップバーとボトムバーの背面にすりガラス効果を適用します"
+                } else {
+                    "Android 13 以降で利用できます（現在は半透明表示）"
+                },
+                checked = if (isBlurSupported) themeSettings.isBlurEnabled else false,
+                onCheckedChange = onBlurEnabledChanged,
+                enabled = isBlurSupported
+            )
+        }
     }
 }

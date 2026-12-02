@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
@@ -34,7 +35,8 @@ fun DownloadListView(
     totalSizeBytes: Long,
     onPlayVideo: (String) -> Unit,
     onDeleteDownload: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     val totalSizeText = DownloadedVideoItem.formatFileSize(totalSizeBytes)
 
@@ -74,8 +76,10 @@ fun DownloadListView(
             modifier = modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = 16.dp,
-                vertical = 8.dp
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 8.dp + bottomPadding
             )
         ) {
             // ストレージ使用量サマリー

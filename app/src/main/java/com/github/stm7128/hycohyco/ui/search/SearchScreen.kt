@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ fun SearchScreen(
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: SearchViewModel = koinViewModel()
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -60,7 +62,11 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var selectedUser by remember { mutableStateOf<Pair<Long, String>?>(null) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
+    ) {
         // 検索入力バー
         HycoTextField(
             value = query,
@@ -154,6 +160,7 @@ fun SearchScreen(
             onPlayVideo = onPlayVideo,
             onOpenShort = onOpenShort,
             onUserClick = { id, name -> selectedUser = Pair(id, name) },
+            bottomPadding = contentPadding.calculateBottomPadding(),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)

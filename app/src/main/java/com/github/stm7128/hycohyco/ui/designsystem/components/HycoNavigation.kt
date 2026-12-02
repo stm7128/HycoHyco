@@ -1,6 +1,11 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
@@ -12,9 +17,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Play
@@ -73,14 +81,32 @@ fun HycoTopBar(
     navigationIcon: (@Composable () -> Unit)? = null
 ) {
     val themeMode = LocalAppThemeMode.current
+    val blurState = LocalHycoChromeBlur.current
 
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
-            MiuixSmallTopAppBar(
-                title = title,
-                modifier = modifier,
-                navigationIcon = { navigationIcon?.invoke() }
-            )
+            val barColor = when (blurState?.mode) {
+                HycoChromeBlurMode.LIVE_MIUIX_BLUR -> Color.Transparent
+                HycoChromeBlurMode.TRANSLUCENT_FALLBACK -> blurState.translucentSurfaceColor
+                HycoChromeBlurMode.SOLID, null -> MiuixTheme.colorScheme.surface
+            }
+            val showHairline = blurState != null && blurState.mode != HycoChromeBlurMode.SOLID
+            Column(modifier = modifier) {
+                MiuixSmallTopAppBar(
+                    title = title,
+                    modifier = Modifier.hycoChromeBarSurface(blurState),
+                    color = barColor,
+                    navigationIcon = { navigationIcon?.invoke() }
+                )
+                if (showHairline) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(blurState.hairlineDividerColor)
+                    )
+                }
+            }
         }
 
         AppThemeMode.MATERIAL_YOU -> {
@@ -105,11 +131,19 @@ fun HycoBottomBar(
     content: @Composable RowScope.() -> Unit
 ) {
     val themeMode = LocalAppThemeMode.current
+    val blurState = LocalHycoChromeBlur.current
 
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
+            val barColor = when (blurState?.mode) {
+                HycoChromeBlurMode.LIVE_MIUIX_BLUR -> Color.Transparent
+                HycoChromeBlurMode.TRANSLUCENT_FALLBACK -> blurState.translucentSurfaceColor
+                HycoChromeBlurMode.SOLID, null -> MiuixTheme.colorScheme.surface
+            }
             MiuixNavigationBar(
-                modifier = modifier,
+                modifier = modifier.hycoChromeBarSurface(blurState),
+                color = barColor,
+                showDivider = true,
                 content = content
             )
         }

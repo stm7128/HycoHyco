@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
@@ -51,7 +53,8 @@ fun CloudMylistDetailView(
     onVideoClick: (String) -> Unit,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
@@ -125,7 +128,10 @@ fun CloudMylistDetailView(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = bottomPadding)
+                ) {
                     items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
                         VideoItemCard(
                             video = video,

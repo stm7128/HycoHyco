@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -27,7 +28,8 @@ internal fun HistoryContainer(
     onSelectHistorySubTab: (HistorySubTab) -> Unit,
     onPlayVideo: (String) -> Unit,
     onPlayVideoAtPosition: (String, Long?) -> Unit,
-    viewModel: LibraryViewModel
+    viewModel: LibraryViewModel,
+    bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -51,7 +53,8 @@ internal fun HistoryContainer(
                 historyItems = uiState.historyItems,
                 onPlayVideo = onPlayVideo,
                 onDeleteHistory = { viewModel.deleteHistoryItem(it) },
-                onClearAll = { viewModel.clearAllHistory() }
+                onClearAll = { viewModel.clearAllHistory() },
+                bottomPadding = bottomPadding
             )
             return
         }
@@ -73,7 +76,8 @@ internal fun HistoryContainer(
                 onLoadMore = { viewModel.loadCloudWatchHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
                 onDeleteItem = { viewModel.deleteCloudWatchHistoryItem(it) },
-                onClearAll = { viewModel.clearAllCloudWatchHistory() }
+                onClearAll = { viewModel.clearAllCloudWatchHistory() },
+                bottomPadding = bottomPadding
             )
             HistorySubTab.CLOUD_LIKE -> CloudLikeHistoryView(
                 items = uiState.cloudLikeItems,
@@ -84,7 +88,8 @@ internal fun HistoryContainer(
                 onRefresh = { viewModel.loadCloudLikeHistory(reset = true) },
                 onLoadMore = { viewModel.loadCloudLikeHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
-                onUnlikeVideo = { viewModel.unlikeHistoryVideo(it) }
+                onUnlikeVideo = { viewModel.unlikeHistoryVideo(it) },
+                bottomPadding = bottomPadding
             )
             HistorySubTab.CLOUD_NICORU_PASSIVE -> CloudNicoruHistoryView(
                 isPassive = true,
@@ -98,7 +103,8 @@ internal fun HistoryContainer(
                 onToggleByVideoOwner = { viewModel.toggleNicoruByVideoOwner(it) },
                 onRefresh = { viewModel.loadNicoruPassiveHistory(reset = true) },
                 onLoadMore = { viewModel.loadNicoruPassiveHistory(reset = false) },
-                onPlayVideoAtPosition = onPlayVideoAtPosition
+                onPlayVideoAtPosition = onPlayVideoAtPosition,
+                bottomPadding = bottomPadding
             )
             HistorySubTab.CLOUD_NICORU_ACTIVE -> CloudNicoruHistoryView(
                 isPassive = false,
@@ -110,7 +116,8 @@ internal fun HistoryContainer(
                 onRefresh = { viewModel.loadNicoruActiveHistory(reset = true) },
                 onLoadMore = { viewModel.loadNicoruActiveHistory(reset = false) },
                 onPlayVideoAtPosition = onPlayVideoAtPosition,
-                onDeleteNicoruSend = { viewModel.deleteNicoruSendHistory(it) }
+                onDeleteNicoruSend = { viewModel.deleteNicoruSendHistory(it) },
+                bottomPadding = bottomPadding
             )
         }
     }
@@ -122,7 +129,8 @@ internal fun MylistContainer(
     uiState: LibraryUiState,
     onSelectMylistSubTab: (MylistSubTab) -> Unit,
     onVideoClick: (String) -> Unit,
-    viewModel: LibraryViewModel
+    viewModel: LibraryViewModel,
+    bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -146,7 +154,8 @@ internal fun MylistContainer(
                 playlists = uiState.playlists,
                 onOpenPlaylist = { viewModel.openPlaylistDetail(it) },
                 onCreatePlaylist = { viewModel.createPlaylist(it) },
-                onDeletePlaylist = { viewModel.deletePlaylist(it) }
+                onDeletePlaylist = { viewModel.deletePlaylist(it) },
+                bottomPadding = bottomPadding
             )
             return
         }
@@ -163,13 +172,15 @@ internal fun MylistContainer(
                 isLoading = uiState.isCloudLoading,
                 onVideoClick = onVideoClick,
                 onDeleteVideo = { viewModel.deleteWatchLaterItem(it) },
-                onRefresh = { viewModel.refreshCloudData() }
+                onRefresh = { viewModel.refreshCloudData() },
+                bottomPadding = bottomPadding
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
                 mylists = uiState.cloudMylists,
                 isLoading = uiState.isCloudLoading,
                 onMylistClick = { viewModel.openCloudMylist(it) },
-                onRefresh = { viewModel.refreshCloudData() }
+                onRefresh = { viewModel.refreshCloudData() },
+                bottomPadding = bottomPadding
             )
         }
     }

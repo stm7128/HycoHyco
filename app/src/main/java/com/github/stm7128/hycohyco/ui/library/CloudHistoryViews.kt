@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -65,7 +66,8 @@ fun CloudWatchHistoryView(
     onPlayVideo: (String, Long?) -> Unit,
     onDeleteItem: (String) -> Unit,
     onClearAll: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -109,7 +111,12 @@ fun CloudWatchHistoryView(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = 4.dp + bottomPadding
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items, key = { it.itemId }) { item ->
@@ -166,7 +173,8 @@ fun CloudLikeHistoryView(
     onLoadMore: () -> Unit,
     onPlayVideo: (String, Long?) -> Unit,
     onUnlikeVideo: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
@@ -202,7 +210,12 @@ fun CloudLikeHistoryView(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = 4.dp + bottomPadding
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(items, key = { it.video.contentId }) { item ->

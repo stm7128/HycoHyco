@@ -28,6 +28,7 @@ class ThemePreferencesDataSource(
         val KEY_DARK_CONFIG = stringPreferencesKey("dark_theme_config")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("is_dynamic_color")
         val KEY_AMOLED_BLACK = booleanPreferencesKey("is_amoled_black")
+        val KEY_BLUR_ENABLED = booleanPreferencesKey("is_blur_enabled")
         val KEY_FIRST_LAUNCH_COMPLETED = booleanPreferencesKey("is_first_launch_completed")
         val KEY_DEFAULT_HOME_MODE = stringPreferencesKey("default_home_mode")
     }
@@ -56,6 +57,7 @@ class ThemePreferencesDataSource(
 
             val isDynamicColor = preferences[PreferencesKeys.KEY_DYNAMIC_COLOR] ?: true
             val isAmoledBlack = preferences[PreferencesKeys.KEY_AMOLED_BLACK] ?: false
+            val isBlurEnabled = preferences[PreferencesKeys.KEY_BLUR_ENABLED] ?: true
             val isFirstLaunchCompleted = preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] ?: false
             val homeModeName = preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE]
             val defaultHomeMode = HomeMode.fromName(homeModeName)
@@ -65,6 +67,7 @@ class ThemePreferencesDataSource(
                 darkThemeConfig = darkConfig,
                 isDynamicColor = isDynamicColor,
                 isAmoledBlack = isAmoledBlack,
+                isBlurEnabled = isBlurEnabled,
                 isFirstLaunchCompleted = isFirstLaunchCompleted,
                 defaultHomeMode = defaultHomeMode
             )
@@ -103,6 +106,15 @@ class ThemePreferencesDataSource(
     suspend fun setAmoledBlack(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.KEY_AMOLED_BLACK] = enabled
+        }
+    }
+
+    /**
+     * クロームブラー効果（すりガラス表示）の有効/無効を保存する
+     */
+    suspend fun setBlurEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.KEY_BLUR_ENABLED] = enabled
         }
     }
 

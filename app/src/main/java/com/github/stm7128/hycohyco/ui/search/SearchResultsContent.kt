@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
@@ -51,7 +52,8 @@ internal fun SearchResultsContent(
     onPlayVideo: (String) -> Unit,
     onOpenShort: (String, List<VideoSummary>) -> Unit,
     onUserClick: (Long, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     Box(modifier = modifier) {
         when (uiState) {
@@ -61,9 +63,8 @@ internal fun SearchResultsContent(
                     onSelectKeyword = onSelectKeyword,
                     onClearAllHistory = onClearAllHistory,
                     onSelectPopularTag = onSelectPopularTag,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
+                    bottomPadding = bottomPadding,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
@@ -124,7 +125,12 @@ internal fun SearchResultsContent(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + bottomPadding
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(uiState.videos, key = { it.contentId }) { video ->
@@ -168,6 +174,7 @@ internal fun SearchResultsContent(
                     UserSearchResultList(
                         users = uiState.users,
                         onUserClick = onUserClick,
+                        bottomPadding = bottomPadding,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

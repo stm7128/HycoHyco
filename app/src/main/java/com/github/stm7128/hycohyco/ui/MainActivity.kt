@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                                         onDarkThemeConfigChanged = mainViewModel::setDarkThemeConfig,
                                         onDynamicColorChanged = mainViewModel::setDynamicColor,
                                         onAmoledBlackChanged = mainViewModel::setAmoledBlack,
+                                        onBlurEnabledChanged = mainViewModel::setBlurEnabled,
                                         onDefaultHomeModeChanged = mainViewModel::setDefaultHomeMode,
                                         gestureMode = gestureMode,
                                         onGestureModeChanged = mainViewModel::setGestureMode,

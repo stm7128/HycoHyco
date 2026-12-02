@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +53,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onSearchTag: (String) -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val textColor = HycoTheme.colors.onBackground
@@ -74,8 +76,13 @@ fun HomeScreen(
 
     var inputVideoId by remember { mutableStateOf("") }
     var isDirectInputExpanded by remember { mutableStateOf(false) }
+    val bottomPadding: Dp = contentPadding.calculateBottomPadding()
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
+    ) {
         // 1. ホームモード切替 (おすすめ / ランキング / フォロー新着 / ショート)
         Row(
             modifier = Modifier
@@ -102,7 +109,8 @@ fun HomeScreen(
                 onRefresh = viewModel::loadRecommendFeed,
                 onPlayVideo = onPlayVideo,
                 onOpenShort = onOpenShort,
-                onTagClick = onSearchTag
+                onTagClick = onSearchTag,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.SHORTS -> HomeShortsFeedView(
@@ -110,7 +118,8 @@ fun HomeScreen(
                 isLoading = isShortsLoading,
                 errorMessage = shortsError,
                 onRefresh = viewModel::loadShortsFeed,
-                onOpenShort = onOpenShort
+                onOpenShort = onOpenShort,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.FOLLOW -> HomeFollowFeedView(
@@ -120,7 +129,8 @@ fun HomeScreen(
                 errorMessage = followError,
                 onRefresh = viewModel::loadFollowFeed,
                 onPlayVideo = onPlayVideo,
-                onOpenShort = onOpenShort
+                onOpenShort = onOpenShort,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.RANKING -> {
@@ -252,7 +262,12 @@ fun HomeScreen(
                             ) {
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = 8.dp + bottomPadding
+                                    ),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     items(state.videos, key = { it.contentId }) { video ->

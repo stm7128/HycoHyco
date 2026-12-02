@@ -122,6 +122,7 @@ class BackupManager(
                     darkThemeConfig = theme.darkThemeConfig.name,
                     isDynamicColor = theme.isDynamicColor,
                     isAmoledBlack = theme.isAmoledBlack,
+                    isBlurEnabled = theme.isBlurEnabled,
                     defaultHomeMode = theme.defaultHomeMode.name,
                 ),
                 playerSettings = BackupPlayerDto(
@@ -182,6 +183,7 @@ class BackupManager(
             themePreferences.setDarkThemeConfig(darkConfig)
             themePreferences.setDynamicColor(root.themeSettings.isDynamicColor)
             themePreferences.setAmoledBlack(root.themeSettings.isAmoledBlack)
+            themePreferences.setBlurEnabled(root.themeSettings.isBlurEnabled)
             root.themeSettings.defaultHomeMode?.let {
                 themePreferences.setDefaultHomeMode(HomeMode.fromName(it))
             }

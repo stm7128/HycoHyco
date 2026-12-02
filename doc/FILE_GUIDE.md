@@ -215,6 +215,7 @@
 | `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（動画上 HUD トークン `overVideo*` 含む） |
 | `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色を適用するスコープラッパー |
 | `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
+| `components/HycoBlur.kt` | API 33+ 限定 `miuix-blur` 隔離・`resolveChromeBlurMode` 状態解決・ライブブラー修飾子 |
 | `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
 | `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |

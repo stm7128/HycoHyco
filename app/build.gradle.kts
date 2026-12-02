@@ -145,6 +145,8 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+// miuix-blur (minSdk=33) を minSdk=26 のアプリへ安全同梱するため AAR メタデータ検査のみ無効化。
+// 実際の miuix-blur 呼び出しは HycoBlur.kt 内で必ず Build.VERSION_CODES.TIRAMISU (API 33+) ガードする。
 tasks.matching { it.name.contains("AarMetadata") }.configureEach {
     enabled = false
 }

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +32,12 @@ fun LibraryScreen(
     isPlayerExpanded: Boolean = false,
     onPlayDownloadedVideo: (String) -> Unit = onPlayVideo,
     onPlayVideoAtPosition: (String, Long?) -> Unit = { id, _ -> onPlayVideo(id) },
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: LibraryViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val bottomPadding = contentPadding.calculateBottomPadding()
 
     LaunchedEffect(uiState.actionMessage) {
         val message = uiState.actionMessage ?: return@LaunchedEffect
@@ -49,7 +52,11 @@ fun LibraryScreen(
         BackHandler(enabled = isBackEnabled) { viewModel.closeCloudMylist() }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
+    ) {
         if (uiState.activePlaylist != null) {
             PlaylistDetailView(
                 playlistTitle = uiState.activePlaylist!!.title,
@@ -69,7 +76,8 @@ fun LibraryScreen(
                 },
                 onRemoveItem = { videoId ->
                     viewModel.removeVideoFromPlaylist(uiState.activePlaylist!!.id, videoId)
-                }
+                },
+                bottomPadding = bottomPadding
             )
         } else if (uiState.activeCloudMylist != null) {
             val active = uiState.activeCloudMylist!!
@@ -80,7 +88,8 @@ fun LibraryScreen(
                 onBackClick = { viewModel.closeCloudMylist() },
                 onVideoClick = onPlayVideo,
                 onDeleteVideo = { viewModel.deleteCloudMylistItem(active.id, it) },
-                onRefresh = { viewModel.openCloudMylist(active) }
+                onRefresh = { viewModel.openCloudMylist(active) },
+                bottomPadding = bottomPadding
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)
@@ -106,21 +115,24 @@ fun LibraryScreen(
                     onSelectHistorySubTab = { viewModel.selectHistorySubTab(it) },
                     onPlayVideo = onPlayVideo,
                     onPlayVideoAtPosition = onPlayVideoAtPosition,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    bottomPadding = bottomPadding
                 )
 
                 LibrarySubTab.MYLIST -> MylistContainer(
                     uiState = uiState,
                     onSelectMylistSubTab = { viewModel.selectMylistSubTab(it) },
                     onVideoClick = onPlayVideo,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    bottomPadding = bottomPadding
                 )
 
                 LibrarySubTab.DOWNLOADS -> DownloadListView(
                     downloads = uiState.downloads,
                     totalSizeBytes = uiState.totalDownloadSizeBytes,
                     onPlayVideo = onPlayDownloadedVideo,
-                    onDeleteDownload = { viewModel.deleteDownload(it) }
+                    onDeleteDownload = { viewModel.deleteDownload(it) },
+                    bottomPadding = bottomPadding
                 )
             }
         }

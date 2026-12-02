@@ -10,7 +10,7 @@
 
 ## Invariants
 - `[BackupManager.kt:exportBackup]`, `[BackupManager.kt:importBackup]`: `Dispatchers.IO` 上で実行し、例外を `Result` として返す。ログインセッション（`AuthPreferencesDataSource`）およびオフラインダウンロード実体はバックアップ対象に含めない。
-- `[BackupManager.kt:importBackup]`: 弾幕設定復元時は `alpha` を `0.1f..1.0f`、`scale` と `speedScale` を `0.5f..2.0f` にクランプし、`ngRegexPatterns` は有効な正規表現のみ `Regex` へ変換して復元する。
+- `[BackupManager.kt:importBackup]`: 弾幕設定復元時は `alpha` を `0.1f..1.0f`、`scale` と `speedScale` を `0.5f..2.0f` にクランプし、`ngRegexPatterns` は有効な正規表現のみ `Regex` へ変換して復元する。旧バックアップに `isBlurEnabled` が欠損している場合は既定値 `true` を適用する。
 
 ## Side Effects
 - `[BackupManager.kt:exportBackup]`: `context.contentResolver.openOutputStream(uri)` 経由で指定 URI に UTF-8 JSON を書き込む。

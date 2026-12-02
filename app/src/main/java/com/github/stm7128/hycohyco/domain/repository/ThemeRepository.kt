@@ -42,6 +42,13 @@ interface ThemeRepository {
     suspend fun setAmoledBlack(enabled: Boolean)
 
     /**
+     * クロームブラー効果（API 33+ すりガラス表示）の有効/無効を切り替える
+     *
+     * @param enabled 有効にする場合は true
+     */
+    suspend fun setBlurEnabled(enabled: Boolean)
+
+    /**
      * 初回起動セットアップ完了フラグを更新する
      */
     suspend fun setFirstLaunchCompleted()

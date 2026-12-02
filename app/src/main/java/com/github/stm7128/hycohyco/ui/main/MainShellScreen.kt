@@ -53,6 +53,7 @@ fun MainShellScreen(
     onDarkThemeConfigChanged: (DarkThemeConfig) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onAmoledBlackChanged: (Boolean) -> Unit,
+    onBlurEnabledChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     onDefaultHomeModeChanged: (HomeMode) -> Unit = {},
     gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
@@ -158,8 +159,15 @@ fun MainShellScreen(
 
         Box(modifier = Modifier.fillMaxSize()) {
         if (!isInPip && !isFullscreen) {
+            val isChromeOccluded = isFullscreen ||
+                isInPip ||
+                playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
+                shortsUiState.isActiveOverlay ||
+                selectedTab == MainTab.SHORTS ||
+                hasActiveOverlay
             HycoScaffold(
                 modifier = Modifier.fillMaxSize(),
+                isChromeOccluded = isChromeOccluded,
                 topBar = {
                     if (selectedTab != MainTab.SHORTS) {
                         MainShellTopBar(selectedTab = selectedTab)
@@ -178,7 +186,7 @@ fun MainShellScreen(
                     }
                 }
             ) { innerPadding ->
-                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     when (selectedTab) {
                         MainTab.HOME -> HomeScreen(
                             onPlayVideo = { id -> playStandardOrShort(id, null, false) },
@@ -186,7 +194,8 @@ fun MainShellScreen(
                             onSearchTag = { tag ->
                                 onSelectTab(MainTab.SEARCH)
                                 searchViewModel.searchTag(tag = tag, isShorts = false)
-                            }
+                            },
+                            contentPadding = innerPadding
                         )
 
                         MainTab.SHORTS -> ShortsPagerScreen(
@@ -194,6 +203,9 @@ fun MainShellScreen(
                             isOverlayMode = false,
                             onClose = { onSelectTab(MainTab.HOME) },
                             onOpenBaseVideo = openBaseVideoFromShorts,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = innerPadding.calculateBottomPadding()),
                             hasActiveOverlay = hasActiveOverlay,
                             onSearchShortTag = searchShortTag
                         )
@@ -203,6 +215,7 @@ fun MainShellScreen(
                             onOpenShort = openShort,
                             onOpenMylist = onOpenMylist,
                             onOpenSeries = onOpenSeries,
+                            contentPadding = innerPadding,
                             viewModel = searchViewModel
                         )
 
@@ -217,7 +230,8 @@ fun MainShellScreen(
                                 if (videoIds.isNotEmpty() && startIndex in videoIds.indices) {
                                     playerViewModel.playVideo(videoIds[startIndex], context)
                                 }
-                            }
+                            },
+                            contentPadding = innerPadding
                         )
 
                         MainTab.SETTINGS -> SettingsScreen(
@@ -226,11 +240,13 @@ fun MainShellScreen(
                             onDarkThemeConfigChanged = onDarkThemeConfigChanged,
                             onDynamicColorChanged = onDynamicColorChanged,
                             onAmoledBlackChanged = onAmoledBlackChanged,
+                            onBlurEnabledChanged = onBlurEnabledChanged,
                             onDefaultHomeModeChanged = onDefaultHomeModeChanged,
                             gestureMode = gestureMode,
                             onGestureModeChanged = onGestureModeChanged,
                             onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                            onOpenShort = openShort
+                            onOpenShort = openShort,
+                            contentPadding = innerPadding
                         )
                     }
                 }

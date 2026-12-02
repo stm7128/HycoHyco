@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
@@ -52,7 +54,8 @@ fun PlaylistDetailView(
     onPlayShuffle: () -> Unit,
     onPlayItem: (Int) -> Unit,
     onRemoveItem: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
 
@@ -128,7 +131,10 @@ fun PlaylistDetailView(
                 )
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
+            ) {
                 itemsIndexed(sortedSummaries, key = { _, video -> video.contentId }) { _, video ->
                     val originalIndex = videos.indexOfFirst { it.videoId == video.contentId }.coerceAtLeast(0)
                     VideoItemCard(

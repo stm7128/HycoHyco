@@ -186,6 +186,15 @@ class MainViewModel(
     }
 
     /**
+     * クロームブラー効果（すりガラス表示）の有効/無効を変更する
+     */
+    fun setBlurEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            themeRepository.setBlurEnabled(enabled)
+        }
+    }
+
+    /**
      * 初回セットアップ完了状態にする
      */
     fun completeFirstLaunch() {

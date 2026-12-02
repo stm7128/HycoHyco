@@ -1,7 +1,10 @@
 package com.github.stm7128.hycohyco.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
@@ -54,11 +58,13 @@ fun SettingsScreen(
     onDynamicColorChanged: (Boolean) -> Unit,
     onAmoledBlackChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onBlurEnabledChanged: (Boolean) -> Unit = {},
     onDefaultHomeModeChanged: (HomeMode) -> Unit = {},
     gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
     onGestureModeChanged: (PlayerGestureMode) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     authRepository: AuthRepository = koinInject(),
     playerPreferencesDataSource: PlayerPreferencesDataSource = koinInject(),
     ngPreferencesDataSource: NgPreferencesDataSource = koinInject(),
@@ -80,12 +86,18 @@ fun SettingsScreen(
     var isLoginSheetVisible by remember { mutableStateOf(false) }
     var profileUserId by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
+    val layoutDirection = LocalLayoutDirection.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(
+                start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                top = contentPadding.calculateTopPadding() + 16.dp,
+                bottom = contentPadding.calculateBottomPadding() + 16.dp
+            )
     ) {
         // 1. ニコニコアカウント設定カード
         HycoPreferenceSection(title = "ニコニコアカウント") {
@@ -106,7 +118,8 @@ fun SettingsScreen(
             onThemeModeChanged = onThemeModeChanged,
             onDarkThemeConfigChanged = onDarkThemeConfigChanged,
             onDynamicColorChanged = onDynamicColorChanged,
-            onAmoledBlackChanged = onAmoledBlackChanged
+            onAmoledBlackChanged = onAmoledBlackChanged,
+            onBlurEnabledChanged = onBlurEnabledChanged
         )
 
         Spacer(modifier = Modifier.height(16.dp))
