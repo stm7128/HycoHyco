@@ -34,8 +34,8 @@ fun HycoDarkThemeScope(
 
     val isHyperOs = settings.themeMode == AppThemeMode.HYPER_OS
 
-    val darkMiuixColors = remember(settings.isAmoledBlack) {
-        createMiuixDarkColors(settings.isAmoledBlack)
+    val darkMiuixColors = remember {
+        createMiuixDarkColors()
     }
     val darkM3Base = resolveM3BaseScheme(
         isDark = true,

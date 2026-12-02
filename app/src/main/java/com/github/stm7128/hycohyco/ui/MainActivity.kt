@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
-                                    if (isSystemInDarkTheme()) Color(0xFF181818) else Color(0xFFF7F7F7)
+                                    if (isSystemInDarkTheme()) Color.Black else Color(0xFFF7F7F7)
                                 )
                         )
                     }

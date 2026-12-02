@@ -78,15 +78,13 @@ fun HycoTheme(
     val effectiveDynamicColor = themeSettings.effectiveDynamicColor
 
     val miuixColorSchemeMode = when {
-        isDark && themeSettings.isAmoledBlack -> ColorSchemeMode.Dark
+        isHyperOs -> if (isDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
         effectiveDynamicColor -> if (isDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
         else -> if (isDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
     }
 
     val miuixLightColors = remember { createMiuixLightColors() }
-    val miuixDarkColors = remember(themeSettings.isAmoledBlack) {
-        createMiuixDarkColors(themeSettings.isAmoledBlack)
-    }
+    val miuixDarkColors = remember { createMiuixDarkColors() }
 
     val miuixController = remember(miuixColorSchemeMode, isDark, miuixLightColors, miuixDarkColors) {
         ThemeController(
@@ -157,7 +155,7 @@ internal fun createMiuixLightColors(): MiuixColors {
     )
 }
 
-internal fun createMiuixDarkColors(isAmoledBlack: Boolean): MiuixColors {
+internal fun createMiuixDarkColors(): MiuixColors {
     val disabledBlue = HyperOsPrimaryBlue.copy(alpha = 0.38f)
     return miuixDarkColorScheme(
         primary = HyperOsPrimaryBlue,
@@ -169,9 +167,9 @@ internal fun createMiuixDarkColors(isAmoledBlack: Boolean): MiuixColors {
         disabledPrimarySlider = disabledBlue,
         primaryContainer = HyperOsPrimaryBlue.copy(alpha = 0.2f),
         onPrimaryContainer = Color.White,
-        background = if (isAmoledBlack) Color.Black else Color(0xFF181818),
-        surface = if (isAmoledBlack) Color(0xFF101010) else Color(0xFF222222),
-        surfaceContainer = if (isAmoledBlack) Color(0xFF141414) else Color(0xFF2A2A2A),
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceContainer = Color(0xFF1C1C1E),
     )
 }
 
@@ -219,21 +217,9 @@ internal fun createHycoColorScheme(
             error = m3ColorScheme.error,
         )
     }
-    val bg = when {
-        isDark && isAmoledBlack -> Color.Black
-        isDark -> Color(0xFF181818)
-        else -> Color(0xFFF7F7F7)
-    }
-    val surf = when {
-        isDark && isAmoledBlack -> Color(0xFF101010)
-        isDark -> Color(0xFF222222)
-        else -> Color.White
-    }
-    val surfCont = when {
-        isDark && isAmoledBlack -> Color(0xFF141414)
-        isDark -> Color(0xFF2A2A2A)
-        else -> Color(0xFFF0F0F0)
-    }
+    val bg = if (isDark) Color.Black else Color(0xFFF7F7F7)
+    val surf = if (isDark) Color(0xFF141414) else Color.White
+    val surfCont = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF0F0F0)
     val onSurfVar = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)
     return HycoColorScheme(
         primary = HyperOsPrimaryBlue,

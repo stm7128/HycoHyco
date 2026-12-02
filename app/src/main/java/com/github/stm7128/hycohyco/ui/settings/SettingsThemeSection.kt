@@ -64,13 +64,15 @@ fun SettingsThemeSection(
             }
         )
 
-        HycoSwitchPreference(
-            title = "AMOLED ピュアブラック",
-            summary = "ダークモード時に背景を完全な漆黒 (#000000) にします",
-            checked = themeSettings.isAmoledBlack,
-            onCheckedChange = onAmoledBlackChanged,
-            enabled = themeSettings.darkThemeConfig != DarkThemeConfig.LIGHT
-        )
+        AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU) {
+            HycoSwitchPreference(
+                title = "AMOLED ピュアブラック",
+                summary = "ダークモード時に背景を完全な漆黒 (#000000) にします",
+                checked = themeSettings.isAmoledBlack,
+                onCheckedChange = onAmoledBlackChanged,
+                enabled = themeSettings.darkThemeConfig != DarkThemeConfig.LIGHT
+            )
+        }
 
         // クロームのすりガラス効果 (Blur) - HyperOS デザイン時のみ表示
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.HYPER_OS) {
