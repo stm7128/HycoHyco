@@ -50,6 +50,7 @@ fun HycoScaffold(
                 modifier = modifier,
                 topBar = topBar,
                 bottomBar = bottomBar,
+                popupHost = {},
                 content = wrappedContent
             )
         }

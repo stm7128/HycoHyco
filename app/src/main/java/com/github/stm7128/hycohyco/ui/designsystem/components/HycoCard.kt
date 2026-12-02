@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,10 +40,10 @@ fun HycoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     cornerRadius: Dp = 16.dp,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
     val themeMode = LocalAppThemeMode.current
-
     val onSurfaceColor = HycoTheme.colors.onSurface
 
     CompositionLocalProvider(
@@ -57,7 +58,7 @@ fun HycoCard(
                     onClick = onClick
                 ) {
                     Box(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(contentPadding),
                         content = content
                     )
                 }
@@ -74,7 +75,7 @@ fun HycoCard(
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Box(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(contentPadding),
                         content = content
                     )
                 }

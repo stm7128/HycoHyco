@@ -140,6 +140,9 @@ dependencies {
     implementation(libs.androidx.glance)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+
+    // Test
+    testImplementation(libs.junit)
 }
 
 tasks.matching { it.name.contains("AarMetadata") }.configureEach {

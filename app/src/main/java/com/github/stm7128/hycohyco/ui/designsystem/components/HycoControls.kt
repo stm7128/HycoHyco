@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch as MaterialSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,50 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import androidx.compose.material3.Button as MaterialButton
-import androidx.compose.material3.Switch as MaterialSwitch
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 /**
- * デュアル・デザインシステム対応共通ボタン
- *
- * @param text ボタンのラベル文字列
- * @param onClick クリック時のコールバック
- * @param modifier 修飾子
- * @param enabled 有効/無効状態
+ * デュアル・デザインシステム対応スイッチおよび設定行コンポーネント。
+ * （ボタン系ラッパーは `HycoButtons.kt` へ分離）
  */
-@Composable
-fun HycoButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val themeMode = LocalAppThemeMode.current
-
-    when (themeMode) {
-        AppThemeMode.HYPER_OS -> {
-            MiuixButton(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled
-            ) {
-                Text(text = text)
-            }
-        }
-
-        AppThemeMode.MATERIAL_YOU -> {
-            MaterialButton(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled
-            ) {
-                Text(text = text)
-            }
-        }
-    }
-}
 
 /**
  * デュアル・デザインシステム対応共通スイッチ
