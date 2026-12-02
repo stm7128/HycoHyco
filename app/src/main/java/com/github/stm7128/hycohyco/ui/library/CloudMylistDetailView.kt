@@ -36,8 +36,8 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoSortBar
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 
 /**
  * 公式マイリスト詳細（マイリスト内動画一覧）画面

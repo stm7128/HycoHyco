@@ -45,7 +45,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 
 /**
  * ショートプレイヤー画面のオーバーレイコントロール（右側縦アクション・下部タイトル・ピン留め本編動画誘導・シークバー）

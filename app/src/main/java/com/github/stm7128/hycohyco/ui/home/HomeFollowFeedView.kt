@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 
 /**
  * ホーム画面各タブで共通利用するヘッダー更新ボタン

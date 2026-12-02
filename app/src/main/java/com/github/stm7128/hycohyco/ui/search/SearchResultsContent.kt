@@ -30,7 +30,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 
 /**
  * 検索画面のコンテンツ領域（初期履歴・ローディング・空/エラー・動画/ユーザー結果＆Pull-to-Refresh）

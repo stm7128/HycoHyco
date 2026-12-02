@@ -43,10 +43,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 
 /**
  * 動画詳細情報（タイトル・統計数・投稿者・タグ・概要欄）セクション

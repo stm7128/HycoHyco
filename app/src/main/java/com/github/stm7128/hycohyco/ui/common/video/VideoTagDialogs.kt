@@ -1,4 +1,4 @@
-package com.github.stm7128.hycohyco.ui.designsystem.components
+package com.github.stm7128.hycohyco.ui.common.video
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,34 +14,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 
 /**
  * 動画タグ長押し時のアクションメニューダイアログ
- * （タグ検索、ニコニコ大百科、一般タグの削除を提供）
  */
 @Composable
 internal fun VideoTagActionDialog(
+    visible: Boolean,
     tag: VideoTag,
     isEditable: Boolean,
     onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit = {},
     onSearchTag: () -> Unit,
     onOpenNicodic: () -> Unit,
     onRequestDelete: () -> Unit
@@ -49,19 +52,28 @@ internal fun VideoTagActionDialog(
     val colors = HycoTheme.colors
     var confirmDelete by remember(tag.name) { mutableStateOf(false) }
 
-    AlertDialog(
+    LaunchedEffect(visible) {
+        if (!visible) confirmDelete = false
+    }
+
+    HycoAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        titleContentColor = colors.onSurface,
-        textContentColor = colors.onSurface,
-        title = {
-            Text(
-                text = if (confirmDelete) "タグの削除" else tag.name,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
+        onDismissFinished = onDismissFinished,
+        title = if (confirmDelete) "タグの削除" else tag.name,
+        confirmText = if (confirmDelete) "削除" else "閉じる",
+        isDestructive = confirmDelete,
+        onConfirm = {
+            if (confirmDelete) {
+                onDismiss()
+                onRequestDelete()
+            } else {
+                onDismiss()
+            }
         },
-        text = {
+        dismissText = if (confirmDelete) "戻る" else null,
+        onDismiss = if (confirmDelete) { { confirmDelete = false } } else null,
+        bodyContent = {
             if (confirmDelete) {
                 Text(
                     text = "タグ「${tag.name}」をこの動画から削除しますか？",
@@ -120,29 +132,6 @@ internal fun VideoTagActionDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (confirmDelete) {
-                TextButton(
-                    onClick = {
-                        onDismiss()
-                        onRequestDelete()
-                    }
-                ) {
-                    Text("削除", color = colors.error, fontWeight = FontWeight.Bold)
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text("閉じる", color = colors.onSurfaceVariant)
-                }
-            }
-        },
-        dismissButton = {
-            if (confirmDelete) {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("戻る", color = colors.onSurfaceVariant)
-                }
-            }
         }
     )
 }
@@ -151,12 +140,13 @@ internal fun VideoTagActionDialog(
 private fun TagDialogActionItem(
     icon: @Composable () -> Unit,
     label: String,
-    labelColor: androidx.compose.ui.graphics.Color,
+    labelColor: Color,
     onClick: () -> Unit
 ) {
-    TextButton(
+    HycoTextButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        contentColor = labelColor
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -174,6 +164,7 @@ private fun TagDialogActionItem(
  */
 @Composable
 internal fun AddVideoTagDialog(
+    visible: Boolean,
     onDismiss: () -> Unit,
     onConfirmAdd: (String) -> Unit
 ) {
@@ -181,15 +172,25 @@ internal fun AddVideoTagDialog(
     var tagInput by remember { mutableStateOf("") }
     val trimmed = tagInput.trim()
 
-    AlertDialog(
+    LaunchedEffect(visible) {
+        if (!visible) tagInput = ""
+    }
+
+    HycoAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        titleContentColor = colors.onSurface,
-        textContentColor = colors.onSurface,
-        title = {
-            Text(text = "タグを追加", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        title = "タグを追加",
+        confirmText = "追加",
+        confirmEnabled = trimmed.isNotEmpty(),
+        onConfirm = {
+            if (trimmed.isNotEmpty()) {
+                onConfirmAdd(trimmed)
+                onDismiss()
+            }
         },
-        text = {
+        dismissText = "キャンセル",
+        onDismiss = onDismiss,
+        bodyContent = {
             Column {
                 HycoTextField(
                     value = tagInput,
@@ -212,26 +213,6 @@ internal fun AddVideoTagDialog(
                     fontSize = 11.sp,
                     color = colors.onSurfaceVariant
                 )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = trimmed.isNotEmpty(),
-                onClick = {
-                    onConfirmAdd(trimmed)
-                    onDismiss()
-                }
-            ) {
-                Text(
-                    text = "追加",
-                    fontWeight = FontWeight.Bold,
-                    color = if (trimmed.isNotEmpty()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("キャンセル", color = colors.onSurfaceVariant)
             }
         }
     )

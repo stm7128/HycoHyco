@@ -37,7 +37,7 @@ import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 import com.github.stm7128.hycohyco.ui.player.formatDuration
 

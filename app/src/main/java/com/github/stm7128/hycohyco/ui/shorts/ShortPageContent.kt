@@ -38,7 +38,7 @@ import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 
 /**
  * ショート動画 VerticalPager の 1 ページ分表示コンポーザブル

@@ -39,10 +39,10 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
 
@@ -251,7 +251,8 @@ fun ShortsDetailSheet(
                     onTagClick(tag)
                 },
                 onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag
+                onDeleteTag = onDeleteTag,
+                onBeforeOpenExternalUri = {}
             )
 
             HorizontalDivider(color = colors.outline.copy(alpha = 0.35f))

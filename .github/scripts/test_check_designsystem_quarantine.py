@@ -96,7 +96,7 @@ class QuarantineCheckerTest(unittest.TestCase):
                 {v.rule for v in violations},
             )
 
-    def test_reverse_dep_new_blocked_legacy_only_allowed_in_stage0(self) -> None:
+    def test_reverse_dep_blocked_with_zero_exceptions_in_stage0_and_stage1(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._write_kt(
@@ -116,8 +116,7 @@ class QuarantineCheckerTest(unittest.TestCase):
                 """.strip(),
             )
             stage0 = checker.run_checks(root, stage=0)
-            self.assertEqual(1, len(stage0))
-            self.assertIn("HycoOverlayHost.kt", stage0[0].file_path)
+            self.assertEqual(2, len(stage0))
 
             stage1 = checker.run_checks(root, stage=1)
             self.assertEqual(2, len(stage1))

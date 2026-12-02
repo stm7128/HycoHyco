@@ -46,8 +46,8 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoSortBar
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 

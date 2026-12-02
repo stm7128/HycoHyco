@@ -37,8 +37,8 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoSortBar
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 
 /**
  * ローカルプレイリスト詳細（動画一覧 & 連続再生）画面

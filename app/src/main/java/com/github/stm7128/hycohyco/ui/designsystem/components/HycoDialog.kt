@@ -48,7 +48,9 @@ fun HycoAlertDialog(
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = null,
     isDestructive: Boolean = false,
-    onDismissFinished: () -> Unit = {}
+    confirmEnabled: Boolean = true,
+    onDismissFinished: () -> Unit = {},
+    bodyContent: (@Composable () -> Unit)? = null
 ) {
     TrackOverlayPresence(visible = visible)
     val handleDismiss = onDismiss ?: onDismissRequest
@@ -58,13 +60,17 @@ fun HycoAlertDialog(
                 show = visible,
                 modifier = modifier,
                 title = title,
-                summary = message,
+                summary = if (bodyContent == null) message else null,
                 backgroundColor = HycoTheme.colors.surface,
                 onDismissRequest = onDismissRequest,
                 onDismissFinished = onDismissFinished,
                 renderInRootScaffold = true
             ) {
                 SurfaceContentColorBridge {
+                    if (bodyContent != null) {
+                        bodyContent()
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -81,6 +87,7 @@ fun HycoAlertDialog(
                             text = confirmText,
                             onClick = onConfirm,
                             modifier = Modifier.weight(1f),
+                            enabled = confirmEnabled,
                             contentColor = if (isDestructive) HycoTheme.colors.error else HycoTheme.colors.primary
                         )
                     }
@@ -95,9 +102,9 @@ fun HycoAlertDialog(
                     onDismissRequest = onDismissRequest,
                     modifier = modifier,
                     title = { Text(text = title, fontWeight = FontWeight.Bold) },
-                    text = message?.let { msg -> { Text(text = msg) } },
+                    text = bodyContent ?: message?.let { msg -> { Text(text = msg) } },
                     confirmButton = {
-                        TextButton(onClick = onConfirm) {
+                        TextButton(onClick = onConfirm, enabled = confirmEnabled) {
                             Text(
                                 text = confirmText,
                                 color = if (isDestructive) HycoTheme.colors.error else HycoTheme.colors.primary,

@@ -1,10 +1,8 @@
-package com.github.stm7128.hycohyco.ui.designsystem.components
+package com.github.stm7128.hycohyco.ui.common.video
 
-import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,15 +42,12 @@ import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import com.github.stm7128.hycohyco.ui.player.PipHelper
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import java.net.URLEncoder
 
 /**
  * 動画・ニコニコショート共通の折り返しタグチップ一覧コンポーネント
- *
- * - タップ: タグ検索へ遷移
- * - 「百」バッジタップ / 長押しメニュー: ニコニコ大百科記事を開く・一般タグを削除
- * - 編集可能時: 末尾の「＋ タグ追加」チップから新規タグを投稿
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,12 +60,12 @@ fun VideoTagChipGroup(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenNicodic: ((String) -> Unit)? = null,
+    onBeforeOpenExternalUri: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (tags.isEmpty() && !isEditable) return
 
     val colors = HycoTheme.colors
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var selectedTagForMenu by remember { mutableStateOf<VideoTag?>(null) }
     var isAddDialogVisible by remember { mutableStateOf(false) }
@@ -87,9 +80,7 @@ fun VideoTagChipGroup(
         if (onOpenNicodic != null) {
             onOpenNicodic(resolvedUrl)
         } else {
-            (context as? Activity)?.let { activity ->
-                PipHelper.enterPip(activity)
-            }
+            onBeforeOpenExternalUri()
             runCatching { uriHandler.openUri(resolvedUrl) }
         }
     }
@@ -122,7 +113,7 @@ fun VideoTagChipGroup(
                     )
                 }
                 if (isSubmitting) {
-                    CircularProgressIndicator(
+                    HycoProgressIndicator(
                         modifier = Modifier.size(13.dp),
                         strokeWidth = 2.dp,
                         color = colors.primary
@@ -161,23 +152,24 @@ fun VideoTagChipGroup(
         }
     }
 
-    selectedTagForMenu?.let { targetTag ->
+    HycoAnimatedOverlaySlot(targetState = selectedTagForMenu) { visible, targetTag, onDismissFinished ->
         VideoTagActionDialog(
+            visible = visible,
             tag = targetTag,
             isEditable = isEditable,
             onDismiss = { selectedTagForMenu = null },
+            onDismissFinished = onDismissFinished,
             onSearchTag = { onTagClick(targetTag.name) },
             onOpenNicodic = { openNicodicArticle(targetTag) },
             onRequestDelete = { onDeleteTag(targetTag.name) }
         )
     }
 
-    if (isAddDialogVisible) {
-        AddVideoTagDialog(
-            onDismiss = { isAddDialogVisible = false },
-            onConfirmAdd = onAddTag
-        )
-    }
+    AddVideoTagDialog(
+        visible = isAddDialogVisible,
+        onDismiss = { isAddDialogVisible = false },
+        onConfirmAdd = onAddTag
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

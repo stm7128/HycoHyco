@@ -12,11 +12,8 @@ import sys
 # Stage 1E 完了時に True へ切り替える（--stage 1 で事前検証可能）
 ENABLE_STAGE_1_CONTAINER_BAN = False
 
-# Stage 1B で ui/common/・ui/common/video/ へ移設するまでの一時的除外リスト（--stage 0 のみ有効）
-STAGE_1B_LEGACY_REVERSE_DEP_ALLOWLIST = frozenset({
-    "HycoAsyncImage.kt",
-    "VideoTagChipGroup.kt",
-})
+# Stage 1B 完了により ui/designsystem/ 内の逆依存例外はゼロ化
+STAGE_1B_LEGACY_REVERSE_DEP_ALLOWLIST: frozenset[str] = frozenset()
 
 SOURCE_ROOT_REL = Path("app/src/main/java/com/github/stm7128/hycohyco")
 
