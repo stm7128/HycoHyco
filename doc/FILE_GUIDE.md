@@ -55,6 +55,7 @@
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（あとで見る・マイリスト一覧/詳細・フォロー新着タイムライン）取得・追加・削除クライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
+| `NicoCommonsApiClient.kt` | コンテンツツリー API（`public-api.commons.nicovideo.jp/v1/tree/`）から親作品・子作品を取得 |
 | `NicoDicApiClient.kt` | ニコニコ大百科 API（`api.dic.nicovideo.jp`）照会クライアント（タグ「百」記事有無・要約補完） |
 | `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿 `postKey` 取得＆投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
 | `NicoRecommendApiClient.kt` | レコメンド API（`/v1/recommend`）から動画の関連動画・ホーム「おすすめ」フィードを取得 |
@@ -74,6 +75,7 @@
 | `InteractionDtos.kt` | いいね・コメント投稿 `postKey`・フォロー・ニコる操作レスポンス DTO |
 | `NicoAccountDtos.kt` | ユーザーセッション確認用 `/v1/users/me` レスポンス DTO |
 | `NicoCloudDtos.kt` | 公式「あとで見る」「マイリスト」「フォロー新着」レスポンス DTO 群 |
+| `NicoCommonsDtos.kt` | コンテンツツリー（親作品・子作品）API レスポンス DTO 群 |
 | `NicoShortsDtos.kt` | ショート連続視聴プレイリスト・ショート検索 API レスポンス DTO |
 | `NicoVideoDtos.kt` | `/v1/videos` 基本情報 API レスポンス DTO |
 | `NvCommentDto.kt` | `nvcomment` `/v1/threads` リクエスト／レスポンス DTO |
@@ -308,7 +310,8 @@
 | `PlayerSinglePaneLayout.kt` | 縦画面スマートフォン向けの 1 ペイン縦スクロールレイアウト |
 | `PlayerTwoPaneLayout.kt` | 画面幅/向きに応じた 2 ペイン / 1 ペイン分岐（`PlayerResponsiveLayout`）および横画面 2 ペインレイアウト |
 | `FullscreenPlayerContainer.kt` | 全画面再生時の映像縮小×右サイドパネル展開コンテナおよび `BackHandler` 制御 |
-| `FullscreenSidePanel.kt` | 全画面右側のダークサイドパネル本体（「関連動画 / コメント」切替・いいね/コメ投稿クイック操作） |
+| `FullscreenSidePanel.kt` | 全画面右側のダークサイドパネル本体（「概要 / コメント / 関連動画」切替・いいね/コメ投稿クイック操作） |
+| `FullscreenSidePanelHeader.kt` | 全画面サイドパネル上部のタブ・クイック操作・閉じるヘッダー |
 | `FullscreenRecommendList.kt` | 全画面サイドパネル内「関連動画」タブの大型 16:9 サムネイル動画リスト |
 | `FloatingMiniPlayer.kt` | 画面内をドラッグ移動できる YouTube スタイル 16:9 リアルタイム映像＋弾幕フローティング小窓 |
 | `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`keepScreenOn` を統合した再生サーフェス |
@@ -324,10 +327,14 @@
 #### 動画詳細・コメント・設定・共有ボトムシート群
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `VideoInfoSection.kt` | 動画タイトル・再生/コメ/いいね統計・アクションボタン・投稿者カード・タグ群・概要欄 |
+| `VideoInfoSection.kt` | 動画タイトル・再生/コメ/いいね統計・アクションボタン・投稿者カード・タグ群 |
+| `VideoDescriptionCard.kt` | 概要欄カード（動画ID/投稿日時・HTMLリンク直タップ・展開時親作品/子作品表示） |
+| `PlayerContentTreeOperations.kt` | レコメンド/コンテンツツリー非同期取得・自動PiP外部URL起動ヘルパー |
 | `VideoOwnerCard.kt` | 投稿者アイコン・名前・ID・フォローボタンカード |
 | `DescriptionLinkParser.kt` | 概要欄 HTML 装飾解析とインラインタップ（動画ID・タイムスタンプ・ユーザー・マイリスト・シリーズ・外部 URL）生成 |
 | `VideoChapterBar.kt` | 概要欄タイムスタンプからチャプターチップ一覧を抽出・表示するバー |
+| `ContentTreeSection.kt` | 概要欄展開時に親作品・子作品プレビューを表示するセクション |
+| `ContentTreeSheet.kt` | 親作品・子作品全一覧（タブ切替＋無限スクロール）を表示するボトムシート |
 | `SeriesSection.kt` | 動画所属シリーズ名および前後動画ナビゲーションカード |
 | `PlayerBottomTabs.kt` | 視聴画面下部の「コメント」／「関連動画」タブ切替バー |
 | `RecommendVideoSection.kt` | 関連動画一覧セクション |

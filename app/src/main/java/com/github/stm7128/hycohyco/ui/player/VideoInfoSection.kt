@@ -17,34 +17,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
-import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 
@@ -76,6 +64,9 @@ fun VideoInfoSection(
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
+    contentTree: ContentTreeRelatives? = null,
+    isContentTreeLoading: Boolean = false,
+    onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -165,17 +156,20 @@ fun VideoInfoSection(
             modifier = Modifier.padding(bottom = 12.dp)
         )
 
-        // 概要欄カード（動画IDヘッダー & HTMLリッチパース & インラインリンク直タップ）
+        // 概要欄カード（動画IDヘッダー & HTMLリッチパース & 展開時親作品・子作品表示）
         DescriptionCard(
             detail = detail,
             textColor = textColor,
             secondaryColor = secondaryColor,
+            contentTree = contentTree,
+            isContentTreeLoading = isContentTreeLoading,
             onPlayVideo = onPlayVideo,
             onSeekTo = onSeekTo,
             onUserClick = { uid -> onOwnerClick(uid, "") },
             onMylistClick = onMylistClick,
             onSeriesClick = onSeriesClick,
-            onOpenUrl = openUrlWithPip
+            onOpenUrl = openUrlWithPip,
+            onOpenContentTreeMore = onOpenContentTreeMore,
         )
     }
 }
@@ -197,92 +191,4 @@ private fun StatItem(
         Spacer(modifier = Modifier.width(4.dp))
         Text(text = text, color = color, fontSize = 12.sp)
     }
-}
-
-/** 概要欄カード（ヘッダーに動画ID/日時表示、HTMLパース＆インラインリンク直タップ） */
-@Composable
-private fun DescriptionCard(
-    detail: VideoDetail,
-    textColor: Color,
-    secondaryColor: Color,
-    onPlayVideo: (String) -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onUserClick: (Long) -> Unit,
-    onMylistClick: (Long) -> Unit,
-    onSeriesClick: (Long) -> Unit,
-    onOpenUrl: (String) -> Unit
-) {
-    var isExpanded by remember { mutableStateOf(false) }
-    val linkColor = HycoTheme.colors.primary
-
-    val annotatedDescription = remember(detail.description, linkColor) {
-        DescriptionLinkParser.parseDescription(
-            rawHtml = detail.description,
-            handlers = DescriptionLinkHandlers(
-                onPlayVideo = onPlayVideo,
-                onSeekTo = onSeekTo,
-                onUserClick = onUserClick,
-                onMylistClick = onMylistClick,
-                onSeriesClick = onSeriesClick,
-                onOpenUrl = onOpenUrl
-            ),
-            linkColor = linkColor
-        )
-    }
-
-    HycoCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { isExpanded = !isExpanded },
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = detail.id,
-                        color = linkColor,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (detail.registeredAt.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = formatRegisteredDate(detail.registeredAt),
-                            color = secondaryColor,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "折りたたむ" else "展開する",
-                    tint = secondaryColor,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = annotatedDescription,
-                color = textColor,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                maxLines = if (isExpanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** 投稿日時文字列の簡易フォーマット */
-private fun formatRegisteredDate(isoString: String): String {
-    return isoString
-        .replace("T", " ")
-        .substringBefore("+")
-        .substringBefore("Z")
-        .take(16)
 }

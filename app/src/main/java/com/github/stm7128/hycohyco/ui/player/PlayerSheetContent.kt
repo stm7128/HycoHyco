@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.media3.exoplayer.ExoPlayer
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
@@ -96,7 +99,24 @@ fun PlayerSheetContent(
     val secondaryColor = HycoTheme.colors.onBackgroundVariant
     var selectedOwnerInfo by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var isShareSheetVisible by remember { mutableStateOf(false) }
+    var contentTreeSheetTarget by remember { mutableStateOf<ContentTreeSheetTarget?>(null) }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
 
+    LaunchedEffect(uiState.videoDetail?.id) { contentTreeSheetTarget = null }
+
+    val openUrlWithPip: (String) -> Unit = { url ->
+        PlayerContentTreeOperations.openExternalUrlWithPip(context, uriHandler, uiState.videoDetail, url)
+    }
+    val openContentTreeMore: (Boolean) -> Unit = { isParents ->
+        uiState.videoDetail?.let { d ->
+            contentTreeSheetTarget = ContentTreeSheetTarget(
+                d.id, d.title, isParents,
+                uiState.contentTree?.parentsTotal ?: 0,
+                uiState.contentTree?.childrenTotal ?: 0
+            )
+        }
+    }
     val handleShareVideo: () -> Unit = { isShareSheetVisible = true }
 
     @Composable
@@ -104,7 +124,9 @@ fun PlayerSheetContent(
         fullscreen: Boolean,
         surfMod: Modifier = Modifier,
         isSidePanelOpen: Boolean = false,
+        isOverviewPanelActive: Boolean = false,
         onToggleSidePanel: () -> Unit = {},
+        onOpenOverviewPanel: () -> Unit = {},
     ) {
         PlayerSheetSurfaceSlot(
             exoPlayer = exoPlayer,
@@ -125,7 +147,9 @@ fun PlayerSheetContent(
             onCancelNextVideoCountdown = onCancelNextVideoCountdown,
             onPlayNextVideo = onPlayNextVideo,
             isSidePanelOpen = isSidePanelOpen,
+            isOverviewPanelActive = isOverviewPanelActive,
             onToggleSidePanel = onToggleSidePanel,
+            onOpenOverviewPanel = onOpenOverviewPanel,
             modifier = surfMod
         )
     }
@@ -140,12 +164,14 @@ fun PlayerSheetContent(
             FullscreenPlayerContainer(
                 isFullscreen = true,
                 uiState = uiState,
-                renderSurface = { isSidePanelOpen, onToggleSidePanel, surfMod ->
+                renderSurface = { isSidePanelOpen, isOverviewActive, onToggleSidePanel, onOpenOverview, surfMod ->
                     RenderSurface(
                         fullscreen = true,
                         surfMod = surfMod,
                         isSidePanelOpen = isSidePanelOpen,
-                        onToggleSidePanel = onToggleSidePanel
+                        isOverviewPanelActive = isOverviewActive,
+                        onToggleSidePanel = onToggleSidePanel,
+                        onOpenOverviewPanel = onOpenOverview
                     )
                 },
                 onPlayVideo = onPlayVideo,
@@ -161,6 +187,16 @@ fun PlayerSheetContent(
                 onToggleNicoru = onToggleNicoru,
                 onLoadPastComments = onLoadPastComments,
                 onResetToLatestComments = onResetToLatestComments,
+                onToggleFollow = onToggleFollow,
+                onOpenAddToPlaylist = onOpenAddToPlaylist,
+                onShareVideo = handleShareVideo,
+                onOwnerClick = { id, name -> selectedOwnerInfo = Pair(id, name) },
+                onMylistClick = onOpenMylist,
+                onSeriesClick = onOpenSeries,
+                onTagClick = onTagClick,
+                onAddTag = onAddTag,
+                onDeleteTag = onDeleteTag,
+                onOpenContentTreeMore = openContentTreeMore,
             )
         } else {
             Column(
@@ -212,6 +248,7 @@ fun PlayerSheetContent(
                             onTagClick = onTagClick,
                             onAddTag = onAddTag,
                             onDeleteTag = onDeleteTag,
+                            onOpenContentTreeMore = openContentTreeMore,
                         )
                     }
                 }
@@ -246,6 +283,9 @@ fun PlayerSheetContent(
             onTimerModeSelected = onTimerModeSelected,
             onCoexistAudioChange = onCoexistAudioChange,
             onAutoEnterPipChange = onAutoEnterPipChange,
+            contentTreeSheetTarget = contentTreeSheetTarget,
+            onDismissContentTreeSheet = { contentTreeSheetTarget = null },
+            onOpenExternalUrl = openUrlWithPip,
         )
 
         PlayerFeedbackOverlay(

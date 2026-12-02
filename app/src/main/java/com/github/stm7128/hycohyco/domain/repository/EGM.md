@@ -9,8 +9,8 @@ Repository interface contracts decoupling the domain and UI layers from concrete
 - `[DownloadRepository.kt:DownloadRepository]` - Observes and updates offline download records (`getAllDownloads`, `getDownload`, `getDownloadFlow`, `insertOrUpdate`, `updateProgress`, `updateStatus`, `markCompleted`, `deleteDownload`, `getTotalDownloadSizeBytes`, `loadLocalComments`).
 - `[InteractionRepository.kt:InteractionRepository]` - Contract for video likes (`likeVideo`, `unlikeVideo`), user follow (`followUser`, `unfollowUser`, `isUserFollowed`), comments (`postComment`, `deleteComment`), and nicoru (`postNicoru`, `deleteNicoru`).
 - `[LibraryRepository.kt:LibraryRepository]` - Contract for local watch history, local playlists and playlist items, search history/pinned tags, and `notifyDataChanged`.
-- `[ThemeRepository.kt:ThemeRepository]` - Observes `themeSettings` `Flow` and updates theme mode, dark theme config, dynamic color, AMOLED black, first-launch completion, and default home mode.
-- `[VideoRepository.kt:VideoRepository]` - Contract for `getVideoDetail`, `getStreamSession`, `getVideoComments`, `searchVideos`, `getGenreRanking`, `getRecommendVideos`, `getVideoSummaries`, `getRecommendedShorts`, `getShortsPlaylist`, `searchShorts`, `addVideoTag`, `deleteVideoTag`, `enrichTagsWithNicodic`, and `getHomeRecommendFeed`.
+- `[ThemeRepository.kt:ThemeRepository]` - Observes `themeSettings` `Flow` and updates theme mode, dark theme config, dynamic color, AMOLED black, blur enabled, first-launch completion, and default home mode.
+- `[VideoRepository.kt:VideoRepository]` - Contract for `getVideoDetail`, `getStreamSession`, `getVideoComments`, `searchVideos`, `getGenreRanking`, `getRecommendVideos`, `getVideoSummaries`, `getRecommendedShorts`, `getShortsPlaylist`, `searchShorts`, `addVideoTag`, `deleteVideoTag`, `enrichTagsWithNicodic`, `getHomeRecommendFeed`, `getContentTreeRelatives`, and `getContentTreePage`.
 
 ## Invariants
 - `[VideoRepository.kt:VideoRepository.getVideoComments]` & `[DownloadRepository.kt:DownloadRepository.loadLocalComments]`: Returned `CommentItem` lists are documented as sorted in ascending `vposMs` order.

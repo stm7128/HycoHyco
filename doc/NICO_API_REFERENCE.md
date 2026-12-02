@@ -751,3 +751,19 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
 - **レスポンス & エラー知見**:
   - 正常時は `data.tags[]` に変更後の最新タグ一覧が返却される。
   - `KEY_EXPIRED` が返却された場合は、`watch/v3` を `forceRefresh` で再取得して新しい `editKey` でリトライする。主なエラーコードは `TAG_TOO_LONG`, `TAG_RESERVED`, `TAG_ALREADY_REGISTERED`, `TAG_LIMIT_EXCEEDED`, `TAG_LOCKED`, `INVALID_PARAMETER`。
+
+---
+
+## 13. コンテンツツリー (親作品・子作品 / ニコニ・コモンズ) API
+
+認証不要で取得可能（公開コンテンツの親子関係一覧）。
+
+### 13.1 親作品・子作品 一括プレビュー取得
+- **GET** `https://public-api.commons.nicovideo.jp/v1/tree/{videoId}/relatives`
+- **クエリパラメータ**: `with_meta=1`, `_limit={limit}`, `_sort=-id`
+- **レスポンス構造**: `meta.status`, `data.parents: { total, contents[] }`, `data.children: { total, contents[] }`
+
+### 13.2 親作品／子作品 個別ページング取得
+- **親作品**: `GET https://public-api.commons.nicovideo.jp/v1/tree/{videoId}/relatives/parents?with_meta=1&_limit=20&_offset={offset}&_sort=-id`
+- **子作品**: `GET https://public-api.commons.nicovideo.jp/v1/tree/{videoId}/relatives/children?with_meta=1&_limit=20&_offset={offset}&_sort=-id`
+- **主要要素フィールド**: `id`, `globalId`, `kind`, `contentKind` (`video` / `commons` / `seiga` / `live` 等), `visibleStatus` (`visible` のみ表示), `title`, `thumbnailURL`, `watchURL`, `treeURL`, `logoURL`, `userId`, `parentsCount`, `childrenCount`。

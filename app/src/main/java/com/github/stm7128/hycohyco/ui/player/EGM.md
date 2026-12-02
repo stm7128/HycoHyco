@@ -20,6 +20,7 @@ Implements the video player presentation layer, state orchestration, layouts (ex
   - `[PlayerPlaylistHelper.kt:PlayerPlaylistHelper]` (`addVideoToPlaylist`, `createAndAdd`)
   - `[PlayerQualityResolver.kt:PlayerQualityResolver]` (`resolveQualityPreference`)
   - `[PlayerRecommendOperations.kt:PlayerRecommendOperations]` (`loadRecommendVideos`)
+  - `[PlayerContentTreeOperations.kt:PlayerContentTreeOperations]` (`launchAuxiliaryLoads`, `loadPage`, `openExternalUrlWithPip`)
   - `[PlayerResumeHelper.kt:PlayerResumeHelper]` (`saveCurrentProgress`, `restoreResumePosition`)
   - `[PipHelper.kt:PipHelper]` (`enterPip`)
   - `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` (`BUCKET_COUNT`, `calculateHeatmapDensity`, `drawHeatmapWave(accentColor)`)
@@ -30,14 +31,14 @@ Implements the video player presentation layer, state orchestration, layouts (ex
   - `[PlayerSinglePaneLayout.kt:PlayerSinglePaneLayout]`
   - `[PlayerTwoPaneLayout.kt:PlayerResponsiveLayout]`, `[PlayerTwoPaneLayout.kt:PlayerTwoPaneLayout]`
   - `[FullscreenPlayerContainer.kt:FullscreenPlayerContainer]`
-  - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal)
+  - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenSidePanelHeader.kt:SidePanelHeader]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal)
   - `[FloatingMiniPlayer.kt:FloatingMiniPlayer]`
   - `[PlayerPredictiveBack.kt:PlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:rememberPlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:PlayerPredictiveBackHandler]`, `[PlayerPredictiveBack.kt:playerPredictiveBackGraphics]`
   - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
   - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`
   - `[NextVideoCountdownOverlay.kt:NextVideoCountdownOverlay]`, `[PlayerFeedbackOverlay.kt:PlayerFeedbackOverlay]`
 - **Info, Comments, Recommends & Sheets/Dialogs**:
-  - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`
+  - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoDescriptionCard.kt:DescriptionCard]`, `[ContentTreeSection.kt:ContentTreeSection]`, `[ContentTreeSheet.kt:ContentTreeSheet]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`
   - `[CommentListSection.kt:CommentListSection]`, `[CommentListHeader.kt:CommentListHeader]`, `[CommentRowItem.kt:CommentRowItem]`, `[CommentInputBar.kt:CommentInputBar]`, `[DanmakuSettingsPanel.kt:DanmakuSettingsPanel]`
   - `[PlayerDialogsAndSheets.kt:PlayerDialogsAndSheets]`, `[PlayerSettingsSheet.kt:PlayerSettingsSheet]`, `[PlayerSettingsTimerSection.kt:PlayerSettingsTimerSection]`, `[PlayerSettingsPlaybackOptionsSection.kt:PlayerSettingsPlaybackOptionsSection]`, `[PlayerSettingsDownloadSection.kt:PlayerSettingsDownloadSection]`, `[PlayerSettingsQualitySection.kt:PlayerSettingsQualitySection]`
   - `[AddToPlaylistSheet.kt:AddToPlaylistSheet]`, `[CommentInputSheet.kt:CommentInputSheet]`, `[CommentNgSheet.kt:CommentNgSheet]`, `[CommentDeleteDialog.kt:CommentDeleteDialog]`, `[LikeThanksDialog.kt:LikeThanksDialog]`, `[PastCommentDatePickerDialog.kt:PastLogActiveBanner]`, `[PastCommentDatePickerDialog.kt:PastCommentDatePickerDialog]`, `[PlayerShareSheet.kt:PlayerShareSheet]`

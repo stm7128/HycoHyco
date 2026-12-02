@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CommentsDisabled
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
@@ -64,7 +65,9 @@ fun VideoPlayerControlsOverlay(
     modifier: Modifier = Modifier,
     heatmapDensity: FloatArray? = null,
     isSidePanelOpen: Boolean = false,
+    isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
+    onOpenOverviewPanel: () -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -95,6 +98,16 @@ fun VideoPlayerControlsOverlay(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isFullscreen) {
+                        IconButton(onClick = onOpenOverviewPanel, modifier = Modifier.size(44.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "動画概要",
+                                tint = if (isSidePanelOpen && isOverviewPanelActive) HycoTheme.colors.primary else Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                     IconButton(onClick = onToggleAutoplay, modifier = Modifier.size(44.dp)) {
                         Icon(
                             imageVector = Icons.Default.Autorenew,

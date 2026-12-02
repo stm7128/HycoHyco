@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCommentApiClient
+import com.github.stm7128.hycohyco.data.api.NicoCommonsApiClient
 import com.github.stm7128.hycohyco.data.api.NicoDicApiClient
 import com.github.stm7128.hycohyco.data.api.NicoInteractionApiClient
 import com.github.stm7128.hycohyco.data.api.NicoSearchApiClient
@@ -203,6 +204,10 @@ val appModule = module {
         NicoVideoApiClient(httpClient = get())
     }
 
+    single {
+        NicoCommonsApiClient(httpClient = get())
+    }
+
     single<InteractionRepository> {
         InteractionRepositoryImpl(
             interactionApiClient = get(),
@@ -238,6 +243,7 @@ val appModule = module {
             tagApiClient = get(),
             dicApiClient = get(),
             videoApiClient = get(),
+            commonsApiClient = get(),
         )
     }
 

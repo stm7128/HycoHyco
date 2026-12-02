@@ -44,7 +44,9 @@ internal fun PlayerSheetSurfaceSlot(
     onPlayNextVideo: () -> Unit,
     modifier: Modifier = Modifier,
     isSidePanelOpen: Boolean = false,
+    isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
+    onOpenOverviewPanel: () -> Unit = {},
 ) {
     val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
     val effectiveDurationMs = if (uiState.playbackState.durationMs > 0L) {
@@ -87,7 +89,9 @@ internal fun PlayerSheetSurfaceSlot(
         heatmapDensity = heatmapDensity,
         isSurfaceActive = isInPip || uiState.displayMode == PlayerDisplayMode.EXPANDED,
         isSidePanelOpen = isSidePanelOpen,
+        isOverviewPanelActive = isOverviewPanelActive,
         onToggleSidePanel = onToggleSidePanel,
+        onOpenOverviewPanel = onOpenOverviewPanel,
         modifier = modifier
     )
 }

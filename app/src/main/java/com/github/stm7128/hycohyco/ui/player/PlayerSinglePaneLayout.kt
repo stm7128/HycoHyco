@@ -52,6 +52,7 @@ fun PlayerSinglePaneLayout(
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
+    onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         renderSurface()
@@ -85,6 +86,9 @@ fun PlayerSinglePaneLayout(
                 onTagClick = onTagClick,
                 onAddTag = onAddTag,
                 onDeleteTag = onDeleteTag,
+                contentTree = uiState.contentTree,
+                isContentTreeLoading = uiState.isContentTreeLoading,
+                onOpenContentTreeMore = onOpenContentTreeMore,
             )
 
             detail.series?.let { seriesNav ->

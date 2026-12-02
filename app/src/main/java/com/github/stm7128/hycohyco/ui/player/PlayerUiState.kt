@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
+import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
@@ -171,4 +172,13 @@ data class PlayerUiState(
 
     /** 動画タグの追加・削除通信中フラグ */
     val isTagSubmitting: Boolean = false,
+
+    /** コンテンツツリー（親作品・子作品プレビュー） */
+    val contentTree: ContentTreeRelatives? = null,
+
+    /** コンテンツツリー読み込み中フラグ */
+    val isContentTreeLoading: Boolean = false,
+
+    /** コンテンツツリー取得エラーメッセージ */
+    val contentTreeError: String? = null,
 )

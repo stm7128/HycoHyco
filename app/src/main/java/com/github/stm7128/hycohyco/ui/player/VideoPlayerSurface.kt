@@ -79,7 +79,9 @@ fun VideoPlayerSurface(
     heatmapDensity: FloatArray? = null,
     isSurfaceActive: Boolean = true,
     isSidePanelOpen: Boolean = false,
+    isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
+    onOpenOverviewPanel: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val playerView = remember {
@@ -155,6 +157,7 @@ fun VideoPlayerSurface(
         gestureMode = gestureMode,
         isFullscreen = isFullscreen,
         onMinimize = onMinimize,
+        onToggleFullscreen = onToggleFullscreen,
         doubleTapSeekSeconds = doubleTapSeekSeconds,
         modifier = gestureModifier,
     ) {
@@ -214,7 +217,9 @@ fun VideoPlayerSurface(
                 onPreviewPositionMs = { previewPositionMs = it },
                 heatmapDensity = heatmapDensity,
                 isSidePanelOpen = isSidePanelOpen,
+                isOverviewPanelActive = isOverviewPanelActive,
                 onToggleSidePanel = onToggleSidePanel,
+                onOpenOverviewPanel = onOpenOverviewPanel,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー

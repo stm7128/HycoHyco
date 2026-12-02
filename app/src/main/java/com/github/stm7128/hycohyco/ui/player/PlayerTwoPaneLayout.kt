@@ -56,6 +56,7 @@ fun PlayerResponsiveLayout(
     onTagClick: (String) -> Unit,
     onAddTag: (String) -> Unit,
     onDeleteTag: (String) -> Unit,
+    onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
 ) {
     if (isWideScreen) {
         PlayerTwoPaneLayout(
@@ -87,6 +88,9 @@ fun PlayerResponsiveLayout(
             onTagClick = onTagClick,
             onAddTag = onAddTag,
             onDeleteTag = onDeleteTag,
+            contentTree = uiState.contentTree,
+            isContentTreeLoading = uiState.isContentTreeLoading,
+            onOpenContentTreeMore = onOpenContentTreeMore,
         )
     } else {
         PlayerSinglePaneLayout(
@@ -118,6 +122,7 @@ fun PlayerResponsiveLayout(
             onTagClick = onTagClick,
             onAddTag = onAddTag,
             onDeleteTag = onDeleteTag,
+            onOpenContentTreeMore = onOpenContentTreeMore,
         )
     }
 }
@@ -156,6 +161,9 @@ fun PlayerTwoPaneLayout(
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
+    contentTree: com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives? = null,
+    isContentTreeLoading: Boolean = false,
+    onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxSize()
@@ -194,6 +202,9 @@ fun PlayerTwoPaneLayout(
                     onTagClick = onTagClick,
                     onAddTag = onAddTag,
                     onDeleteTag = onDeleteTag,
+                    contentTree = contentTree,
+                    isContentTreeLoading = isContentTreeLoading,
+                    onOpenContentTreeMore = onOpenContentTreeMore,
                 )
 
                 detail.series?.let { seriesNav ->

@@ -39,6 +39,9 @@ fun PlayerDialogsAndSheets(
     onTimerModeSelected: (com.github.stm7128.hycohyco.player.SleepTimerMode) -> Unit = {},
     onCoexistAudioChange: (Boolean) -> Unit = {},
     onAutoEnterPipChange: (Boolean) -> Unit = {},
+    contentTreeSheetTarget: ContentTreeSheetTarget? = null,
+    onDismissContentTreeSheet: () -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = {},
 ) {
     // 1. 再生・画質・速度設定シート
     PlayerSettingsSheet(
@@ -129,4 +132,16 @@ fun PlayerDialogsAndSheets(
         onSubmitComment = onSubmitComment,
         isSubmitting = uiState.isCommentSubmitting
     )
+
+    // 6. コンテンツツリー（親作品・子作品）全一覧シート
+    HycoAnimatedOverlaySlot(targetState = contentTreeSheetTarget) { visible, target, onDismissFinished ->
+        ContentTreeSheet(
+            visible = visible,
+            target = target,
+            onDismissRequest = onDismissContentTreeSheet,
+            onPlayVideo = onPlayVideo,
+            onOpenUrl = onOpenExternalUrl,
+            onDismissFinished = onDismissFinished
+        )
+    }
 }

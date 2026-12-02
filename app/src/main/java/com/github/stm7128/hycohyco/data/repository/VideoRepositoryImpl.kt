@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.NicoCommentApiClient
+import com.github.stm7128.hycohyco.data.api.NicoCommonsApiClient
 import com.github.stm7128.hycohyco.data.api.NicoDicApiClient
 import com.github.stm7128.hycohyco.data.api.NicoRecommendApiClient
 import com.github.stm7128.hycohyco.data.api.NicoSearchApiClient
@@ -34,6 +35,7 @@ class VideoRepositoryImpl(
     private val tagApiClient: NicoTagApiClient = NicoTagApiClient(),
     private val dicApiClient: NicoDicApiClient = NicoDicApiClient(),
     private val videoApiClient: NicoVideoApiClient = NicoVideoApiClient(),
+    private val commonsApiClient: NicoCommonsApiClient = NicoCommonsApiClient(),
     private val watchDataCache: WatchDataCache = WatchDataCache(apiClient),
 ) : VideoRepository {
     private val tagMutationHelper by lazy {
@@ -252,4 +254,19 @@ class VideoRepositoryImpl(
 
     override suspend fun getHomeRecommendFeed(limit: Int): Result<HomeRecommendFeed> =
         recommendApiClient.fetchHomeRecommendFeed(userSessionCookie = getUserSessionCookie(), limit = limit)
+
+    override suspend fun getContentTreeRelatives(videoId: String, limit: Int): Result<ContentTreeRelatives> =
+        commonsApiClient.fetchRelatives(videoId = videoId, limit = limit)
+
+    override suspend fun getContentTreePage(
+        videoId: String,
+        isParents: Boolean,
+        offset: Int,
+        limit: Int
+    ): Result<ContentTreePage> = commonsApiClient.fetchRelativesPage(
+        videoId = videoId,
+        isParents = isParents,
+        offset = offset,
+        limit = limit
+    )
 }

@@ -111,21 +111,12 @@ class PlayerViewModel(
 
             _uiState.update {
                 it.copy(
-                    displayMode = PlayerDisplayMode.EXPANDED,
-                    isLoading = true,
-                    isCommentLoading = true,
-                    errorMessage = null,
-                    videoDetail = null,
-                    comments = emptyList(),
-                    danmakuRenderItems = emptyList(),
-                    recommendVideos = emptyList(),
-                    isRecommendLoading = true,
-                    isOfflineMode = false,
-                    isLiked = false,
-                    likeCount = 0L,
-                    isOwnerFollowed = false,
-                    nextVideoCountdownSeconds = null,
-                    pastLogDateLabel = null
+                    displayMode = PlayerDisplayMode.EXPANDED, isLoading = true, isCommentLoading = true,
+                    errorMessage = null, videoDetail = null, comments = emptyList(), danmakuRenderItems = emptyList(),
+                    recommendVideos = emptyList(), isRecommendLoading = true, isOfflineMode = false,
+                    isLiked = false, likeCount = 0L, isOwnerFollowed = false,
+                    nextVideoCountdownSeconds = null, pastLogDateLabel = null,
+                    contentTree = null, isContentTreeLoading = true, contentTreeError = null
                 )
             }
 
@@ -146,11 +137,7 @@ class PlayerViewModel(
 
     private suspend fun playOnlineVideo(videoId: String, context: Context?, initialPositionMs: Long? = null) {
         viewModelScope.launch { loadCommentsWithTimestamp(videoId) }
-        viewModelScope.launch {
-            PlayerRecommendOperations.loadRecommendVideos(videoRepository, videoId) { recs, loading ->
-                _uiState.update { it.copy(recommendVideos = recs, isRecommendLoading = loading) }
-            }
-        }
+        PlayerContentTreeOperations.launchAuxiliaryLoads(viewModelScope, videoRepository, videoId, _uiState)
 
         val detailResult = videoRepository.getVideoDetail(videoId)
         if (detailResult.isFailure) {

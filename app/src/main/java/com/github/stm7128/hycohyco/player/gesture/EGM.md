@@ -5,7 +5,8 @@ Touch gesture overlay container and visual HUD feedback components handling tap-
 
 ## Interface
 - `[PlayerGestureState.kt:PlayerGestureOverlay]` - Sealed interface representing active HUD states (`None`, `Brightness(percent)`, `Volume(percent)`, `Seek(deltaSeconds)`, `Speed2x`).
-- `[PlayerGestureBox.kt:PlayerGestureBox]` - タップ・ダブルタップシーク・長押し 2.0x 倍速・縦ドラッグ輝度/音量・下スワイプ最小化を検知し、`HycoTheme.colors.primary` を `accentColor` として `PlayerGestureHud` へ渡すジェスチャーコンテナ。
+- `[PlayerGestureBox.kt:PlayerGestureBox]` - タップ・ダブルタップシーク・長押し 2.0x 倍速・左右端上下ドラッグ輝度/音量・中央（30%〜70%）上下スワイプ縦⇔全画面/最小化を検知し、`HycoTheme.colors.primary` を `accentColor` として `PlayerGestureHud` へ渡すジェスチャーコンテナ。
+- `[PlayerGestureZoneUtils.kt:isCenterGestureZone]`, `[PlayerGestureZoneUtils.kt:isBrightnessVolumeDragAllowed]`, `[PlayerGestureZoneUtils.kt:resolveVerticalSwipeAction]` - 中央スワイプ領域と輝度・音量ドラッグ領域の純粋判定ロジック（JVM 単体テスト対象）。
 - `[PlayerGestureHud.kt:PlayerGestureHud]` - 上部中央 `2.0x` ピルおよび中央の輝度/音量/シーク HUD を描画する `BoxScope` 拡張（`player -> ui` 逆依存回避のため `accentColor: Color` を引数で受け取る）。
 
 ## Invariants
