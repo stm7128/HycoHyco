@@ -86,7 +86,7 @@ fun SettingsNgFilterSection(
             text = "コメント NG フィルター",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = HycoTheme.colors.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
 

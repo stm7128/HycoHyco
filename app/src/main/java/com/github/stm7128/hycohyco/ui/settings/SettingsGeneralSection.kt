@@ -253,7 +253,7 @@ private fun SectionTitle(text: String) {
         text = text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        color = HycoTheme.colors.primary,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
     )
 }

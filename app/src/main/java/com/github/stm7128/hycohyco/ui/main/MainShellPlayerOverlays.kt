@@ -21,6 +21,7 @@ internal fun MainShellPlayerOverlays(
     playerUiState: PlayerUiState,
     isInPip: Boolean,
     isFullscreen: Boolean,
+    hasActiveOverlay: Boolean = false,
     onToggleFullscreen: () -> Unit,
     onPlayVideo: (String) -> Unit,
     onSearchTag: (String) -> Unit,
@@ -30,7 +31,8 @@ internal fun MainShellPlayerOverlays(
 ) {
     // Android 14/15 予測型戻る（Predictive Back）によるプレイヤー縮小制御
     val predictiveBackState = rememberPlayerPredictiveBackState()
-    val isPredictiveBackEnabled = !isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED
+    val isPredictiveBackEnabled = !hasActiveOverlay && !isFullscreen && !isInPip &&
+        playerUiState.displayMode == PlayerDisplayMode.EXPANDED
     PlayerPredictiveBackHandler(
         enabled = isPredictiveBackEnabled,
         state = predictiveBackState,

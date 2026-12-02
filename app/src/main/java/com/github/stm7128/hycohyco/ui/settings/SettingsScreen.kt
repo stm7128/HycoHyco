@@ -31,8 +31,10 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -92,7 +94,7 @@ fun SettingsScreen(
             text = "ニコニコアカウント",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = HycoTheme.colors.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
 
@@ -179,7 +181,7 @@ fun SettingsScreen(
             text = "デフォルト画質設定",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = HycoTheme.colors.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
 
@@ -209,13 +211,12 @@ fun SettingsScreen(
         SettingsAppInfoSection(themeSettings = themeSettings)
     }
 
-    if (isLoginSheetVisible) {
-        LoginSheet(
-            authRepository = authRepository,
-            onDismissRequest = { isLoginSheetVisible = false },
-            onLoginSuccess = { isLoginSheetVisible = false }
-        )
-    }
+    LoginSheet(
+        visible = isLoginSheetVisible,
+        authRepository = authRepository,
+        onDismissRequest = { isLoginSheetVisible = false },
+        onLoginSuccess = { isLoginSheetVisible = false }
+    )
 
     profileUserId?.let { userId ->
         UserDetailSheet(
@@ -225,9 +226,10 @@ fun SettingsScreen(
         )
     }
 
-    activeQualitySheet?.let { target ->
+    HycoAnimatedOverlaySlot(targetState = activeQualitySheet) { visible, target, onDismissFinished ->
         val isWifi = target == QualitySheetTarget.WIFI
         QualitySelectorSheet(
+            visible = visible,
             title = if (isWifi) "Wi-Fi 接続時の画質" else "モバイルデータ通信時の画質",
             currentQuality = if (isWifi) defaultQualityWifi else defaultQualityCellular,
             onQualitySelected = { quality ->
@@ -239,7 +241,8 @@ fun SettingsScreen(
                     }
                 }
             },
-            onDismissRequest = { activeQualitySheet = null }
+            onDismissRequest = { activeQualitySheet = null },
+            onDismissFinished = onDismissFinished
         )
     }
 }

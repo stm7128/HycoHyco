@@ -13,44 +13,38 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 
 /**
- * デフォルト画質選択用ボトムシート
- *
- * @param title シートのタイトル (例: "Wi-Fi 接続時の画質")
- * @param currentQuality 現在選択されている画質
- * @param onQualitySelected 画質選択コールバック
- * @param onDismissRequest シート閉じるコールバック
+ * デフォルト画質選択用ボトムシート（常駐 `visible` 契約）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QualitySelectorSheet(
+    visible: Boolean,
     title: String,
     currentQuality: QualityPreference,
     onQualitySelected: (QualityPreference) -> Unit,
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = HycoTheme.colors
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -60,7 +54,6 @@ fun QualitySelectorSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .padding(bottom = 32.dp)
         ) {
-            // ヘッダー
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -70,7 +63,7 @@ fun QualitySelectorSheet(
                     text = title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colors.onSurface
                 )
                 IconButton(onClick = onDismissRequest) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
@@ -79,7 +72,6 @@ fun QualitySelectorSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 6段階の画質選択肢
             QualityPreference.entries.forEach { quality ->
                 val isSelected = quality == currentQuality
                 Row(
@@ -98,13 +90,13 @@ fun QualitySelectorSheet(
                             text = quality.label,
                             fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color(0xFF0095FF) else MaterialTheme.colorScheme.onSurface
+                            color = if (isSelected) colors.primary else colors.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = quality.description,
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.onSurfaceVariant
                         )
                     }
 
@@ -112,7 +104,7 @@ fun QualitySelectorSheet(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "選択中",
-                            tint = Color(0xFF0095FF)
+                            tint = colors.primary
                         )
                     }
                 }

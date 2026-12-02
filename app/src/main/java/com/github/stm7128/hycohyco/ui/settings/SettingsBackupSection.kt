@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +33,8 @@ import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -106,14 +107,14 @@ fun SettingsBackupSection(
                 text = "データ管理・バックアップ",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = HycoTheme.colors.primary,
                 modifier = Modifier.weight(1f)
             )
             if (isProcessing) {
-                CircularProgressIndicator(
+                HycoProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary
+                    color = HycoTheme.colors.primary
                 )
             }
         }
@@ -131,7 +132,7 @@ fun SettingsBackupSection(
                         Icon(
                             imageVector = Icons.Default.FileUpload,
                             contentDescription = "エクスポート",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = HycoTheme.colors.primary
                         )
                     }
                 )
@@ -146,7 +147,7 @@ fun SettingsBackupSection(
                         Icon(
                             imageVector = Icons.Default.FileDownload,
                             contentDescription = "インポート",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = HycoTheme.colors.primary
                         )
                     }
                 )

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 
@@ -60,7 +61,7 @@ fun ThemeSetupScreen(
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = HycoTheme.colors.background
     ) {
         Column(
             modifier = Modifier
@@ -87,7 +88,7 @@ fun ThemeSetupScreen(
                 Text(
                     text = "アプリのデザインスタイルを選択してください。\n後から設定画面でいつでも切り替えられます。",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = HycoTheme.colors.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
@@ -148,9 +149,9 @@ private fun ThemeOptionCard(
     onClick: () -> Unit
 ) {
     val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
+        HycoTheme.colors.primary
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        HycoTheme.colors.outline
     }
 
     Box(
@@ -170,7 +171,7 @@ private fun ThemeOptionCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isSelected) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant,
                 modifier = Modifier.size(36.dp)
             )
 
@@ -186,7 +187,7 @@ private fun ThemeOptionCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
 
@@ -198,7 +199,7 @@ private fun ThemeOptionCard(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = "選択中",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = HycoTheme.colors.primary,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -219,7 +220,7 @@ private fun LiveThemePreview(themeMode: AppThemeMode) {
             Text(
                 text = "プレビュー: ${if (themeMode == AppThemeMode.HYPER_OS) "HyperOS" else "Material You"}",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = HycoTheme.colors.primary,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))

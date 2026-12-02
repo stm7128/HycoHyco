@@ -13,6 +13,7 @@ import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 
@@ -33,7 +34,7 @@ fun SettingsThemeSection(
             text = "外観・テーマ設定",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = HycoTheme.colors.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
 
