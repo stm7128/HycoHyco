@@ -142,6 +142,13 @@ dependencies {
 
     // Test
     testImplementation(libs.junit)
+
+    // miuix が runtimeClasspath で引き上げる Compose/NavigationEvent バージョンとコンパイル時を完全一致させる
+    constraints {
+        implementation("androidx.compose.material:material-ripple:1.12.0-alpha03")
+        implementation("androidx.navigationevent:navigationevent:1.1.2")
+        implementation("androidx.navigationevent:navigationevent-compose:1.1.2")
+    }
 }
 
 // miuix-blur (minSdk=33) を minSdk=26 のアプリへ安全同梱するため AAR メタデータ検査のみ無効化。

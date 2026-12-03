@@ -92,8 +92,8 @@
 | カテゴリ | 採用技術 |
 | :--- | :--- |
 | ビルドツール | AGP `9.1.1`（Built-in Kotlin） / Gradle `9.3.1` |
-| 言語 / UI | Kotlin `2.4.20` / Jetpack Compose (BOM `2024.10.01`) |
-| デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.3.1` |
+| 言語 / UI | Kotlin `2.4.20` / Jetpack Compose `1.12.0` (BOM `2024.10.01` + 整合制約) |
+| デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.5.0-alpha22` |
 | メディア再生 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) `1.5.0` |
 | 通信 / シリアライズ | Ktor Client `3.0.1` + `kotlinx.serialization` `1.7.3` |
 | DI / ローカル保存 | Koin `4.0.0` / Jetpack DataStore / SQLite |
