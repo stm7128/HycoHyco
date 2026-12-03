@@ -3,10 +3,22 @@
   <h1>HycoHyco（ハイコハイコ）</h1>
   <p><strong>HyperOS × Material You 対応・完全ネイティブ Jetpack Compose 製 ニコニコ動画 Android クライアント</strong></p>
   <p>
+    <a href="https://github.com/stm7128/HycoHyco/releases/latest">
+      <img alt="Latest Release" src="https://img.shields.io/github/v/release/stm7128/HycoHyco?label=Download%20APK&color=007AFF&logo=github" />
+    </a>
     <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84?logo=android&logoColor=white" />
     <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white" />
     <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Native-4285F4?logo=jetpackcompose&logoColor=white" />
     <img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" />
+  </p>
+  <p>
+    <strong>👉 <a href="https://github.com/stm7128/HycoHyco/releases/latest">最新版の APK をダウンロード（GitHub Releases）</a></strong>
+  </p>
+  <p>
+    <a href="#ダウンロード--インストール">インストール方法</a> ・
+    <a href="#主な機能">主な機能</a> ・
+    <a href="#技術スタック">技術スタック</a> ・
+    <a href="#ビルド環境手順">自分でビルドする</a>
   </p>
 </div>
 
@@ -24,25 +36,47 @@
 
 ---
 
+## ダウンロード & インストール
+
+ビルド環境を用意しなくても、GitHub Releases で配布している署名済み APK からそのままインストールできます。
+
+### 動作要件
+- **対応 OS**: Android 8.0（API 26）以上
+- **ライブブラー効果**: Android 13（API 33）以上で自動有効化（Android 12 以下は半透明フォールバックで動作）
+
+### インストール手順
+1. [**GitHub Releases（最新版）**](https://github.com/stm7128/HycoHyco/releases/latest) を開きます。
+2. `Assets` にある **`HycoHyco-v*.apk`** をタップして端末へダウンロードします。
+3. ダウンロードした APK ファイルを開きます。
+   - 「不明なアプリのインストール」を許可する確認が出た場合は、ブラウザまたはファイルアプリの許可を ON にして続行してください。
+4. インストール後、アプリを起動して初期テーマ（**HyperOS** / **Material You**）を選択すればすぐに利用できます。
+   - ログインなしでも動画再生・コメント表示・検索・ローカル視聴履歴／プレイリストが利用可能です。
+   - 公式マイリスト・あとで見る・フォロー新着・コメント投稿・ニコる等を使う場合は、設定画面からニコニコアカウントでログインしてください。
+
+> **アップデートのヒント**: Release 版同士であれば、新しい APK をダウンロードしてそのまま上書きインストールできます（ローカルビルドしたデバッグ版から切り替える場合のみ、事前にアンインストールが必要です）。
+
+---
+
 ## 主な機能
 
 - **デュアルデザインシステム & 大画面対応**
-  - **HyperOS モード**（`compose-miuix-ui/miuix` 準拠）と **Material You モード**（Dynamic Color / AMOLED Pure Black 対応）をいつでも切り替え可能
+  - **HyperOS モード**（`compose-miuix-ui/miuix` 準拠：スクワークルカード、2 段階スナップシート、API 33+ クロームライブブラー＆端までスクロール、`#000000` ダーク基調）と **Material You モード**（M3 Expressive セグメントカード、Dynamic Color、AMOLED Pure Black 切替）をいつでも切り替え可能
   - 横画面・折りたたみ・タブレット向け **2ペインレイアウト**
   - Android 14+ 予測型「戻る」ジェスチャー（`PredictiveBackHandler`）による滑らかなプレイヤー縮小
 - **高機能ネイティブプレイヤー & システム連携**
   - Media3 (ExoPlayer) による HLS ストリーミング再生・画質切替（Wi-Fi / モバイル通信別初期画質）・再生速度調整・スリープタイマー・音声共存再生
-  - **全画面サイドパネル**: フルスクリーン視聴のまま右側から「関連動画 / コメント」を展開して連続再生・コメント閲覧が可能
+  - **縦画面 ⇔ 全画面スワイプ & 全画面サイドパネル**: 画面中央の上下スワイプで縦画面と全画面をスムーズに切り替え、全画面のまま右側から **「概要 / コメ / 関連」** パネルを展開可能
   - **バックグラウンド再生 & PiP（小窓再生）**: 無料会員でもバックグラウンド再生 / PiP 対応、ニコニコ大百科・外部リンク遷移時の自動 PiP 小窓化、Xiaomi HyperOS Super Island（Focus Notification）＆ Glance ホームウィジェット対応
   - **マルチタスク小窓（ミニプレイヤー）**: 下スワイプ縮小／ドラッグ移動可能なフローティング再生バー
-  - **ジェスチャー操作**: 左右上下スワイプによる輝度・音量調整、ダブルタップシーク（秒数カスタマイズ）、長押し 2.0x 倍速再生（上部コンパクトピル HUD）、画面スリープ防止（`keepScreenOn`）
+  - **ジェスチャー操作**: 左右端上下スワイプによる輝度・音量調整、ダブルタップシーク（秒数カスタマイズ）、長押し 2.0x 倍速再生（上部コンパクトピル HUD）、画面スリープ防止（`keepScreenOn`）
   - **前回の続きから再生（レジューム再生）** の ON/OFF 切り替え（明示的な `?from=` タイムスタンプジャンプや視聴履歴記録は独立して維持）
-- **120fps CA（コメントアート）対応 弾幕描画エンジン**
+- **120fps CA（コメントアート）対応 弾幕描画エンジン & コメントログ**
   - `16:9`（ショート時は `9:16`）仮想キャンバス座標系とゼロアロケーション Compose `Canvas` による滑らかな描画
-  - 黒・暗色コメントの自動白縁取り、不透明度・サイズ・速度・表示領域カスタマイズ、ニコるヒートマップ波形、過去ログ日時指定取得、コメント投稿 / 削除 / ニコる送信
+  - 黒・暗色コメントの自動白縁取り、不透明度・サイズ・速度・表示領域カスタマイズ、ニコるヒートマップ波形、再生時間自動追従コメント一覧、過去ログ日時指定取得、コメント投稿 / 削除 / ニコる送信
   - 高度な NG フィルター（NG スコア閾値・正規表現・NG ワード・NG ユーザー ID・184 非表示）
-- **ニコニコショート & タグ・大百科連携**
-  - `/shorts/ssXXXX` の縦型 `VerticalPager` 連続再生＆縦型最適化弾幕
+- **ニコニコショート・コンテンツツリー・タグ連携**
+  - `/shorts/ssXXXX` の縦型 `VerticalPager` 連続再生、縦型最適化弾幕、投稿者ページのショート一覧タブ（リスト表示）＆連続キュー再生
+  - 動画概要欄での **親作品・子作品（コンテンツツリー）** プレビュー＆タブ付きページング一覧
   - タグ一覧表示、ロックアイコン・大百科「百」バッジ、タグ検索ジャンプ、タグ追加・削除
 - **探索・ライブラリ・完全オフライン保存・バックアップ**
   - おすすめタブ・ランキング（期間切替）・フォロー新着タイムライン・検索（無限スクロール・履歴・ピン留め）・Pull-to-Refresh・各種 Deep Link（動画 / ショート / ユーザー / マイリスト / シリーズ）
@@ -57,6 +91,7 @@
 
 | カテゴリ | 採用技術 |
 | :--- | :--- |
+| ビルドツール | AGP `9.1.1`（Built-in Kotlin） / Gradle `9.3.1` |
 | 言語 / UI | Kotlin `2.4.20` / Jetpack Compose (BOM `2024.10.01`) |
 | デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.3.1` |
 | メディア再生 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) `1.5.0` |
@@ -68,8 +103,10 @@
 
 ## ビルド環境・手順
 
+自分でソースコードからビルドしたい場合は以下の手順で行えます。
+
 ### 必要環境
-- **JDK**: Java 17（`JAVA_HOME` 環境変数を設定、またはユーザーの `~/.gradle/gradle.properties` で指定）
+- **JDK**: Java 17 以上（`JAVA_HOME` 環境変数を設定、またはユーザーの `~/.gradle/gradle.properties` で指定）
 - **Android SDK**: `compileSdk = 36` / `minSdk = 26` / `targetSdk = 36`
 
 ### ビルド手順
@@ -94,7 +131,7 @@
   ```bash
   ./gradlew assembleRelease
   ```
-- GitHub Actions で自動リリースする場合は、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` を登録し、`v*` タグ（例: `v1.0.0`）を Push すると [.github/workflows/release.yml](.github/workflows/release.yml) が起動します。
+- GitHub Actions で自動リリースする場合は、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` を登録し、`v*` タグ（例: `v1.1.1`）を Push すると [.github/workflows/release.yml](.github/workflows/release.yml) が起動します。
 
 > **開発ガイドライン**: 1 ソースファイル 300 行以内・Clean Architecture（`data/`・`domain/`・`player/`・`ui/`）で設計されています。詳細は [AGENTS.md](AGENTS.md) および [doc/00_overview.md](doc/00_overview.md) を参照してください。
 
