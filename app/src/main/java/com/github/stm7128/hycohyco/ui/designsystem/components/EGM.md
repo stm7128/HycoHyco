@@ -6,7 +6,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 ## Interface
 - `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡。
 - `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲し、`isChromeOccluded` に連動して API 33+ ブラー用 `LayerBackdrop` を供給）。
-- `[HycoBlur.kt:HycoChromeBlurMode]`, `[HycoBlur.kt:resolveChromeBlurMode]` - API 33+ 限定 `miuix-blur` 隔離・API 26〜32 半透明フォールバック・遮蔽時不透明制御。
+- `[HycoBlur.kt:HycoChromeBlurMode]`, `[HycoBlur.kt:resolveChromeBlurMode]`, `[HycoBlurApi33.kt:HycoBlurApi33]` - `@RequiresApi(33)` 隔離ヘルパー経由の `miuix-blur` 制御・API 26〜32 半透明フォールバック・遮蔽時不透明制御。
 - `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（IME/ナビゲーションバー対応、`allowPartialExpand` で 2 段階停止切替）。
 - `[HycoTwoStageSheet.kt:HyperOsTwoStageBottomSheet]` - HyperOS モード時に `MiuixPopupUtils.DialogLayout` 上へ「動画が見える中間高さ (64%) ⇔ 全展開 (94%) ⇔ スワイプ閉じ」の 2 段階スナップシートを描画する `internal` 実装。
 - `[HycoDialog.kt:HycoAlertDialog]`, `[HycoDialog.kt:HycoCustomDialog]`, `[HycoDialog.kt:HycoDatePickerDialog]` - 常駐 `visible` 契約のアラート／カスタム／過去ログ日付ピッカーダイアログ（M3 `DatePicker` 隔離）。

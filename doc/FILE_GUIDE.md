@@ -217,7 +217,8 @@
 | `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色を適用するスコープラッパー |
 | `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
 | `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
-| `components/HycoBlur.kt` | API 33+ 限定 `miuix-blur` 隔離・`resolveChromeBlurMode` 状態解決・ライブブラー修飾子 |
+| `components/HycoBlur.kt` | API 33+ ライブブラー公開 API・`resolveChromeBlurMode` 状態解決・API 26〜32 半透明フォールバック／遮蔽時不透明制御 |
+| `components/HycoBlurApi33.kt` | `@RequiresApi(33)` で隔離された `miuix-blur`（`LayerBackdrop` / `textureBlur` / `BlurColors`）呼び出し実体 |
 | `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
 | `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |

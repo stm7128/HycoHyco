@@ -89,4 +89,37 @@ class NicoUserShortsMappingTest {
         assertFalse(longSummary.isShort)
         assertEquals("https://example.com/normal.jpg", longSummary.thumbnailUrl)
     }
+
+    @Test
+    fun toVideoSummary_fallsBackAcrossBlankThumbnailUrlsToShortUrlAndLegacyShort() {
+        val shortUrlFallback = CloudVideoItemDto(
+            id = "ss7777",
+            title = "空文字フォールバック",
+            thumbnail = WatchThumbnailDto(
+                largeUrl = "",
+                middleUrl = " ",
+                url = "",
+                shortUrl = "https://example.com/short_fb.webp"
+            ),
+            contentType = "short"
+        ).toVideoSummary()
+
+        assertEquals("https://example.com/short_fb.webp", shortUrlFallback.thumbnailUrl)
+        assertEquals("https://example.com/short_fb.webp", shortUrlFallback.shortThumbnailUrl)
+
+        val legacyShortFallback = CloudVideoItemDto(
+            id = "ss8888",
+            title = "旧shortフィールドフォールバック",
+            thumbnail = WatchThumbnailDto(
+                largeUrl = "",
+                url = "",
+                shortUrl = "",
+                short = "https://example.com/short_legacy.webp"
+            ),
+            contentType = "short"
+        ).toVideoSummary()
+
+        assertEquals("https://example.com/short_legacy.webp", legacyShortFallback.thumbnailUrl)
+        assertEquals("https://example.com/short_legacy.webp", legacyShortFallback.shortThumbnailUrl)
+    }
 }

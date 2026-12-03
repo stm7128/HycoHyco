@@ -105,4 +105,41 @@ class NicoCommonsDtoMappingTest {
         assertFalse(page1.hasMore)
         assertEquals("静画", page1.items[0].kindLabel)
     }
+
+    @Test
+    fun `非表示アイテムを含むページでもnextOffsetが取得元件数基準で算出される`() {
+        val allHiddenBucket = CommonsBucketDto(
+            total = 25,
+            contents = List(20) { idx ->
+                CommonsTreeItemDto(
+                    id = idx.toLong() + 1,
+                    globalId = "sm${300 + idx}",
+                    contentKind = "video",
+                    visibleStatus = "hidden",
+                    title = "Hidden $idx"
+                )
+            }
+        )
+        val hiddenPage = allHiddenBucket.toDomainPage(offset = 0)
+        assertEquals(0, hiddenPage.items.size)
+        assertTrue(hiddenPage.hasMore)
+        assertEquals(20, hiddenPage.nextOffset)
+
+        val mixedBucket = CommonsBucketDto(
+            total = 35,
+            contents = List(20) { idx ->
+                CommonsTreeItemDto(
+                    id = idx.toLong() + 40,
+                    globalId = "sm${400 + idx}",
+                    contentKind = "video",
+                    visibleStatus = if (idx < 15) "hidden" else "visible",
+                    title = "Mixed $idx"
+                )
+            }
+        )
+        val mixedPage = mixedBucket.toDomainPage(offset = 10)
+        assertEquals(5, mixedPage.items.size)
+        assertTrue(mixedPage.hasMore)
+        assertEquals(30, mixedPage.nextOffset)
+    }
 }
