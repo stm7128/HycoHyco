@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.TextUnit
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * デュアル・デザインシステム対応共通テキストコンポーネント（文字列版）。
@@ -46,7 +47,7 @@ fun HycoText(
 ) {
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            val resolvedStyle = style ?: LocalTextStyle.current
+            val resolvedStyle = style ?: MiuixTheme.textStyles.main
             MiuixText(
                 text = text,
                 modifier = modifier,
@@ -134,7 +135,7 @@ fun HycoText(
                 maxLines = maxLines,
                 minLines = minLines,
                 onTextLayout = onTextLayout,
-                style = style ?: LocalTextStyle.current,
+                style = style ?: MiuixTheme.textStyles.main,
             )
         }
 

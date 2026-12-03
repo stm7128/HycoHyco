@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -110,12 +112,17 @@ fun HycoPreferenceSection(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                 ) { measurables, constraints ->
-                    val relaxed = constraints.copy(minHeight = 0)
+                    val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
                     val placeables = measurables.map { it.measure(relaxed) }.filter { it.height > 0 }
-                    val totalHeight = if (placeables.isEmpty()) 0 else {
+                    val rawHeight = if (placeables.isEmpty()) 0 else {
                         placeables.sumOf { it.height } + spacingPx * (placeables.size - 1)
                     }
-                    layout(constraints.maxWidth, totalHeight) {
+                    val rawWidth = if (constraints.hasBoundedWidth) {
+                        constraints.maxWidth
+                    } else {
+                        placeables.maxOfOrNull { it.width } ?: 0
+                    }
+                    layout(constraints.constrainWidth(rawWidth), constraints.constrainHeight(rawHeight)) {
                         var y = 0
                         placeables.forEach { placeable ->
                             placeable.placeRelative(0, y)

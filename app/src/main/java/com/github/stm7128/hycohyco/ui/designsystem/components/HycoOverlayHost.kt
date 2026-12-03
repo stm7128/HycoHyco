@@ -145,8 +145,14 @@ internal fun MaterialOverlayDismissObserver(
     visible: Boolean,
     onDismissFinished: () -> Unit
 ) {
-    var wasVisible by remember { mutableStateOf(false) }
+    var wasVisible by remember { mutableStateOf(visible) }
     val latestOnDismissFinished by rememberUpdatedState(onDismissFinished)
+
+    SideEffect {
+        if (visible) {
+            wasVisible = true
+        }
+    }
 
     LaunchedEffect(visible) {
         if (visible) {

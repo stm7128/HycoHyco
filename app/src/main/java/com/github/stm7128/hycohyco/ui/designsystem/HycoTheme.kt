@@ -96,12 +96,14 @@ fun HycoTheme(
     }
 
     val context = LocalContext.current
-    val baseM3Scheme = resolveM3BaseScheme(
-        isDark = isDark,
-        isAmoledBlack = themeSettings.isAmoledBlack,
-        effectiveDynamicColor = effectiveDynamicColor,
-        context = context
-    )
+    val baseM3Scheme = remember(isDark, themeSettings.isAmoledBlack, effectiveDynamicColor, context) {
+        resolveM3BaseScheme(
+            isDark = isDark,
+            isAmoledBlack = themeSettings.isAmoledBlack,
+            effectiveDynamicColor = effectiveDynamicColor,
+            context = context
+        )
+    }
     val hycoColorScheme = remember(isHyperOs, isDark, themeSettings.isAmoledBlack, baseM3Scheme) {
         createHycoColorScheme(isHyperOs, isDark, themeSettings.isAmoledBlack, baseM3Scheme)
     }

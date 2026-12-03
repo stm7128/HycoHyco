@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -64,17 +65,27 @@ fun HycoCard(
             }
 
             AppThemeMode.MATERIAL_YOU -> {
-                MaterialCard(
-                    modifier = modifier.fillMaxWidth(),
-                    onClick = onClick ?: {},
-                    enabled = onClick != null,
-                    shape = RoundedCornerShape(cornerRadius),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(contentPadding),
-                        content = content
+                val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                val cardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                val cardContent: @Composable ColumnScope.() -> Unit = {
+                    Box(modifier = Modifier.padding(contentPadding), content = content)
+                }
+                if (onClick != null) {
+                    MaterialCard(
+                        modifier = modifier.fillMaxWidth(),
+                        onClick = onClick,
+                        shape = RoundedCornerShape(cornerRadius),
+                        colors = cardColors,
+                        elevation = cardElevation,
+                        content = cardContent
+                    )
+                } else {
+                    MaterialCard(
+                        modifier = modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(cornerRadius),
+                        colors = cardColors,
+                        elevation = cardElevation,
+                        content = cardContent
                     )
                 }
             }

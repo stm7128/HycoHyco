@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,9 @@ fun HycoDropdownPreference(
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
             var isExpanded by remember { mutableStateOf(false) }
+            LaunchedEffect(enabled) {
+                if (!enabled) isExpanded = false
+            }
             TrackOverlayPresence(visible = isExpanded)
             OverlayDropdownPreference(
                 items = items,
@@ -105,6 +109,9 @@ fun HycoDropdownPreference(
 
         AppThemeMode.MATERIAL_YOU -> {
             var isExpanded by remember { mutableStateOf(false) }
+            LaunchedEffect(enabled) {
+                if (!enabled) isExpanded = false
+            }
             val colors = HycoTheme.colors
             val contentAlpha = if (enabled) 1f else 0.38f
 

@@ -7,20 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoColorScheme
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalThemeSettings
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 
 /**
  * トップバー・ボトムバー（クローム領域）のブラー適用モード。
@@ -58,8 +49,8 @@ internal fun resolveChromeBlurMode(
 @Immutable
 internal data class HycoChromeBlurState(
     val mode: HycoChromeBlurMode,
-    val backdrop: LayerBackdrop?,
-    val blurColors: BlurColors?,
+    val backdropHandle: Any?,
+    val blurColorsHandle: Any?,
     val translucentSurfaceColor: Color,
     val hairlineDividerColor: Color
 )
@@ -97,18 +88,16 @@ internal fun rememberHycoChromeBlurState(
     )
 
     // API 33 未満の端末では RuntimeShader 非対応のため LayerBackdrop を生成しない（スロット構造不変）
-    val backdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        rememberLayerBackdrop()
+    val backdropHandle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        HycoBlurApi33.rememberBackdropHandle()
     } else {
         null
     }
 
     val barBaseColor = resolveChromeSurfaceBaseColor(colors)
     val tintColor = barBaseColor.copy(alpha = LIVE_BLUR_TINT_ALPHA)
-    val blurColors = if (mode == HycoChromeBlurMode.LIVE_MIUIX_BLUR) {
-        BlurDefaults.blurColors(
-            blendColors = listOf(BlendColorEntry(tintColor, BlurBlendMode.SrcOver))
-        )
+    val blurColorsHandle = if (mode == HycoChromeBlurMode.LIVE_MIUIX_BLUR && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        HycoBlurApi33.createBlurColorsHandle(tintColor)
     } else {
         null
     }
@@ -120,11 +109,11 @@ internal fun rememberHycoChromeBlurState(
         colors.outline.copy(alpha = HAIRLINE_DIVIDER_ALPHA)
     }
 
-    return remember(mode, backdrop, blurColors, translucentColor, dividerColor) {
+    return remember(mode, backdropHandle, blurColorsHandle, translucentColor, dividerColor) {
         HycoChromeBlurState(
             mode = mode,
-            backdrop = backdrop,
-            blurColors = blurColors,
+            backdropHandle = backdropHandle,
+            blurColorsHandle = blurColorsHandle,
             translucentSurfaceColor = translucentColor,
             hairlineDividerColor = dividerColor
         )
@@ -135,21 +124,19 @@ internal fun rememberHycoChromeBlurState(
  * スクロール領域などの背面描画を `LayerBackdrop` へ記録する Modifier（`LIVE_MIUIX_BLUR` 時のみ有効）。
  */
 internal fun Modifier.hycoBackdropSource(state: HycoChromeBlurState?): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
     if (state == null || state.mode != HycoChromeBlurMode.LIVE_MIUIX_BLUR) return this
-    val backdrop = state.backdrop ?: return this
-    return this.layerBackdrop(backdrop)
+    val backdropHandle = state.backdropHandle ?: return this
+    return HycoBlurApi33.applyBackdropSource(this, backdropHandle)
 }
 
 /**
  * トップバー・ボトムバーへ Miuix `textureBlur` を適用する Modifier（`LIVE_MIUIX_BLUR` 時のみ有効）。
  */
 internal fun Modifier.hycoChromeBarSurface(state: HycoChromeBlurState?): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
     if (state == null || state.mode != HycoChromeBlurMode.LIVE_MIUIX_BLUR) return this
-    val backdrop = state.backdrop ?: return this
-    val blurColors = state.blurColors ?: return this
-    return this.textureBlur(
-        backdrop = backdrop,
-        shape = RectangleShape,
-        colors = blurColors
-    )
+    val backdropHandle = state.backdropHandle ?: return this
+    val blurColorsHandle = state.blurColorsHandle ?: return this
+    return HycoBlurApi33.applyChromeBarBlur(this, backdropHandle, blurColorsHandle)
 }

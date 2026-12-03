@@ -37,12 +37,14 @@ fun HycoDarkThemeScope(
     val darkMiuixColors = remember {
         createMiuixDarkColors()
     }
-    val darkM3Base = resolveM3BaseScheme(
-        isDark = true,
-        isAmoledBlack = settings.isAmoledBlack,
-        effectiveDynamicColor = settings.effectiveDynamicColor,
-        context = context
-    )
+    val darkM3Base = remember(settings.isAmoledBlack, settings.effectiveDynamicColor, context) {
+        resolveM3BaseScheme(
+            isDark = true,
+            isAmoledBlack = settings.isAmoledBlack,
+            effectiveDynamicColor = settings.effectiveDynamicColor,
+            context = context
+        )
+    }
     val darkHycoColors = remember(isHyperOs, settings.isAmoledBlack, darkM3Base) {
         createHycoColorScheme(
             isHyperOs = isHyperOs,

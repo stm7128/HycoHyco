@@ -30,10 +30,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,7 +91,7 @@ internal fun HyperOsTwoStageBottomSheet(
         onDismissFinished = onDismissFinished,
         renderInRootScaffold = true
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
             val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
             val partialFraction = if (maxHeight > maxWidth) {
                 PORTRAIT_PARTIAL_HEIGHT_FRACTION
@@ -99,6 +101,7 @@ internal fun HyperOsTwoStageBottomSheet(
             val partialHeightPx = maxHeightPx * partialFraction
             val expandedHeightPx = maxHeightPx * EXPANDED_HEIGHT_FRACTION
             val dismissThresholdPx = with(density) { 96.dp.toPx() }
+            val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
 
             val sheetHeightPx = remember { Animatable(partialHeightPx) }
             val dismissOffsetPx = remember { Animatable(0f) }
@@ -122,18 +125,26 @@ internal fun HyperOsTwoStageBottomSheet(
                 var consumed = 0f
                 if (remaining < 0f && dismissOffsetPx.value > 0f) {
                     val backUp = (-remaining).coerceAtMost(dismissOffsetPx.value)
-                    coroutineScope.launch { dismissOffsetPx.snapTo(dismissOffsetPx.value - backUp) }
+                    coroutineScope.launch {
+                        val next = (dismissOffsetPx.value - backUp).coerceAtLeast(0f)
+                        dismissOffsetPx.snapTo(next)
+                        dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA * (1f - (next / partialHeightPx).coerceIn(0f, 1f))
+                    }
                     remaining += backUp
                     consumed -= backUp
                 }
                 if (remaining < 0f && sheetHeightPx.value < expandedHeightPx) {
                     val grow = (-remaining).coerceAtMost(expandedHeightPx - sheetHeightPx.value)
-                    coroutineScope.launch { sheetHeightPx.snapTo(sheetHeightPx.value + grow) }
+                    coroutineScope.launch {
+                        sheetHeightPx.snapTo((sheetHeightPx.value + grow).coerceIn(partialHeightPx, expandedHeightPx))
+                    }
                     consumed -= grow
                 } else if (remaining > 0f) {
                     if (sheetHeightPx.value > partialHeightPx) {
                         val shrink = remaining.coerceAtMost(sheetHeightPx.value - partialHeightPx)
-                        coroutineScope.launch { sheetHeightPx.snapTo(sheetHeightPx.value - shrink) }
+                        coroutineScope.launch {
+                            sheetHeightPx.snapTo((sheetHeightPx.value - shrink).coerceIn(partialHeightPx, expandedHeightPx))
+                        }
                         remaining -= shrink
                         consumed += shrink
                     }
@@ -141,8 +152,7 @@ internal fun HyperOsTwoStageBottomSheet(
                         coroutineScope.launch {
                             val nextDismiss = (dismissOffsetPx.value + remaining).coerceAtLeast(0f)
                             dismissOffsetPx.snapTo(nextDismiss)
-                            val ratio = (nextDismiss / partialHeightPx).coerceIn(0f, 1f)
-                            dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA * (1f - ratio)
+                            dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA * (1f - (nextDismiss / partialHeightPx).coerceIn(0f, 1f))
                         }
                         consumed += remaining
                     }
@@ -156,31 +166,24 @@ internal fun HyperOsTwoStageBottomSheet(
                     val curHeight = sheetHeightPx.value
                     if (curDismiss > 0f) {
                         if (curDismiss > dismissThresholdPx || velocityY > 1200f) {
-                            onDismissRequest()
+                            latestOnDismissRequest()
                         } else {
                             dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA
-                            dismissOffsetPx.animateTo(
-                                targetValue = 0f,
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                            )
+                            dismissOffsetPx.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                         }
                         return@launch
                     }
-
                     val targetHeight = when {
                         velocityY < -SNAP_VELOCITY_THRESHOLD -> expandedHeightPx
                         velocityY > SNAP_VELOCITY_THRESHOLD -> partialHeightPx
                         curHeight >= (partialHeightPx + expandedHeightPx) * 0.5f -> expandedHeightPx
                         else -> partialHeightPx
                     }
-                    sheetHeightPx.animateTo(
-                        targetValue = targetHeight,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )
+                    sheetHeightPx.animateTo(targetHeight, spring(stiffness = Spring.StiffnessMediumLow))
                 }
             }
 
-            val nestedScrollConnection = remember(partialHeightPx, expandedHeightPx) {
+            val nestedScrollConnection = remember(partialHeightPx, expandedHeightPx, dismissThresholdPx) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
@@ -254,7 +257,6 @@ internal fun HyperOsTwoStageBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .imePadding()
                         .navigationBarsPadding()
                 ) {
                     // 上部ドラッグハンドル（タップで 64% ⇔ 94% 切替、ドラッグで 2 段階追従）

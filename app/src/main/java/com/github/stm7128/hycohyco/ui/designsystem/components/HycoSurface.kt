@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,7 +25,11 @@ private fun resolveSurfaceContentColor(backgroundColor: Color, explicitContentCo
     return when (backgroundColor) {
         colors.background -> colors.onBackground
         colors.surface, colors.surfaceContainer -> colors.onSurface
-        colors.primary -> Color.White
+        colors.primary -> if (LocalAppThemeMode.current == AppThemeMode.MATERIAL_YOU) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            Color.White
+        }
         else -> LocalContentColor.current
     }
 }
