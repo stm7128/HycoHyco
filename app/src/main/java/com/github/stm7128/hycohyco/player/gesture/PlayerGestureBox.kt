@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,7 +43,9 @@ fun PlayerGestureBox(
     gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
     isFullscreen: Boolean = false,
     onMinimize: (() -> Unit)? = null,
+    onToggleFullscreen: (() -> Unit)? = null,
     doubleTapSeekSeconds: Int = 10,
+    hudOverlay: @Composable BoxScope.(PlayerGestureOverlay) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -55,13 +58,30 @@ fun PlayerGestureBox(
     var isLongPress2xActive by remember { mutableStateOf(false) }
     var speedBeforeLongPress by remember { mutableFloatStateOf(1.0f) }
     val currentSpeedState by rememberUpdatedState(currentSpeed)
+    val latestOnToggleControls by rememberUpdatedState(onToggleControls)
+    val latestOnSeekBy by rememberUpdatedState(onSeekBy)
+    val latestOnSpeedChange by rememberUpdatedState(onSpeedChange)
+    val latestDoubleTapSeekSeconds by rememberUpdatedState(doubleTapSeekSeconds)
+    val latestOnMinimize by rememberUpdatedState(onMinimize)
+    val latestOnToggleFullscreen by rememberUpdatedState(onToggleFullscreen)
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val activity = remember { context as? Activity }
 
-    // 画面離脱時に画面輝度オーバーライドを確実に解除 (OS設定値へ復帰)
+    fun releaseLongPress2x() {
+        if (isLongPress2xActive) {
+            isLongPress2xActive = false
+            latestOnSpeedChange(speedBeforeLongPress)
+            if (overlayState is PlayerGestureOverlay.Speed2x) {
+                overlayState = PlayerGestureOverlay.None
+            }
+        }
+    }
+
+    // 画面離脱時に画面輝度オーバーライドと長押し倍速状態を確実に解除
     DisposableEffect(Unit) {
         onDispose {
+            releaseLongPress2x()
             activity?.let { act ->
                 val lp = act.window.attributes
                 lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -75,6 +95,7 @@ fun PlayerGestureBox(
     var initialVolume by remember { mutableFloatStateOf(0f) }
     var dragStartX by remember { mutableFloatStateOf(0f) }
     var isDragAllowed by remember { mutableStateOf(false) }
+    var isScreenSwipeAllowed by remember { mutableStateOf(false) }
     var verticalDragAccumulator by remember { mutableFloatStateOf(0f) }
 
     fun showOverlayWithTimeout(overlay: PlayerGestureOverlay, timeoutMs: Long = 1000L) {
@@ -92,49 +113,54 @@ fun PlayerGestureBox(
             // 1. タップ・ダブルタップ・長押し検知
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onToggleControls() },
+                    onTap = { latestOnToggleControls() },
                     onDoubleTap = { offset ->
+                        val seekSec = latestDoubleTapSeekSeconds
                         val isLeftSide = offset.x < size.width / 2f
-                        val delta = if (isLeftSide) -(doubleTapSeekSeconds * 1000L) else +(doubleTapSeekSeconds * 1000L)
-                        onSeekBy(delta)
+                        val delta = if (isLeftSide) -(seekSec * 1000L) else +(seekSec * 1000L)
+                        latestOnSeekBy(delta)
                         showOverlayWithTimeout(
-                            PlayerGestureOverlay.Seek(if (isLeftSide) -doubleTapSeekSeconds else doubleTapSeekSeconds),
+                            PlayerGestureOverlay.Seek(if (isLeftSide) -seekSec else seekSec),
                             timeoutMs = 600L
                         )
                     },
                     onLongPress = {
                         speedBeforeLongPress = currentSpeedState
                         isLongPress2xActive = true
-                        onSpeedChange(2.0f)
+                        latestOnSpeedChange(2.0f)
                         hideJob?.cancel()
                         overlayState = PlayerGestureOverlay.Speed2x
                     },
                     onPress = {
-                        val released = tryAwaitRelease()
-                        if (released && isLongPress2xActive) {
-                            isLongPress2xActive = false
-                            onSpeedChange(speedBeforeLongPress)
-                            if (overlayState is PlayerGestureOverlay.Speed2x) {
-                                overlayState = PlayerGestureOverlay.None
-                            }
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            releaseLongPress2x()
                         }
                     }
                 )
             }
-            // 2. 上下ドラッグ（左半分: 画面輝度, 右半分: メディア音量 / 縦画面: 下スワイプ最小化）検知
-            .pointerInput(gestureMode, isFullscreen, onMinimize) {
+            // 2. 上下ドラッグ（左右端: 輝度・音量 / 中央 30%〜70% 等: 縦⇔全画面・最小化スワイプ）検知
+            .pointerInput(gestureMode, isFullscreen) {
+                val swipeThresholdPx = with(density) { 45.dp.toPx() }
                 detectVerticalDragGestures(
                     onDragStart = { offset ->
                         verticalDragAccumulator = 0f
-                        // ジェスチャーモード判定
-                        val isModeEnabled = when (gestureMode) {
-                            PlayerGestureMode.ALWAYS -> true
-                            PlayerGestureMode.FULLSCREEN_ONLY -> isFullscreen
-                            PlayerGestureMode.DISABLED -> false
+                        if (isLongPress2xActive) {
+                            isDragAllowed = false
+                            isScreenSwipeAllowed = false
+                            return@detectVerticalDragGestures
                         }
-                        // シークバー付近（画面下部 22%）からのドラッグは誤爆防止のため無効化
                         val isAboveSeekBar = offset.y < size.height * 0.78f
-                        isDragAllowed = isModeEnabled && isAboveSeekBar
+                        val widthPx = size.width.toFloat()
+                        isDragAllowed = isBrightnessVolumeDragAllowed(
+                            gestureMode = gestureMode,
+                            isFullscreen = isFullscreen,
+                            startX = offset.x,
+                            totalWidth = widthPx,
+                            isAboveSeekBar = isAboveSeekBar
+                        )
+                        isScreenSwipeAllowed = isAboveSeekBar && !isDragAllowed
 
                         if (!isDragAllowed) return@detectVerticalDragGestures
 
@@ -158,26 +184,48 @@ fun PlayerGestureBox(
                             showOverlayWithTimeout(overlayState, timeoutMs = 600L)
                         }
                         isDragAllowed = false
+                        isScreenSwipeAllowed = false
                     },
                     onDragCancel = {
                         verticalDragAccumulator = 0f
                         overlayState = PlayerGestureOverlay.None
                         isDragAllowed = false
+                        isScreenSwipeAllowed = false
                     },
                     onVerticalDrag = { change, dragAmount ->
-                        // 1. 縦画面時の下スワイプ最小化検知 (下向きドラッグ累計が 45dp 相当以上で発火)
-                        if (!isFullscreen && onMinimize != null) {
-                            verticalDragAccumulator = (verticalDragAccumulator + dragAmount).coerceAtLeast(0f)
-                            if (verticalDragAccumulator > with(density) { 45.dp.toPx() }) {
-                                change.consume()
-                                verticalDragAccumulator = 0f
-                                overlayState = PlayerGestureOverlay.None
-                                onMinimize()
-                                return@detectVerticalDragGestures
-                            }
-                            if (verticalDragAccumulator > with(density) { 12.dp.toPx() }) {
-                                // 下スワイプ中は音量・輝度ジェスチャーを発動させない (M-05)
-                                return@detectVerticalDragGestures
+                        if (isLongPress2xActive) return@detectVerticalDragGestures
+                        if (isScreenSwipeAllowed) {
+                            verticalDragAccumulator += dragAmount
+                            when (
+                                resolveVerticalSwipeAction(
+                                    isFullscreen = isFullscreen,
+                                    accumulatedDragPx = verticalDragAccumulator,
+                                    thresholdPx = swipeThresholdPx,
+                                    hasMinimizeHandler = latestOnMinimize != null,
+                                    hasFullscreenHandler = latestOnToggleFullscreen != null
+                                )
+                            ) {
+                                VerticalSwipeAction.MINIMIZE_PLAYER -> {
+                                    change.consume()
+                                    verticalDragAccumulator = 0f
+                                    isScreenSwipeAllowed = false
+                                    overlayState = PlayerGestureOverlay.None
+                                    latestOnMinimize?.invoke()
+                                    return@detectVerticalDragGestures
+                                }
+                                VerticalSwipeAction.ENTER_FULLSCREEN,
+                                VerticalSwipeAction.EXIT_FULLSCREEN -> {
+                                    change.consume()
+                                    verticalDragAccumulator = 0f
+                                    isScreenSwipeAllowed = false
+                                    overlayState = PlayerGestureOverlay.None
+                                    latestOnToggleFullscreen?.invoke()
+                                    return@detectVerticalDragGestures
+                                }
+                                VerticalSwipeAction.NONE -> {
+                                    change.consume()
+                                    return@detectVerticalDragGestures
+                                }
                             }
                         }
 
@@ -210,7 +258,7 @@ fun PlayerGestureBox(
     ) {
         content()
 
-        // ジェスチャーフィードバック HUD
-        PlayerGestureHud(overlayState = overlayState)
+        // ジェスチャーフィードバック HUD スロット
+        hudOverlay(overlayState)
     }
 }

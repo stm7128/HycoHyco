@@ -10,13 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +24,10 @@ import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショート詳細シート内のオフライン保存操作カード
@@ -51,25 +48,25 @@ internal fun ShortDetailDownloadCard(
                 else -> "端末に映像・弾幕を保存してオフライン再生"
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                HycoIcon(
                     imageVector = if (downloadItem?.status == DownloadStatus.COMPLETED) {
-                        Icons.Default.DownloadDone
+                        HycoIcons.DownloadDone
                     } else {
-                        Icons.Default.Download
+                        HycoIcons.Download
                     },
                     contentDescription = null,
                     tint = if (downloadItem?.status == DownloadStatus.COMPLETED) Color(0xFF10B981) else colors.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                HycoText(
                     text = "オフラインダウンロード",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface
                 )
             }
-            Text(text = statusLabel, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            HycoText(text = statusLabel, fontSize = 12.sp, color = colors.onSurfaceVariant)
             if (downloadItem?.status != DownloadStatus.COMPLETED &&
                 downloadItem?.status != DownloadStatus.DOWNLOADING &&
                 downloadItem?.status != DownloadStatus.QUEUED
@@ -80,7 +77,7 @@ internal fun ShortDetailDownloadCard(
                         onClick = { onDownload(DownloadType.VIDEO_AND_DANMAKU) },
                         modifier = Modifier.weight(1f)
                     )
-                    Surface(
+                    HycoSurface(
                         color = colors.surfaceContainer,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
@@ -91,14 +88,14 @@ internal fun ShortDetailDownloadCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AudioFile,
+                            HycoIcon(
+                                imageVector = HycoIcons.AudioFile,
                                 contentDescription = null,
                                 tint = colors.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "音声のみ", fontSize = 12.sp, color = colors.onSurface)
+                            HycoText(text = "音声のみ", fontSize = 12.sp, color = colors.onSurface)
                         }
                     }
                 }

@@ -10,13 +10,13 @@ Implements the full-screen vertical-swipe Nico Shorts player (`VerticalPager`) f
 - `[ShortsQueueOperations.kt]` - `internal` `ShortsViewModel` extensions (`openShortByIdInternal`, `ensureTabFeedLoadedInternal`, `fetchShortPageData`, `prefetchNextShort`, `extendQueueFromSeed`, `saveHistoryIfNeeded`, `refreshOwnerFollowState`, `refreshActiveCommentsFilter`, `createPlaceholderSummary`).
 - `[ShortsInteractionOperations.kt]` - `ShortsViewModel` extensions for interactions and sheets (`toggleLike`, `dismissLikeThanks`, `toggleFollowOwner`, `submitComment`, `toggleNicoru`, `toggleCommentSheet`, `toggleCommentInput`, `toggleShareSheet`, `toggleDetailSheet`, `clearFeedbackMessage`, `downloadActiveShort`, `togglePlaylistSheet`, `addToWatchLater`, `addToMylist`, `addToLocalPlaylist`, `createPlaylistAndAdd`).
 - `[ShortsTagOperations.kt]` - `ShortsViewModel` tag extensions (`addTag`, `deleteTag`, and `internal` `enrichTagsWithNicodic`).
-- `[ShortsPagerScreen.kt:ShortsPagerScreen]` - Full-screen `VerticalPager` screen with frame-interpolated playback position (`animPositionMs`), pause feedback, and overlay `BackHandler`.
+- `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、`HycoProgressIndicator(overVideoContent)`、一時停止フィードバック、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
 - `[ShortPageContent.kt:ShortPageContent]` - `internal` per-page composable binding an isolated `TextureView`-backed `PlayerView` and `DanmakuCanvas`.
 - `[ShortsOverlayControls.kt:ShortsOverlayControls]` - Overlay HUD displaying top bar, right-side action column, bottom-left metadata/base-video card, and seek bar.
-- `[ShortsControlComponents.kt]` - `internal` `ShortsTopBar`, `ShortActionButton`, `ShortsBottomSeekBar`, and `formatCompactNumber`.
-- `[ShortsDialogsAndSheets.kt:ShortsDialogsAndSheets]` - `internal` modal host for detail, comments, comment composer, playlist, share, like-thanks, and user profile sheets.
-- `[ShortsDetailSheet.kt:ShortsDetailSheet]` - Bottom sheet displaying full title, stats, owner follow card, offline download card, pinned base video card, editable tags, and HTML-parsed description.
-- `[ShortsCommentSheet.kt:ShortsCommentSheet]` - Bottom sheet listing comments with seek-on-tap, nicoru toggle, and comment composer trigger.
+- `[ShortsControlComponents.kt]` - `internal` `ShortsTopBar`、`ShortActionButton`、カスタム `Canvas`+`pointerInput` 実装の極細シークバー `ShortsBottomSeekBar`、および `formatCompactNumber`。
+- `[ShortsDialogsAndSheets.kt:ShortsDialogsAndSheets]` - 詳細・コメント・コメント投稿・プレイリスト・共有・お礼・ユーザープロフィール全 7 シート／ダイアログを `HycoAnimatedOverlaySlot`／常駐 `visible` でホスト。
+- `[ShortsDetailSheet.kt:ShortsDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で全文タイトル・統計・投稿者・保存カード（`contentPadding = PaddingValues(12.dp)`）・ピン留め本編動画・編集可能タグ・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` を表示。
+- `[ShortsCommentSheet.kt:ShortsCommentSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）でコメント一覧・タップシーク・ニコる・投稿導線を表示。
 - `[ShortDetailDownloadCard.kt:ShortDetailDownloadCard]` - `internal` download status and enqueue card (`VIDEO_AND_DANMAKU` / `AUDIO_ONLY_AND_DANMAKU`).
 - Subdirectories: None.
 

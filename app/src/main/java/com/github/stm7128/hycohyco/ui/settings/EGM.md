@@ -4,21 +4,21 @@
 Settings feature UI managing Niconico account authentication (WebView login and cookie import), dual-theme and dark/AMOLED preferences, general player/home/sharing behavior, danmaku display settings, comment NG filters, default network video quality, JSON backup/restore, and app info.
 
 ## Interface
-- `[SettingsScreen.kt:SettingsScreen]` - Top-level scrollable settings screen wiring `AuthRepository`, `PlayerPreferencesDataSource`, `NgPreferencesDataSource`, `LoginSheet`, `UserDetailSheet`, and `QualitySelectorSheet`.
-- `[NicoAccountCard.kt:NicoAccountCard]` - Account status card showing guest login CTA or user profile/PREMIUM badge and logout action.
-- `[LoginSheet.kt:LoginSheet]` - `ModalBottomSheet` supporting Niconico WebView login (`NicoWebLoginView`) and direct `user_session` cookie paste.
-- `[NicoWebLoginView.kt:NicoWebLoginView]` - `AndroidView` WebView wrapper that extracts `user_session` cookies automatically or on manual trigger.
-- `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `ModalBottomSheet` selecting `QualityPreference` for Wi-Fi or cellular playback.
-- `[SettingsThemeSection.kt:SettingsThemeSection]` - Appearance section for `AppThemeMode`, Dynamic Color, `DarkThemeConfig`, and AMOLED pure black.
-- `[SettingsGeneralSection.kt:SettingsGeneralSection]` - Home startup tab, Shorts bottom tab visibility, `PlayerGestureMode`, double-tap seek seconds, autoplay, resume, auto-PiP, audio coexistence, and `nicovideo.gay` share toggle.
-- `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - Danmaku enablement, opacity slider, font scale, speed scale, and `DanmakuAreaMode` controls.
-- `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - Comment NG filter controls for 184 hiding, NG score threshold, NG words, and NG user IDs.
-- `[SettingsBackupSection.kt:SettingsBackupSection]` - JSON export/import backup section using Android SAF launchers and `BackupManager`.
-- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - Read-only card displaying app name, `PackageManager` version name, and active design system.
+- `[SettingsScreen.kt:SettingsScreen]` - `AuthRepository`・`PlayerPreferencesDataSource`・`NgPreferencesDataSource` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`・`QualitySelectorSheet`、および `HycoPreferenceSection` / `HycoArrowPreference` を配線する設定ルート画面。
+- `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード（`wrapInCard` でグループカード内カスタムスロット切替対応）。
+- `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付を切り替えるログインシート。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` - `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
+- `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
+- `[SettingsThemeSection.kt:SettingsThemeSection]` - `HycoPreferenceSection`・`HycoSwitchPreference`・`HycoDropdownPreference` による `AppThemeMode` / Dynamic Color / `DarkThemeConfig` / AMOLED / クロームブラー (Blur) 設定セクション。
+- `[SettingsGeneralSection.kt:SettingsGeneralSection]` - `HycoPreferenceSection`・`HycoDropdownPreference`・`HycoSwitchPreference` による初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・再生挙動・`nicovideo.gay` 共有設定セクション。
+- `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - `HycoSwitchPreference`・`HycoSliderPreference`・`HycoDropdownPreference` による弾幕設定セクション。
+- `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - `HycoSwitchPreference`・`HycoDropdownPreference`・`HycoPreferenceDivider`・`NgTagEditorBlock` カスタムスロットによる NG フィルター管理セクション。
+- `[SettingsBackupSection.kt:SettingsBackupSection]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション。
+- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference` によるアプリ名・`PackageManager` バージョン・アクティブデザインシステム表示セクション。
 
 ## Invariants
 - `[NicoWebLoginView.kt:NicoWebLoginView]` restricts WebView usage strictly to Niconico authentication (`https://account.nicovideo.jp/login?site=niconico`); upon extracting a valid `user_session` (neither blank nor `"deleted"`), it sets `hasExtracted = true`, destroys the `WebView`, and clears all cookies immediately (also enforced on `DisposableEffect` dispose).
-- `[SettingsThemeSection.kt:SettingsThemeSection]` displays the Dynamic Color toggle only when `themeSettings.themeMode == AppThemeMode.MATERIAL_YOU` and disables the AMOLED black switch when `themeSettings.darkThemeConfig == DarkThemeConfig.LIGHT`.
+- `[SettingsThemeSection.kt:SettingsThemeSection]` displays the Dynamic Color toggle only when `themeSettings.themeMode == AppThemeMode.MATERIAL_YOU`, displays the chrome blur toggle only when `themeSettings.themeMode == AppThemeMode.HYPER_OS` (disabled below API 33), and disables the AMOLED black switch when `themeSettings.darkThemeConfig == DarkThemeConfig.LIGHT`.
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` trims and deduplicates NG words and NG user IDs before saving `CommentNgConfig`.
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` stages opacity slider changes in `alphaDraft` and commits `DanmakuDisplaySettings` in `onValueChangeFinished`.
 

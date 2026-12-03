@@ -1,4 +1,4 @@
-package com.github.stm7128.hycohyco.player.gesture
+package com.github.stm7128.hycohyco.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,15 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeMute
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.BrightnessHigh
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.player.gesture.PlayerGestureOverlay
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * プレイヤーのジェスチャーフィードバック HUD
@@ -40,6 +35,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun BoxScope.PlayerGestureHud(
     overlayState: PlayerGestureOverlay,
+    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
     // 長押し2倍速インジケーター（画面上部中央・コンパクトピル）
@@ -58,13 +54,13 @@ fun BoxScope.PlayerGestureHud(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.FastForward,
+            HycoIcon(
+                imageVector = HycoIcons.FastForward,
                 contentDescription = "倍速",
-                tint = Color(0xFF0095FF),
+                tint = accentColor,
                 modifier = Modifier.size(16.dp)
             )
-            Text(
+            HycoText(
                 text = "2.0x 再生中",
                 color = Color.White,
                 fontSize = 12.sp,
@@ -89,14 +85,14 @@ fun BoxScope.PlayerGestureHud(
             when (val state = overlayState) {
                 is PlayerGestureOverlay.Brightness -> {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.BrightnessHigh,
+                        HycoIcon(
+                            imageVector = HycoIcons.BrightnessHigh,
                             contentDescription = "輝度",
                             tint = Color.White,
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
+                        HycoText(
                             text = "輝度 ${state.percent}%",
                             color = Color.White,
                             fontSize = 14.sp,
@@ -107,19 +103,19 @@ fun BoxScope.PlayerGestureHud(
 
                 is PlayerGestureOverlay.Volume -> {
                     val icon = when {
-                        state.percent == 0 -> Icons.AutoMirrored.Filled.VolumeMute
-                        state.percent < 50 -> Icons.AutoMirrored.Filled.VolumeDown
-                        else -> Icons.AutoMirrored.Filled.VolumeUp
+                        state.percent == 0 -> HycoIcons.VolumeMute
+                        state.percent < 50 -> HycoIcons.VolumeDown
+                        else -> HycoIcons.VolumeUp
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
+                        HycoIcon(
                             imageVector = icon,
                             contentDescription = "音量",
                             tint = Color.White,
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
+                        HycoText(
                             text = "音量 ${state.percent}%",
                             color = Color.White,
                             fontSize = 14.sp,
@@ -131,14 +127,14 @@ fun BoxScope.PlayerGestureHud(
                 is PlayerGestureOverlay.Seek -> {
                     val isForward = state.deltaSeconds > 0
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = if (isForward) Icons.Default.FastForward else Icons.Default.FastRewind,
+                        HycoIcon(
+                            imageVector = if (isForward) HycoIcons.FastForward else HycoIcons.FastRewind,
                             contentDescription = "シーク",
                             tint = Color.White,
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
+                        HycoText(
                             text = "${if (isForward) "+" else ""}${state.deltaSeconds} 秒",
                             color = Color.White,
                             fontSize = 14.sp,

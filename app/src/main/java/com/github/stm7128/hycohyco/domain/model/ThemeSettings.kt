@@ -32,6 +32,7 @@ enum class DarkThemeConfig {
  * @property darkThemeConfig ダークテーマ設定
  * @property isDynamicColor 壁紙連動ダイナミックカラー (Monet) を有効にするか
  * @property isAmoledBlack ダークモード時に完全な漆黒 (#000000) を適用するか
+ * @property isBlurEnabled HyperOS モード時にトップ・ボトムバーへ API 33+ すりガラス効果を適用するか
  * @property isFirstLaunchCompleted 初回セットアップ（テーマ選択）が完了しているか
  */
 data class ThemeSettings(
@@ -39,6 +40,7 @@ data class ThemeSettings(
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val isDynamicColor: Boolean = true,
     val isAmoledBlack: Boolean = false,
+    val isBlurEnabled: Boolean = true,
     val isFirstLaunchCompleted: Boolean = false,
     val defaultHomeMode: HomeMode = HomeMode.RANKING
 ) {

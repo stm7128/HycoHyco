@@ -20,29 +20,31 @@ Implements the video player presentation layer, state orchestration, layouts (ex
   - `[PlayerPlaylistHelper.kt:PlayerPlaylistHelper]` (`addVideoToPlaylist`, `createAndAdd`)
   - `[PlayerQualityResolver.kt:PlayerQualityResolver]` (`resolveQualityPreference`)
   - `[PlayerRecommendOperations.kt:PlayerRecommendOperations]` (`loadRecommendVideos`)
+  - `[PlayerContentTreeOperations.kt:PlayerContentTreeOperations]` (`launchAuxiliaryLoads`, `loadPage`, `openExternalUrlWithPip`)
   - `[PlayerResumeHelper.kt:PlayerResumeHelper]` (`saveCurrentProgress`, `restoreResumePosition`)
   - `[PipHelper.kt:PipHelper]` (`enterPip`)
-  - `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` (`BUCKET_COUNT`, `calculateHeatmapDensity`, `drawHeatmapWave`)
-  - `[DescriptionLinkParser.kt:DescriptionLinkHandlers]`, `[DescriptionLinkParser.kt:DescriptionLinkParser]` (`parseDescription`)
+  - `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` (`BUCKET_COUNT`, `calculateHeatmapDensity`, `drawHeatmapWave(accentColor)`)
+  - `[DescriptionLinkParser.kt:DescriptionLinkHandlers]`, `[DescriptionLinkParser.kt:DescriptionLinkParser]` (`parseDescription(..., linkColor: Color)`)
   - `[VideoChapterBar.kt:ChapterItem]`, `[VideoChapterBar.kt:ChapterParser]` (`parse`), `[VideoChapterBar.kt:VideoChapterBar]`
 - **Containers, Layouts & Surfaces**:
-  - `[PlayerSheetContent.kt:PlayerSheetContent]`
+  - `[PlayerSheetContent.kt:PlayerSheetContent]`, `[PlayerSheetAuxComponents.kt:SidePanelEmptyLandscapeBar]`, `[PlayerSheetAuxComponents.kt:MinimizedPlayerPlaceholder]`, `[PlayerSheetAuxComponents.kt:LoadingPlayerPlaceholder]`
   - `[PlayerSinglePaneLayout.kt:PlayerSinglePaneLayout]`
   - `[PlayerTwoPaneLayout.kt:PlayerResponsiveLayout]`, `[PlayerTwoPaneLayout.kt:PlayerTwoPaneLayout]`
   - `[FullscreenPlayerContainer.kt:FullscreenPlayerContainer]`
-  - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal)
+  - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenSidePanelHeader.kt:SidePanelHeader]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal)
   - `[FloatingMiniPlayer.kt:FloatingMiniPlayer]`
   - `[PlayerPredictiveBack.kt:PlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:rememberPlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:PlayerPredictiveBackHandler]`, `[PlayerPredictiveBack.kt:playerPredictiveBackGraphics]`
-  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
+  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[PlayerGestureHud.kt:PlayerGestureHud]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
   - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`
   - `[NextVideoCountdownOverlay.kt:NextVideoCountdownOverlay]`, `[PlayerFeedbackOverlay.kt:PlayerFeedbackOverlay]`
 - **Info, Comments, Recommends & Sheets/Dialogs**:
-  - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`
-  - `[CommentListSection.kt:CommentListSection]`, `[CommentListHeader.kt:CommentListHeader]`, `[CommentRowItem.kt:CommentRowItem]`, `[DanmakuSettingsPanel.kt:DanmakuSettingsPanel]`
+  - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoDescriptionCard.kt:DescriptionCard]`, `[ContentTreeSection.kt:ContentTreeSection]`, `[ContentTreeSheet.kt:ContentTreeSheet]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`
+  - `[CommentListSection.kt:CommentListSection]`, `[CommentListHeader.kt:CommentListHeader]`, `[CommentRowItem.kt:CommentRowItem]`, `[CommentInputBar.kt:CommentInputBar]`, `[DanmakuSettingsPanel.kt:DanmakuSettingsPanel]`
   - `[PlayerDialogsAndSheets.kt:PlayerDialogsAndSheets]`, `[PlayerSettingsSheet.kt:PlayerSettingsSheet]`, `[PlayerSettingsTimerSection.kt:PlayerSettingsTimerSection]`, `[PlayerSettingsPlaybackOptionsSection.kt:PlayerSettingsPlaybackOptionsSection]`, `[PlayerSettingsDownloadSection.kt:PlayerSettingsDownloadSection]`, `[PlayerSettingsQualitySection.kt:PlayerSettingsQualitySection]`
   - `[AddToPlaylistSheet.kt:AddToPlaylistSheet]`, `[CommentInputSheet.kt:CommentInputSheet]`, `[CommentNgSheet.kt:CommentNgSheet]`, `[CommentDeleteDialog.kt:CommentDeleteDialog]`, `[LikeThanksDialog.kt:LikeThanksDialog]`, `[PastCommentDatePickerDialog.kt:PastLogActiveBanner]`, `[PastCommentDatePickerDialog.kt:PastCommentDatePickerDialog]`, `[PlayerShareSheet.kt:PlayerShareSheet]`
 
 ## Invariants
+- **Stage 1 デザインシステム隔離と単一ツリーオーバーレイ**: すべてのプレイヤー系シート／ダイアログ（`AddToPlaylistSheet`, `CommentInputSheet`, `CommentNgSheet`, `CommentDeleteDialog`, `LikeThanksDialog`, `PastCommentDatePickerDialog`, `PlayerSettingsSheet`, `PlayerShareSheet`）は `HycoModalBottomSheet` / `HycoAlertDialog` / `HycoCustomDialog` / `HycoDatePickerDialog` の常駐 `visible` 契約と `HycoAnimatedOverlaySlot` で描画し、`FullscreenSidePanel` 内の入れ子 `HycoTheme` は禁止（`HycoOverlayHost`・`HycoDarkThemeScope` がダーク配色を一元継承する）。また `DescriptionLinkParser`・`DanmakuHeatmapHelper`・`PlayerGestureHud` へは `HycoTheme.colors.primary` を明示注入する。
 - **Exclusive ExoPlayer surface binding**: `[VideoPlayerSurface.kt:VideoPlayerSurface]` and `[FloatingMiniPlayer.kt:FloatingMiniPlayer]` attach `exoPlayer` to `PlayerView` only when `isSurfaceActive` is `true` and clear `view.player = null` when inactive or released (`onDispose`/`onRelease`). `[PlayerSheetContent.kt:PlayerSheetContent]` sets `isSurfaceActive = isInPip || uiState.displayMode == PlayerDisplayMode.EXPANDED`.
 - **NG filter before danmaku layout**: Every update to comments or NG configuration (`[PlayerViewModel.kt:PlayerViewModel]`, `[PlayerInteractionOperations.kt:submitComment]`, `[PlayerInteractionOperations.kt:deleteComment]`, `[PlayerPastLogOperations.kt:loadCommentsWithTimestamp]`, `[PlayerOfflinePlaybackHelper.kt:buildOfflineDanmaku]`) applies `CommentNgFilter.filter` before `DanmakuLayoutEngine.buildRenderItems`.
 - **Frame-synchronized danmaku clock**: `[VideoPlayerSurface.kt:VideoPlayerSurface]` interpolates `animPositionMs` per frame via `withFrameMillis` scaled by `playbackSpeed`, resyncing when drift exceeds `300L` ms. `[FloatingMiniPlayer.kt:FloatingMiniPlayer]` samples `exoPlayer.currentPosition` in `withFrameMillis`.
@@ -52,6 +54,7 @@ Implements the video player presentation layer, state orchestration, layouts (ex
 - **Offline mode restrictions**: `[PlayerPastLogOperations.kt:loadPastComments]` and `[PlayerTagOperations.kt:addTag]`/`[PlayerTagOperations.kt:deleteTag]` abort and emit `userFeedbackMessage` when `isOfflineMode` is `true`.
 - **Fullscreen back priority & PiP ratio bounds**: `[FullscreenPlayerContainer.kt:FullscreenPlayerContainer]` closes the side panel on `BackHandler` before exiting fullscreen and resets `isSidePanelOpen = false` when `!isFullscreen`. `[PipHelper.kt:PipHelper.enterPip]` targets API 26+ when not already in PiP and falls back to `16:9` if the ratio is outside `0.42f..2.38f`.
 - **Zero-allocation heatmap & JST past-log bounds**: `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` reuses a single `cachedPath` over `BUCKET_COUNT = 60` buckets. `[PastCommentDatePickerDialog.kt:PastCommentDatePickerDialog]` restricts selectable dates to `2007..currentYear` (up to today in `Asia/Tokyo`) and emits `23:59:59` JST UNIX seconds.
+- **Comment list auto-scroll continuity**: `[CommentListSection.kt:CommentListSection]` observes `currentIndex` and `filteredComments.size` via `rememberUpdatedState` inside its `AUTO_SCROLL_THROTTLE_MS` loop so playback progression continuously drives `[resolveCommentAutoScrollTargetIndex]` without stale closure capture.
 
 ## Side Effects
 - **Media3 & Foreground Service**: `[PlayerViewModel.kt:playVideo]` starts `HycoPlaybackService`, stops prior playback, and drives `NicoPlaybackManager` (`prepareAndPlay`, `prepareAndPlayLocal`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setRepeatOne`, `setAudioCoexistence`, `stop`).

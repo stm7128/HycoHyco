@@ -41,5 +41,10 @@ jobs:
           sys.exit(1 if over else 0)
           PY
 
+      - name: Verify Design System Quarantine Rules
+        run: |
+          python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+          python3 .github/scripts/check_designsystem_quarantine.py
+
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"

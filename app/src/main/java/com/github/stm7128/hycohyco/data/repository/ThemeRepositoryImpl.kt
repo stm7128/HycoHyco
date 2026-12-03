@@ -35,6 +35,10 @@ class ThemeRepositoryImpl(
         preferencesDataSource.setAmoledBlack(enabled)
     }
 
+    override suspend fun setBlurEnabled(enabled: Boolean) {
+        preferencesDataSource.setBlurEnabled(enabled)
+    }
+
     override suspend fun setFirstLaunchCompleted() {
         preferencesDataSource.setFirstLaunchCompleted()
     }

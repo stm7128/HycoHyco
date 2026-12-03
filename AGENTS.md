@@ -23,7 +23,7 @@
    - 1つのソースファイルが **300行** を超えないよう、責務ごとにファイル・コンポーネント・クラスを積極的に分割してください。
    - 巨大な God Class や 1ファイルに詰め込まれた Composable 群は禁止します。
 5. **すべて日本語で統一**
-   - コード内のコメント、KDoc、ログメッセージ、コミットメッセージ、ドキュメントはすべて **日本語** で記述してください。
+   - コード内のコメント、KDoc、ログメッセージ、コミットメッセージ、ドキュメント（`doc/*.md`、`ROADMAP.md`、新規/更新 `EGM.md` コントラクト、CI エラー出力を含む）はすべて **日本語** で記述してください。ただし Kotlin の型名・ファイルパス・パッケージ識別子・フラグ名は英語識別子のまま併記できます。
 6. **仕様・設計ドキュメント (`doc/`) の常時同期**
    - リポジトリ直下の `doc/` フォルダに、機能・モジュールごとの仕様書（`.md`）を配置・更新してください。
    - **「ソースコードを読まなくても、`doc/` の Markdown を読むだけで処理フロー・API仕様・クラス責務・状態遷移が完全に理解できる状態」** を維持してください（別セッションや他の LLM への引き継ぎを容易にするため）。
@@ -89,6 +89,13 @@
 ### デュアル・デザインシステム（HyperOS × Material You）の掟
 - 各画面（Home, Search, Player, Settings 等）の Composable から、特定のテーマ専用コンポーネントを無秩序に直呼び出ししないこと。
 - `ui/designsystem/` 配下にテーマ切り替え状態（`AppThemeMode.HYPER_OS` / `AppThemeMode.MATERIAL_YOU`）と共通 UI ラッパーを配置し、**設定切り替え時にアプリ全体の見た目が即座に・破綻なく切り替わる構造**を維持すること。
+- **Miuix / Material 3 直接参照の隔離**:
+  - `ui/designsystem/` 外（`player/gesture/` を含む機能パッケージ）から `top.yukonga.miuix.*` を直接 import・参照しないこと（CI で即時禁止）。
+  - Stage 1 完了以降、`ui/designsystem/` 外からコンテナ／操作／ダイアログ／タブ／スライダー／ボタン／インジケータ／枠線入力系の Material 3 API（`ModalBottomSheet*`, `rememberModalBottomSheetState`, `AlertDialog`, `TabRow`, `ScrollableTabRow`, `androidx.compose.material3.Tab`, `Slider*`, `Button*`, `OutlinedButton`, `TextButton`, `CircularProgressIndicator`, `LinearProgressIndicator`, `OutlinedTextField*`, `DatePicker*`, `rememberDatePickerState`, `SelectableDates`, `ExperimentalMaterial3Api`, `androidx.compose.ui.window.Dialog`）、`MaterialTheme.colorScheme`、およびハードコード青（`Color(0xFF0095FF)`, `Color(0xFF00C8FF)`）の直参照を禁止し、必ず `Hyco*` ラッパーと `HycoTheme.colors` を使用すること。
+- **逆依存およびドメイン混入の禁止**:
+  - `ui/designsystem/` 内に `data/` や機能パッケージ（`ui/player/`, `ui/settings/`, `ui/home/` 等）への依存を持ち込まないこと。ドメインモデル（`ThemeSettings` 等以外）や通信エンジンへ結合する共通 UI 部品は `ui/common/` または `ui/common/video/` に配置すること。
+- **ウィジェット領域 (`ui/widget/`) の境界**:
+  - `ui/widget/` は Jetpack Glance (`androidx.glance.*`) 専用領域とし、`androidx.compose.material3.*` および `top.yukonga.miuix.*` の混入を禁止する。
 
 ### コメント描画エンジン（職人 CA 完全再現）の規約
 - 弾幕描画は 16:9 の固定仮想キャンバス座標系（例: 1920×1080 または 640×360）をベースにレイアウト計算を行い、実画面サイズへ等倍スケーリングすること。

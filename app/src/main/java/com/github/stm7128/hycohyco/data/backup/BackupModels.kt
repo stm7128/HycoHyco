@@ -41,6 +41,7 @@ data class BackupThemeDto(
     val darkThemeConfig: String = "FOLLOW_SYSTEM",
     val isDynamicColor: Boolean = true,
     val isAmoledBlack: Boolean = false,
+    val isBlurEnabled: Boolean = true,
     val defaultHomeMode: String? = null,
 )
 

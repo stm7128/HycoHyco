@@ -18,23 +18,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.HomeRecommendFeed
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * ホーム画面「おすすめ」タブ用フィードビュー
@@ -50,7 +50,8 @@ fun HomeRecommendFeedView(
     onPlayVideo: (String) -> Unit,
     onOpenShort: (String, List<VideoSummary>) -> Unit,
     onTagClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
 
@@ -64,13 +65,13 @@ fun HomeRecommendFeedView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = if (isUserLoggedIn) "あなたへのおすすめ" else "おすすめ動画",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onBackground
                 )
-                Text(
+                HycoText(
                     text = if (isUserLoggedIn) {
                         "視聴傾向をもとにおすすめの動画を表示中"
                     } else {
@@ -114,7 +115,7 @@ fun HomeRecommendFeedView(
             when {
                 isLoading && feed.videos.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
 
@@ -126,9 +127,9 @@ fun HomeRecommendFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                HycoText(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -142,13 +143,13 @@ fun HomeRecommendFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
+                                HycoText(
                                     text = "おすすめ動画がありません",
                                     color = colors.onBackgroundVariant,
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -158,7 +159,12 @@ fun HomeRecommendFeedView(
                     val shortQueue = feed.videos.map { it.video }.filter { it.isShort }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + bottomPadding
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(feed.videos, key = { it.video.contentId }) { item ->
@@ -175,7 +181,7 @@ fun HomeRecommendFeedView(
                                     }
                                 )
                                 if (!item.reasonTag.isNullOrBlank()) {
-                                    Text(
+                                    HycoText(
                                         text = "おすすめタグ: #${item.reasonTag}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,

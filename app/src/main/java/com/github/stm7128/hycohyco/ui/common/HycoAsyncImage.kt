@@ -1,4 +1,4 @@
-package com.github.stm7128.hycohyco.ui.designsystem.components
+package com.github.stm7128.hycohyco.ui.common
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -8,11 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +22,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
@@ -35,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 端末の最大ヒープメモリの 1/8 を割り当てたサムネイル画像 LRU キャッシュ (16MB〜64MB)
@@ -106,10 +105,9 @@ fun HycoAsyncImage(
     }
 
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.background(HycoTheme.colors.surfaceContainer),
         contentAlignment = Alignment.Center
     ) {
-        // メモリキャッシュからの即時読み込み時は Crossfade をスキップしてチラつきを根絶
         if (initiallyCached != null && imageBitmap != null) {
             Image(
                 bitmap = imageBitmap!!,
@@ -132,17 +130,17 @@ fun HycoAsyncImage(
                         )
                     }
                     loading -> {
-                        CircularProgressIndicator(
+                        HycoProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                            color = HycoTheme.colors.primary.copy(alpha = 0.6f)
                         )
                     }
                     error -> {
-                        Icon(
-                            imageVector = Icons.Default.BrokenImage,
+                        HycoIcon(
+                            imageVector = HycoIcons.BrokenImage,
                             contentDescription = "画像読み込みエラー",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(32.dp)
                         )
                     }

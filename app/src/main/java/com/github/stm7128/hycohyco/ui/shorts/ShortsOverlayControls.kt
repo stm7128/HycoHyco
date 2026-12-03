@@ -17,20 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +31,11 @@ import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショートプレイヤー画面のオーバーレイコントロール（右側縦アクション・下部タイトル・ピン留め本編動画誘導・シークバー）
@@ -137,8 +127,8 @@ fun ShortsOverlayControls(
                                 .clickable { onToggleFollow() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = if (isOwnerFollowed) Icons.Default.Check else Icons.Default.Add,
+                            HycoIcon(
+                                imageVector = if (isOwnerFollowed) HycoIcons.Check else HycoIcons.Add,
                                 contentDescription = if (isOwnerFollowed) "フォロー中" else "フォローする",
                                 tint = Color.White,
                                 modifier = Modifier.size(13.dp)
@@ -149,18 +139,18 @@ fun ShortsOverlayControls(
             }
 
             ShortActionButton(
-                icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                icon = if (isLiked) HycoIcons.Favorite else HycoIcons.FavoriteBorder,
                 label = formatCompactNumber(likeCount),
                 tint = if (isLiked) Color(0xFFFF4D8D) else Color.White,
                 onClick = onToggleLike
             )
             ShortActionButton(
-                icon = Icons.AutoMirrored.Filled.Comment,
+                icon = HycoIcons.Comment,
                 label = formatCompactNumber(commentCount),
                 onClick = onOpenComments
             )
             ShortActionButton(
-                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                icon = HycoIcons.PlaylistAdd,
                 label = "保存",
                 onClick = onOpenPlaylist
             )
@@ -169,7 +159,7 @@ fun ShortsOverlayControls(
                 downloadItem?.status == DownloadStatus.QUEUED
             val progressPercent = downloadItem?.progressPercent ?: 0
             ShortActionButton(
-                icon = if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                icon = if (isDownloaded) HycoIcons.DownloadDone else HycoIcons.Download,
                 label = when {
                     isDownloaded -> "保存済"
                     isDownloading -> "${progressPercent}%"
@@ -179,7 +169,7 @@ fun ShortsOverlayControls(
                 onClick = onDownload
             )
             ShortActionButton(
-                icon = Icons.Default.Share,
+                icon = HycoIcons.Share,
                 label = "共有",
                 onClick = onOpenShare
             )
@@ -195,7 +185,7 @@ fun ShortsOverlayControls(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (baseVideo != null && baseVideo.videoId.isNotBlank()) {
-                Surface(
+                HycoSurface(
                     color = Color.White.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
@@ -206,14 +196,14 @@ fun ShortsOverlayControls(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayCircleOutline,
+                        HycoIcon(
+                            imageVector = HycoIcons.PlayCircleOutline,
                             contentDescription = null,
                             tint = Color(0xFF38BDF8),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(
+                        HycoText(
                             text = "本編動画: ${baseVideo.title.ifBlank { baseVideo.videoId }}",
                             color = Color.White,
                             fontSize = 12.sp,
@@ -226,7 +216,7 @@ fun ShortsOverlayControls(
             }
 
             if (ownerName.isNotBlank()) {
-                Text(
+                HycoText(
                     text = "@$ownerName",
                     color = Color.White,
                     fontSize = 14.sp,
@@ -241,7 +231,7 @@ fun ShortsOverlayControls(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = detail != null, onClick = onOpenDetail)
             ) {
-                Text(
+                HycoText(
                     text = title,
                     color = Color.White.copy(alpha = 0.94f),
                     fontSize = 14.sp,
@@ -250,7 +240,7 @@ fun ShortsOverlayControls(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (detail != null) {
-                    Text(
+                    HycoText(
                         text = "概要欄・詳細を見る ›",
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 11.sp,

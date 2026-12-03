@@ -19,6 +19,7 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 - `[HomeViewModel.kt:HomeViewModel.loadRanking]` / `[HomeViewModel.kt:HomeViewModel.loadRecommendFeed]` / `[HomeViewModel.kt:HomeViewModel.loadShortsFeed]` / `[HomeViewModel.kt:HomeViewModel.loadFollowFeed]` - Cancel any prior in-flight `Job` (`rankingJob`, `recommendJob`, `shortsJob`, `followJob`) before launching a new fetch; `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` similarly cancels `enrichJob`.
 - `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` - Requests `videoRepository.getVideoSummaries` only for items with `viewCounter <= 0` absent from `videoSummaryCache`, and `[HomeViewModel.kt:HomeViewModel.mergeFollowSummary]` preserves non-blank, non-`ID:` owner names.
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Gates timeline rendering behind `isUserLoggedIn`; when false, renders a login prompt instead of feed items.
+- `[HomeScreen.kt]` / `[HomeRecommendFeedView.kt]` / `[HomeFollowFeedView.kt]` / `[HomeShortsFeedView.kt]` - 進捗表示・テキストボタン・配色のすべてに `HycoProgressIndicator`・`HycoTextButton`・`HycoTheme.colors` を使用する（Stage 1 隔離準拠）。
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` / `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Route clicks on short items (`video.isShort`) to `onOpenShort` with the filtered short queue and regular videos to `onPlayVideo`.
 
 ## Side Effects

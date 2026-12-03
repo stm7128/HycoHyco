@@ -1,7 +1,8 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,10 +18,11 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 /**
  * デュアル・デザインシステム対応共通 Scaffold
  *
- * HyperOS モード時は Miuix の Scaffold を用い、
+ * HyperOS モード時は Miuix の Scaffold を用い（API 33+ 時はクロームブラー用 Backdrop を供給）、
  * Material You モード時は Material 3 の Scaffold を用いる。
  *
  * @param modifier 修飾子
+ * @param isChromeOccluded 全画面・シート展開等でクロームバーが覆われておりブラーを停止すべきか
  * @param topBar 上部アプリバー
  * @param bottomBar 下部ナビゲーションバー
  * @param content メインコンテンツ (PaddingValues を受け取る)
@@ -28,11 +30,13 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 @Composable
 fun HycoScaffold(
     modifier: Modifier = Modifier,
+    isChromeOccluded: Boolean = false,
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     val themeMode = LocalAppThemeMode.current
+    val blurState = rememberHycoChromeBlurState(isChromeOccluded = isChromeOccluded)
 
     val onBgColor = HycoTheme.colors.onBackground
     val wrappedContent: @Composable (PaddingValues) -> Unit = { padding ->
@@ -40,28 +44,38 @@ fun HycoScaffold(
             LocalContentColor provides onBgColor,
             MiuixLocalContentColor provides onBgColor
         ) {
-            content(padding)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hycoBackdropSource(blurState)
+            ) {
+                content(padding)
+            }
         }
     }
 
-    when (themeMode) {
-        AppThemeMode.HYPER_OS -> {
-            MiuixScaffold(
-                modifier = modifier,
-                topBar = topBar,
-                bottomBar = bottomBar,
-                content = wrappedContent
-            )
-        }
+    CompositionLocalProvider(LocalHycoChromeBlur provides blurState) {
+        when (themeMode) {
+            AppThemeMode.HYPER_OS -> {
+                MiuixScaffold(
+                    modifier = modifier,
+                    topBar = topBar,
+                    bottomBar = bottomBar,
+                    popupHost = {},
+                    containerColor = HycoTheme.colors.background,
+                    content = wrappedContent
+                )
+            }
 
-        AppThemeMode.MATERIAL_YOU -> {
-            MaterialScaffold(
-                modifier = modifier,
-                topBar = topBar,
-                bottomBar = bottomBar,
-                containerColor = MaterialTheme.colorScheme.background,
-                content = wrappedContent
-            )
+            AppThemeMode.MATERIAL_YOU -> {
+                MaterialScaffold(
+                    modifier = modifier,
+                    topBar = topBar,
+                    bottomBar = bottomBar,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    content = wrappedContent
+                )
+            }
         }
     }
 }

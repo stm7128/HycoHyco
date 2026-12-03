@@ -15,9 +15,10 @@
 - `[NicoShortsApiClient.kt:NicoShortsApiClient]`: `fetchRecommendedShorts()`, `fetchShortsPlaylist()`, `searchShorts()` を提供する。
 - `[NicoCloudApiClient.kt:NicoCloudApiClient]`: あとで見る・マイリスト一覧/詳細取得およびアイテム追加/削除（`fetchMylists`, `fetchMylistVideos`, `fetchMylistDetail`, `addMylistItem`, `deleteMylistItem`）・フォロー新着フィード (`fetchFollowFeed`) を提供する。
 - `[NicoCloudHistoryApiClient.kt:NicoCloudHistoryApiClient]`: クラウド視聴履歴・いいね履歴・ニコる送受信履歴の取得および削除を提供する。
-- `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画・プロフィール・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers`) を提供する。
+- `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画 (`fetchUserVideos`, `selectContentType` 任意指定)・投稿者ショート (`fetchUserShorts`, `selectContentType="short"`)・プロフィール・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers`) を提供する。
 - `[NicoInteractionApiClient.kt:NicoInteractionApiClient]`: いいね送信/解除、ユーザーフォロー/解除/判定、コメント投稿/削除キー取得と実行、ニコるキー取得と実行/解除を提供する。
 - `[NicoTagApiClient.kt:TagKeyExpiredException]`, `[NicoTagApiClient.kt:NicoTagApiClient]`: 動画タグの追加 (`addTag`)・削除 (`deleteTag`) およびキー期限切れ例外を提供する。
+- `[NicoCommonsApiClient.kt:NicoCommonsApiClient]`: `fetchRelatives()` / `fetchRelativesPage()` でコンテンツツリー（親作品・子作品）を取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: `resolveTags()` でニコニコ大百科記事の有無・URL・要約を並列かつキャッシュ付きで補完する。
 
 ## Invariants

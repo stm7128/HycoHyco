@@ -1,0 +1,82 @@
+package com.github.stm7128.hycohyco.ui.designsystem
+
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * プレイヤー全画面表示時などに用いる局所ダークテーマスコープ。
+ *
+ * Window のステータスバー／ナビゲーションバー `SideEffect` を実行せず、
+ * 親から受け継ぐ [LocalThemeSettings]（AMOLED・Dynamic Color 設定）を反映したダークテーマを適用する。
+ * [enabled] を切り替え対象にしてもツリー階層・Compose スロットテーブルを保持するため、
+ * 条件分岐せずに単一箇所へ常設する。
+ *
+ * @param enabled true のとき局所ダークテーマを上書きし、false のとき親テーマ値を透過する
+ * @param content 配下の Composable コンテンツ
+ */
+@Composable
+fun HycoDarkThemeScope(
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val settings = LocalThemeSettings.current
+    val parentHycoColors = LocalHycoColors.current
+    val parentMiuixColors = MiuixTheme.colorScheme
+    val parentM3Scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    val isHyperOs = settings.themeMode == AppThemeMode.HYPER_OS
+
+    val darkMiuixColors = remember {
+        createMiuixDarkColors()
+    }
+    val darkM3Base = remember(settings.isAmoledBlack, settings.effectiveDynamicColor, context) {
+        resolveM3BaseScheme(
+            isDark = true,
+            isAmoledBlack = settings.isAmoledBlack,
+            effectiveDynamicColor = settings.effectiveDynamicColor,
+            context = context
+        )
+    }
+    val darkHycoColors = remember(isHyperOs, settings.isAmoledBlack, darkM3Base) {
+        createHycoColorScheme(
+            isHyperOs = isHyperOs,
+            isDark = true,
+            isAmoledBlack = settings.isAmoledBlack,
+            m3ColorScheme = darkM3Base
+        )
+    }
+    val darkEffectiveM3 = remember(isHyperOs, darkM3Base, darkHycoColors) {
+        createEffectiveM3Scheme(
+            isHyperOs = isHyperOs,
+            isDark = true,
+            m3ColorScheme = darkM3Base,
+            hycoColorScheme = darkHycoColors
+        )
+    }
+
+    val targetHycoColors = if (enabled) darkHycoColors else parentHycoColors
+    val targetMiuixColors = if (enabled) darkMiuixColors else parentMiuixColors
+    val targetM3Scheme = if (enabled) darkEffectiveM3 else parentM3Scheme
+    val targetContentColor = if (enabled) darkHycoColors.onBackground else LocalContentColor.current
+    val targetMiuixContentColor = if (enabled) darkHycoColors.onBackground else MiuixLocalContentColor.current
+
+    CompositionLocalProvider(LocalHycoColors provides targetHycoColors) {
+        MiuixTheme(colors = targetMiuixColors) {
+            MaterialTheme(colorScheme = targetM3Scheme) {
+                CompositionLocalProvider(
+                    LocalContentColor provides targetContentColor,
+                    MiuixLocalContentColor provides targetMiuixContentColor,
+                    content = content
+                )
+            }
+        }
+    }
+}

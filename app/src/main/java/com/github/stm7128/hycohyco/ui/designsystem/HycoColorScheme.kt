@@ -32,6 +32,12 @@ data class HycoColorScheme(
     val outline: Color,
     /** エラー表示色 */
     val error: Color,
+    /** 動画上オーバーレイ用スクリム背景色（常に高コントラストの半透明黒） */
+    val overVideoScrim: Color = Color(0xCC000000),
+    /** 動画上オーバーレイ用メイン前景色（常に白） */
+    val overVideoContent: Color = Color.White,
+    /** 動画上オーバーレイ用補助前景色（常に半透明白） */
+    val overVideoMutedContent: Color = Color(0xB3FFFFFF),
 )
 
 /**
@@ -61,4 +67,10 @@ object HycoTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalHycoColors.current
+
+    /** 現在のテーマに応じた統合タイポグラフィ */
+    val typography: HycoTypography
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalHycoTypography.current
 }

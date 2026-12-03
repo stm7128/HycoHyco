@@ -13,19 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,24 +33,33 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoSortBar
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * URL/ディープリンク/概要欄から直接指定されたマイリストを単体表示するボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MylistDetailSheet(
+    visible: Boolean,
     mylistId: Long,
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {},
     repo: CloudLibraryRepository = koinInject()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = HycoTheme.colors
     val coroutineScope = rememberCoroutineScope()
 
     var isLoading by remember { mutableStateOf(true) }
@@ -105,18 +101,19 @@ fun MylistDetailSheet(
         }
     }
 
-    LaunchedEffect(mylistId) {
-        loadMylist()
+    LaunchedEffect(mylistId, visible) {
+        if (visible) loadMylist()
     }
 
     val displayVideos = remember(rawVideos, selectedSort) {
         rawVideos.applySort(selectedSort)
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         Column(
@@ -132,34 +129,34 @@ fun MylistDetailSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    HycoText(
                         text = mylist?.name ?: "マイリスト #$mylistId",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
+                    HycoText(
                         text = "mylist/$mylistId • 全 ${rawVideos.size} 件",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = { showShareSheet = true }) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
+                HycoIconButton(onClick = { showShareSheet = true }) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Share,
                         contentDescription = "共有",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = onDismissRequest) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(
+                        imageVector = HycoIcons.Close,
                         contentDescription = "閉じる",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = colors.onSurfaceVariant
                     )
                 }
             }
@@ -167,10 +164,10 @@ fun MylistDetailSheet(
             // マイリスト説明文
             val description = mylist?.description.orEmpty().trim()
             if (description.isNotBlank()) {
-                Text(
+                HycoText(
                     text = description,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -197,7 +194,7 @@ fun MylistDetailSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
 
@@ -212,15 +209,15 @@ fun MylistDetailSheet(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
+                            HycoText(
                                 text = errorMessage ?: "読み込みに失敗しました",
-                                color = MaterialTheme.colorScheme.error,
+                                color = colors.error,
                                 fontSize = 14.sp
                             )
-                            Button(onClick = { loadMylist() }) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
+                            HycoButton(onClick = { loadMylist() }) {
+                                HycoIcon(HycoIcons.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("再試行")
+                                HycoText("再試行")
                             }
                         }
                     }
@@ -233,9 +230,9 @@ fun MylistDetailSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        HycoText(
                             text = "マイリストに動画が登録されていません",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.onSurfaceVariant,
                             fontSize = 14.sp
                         )
                     }
@@ -264,14 +261,13 @@ fun MylistDetailSheet(
         }
     }
 
-    if (showShareSheet) {
-        HycoUrlShareSheet(
-            headerTitle = "マイリストを共有",
-            title = mylist?.name ?: "マイリスト #$mylistId",
-            url = HycoShareUtils.mylistUrl(mylistId),
-            rawId = mylistId.toString(),
-            idLabel = "マイリストID",
-            onDismissRequest = { showShareSheet = false }
-        )
-    }
+    HycoUrlShareSheet(
+        visible = showShareSheet,
+        headerTitle = "マイリストを共有",
+        title = mylist?.name ?: "マイリスト #$mylistId",
+        url = HycoShareUtils.mylistUrl(mylistId),
+        rawId = mylistId.toString(),
+        idLabel = "マイリストID",
+        onDismissRequest = { showShareSheet = false }
+    )
 }

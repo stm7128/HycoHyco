@@ -1,8 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,21 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,14 +29,20 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画を公式クラウド（あとで見る・マイリスト）またはローカルプレイリストへ保存する統合ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistSheet(
+    visible: Boolean,
     videoDetail: VideoDetail?,
     playlists: List<LocalPlaylist>,
     userMylists: List<CloudMylist> = emptyList(),
@@ -64,20 +53,21 @@ fun AddToPlaylistSheet(
     onAddToPlaylist: (String) -> Unit = {},
     onCreateAndAdd: (String) -> Unit = {},
     onClearMessage: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    if (videoDetail == null) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
     var isCreatingNew by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible && videoDetail != null,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
+        if (videoDetail == null) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -90,14 +80,14 @@ fun AddToPlaylistSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "動画の保存・リスト登録",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = HycoTheme.colors.onSurface
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる", tint = HycoTheme.colors.onSurface)
+                HycoIconButton(onClick = onDismiss) {
+                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる", tint = HycoTheme.colors.onSurface)
                 }
             }
 
@@ -105,17 +95,18 @@ fun AddToPlaylistSheet(
             if (playlistMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 HycoCard(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.CloudDone, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(20.dp))
+                        HycoIcon(HycoIcons.CloudDone, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = playlistMessage, fontSize = 13.sp, color = HycoTheme.colors.onSurface, modifier = Modifier.weight(1f))
-                        IconButton(onClick = onClearMessage, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        HycoText(text = playlistMessage, fontSize = 13.sp, color = HycoTheme.colors.onSurface, modifier = Modifier.weight(1f))
+                        HycoIconButton(onClick = onClearMessage, modifier = Modifier.size(24.dp)) {
+                            HycoIcon(HycoIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -124,22 +115,15 @@ fun AddToPlaylistSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             // タブ切り替え: 公式クラウド / 端末ローカル
-            TabRow(
+            HycoTabRow(
+                tabs = listOf(
+                    "公式クラウド (${userMylists.size + 1})",
+                    "端末ローカル (${playlists.size})"
+                ),
                 selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("公式クラウド (${userMylists.size + 1})", fontSize = 13.sp) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("端末ローカル (${playlists.size})", fontSize = 13.sp) }
-                )
-            }
+                onTabSelected = { selectedTab = it },
+                scrollable = false
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -153,17 +137,18 @@ fun AddToPlaylistSheet(
                     item {
                         HycoCard(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = onAddToWatchLater
+                            onClick = onAddToWatchLater,
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.AccessTime, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(26.dp))
+                                HycoIcon(HycoIcons.AccessTime, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(26.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "「あとで見る」に追加", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = HycoTheme.colors.onSurface)
-                                    Text(text = "公式クラウドアカウントのあとで見るへ保存", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
+                                    HycoText(text = "「あとで見る」に追加", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = HycoTheme.colors.onSurface)
+                                    HycoText(text = "公式クラウドアカウントのあとで見るへ保存", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
                                 }
                             }
                         }
@@ -171,7 +156,7 @@ fun AddToPlaylistSheet(
 
                     // 2. 公式マイリスト一覧
                     item {
-                        Text(
+                        HycoText(
                             text = "公式マイリストに追加:",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -182,7 +167,7 @@ fun AddToPlaylistSheet(
 
                     if (userMylists.isEmpty()) {
                         item {
-                            Text(
+                            HycoText(
                                 text = "マイリストがありません（未ログインまたは未作成）",
                                 fontSize = 12.sp,
                                 color = HycoTheme.colors.onSurfaceVariant,
@@ -193,17 +178,18 @@ fun AddToPlaylistSheet(
                         items(userMylists, key = { it.id }) { mylist ->
                             HycoCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = { onAddToMylist(mylist.id) }
+                                onClick = { onAddToMylist(mylist.id) },
+                                contentPadding = PaddingValues(12.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Folder, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
+                                    HycoIcon(HycoIcons.Folder, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = mylist.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = HycoTheme.colors.onSurface)
-                                        Text(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
+                                        HycoText(text = mylist.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = HycoTheme.colors.onSurface)
+                                        HycoText(text = "${mylist.itemsCount} 件の動画", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -215,7 +201,7 @@ fun AddToPlaylistSheet(
                 if (isCreatingNew) {
                     HycoCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
-                            Text(text = "新しいプレイリスト", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurface)
+                            HycoText(text = "新しいプレイリスト", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurface)
                             Spacer(modifier = Modifier.height(8.dp))
                             HycoTextField(value = newTitle, onValueChange = { newTitle = it }, placeholder = "プレイリスト名を入力...", modifier = Modifier.fillMaxWidth())
                             Spacer(modifier = Modifier.height(10.dp))
@@ -242,17 +228,21 @@ fun AddToPlaylistSheet(
                 }
 
                 if (playlists.isEmpty()) {
-                    Text(text = "まだプレイリストがありません。「新しいプレイリストを作成」から作成してください。", fontSize = 13.sp, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                    HycoText(text = "まだプレイリストがありません。「新しいプレイリストを作成」から作成してください。", fontSize = 13.sp, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().height(200.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(playlists, key = { it.id }) { playlist ->
-                            HycoCard(modifier = Modifier.fillMaxWidth(), onClick = { onAddToPlaylist(playlist.id) }) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
+                            HycoCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onAddToPlaylist(playlist.id) },
+                                contentPadding = PaddingValues(12.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    HycoIcon(HycoIcons.PlaylistAdd, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = playlist.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = HycoTheme.colors.onSurface)
-                                        Text(text = "${playlist.videoCount} 件の動画", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
+                                        HycoText(text = playlist.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = HycoTheme.colors.onSurface)
+                                        HycoText(text = "${playlist.videoCount} 件の動画", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
                                     }
                                 }
                             }

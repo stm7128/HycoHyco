@@ -18,6 +18,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+private const val USER_VIDEO_PAGE_SIZE = 25
+private const val USER_RELATION_PAGE_SIZE = 100
+
 /**
  * ユーザー詳細画面の状態管理・ページネーションホルダー
  */
@@ -28,6 +31,7 @@ class UserDetailState(
 ) {
     var profile by mutableStateOf<OwnerProfile?>(null)
     var videos by mutableStateOf<List<VideoSummary>>(emptyList())
+    var shorts by mutableStateOf<List<VideoSummary>>(emptyList())
     var seriesList by mutableStateOf<List<UserSeries>>(emptyList())
     var mylists by mutableStateOf<List<CloudMylist>>(emptyList())
     var followees by mutableStateOf<List<OwnerProfile>>(emptyList())
@@ -45,6 +49,10 @@ class UserDetailState(
     var hasMoreVideos by mutableStateOf(true)
     var isLoadingMoreVideos by mutableStateOf(false)
 
+    var shortsPage by mutableIntStateOf(1)
+    var hasMoreShorts by mutableStateOf(true)
+    var isLoadingMoreShorts by mutableStateOf(false)
+
     var followeesPage by mutableIntStateOf(1)
     var hasMoreFollowees by mutableStateOf(true)
     var isLoadingMoreFollowees by mutableStateOf(false)
@@ -61,22 +69,36 @@ class UserDetailState(
         coroutineScope.launch {
             isLoading = true
             videosPage = 1
+            shortsPage = 1
             followeesPage = 1
             followersPage = 1
+            hasMoreVideos = true
+            hasMoreShorts = true
             isFolloweesLoaded = false
             isFollowersLoaded = false
 
             coroutineScope {
                 val profileDeferred = async { repo.getOwnerProfile(userId) }
                 val videosDeferred = async { repo.getOwnerVideos(userId, page = 1) }
+                val shortsDeferred = async { repo.getOwnerShorts(userId, page = 1) }
                 val seriesDeferred = async { repo.getOwnerSeries(userId) }
                 val mylistsDeferred = async { repo.getOwnerPublicMylists(userId) }
 
                 profileDeferred.await().onSuccess { profile = it }
-                videosDeferred.await().onSuccess {
-                    videos = it
-                    hasMoreVideos = it.size >= 25
-                }
+                videosDeferred.await().fold(
+                    onSuccess = {
+                        videos = it
+                        hasMoreVideos = it.size >= USER_VIDEO_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreVideos = false }
+                )
+                shortsDeferred.await().fold(
+                    onSuccess = {
+                        shorts = it
+                        hasMoreShorts = it.size >= USER_VIDEO_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreShorts = false }
+                )
                 seriesDeferred.await().onSuccess { seriesList = it }
                 mylistsDeferred.await().onSuccess { mylists = it }
             }
@@ -88,16 +110,19 @@ class UserDetailState(
     fun ensureFolloweesLoaded() {
         if (isFolloweesLoaded || isLoadingMoreFollowees) return
         isFolloweesLoaded = true
+        isLoadingMoreFollowees = true
         coroutineScope.launch {
-            isLoadingMoreFollowees = true
-            repo.getFollowingUsers(userId, page = 1).fold(
-                onSuccess = {
-                    followees = it
-                    hasMoreFollowees = it.size >= 100
-                },
-                onFailure = { hasMoreFollowees = false }
-            )
-            isLoadingMoreFollowees = false
+            try {
+                repo.getFollowingUsers(userId, page = 1).fold(
+                    onSuccess = {
+                        followees = it
+                        hasMoreFollowees = it.size >= USER_RELATION_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreFollowees = false }
+                )
+            } finally {
+                isLoadingMoreFollowees = false
+            }
         }
     }
 
@@ -105,82 +130,107 @@ class UserDetailState(
     fun ensureFollowersLoaded() {
         if (isFollowersLoaded || isLoadingMoreFollowers) return
         isFollowersLoaded = true
+        isLoadingMoreFollowers = true
         coroutineScope.launch {
-            isLoadingMoreFollowers = true
-            repo.getFollowers(userId, page = 1).fold(
-                onSuccess = {
-                    followers = it
-                    hasMoreFollowers = it.size >= 100
-                },
-                onFailure = { hasMoreFollowers = false }
-            )
-            isLoadingMoreFollowers = false
+            try {
+                repo.getFollowers(userId, page = 1).fold(
+                    onSuccess = {
+                        followers = it
+                        hasMoreFollowers = it.size >= USER_RELATION_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreFollowers = false }
+                )
+            } finally {
+                isLoadingMoreFollowers = false
+            }
         }
     }
 
-    fun loadMoreVideos() {
-        if (isLoadingMoreVideos || !hasMoreVideos) return
-        coroutineScope.launch {
-            isLoadingMoreVideos = true
-            val nextPage = videosPage + 1
-            repo.getOwnerVideos(userId, page = nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        hasMoreVideos = false
-                    } else {
-                        val existingIds = videos.map { it.contentId }.toSet()
-                        videos = videos + newItems.filterNot { it.contentId in existingIds }
-                        videosPage = nextPage
-                        if (newItems.size < 25) hasMoreVideos = false
-                    }
-                },
-                onFailure = { hasMoreVideos = false }
-            )
-            isLoadingMoreVideos = false
-        }
-    }
+    fun loadMoreVideos() = loadNextPage(
+        currentItems = videos,
+        currentPage = videosPage,
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreVideos,
+        hasMore = hasMoreVideos,
+        setLoadingMore = { isLoadingMoreVideos = it },
+        setHasMore = { hasMoreVideos = it },
+        keySelector = { it.contentId },
+        fetchPage = { page -> repo.getOwnerVideos(userId, page = page) },
+        onAppended = { merged, nextPage -> videos = merged; videosPage = nextPage }
+    )
 
-    fun loadMoreFollowees() {
-        if (isLoadingMoreFollowees || !hasMoreFollowees) return
-        coroutineScope.launch {
-            isLoadingMoreFollowees = true
-            val nextPage = followeesPage + 1
-            repo.getFollowingUsers(userId, page = nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        hasMoreFollowees = false
-                    } else {
-                        val existingIds = followees.map { it.id }.toSet()
-                        followees = followees + newItems.filterNot { it.id in existingIds }
-                        followeesPage = nextPage
-                        if (newItems.size < 100) hasMoreFollowees = false
-                    }
-                },
-                onFailure = { hasMoreFollowees = false }
-            )
-            isLoadingMoreFollowees = false
-        }
-    }
+    /** 投稿者ショート一覧の追加ページを読み込む */
+    fun loadMoreShorts() = loadNextPage(
+        currentItems = shorts,
+        currentPage = shortsPage,
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreShorts,
+        hasMore = hasMoreShorts,
+        setLoadingMore = { isLoadingMoreShorts = it },
+        setHasMore = { hasMoreShorts = it },
+        keySelector = { it.contentId },
+        fetchPage = { page -> repo.getOwnerShorts(userId, page = page) },
+        onAppended = { merged, nextPage -> shorts = merged; shortsPage = nextPage }
+    )
 
-    fun loadMoreFollowers() {
-        if (isLoadingMoreFollowers || !hasMoreFollowers) return
+    fun loadMoreFollowees() = loadNextPage(
+        currentItems = followees,
+        currentPage = followeesPage,
+        pageSize = USER_RELATION_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreFollowees,
+        hasMore = hasMoreFollowees,
+        setLoadingMore = { isLoadingMoreFollowees = it },
+        setHasMore = { hasMoreFollowees = it },
+        keySelector = { it.id },
+        fetchPage = { page -> repo.getFollowingUsers(userId, page = page) },
+        onAppended = { merged, nextPage -> followees = merged; followeesPage = nextPage }
+    )
+
+    fun loadMoreFollowers() = loadNextPage(
+        currentItems = followers,
+        currentPage = followersPage,
+        pageSize = USER_RELATION_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreFollowers,
+        hasMore = hasMoreFollowers,
+        setLoadingMore = { isLoadingMoreFollowers = it },
+        setHasMore = { hasMoreFollowers = it },
+        keySelector = { it.id },
+        fetchPage = { page -> repo.getFollowers(userId, page = page) },
+        onAppended = { merged, nextPage -> followers = merged; followersPage = nextPage }
+    )
+
+    private fun <T, K> loadNextPage(
+        currentItems: List<T>,
+        currentPage: Int,
+        pageSize: Int,
+        isLoadingMore: Boolean,
+        hasMore: Boolean,
+        setLoadingMore: (Boolean) -> Unit,
+        setHasMore: (Boolean) -> Unit,
+        keySelector: (T) -> K,
+        fetchPage: suspend (Int) -> Result<List<T>>,
+        onAppended: (List<T>, Int) -> Unit
+    ) {
+        if (isLoadingMore || !hasMore) return
+        setLoadingMore(true)
         coroutineScope.launch {
-            isLoadingMoreFollowers = true
-            val nextPage = followersPage + 1
-            repo.getFollowers(userId, page = nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        hasMoreFollowers = false
-                    } else {
-                        val existingIds = followers.map { it.id }.toSet()
-                        followers = followers + newItems.filterNot { it.id in existingIds }
-                        followersPage = nextPage
-                        if (newItems.size < 100) hasMoreFollowers = false
-                    }
-                },
-                onFailure = { hasMoreFollowers = false }
-            )
-            isLoadingMoreFollowers = false
+            try {
+                val nextPage = currentPage + 1
+                fetchPage(nextPage).fold(
+                    onSuccess = { newItems ->
+                        if (newItems.isEmpty()) {
+                            setHasMore(false)
+                        } else {
+                            val existingKeys = currentItems.map(keySelector).toSet()
+                            onAppended(currentItems + newItems.filterNot { keySelector(it) in existingKeys }, nextPage)
+                            if (newItems.size < pageSize) setHasMore(false)
+                        }
+                    },
+                    onFailure = { setHasMore(false) }
+                )
+            } finally {
+                setLoadingMore(false)
+            }
         }
     }
 

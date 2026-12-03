@@ -13,10 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -24,13 +20,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 検索画面のコンテンツ領域（初期履歴・ローディング・空/エラー・動画/ユーザー結果＆Pull-to-Refresh）
@@ -50,7 +51,8 @@ internal fun SearchResultsContent(
     onPlayVideo: (String) -> Unit,
     onOpenShort: (String, List<VideoSummary>) -> Unit,
     onUserClick: (Long, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     Box(modifier = modifier) {
         when (uiState) {
@@ -60,14 +62,13 @@ internal fun SearchResultsContent(
                     onSelectKeyword = onSelectKeyword,
                     onClearAllHistory = onClearAllHistory,
                     onSelectPopularTag = onSelectPopularTag,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
+                    bottomPadding = bottomPadding,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
             is SearchUiState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                HycoProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
 
             is SearchUiState.Empty -> {
@@ -76,10 +77,10 @@ internal fun SearchResultsContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = "該当する動画が見つかりませんでした",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = HycoTheme.typography.bodyLarge,
+                        color = HycoTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -90,13 +91,13 @@ internal fun SearchResultsContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = uiState.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        style = HycoTheme.typography.bodyMedium,
+                        color = HycoTheme.colors.error
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    TextButton(onClick = onRetry) { Text("再試行") }
+                    HycoTextButton(text = "再試行", onClick = onRetry)
                 }
             }
 
@@ -123,7 +124,12 @@ internal fun SearchResultsContent(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + bottomPadding
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(uiState.videos, key = { it.contentId }) { video ->
@@ -142,14 +148,14 @@ internal fun SearchResultsContent(
                         if (uiState.isLoadingMore) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                                    HycoProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                                 }
                             }
                         } else if (uiState.hasMore) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = onLoadMore) {
-                                        Text("さらに読み込む", fontSize = 13.sp)
+                                    HycoTextButton(onClick = onLoadMore) {
+                                        HycoText("さらに読み込む", fontSize = 13.sp)
                                     }
                                 }
                             }
@@ -167,6 +173,7 @@ internal fun SearchResultsContent(
                     UserSearchResultList(
                         users = uiState.users,
                         onUserClick = onUserClick,
+                        bottomPadding = bottomPadding,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

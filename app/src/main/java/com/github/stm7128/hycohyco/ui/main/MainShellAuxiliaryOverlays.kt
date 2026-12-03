@@ -7,7 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.library.MylistDetailSheet
 import com.github.stm7128.hycohyco.ui.series.SeriesDetailSheet
 import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
@@ -23,11 +26,13 @@ internal fun MainShellAuxiliaryOverlays(
     shortsViewModel: ShortsViewModel,
     shortsUiState: ShortsUiState,
     isInPip: Boolean,
+    hasActiveOverlay: Boolean,
     onOpenBaseVideoFromShorts: (String) -> Unit,
     onSearchShortTag: (String) -> Unit,
     openedUserId: Long?,
     onCloseUserPage: () -> Unit,
     onPlayVideoFromUser: (String) -> Unit,
+    onOpenShortFromUser: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideoFromUser(id) },
     openedMylistId: Long? = null,
     onCloseMylist: () -> Unit = {},
     onPlayVideoFromMylist: (String) -> Unit = {},
@@ -35,6 +40,15 @@ internal fun MainShellAuxiliaryOverlays(
     onCloseSeries: () -> Unit = {},
     onPlayVideoFromSeries: (String) -> Unit = {},
 ) {
+    // 自動 PiP 移行時に補助詳細シートを即時クリアして小窓復帰後の再出現を防ぐ
+    LaunchedEffect(isInPip) {
+        if (isInPip) {
+            onCloseUserPage()
+            onCloseMylist()
+            onCloseSeries()
+        }
+    }
+
     // ショート全画面オーバーレイ (ホームカード / 検索 / DeepLink 起動時)
     AnimatedVisibility(
         visible = shortsUiState.isActiveOverlay && !isInPip,
@@ -47,43 +61,60 @@ internal fun MainShellAuxiliaryOverlays(
             isOverlayMode = true,
             onClose = { shortsViewModel.closeOverlay() },
             onOpenBaseVideo = onOpenBaseVideoFromShorts,
+            hasActiveOverlay = hasActiveOverlay,
             onSearchShortTag = onSearchShortTag
         )
     }
 
     // ユーザーページ Deep Link 起動時の投稿者詳細シート
-    openedUserId?.let { userId ->
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedUserId else null
+    ) { visible, userId, onDismissFinished ->
         UserDetailSheet(
+            visible = visible,
             userId = userId,
             onDismissRequest = onCloseUserPage,
             onVideoClick = { videoId ->
                 onCloseUserPage()
                 onPlayVideoFromUser(videoId)
-            }
+            },
+            onShortClick = { videoId, queue ->
+                onCloseUserPage()
+                onOpenShortFromUser(videoId, queue)
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 
     // マイリスト Deep Link / 共有 / 検索直接展開時のマイリスト詳細シート
-    openedMylistId?.let { mylistId ->
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedMylistId else null
+    ) { visible, mylistId, onDismissFinished ->
         MylistDetailSheet(
+            visible = visible,
             mylistId = mylistId,
             onDismissRequest = onCloseMylist,
             onVideoClick = { videoId ->
                 onCloseMylist()
                 onPlayVideoFromMylist(videoId)
-            }
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 
     // シリーズ Deep Link / 共有 / 検索直接展開時のシリーズ詳細シート
-    openedSeriesId?.let { seriesId ->
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) openedSeriesId else null
+    ) { visible, seriesId, onDismissFinished ->
         SeriesDetailSheet(
+            visible = visible,
             seriesId = seriesId,
             onDismissRequest = onCloseSeries,
             onVideoClick = { videoId ->
                 onCloseSeries()
                 onPlayVideoFromSeries(videoId)
-            }
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 }

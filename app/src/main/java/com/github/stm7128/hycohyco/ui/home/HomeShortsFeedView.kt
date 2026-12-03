@@ -19,14 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +28,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ホーム画面の「ショート」タブ用 9:16 縦型2列グリッドフィード
@@ -54,7 +53,8 @@ fun HomeShortsFeedView(
     errorMessage: String?,
     onRefresh: () -> Unit,
     onOpenShort: (videoId: String, queue: List<VideoSummary>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
 
@@ -66,7 +66,7 @@ fun HomeShortsFeedView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            HycoText(
                 text = "おすすめのニコニコショート",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -86,7 +86,7 @@ fun HomeShortsFeedView(
             when {
                 isLoading && videos.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
                 errorMessage != null && videos.isEmpty() -> {
@@ -97,9 +97,9 @@ fun HomeShortsFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                HycoText(errorMessage, color = colors.error, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -112,13 +112,13 @@ fun HomeShortsFeedView(
                     ) {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
+                                HycoText(
                                     text = "ショート動画がありません",
                                     color = colors.onBackgroundVariant,
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = onRefresh) { Text("再読み込み") }
+                                HycoTextButton(text = "再読み込み", onClick = onRefresh)
                             }
                         }
                     }
@@ -127,7 +127,12 @@ fun HomeShortsFeedView(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + bottomPadding
+                        ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -174,7 +179,7 @@ private fun HomeShortGridCard(
                 )
         )
 
-        Surface(
+        HycoSurface(
             color = Color.Black.copy(alpha = 0.58f),
             shape = RoundedCornerShape(6.dp),
             modifier = Modifier
@@ -185,13 +190,13 @@ private fun HomeShortGridCard(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                HycoIcon(
+                    imageVector = HycoIcons.PlayArrow,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(12.dp)
                 )
-                Text(
+                HycoText(
                     text = video.formattedViewCount,
                     color = Color.White,
                     fontSize = 11.sp,
@@ -205,7 +210,7 @@ private fun HomeShortGridCard(
                 .align(Alignment.BottomStart)
                 .padding(10.dp)
         ) {
-            Text(
+            HycoText(
                 text = video.title,
                 color = Color.White,
                 fontSize = 13.sp,
@@ -216,7 +221,7 @@ private fun HomeShortGridCard(
             )
             if (video.ownerName.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
+                HycoText(
                     text = video.ownerName,
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 11.sp,

@@ -5,7 +5,7 @@
 
 ## Interface
 - `[AuthRepositoryImpl.kt:AuthRepositoryImpl]`: `AuthRepository` 実装。`userSession`, `importSessionCookie()`, `refreshProfile()`, `logout()` を提供する。
-- `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・フォロー新着・投稿者情報/動画/シリーズ/フォロー関係・ユーザー検索・クラウド視聴/いいね/ニコる履歴 CRUD を提供する。
+- `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド視聴/いいね/ニコる履歴 CRUD を提供する。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`: `DownloadRepository` 実装。`getAllDownloads()`, `getDownload()`, `getDownloadFlow()`, `insertOrUpdate()`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `deleteDownload()`, `getTotalDownloadSizeBytes()`, `loadLocalComments()` を提供する。
 - `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`: `InteractionRepository` 実装。`likeVideo()`, `unlikeVideo()`, `followUser()`, `unfollowUser()`, `isUserFollowed()`, `postComment()`, `deleteComment()`, `postNicoru()`, `deleteNicoru()` を提供する。
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新および `notifyDataChanged()` を提供する。

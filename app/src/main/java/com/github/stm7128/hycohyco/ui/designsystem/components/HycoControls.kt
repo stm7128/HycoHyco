@@ -8,8 +8,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch as MaterialSwitch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,50 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import androidx.compose.material3.Button as MaterialButton
-import androidx.compose.material3.Switch as MaterialSwitch
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 /**
- * デュアル・デザインシステム対応共通ボタン
- *
- * @param text ボタンのラベル文字列
- * @param onClick クリック時のコールバック
- * @param modifier 修飾子
- * @param enabled 有効/無効状態
+ * デュアル・デザインシステム対応スイッチおよび設定行コンポーネント。
+ * （ボタン系ラッパーは `HycoButtons.kt` へ分離）
  */
-@Composable
-fun HycoButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val themeMode = LocalAppThemeMode.current
-
-    when (themeMode) {
-        AppThemeMode.HYPER_OS -> {
-            MiuixButton(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled
-            ) {
-                Text(text = text)
-            }
-        }
-
-        AppThemeMode.MATERIAL_YOU -> {
-            MaterialButton(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled
-            ) {
-                Text(text = text)
-            }
-        }
-    }
-}
 
 /**
  * デュアル・デザインシステム対応共通スイッチ
@@ -94,7 +63,14 @@ fun HycoSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 modifier = modifier,
-                enabled = enabled
+                enabled = enabled,
+                thumbContent = {
+                    MaterialIcon(
+                        imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                    )
+                }
             )
         }
     }
@@ -112,34 +88,37 @@ fun HycoSwitch(
  * @param trailing 末尾に配置する Composable（スイッチやアイコンなど）
  */
 @Composable
-fun HycoPreferenceRow(
+internal fun HycoPreferenceRow(
     title: String,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
     val themeMode = LocalAppThemeMode.current
+    val alpha = if (enabled) 1f else 0.38f
     val titleColor = when (themeMode) {
         AppThemeMode.HYPER_OS -> top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface
         AppThemeMode.MATERIAL_YOU -> MaterialTheme.colorScheme.onSurface
-    }
+    }.copy(alpha = alpha)
     val summaryColor = when (themeMode) {
         AppThemeMode.HYPER_OS -> top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary
         AppThemeMode.MATERIAL_YOU -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    }.copy(alpha = alpha)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .hycoPreferenceSegmentSurface()
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(enabled = enabled, onClick = onClick)
                 } else {
                     Modifier
                 }
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

@@ -11,6 +11,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,16 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +34,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
 import kotlinx.coroutines.delay
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private const val TAG = "NicoWebLogin"
 
@@ -128,7 +126,7 @@ fun NicoWebLoginView(
                 .padding(bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(
+            HycoButton(
                 onClick = {
                     val found = checkAndExtractSession(webViewInstance?.url)
                     if (!found) {
@@ -136,28 +134,28 @@ fun NicoWebLoginView(
                     }
                 },
                 modifier = Modifier.weight(1f).height(38.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                HycoIcon(HycoIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("ログイン完了 (Cookie取得)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                HycoText("ログイン完了 (Cookie取得)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.width(8.dp))
-            IconButton(
+            HycoIconButton(
                 onClick = { webViewInstance?.reload() },
                 modifier = Modifier.size(38.dp)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "再読み込み")
+                HycoIcon(HycoIcons.Refresh, contentDescription = "再読み込み")
             }
         }
 
         if (isLoading && progress < 1.0f) {
-            LinearProgressIndicator(
+            HycoLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                color = HycoTheme.colors.primary,
+                trackColor = HycoTheme.colors.surfaceContainer
             )
         }
 

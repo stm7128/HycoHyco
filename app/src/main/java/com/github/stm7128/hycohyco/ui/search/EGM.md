@@ -6,11 +6,11 @@ Implements video, tag, short, and user search for HycoHyco, including local sear
 ## Interface
 - `[SearchViewModel.kt:SearchUiState]` - Sealed UI state (`Idle`, `Loading`, `Success`, `UserSuccess`, `Empty`, `Error`).
 - `[SearchViewModel.kt:SearchViewModel]` - ViewModel exposing `query`, `target`, `sort`, `isShortsTagSearch`, `uiState`, `isRefreshing`, `searchHistory`, and actions `onQueryChange`, `onTargetChange`, `onSortChange`, `search`, `refresh`, `loadNextPage`, `searchTag`, `togglePinSearch`, `deleteSearchHistory`, `clearSearchHistory`.
-- `[SearchScreen.kt:SearchScreen]` - Root search screen combining the query bar, `DirectVideoJumpCard`, `SearchTarget` chips, `SearchSortSelectorButton`, `SearchResultsContent`, and `UserDetailSheet`.
+- `[SearchScreen.kt:SearchScreen]` - 検索バー・`DirectVideoJumpCard`・`SearchTarget` チップ・`SearchSortSelectorButton`・`SearchResultsContent`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` を統合する検索ルート画面。
 - `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Conditional direct navigation card powered by `NicoUrlParser.parse(query)` for video, short, user, mylist, and series inputs.
 - `[SearchHistorySection.kt:POPULAR_TAGS]` / `[SearchHistorySection.kt:SearchHistorySection]` - Pinned/recent search history chips and preset popular tags displayed when `SearchUiState.Idle`.
-- `[SearchSortSelector.kt:SearchSortSelectorButton]` / `[SearchSortSelector.kt:SearchSortBottomSheet]` - Sort selector pill and `ModalBottomSheet` over `SearchSort.entries`.
-- `[UserSearchViews.kt:UserSearchResultList]` / `[UserSearchViews.kt:UserSearchItemCard]` - User search result list and profile card.
+- `[SearchSortSelector.kt:SearchSortSelectorButton]` / `[SearchSortSelector.kt:SearchSortBottomSheet]` - 並び替え選択ピルと常駐 `HycoModalBottomSheet`（`visible` 契約）による `SearchSort.entries` セレクター。
+- `[UserSearchViews.kt:UserSearchResultList]` / `[UserSearchViews.kt:UserSearchItemCard]` - `HycoCard(contentPadding = PaddingValues(12.dp))` と `HycoTheme.colors` を用いるユーザー検索結果一覧およびカード。
 - `[SearchResultsContent.kt:SearchResultsContent]` - `internal` state dispatcher and infinite-scroll `LazyColumn`.
 - Subdirectories: None.
 

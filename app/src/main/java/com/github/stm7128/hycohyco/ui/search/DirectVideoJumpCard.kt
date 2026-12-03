@@ -8,15 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +17,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 検索バーに動画 ID や URL が入力された際に表示する直接再生ショートカットカード
@@ -49,13 +45,15 @@ fun DirectVideoJumpCard(
         is NicoParsedIntent.OpenSeries -> "シリーズを開く: series/${parsed.seriesId}"
     }
     val icon = when (parsed) {
-        is NicoParsedIntent.OpenUser -> Icons.Default.AccountCircle
-        is NicoParsedIntent.OpenMylist -> Icons.Default.Folder
-        is NicoParsedIntent.OpenSeries -> Icons.Default.VideoLibrary
-        is NicoParsedIntent.PlayShort, is NicoParsedIntent.PlayVideo -> Icons.Default.PlayCircleOutline
+        is NicoParsedIntent.OpenUser -> HycoIcons.AccountCircle
+        is NicoParsedIntent.OpenMylist -> HycoIcons.Folder
+        is NicoParsedIntent.OpenSeries -> HycoIcons.VideoLibrary
+        is NicoParsedIntent.PlayShort, is NicoParsedIntent.PlayVideo -> HycoIcons.PlayCircleOutline
     }
 
-    Surface(
+    val colors = HycoTheme.colors
+
+    HycoSurface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -69,22 +67,22 @@ fun DirectVideoJumpCard(
                     is NicoParsedIntent.OpenSeries -> onOpenSeries(parsed.seriesId)
                 }
             },
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        color = colors.primary.copy(alpha = 0.14f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            HycoIcon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = colors.primary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
+            HycoText(
                 text = label,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )

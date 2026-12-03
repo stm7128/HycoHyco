@@ -1,41 +1,28 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.media3.exoplayer.ExoPlayer
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
-import com.github.stm7128.hycohyco.player.model.currentPositionMs
-import com.github.stm7128.hycohyco.player.model.durationMs
-import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 
 /**
  * 展開時のプレイヤー画面全体コンテンツ
@@ -59,6 +46,7 @@ fun PlayerSheetContent(
     onSpeedChange: (Float) -> Unit = {},
     onEnterPip: () -> Unit = {},
     isFullscreen: Boolean = false,
+    hasActiveOverlay: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onCloseSettings: () -> Unit = {},
@@ -66,6 +54,7 @@ fun PlayerSheetContent(
     onRepeatToggle: (Boolean) -> Unit = {},
     onQualitySelected: (String) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onAddNgUserId: (String) -> Unit = {},
     onAddNgWord: (String) -> Unit = {},
     onOpenAddToPlaylist: () -> Unit = {},
@@ -106,13 +95,28 @@ fun PlayerSheetContent(
     onOpenSeries: (Long) -> Unit = {},
 ) {
     val isInPip = LocalIsInPipMode.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val backgroundColor = HycoTheme.colors.background
-    val textColor = HycoTheme.colors.onBackground
-    val secondaryColor = HycoTheme.colors.onBackgroundVariant
+    val textColor = HycoTheme.colors.onBackground; val secondaryColor = HycoTheme.colors.onBackgroundVariant
     var selectedOwnerInfo by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var isShareSheetVisible by remember { mutableStateOf(false) }
+    var contentTreeSheetTarget by remember { mutableStateOf<ContentTreeSheetTarget?>(null) }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
 
+    LaunchedEffect(uiState.videoDetail?.id) { contentTreeSheetTarget = null }
+
+    val openUrlWithPip: (String) -> Unit = { url ->
+        PlayerContentTreeOperations.openExternalUrlWithPip(context, uriHandler, uiState.videoDetail, url)
+    }
+    val openContentTreeMore: (Boolean) -> Unit = { isParents ->
+        uiState.videoDetail?.let { d ->
+            contentTreeSheetTarget = ContentTreeSheetTarget(
+                d.id, d.title, isParents,
+                uiState.contentTree?.parentsTotal ?: 0,
+                uiState.contentTree?.childrenTotal ?: 0
+            )
+        }
+    }
     val handleShareVideo: () -> Unit = { isShareSheetVisible = true }
 
     @Composable
@@ -120,46 +124,32 @@ fun PlayerSheetContent(
         fullscreen: Boolean,
         surfMod: Modifier = Modifier,
         isSidePanelOpen: Boolean = false,
+        isOverviewPanelActive: Boolean = false,
         onToggleSidePanel: () -> Unit = {},
+        onOpenOverviewPanel: () -> Unit = {},
     ) {
-        val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
-        val effectiveDurationMs = if (uiState.playbackState.durationMs > 0L) uiState.playbackState.durationMs else totalMs
-        val heatmapDensity = remember(uiState.comments, effectiveDurationMs) {
-            DanmakuHeatmapHelper.calculateHeatmapDensity(uiState.comments, effectiveDurationMs)
-        }
-
-        VideoPlayerSurface(
+        PlayerSheetSurfaceSlot(
             exoPlayer = exoPlayer,
-            playbackState = uiState.playbackState,
-            isControlsVisible = if (isInPip) false else uiState.isControlsVisible,
-            isLoading = uiState.isLoading,
-            onToggleControls = if (isInPip) ({}) else onToggleControls,
+            uiState = uiState,
+            isInPip = isInPip,
+            isFullscreen = fullscreen,
+            onToggleControls = onToggleControls,
             onTogglePlayPause = onTogglePlayPause,
             onSeekTo = onSeekTo,
             onMinimize = onMinimize,
-            danmakuItems = uiState.danmakuRenderItems,
-            danmakuSettings = uiState.danmakuSettings,
             onToggleDanmaku = onToggleDanmaku,
             onSeekBy = onSeekBy,
             onSpeedChange = onSpeedChange,
             onEnterPip = onEnterPip,
-            isFullscreen = fullscreen,
             onToggleFullscreen = onToggleFullscreen,
             onOpenSettings = onOpenSettings,
-            gestureMode = uiState.gestureMode,
-            totalDurationFallbackMs = totalMs,
-            playbackSpeed = uiState.playbackSpeed,
-            isAutoplayEnabled = uiState.isAutoplayEnabled,
             onToggleAutoplay = onToggleAutoplay,
-            nextVideoCountdownSeconds = uiState.nextVideoCountdownSeconds,
-            seriesNextVideo = uiState.videoDetail?.series?.next,
             onCancelNextVideoCountdown = onCancelNextVideoCountdown,
             onPlayNextVideo = onPlayNextVideo,
-            doubleTapSeekSeconds = uiState.doubleTapSeekSeconds,
-            heatmapDensity = heatmapDensity,
-            isSurfaceActive = isInPip || uiState.displayMode == PlayerDisplayMode.EXPANDED,
             isSidePanelOpen = isSidePanelOpen,
+            isOverviewPanelActive = isOverviewPanelActive,
             onToggleSidePanel = onToggleSidePanel,
+            onOpenOverviewPanel = onOpenOverviewPanel,
             modifier = surfMod
         )
     }
@@ -173,13 +163,16 @@ fun PlayerSheetContent(
         if (isFullscreen) {
             FullscreenPlayerContainer(
                 isFullscreen = true,
+                hasActiveOverlay = hasActiveOverlay,
                 uiState = uiState,
-                renderSurface = { isSidePanelOpen, onToggleSidePanel, surfMod ->
+                renderSurface = { isSidePanelOpen, isOverviewActive, onToggleSidePanel, onOpenOverview, surfMod ->
                     RenderSurface(
                         fullscreen = true,
                         surfMod = surfMod,
                         isSidePanelOpen = isSidePanelOpen,
-                        onToggleSidePanel = onToggleSidePanel
+                        isOverviewPanelActive = isOverviewActive,
+                        onToggleSidePanel = onToggleSidePanel,
+                        onOpenOverviewPanel = onOpenOverview
                     )
                 },
                 onPlayVideo = onPlayVideo,
@@ -195,6 +188,16 @@ fun PlayerSheetContent(
                 onToggleNicoru = onToggleNicoru,
                 onLoadPastComments = onLoadPastComments,
                 onResetToLatestComments = onResetToLatestComments,
+                onToggleFollow = onToggleFollow,
+                onOpenAddToPlaylist = onOpenAddToPlaylist,
+                onShareVideo = handleShareVideo,
+                onOwnerClick = { id, name -> selectedOwnerInfo = Pair(id, name) },
+                onMylistClick = onOpenMylist,
+                onSeriesClick = onOpenSeries,
+                onTagClick = onTagClick,
+                onAddTag = onAddTag,
+                onDeleteTag = onDeleteTag,
+                onOpenContentTreeMore = openContentTreeMore,
             )
         } else {
             Column(
@@ -204,16 +207,11 @@ fun PlayerSheetContent(
                     .navigationBarsPadding(),
             ) {
                 if (uiState.errorMessage != null) {
-                    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = uiState.errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                HycoButton(text = "再試行", onClick = onRetry)
-                                HycoButton(text = "閉じる", onClick = onClose)
-                            }
-                        }
-                    }
+                    PlayerErrorOverlay(
+                        errorMessage = uiState.errorMessage,
+                        onRetry = onRetry,
+                        onClose = onClose
+                    )
                 } else {
                     val detail = uiState.videoDetail
                     if (detail != null) {
@@ -251,6 +249,7 @@ fun PlayerSheetContent(
                             onTagClick = onTagClick,
                             onAddTag = onAddTag,
                             onDeleteTag = onDeleteTag,
+                            onOpenContentTreeMore = openContentTreeMore,
                         )
                     }
                 }
@@ -258,19 +257,14 @@ fun PlayerSheetContent(
         }
 
         PlayerDialogsAndSheets(
-            uiState = uiState,
-            selectedOwnerInfo = selectedOwnerInfo,
-            onDismissOwnerSheet = { selectedOwnerInfo = null },
-            onCloseSettings = onCloseSettings,
-            onSpeedSelected = onSpeedSelected,
-            onRepeatToggle = onRepeatToggle,
-            onQualitySelected = onQualitySelected,
-            onGestureModeSelected = onGestureModeSelected,
-            onDownloadVideo = onDownloadVideo,
+            uiState = uiState, selectedOwnerInfo = selectedOwnerInfo, onDismissOwnerSheet = { selectedOwnerInfo = null },
+            onCloseSettings = onCloseSettings, onSpeedSelected = onSpeedSelected, onRepeatToggle = onRepeatToggle,
+            onQualitySelected = onQualitySelected, onGestureModeSelected = onGestureModeSelected, onDownloadVideo = onDownloadVideo,
             onCloseAddToPlaylist = onCloseAddToPlaylist,
             onAddToPlaylist = onAddToPlaylist,
             onCreateAndAddToPlaylist = onCreateAndAddToPlaylist,
             onPlayVideo = onPlayVideo,
+            onOpenShort = onOpenShort,
             onDismissLikeThanks = onDismissLikeThanks,
             onCloseCommentInput = onCloseCommentInput,
             onSubmitComment = onSubmitComment,
@@ -284,6 +278,9 @@ fun PlayerSheetContent(
             onTimerModeSelected = onTimerModeSelected,
             onCoexistAudioChange = onCoexistAudioChange,
             onAutoEnterPipChange = onAutoEnterPipChange,
+            contentTreeSheetTarget = contentTreeSheetTarget,
+            onDismissContentTreeSheet = { contentTreeSheetTarget = null },
+            onOpenExternalUrl = openUrlWithPip,
         )
 
         PlayerFeedbackOverlay(

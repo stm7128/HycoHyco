@@ -9,7 +9,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.player.*
 
 /**
@@ -21,8 +23,10 @@ internal fun MainShellPlayerOverlays(
     playerUiState: PlayerUiState,
     isInPip: Boolean,
     isFullscreen: Boolean,
+    hasActiveOverlay: Boolean = false,
     onToggleFullscreen: () -> Unit,
     onPlayVideo: (String) -> Unit,
+    onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onSearchTag: (String) -> Unit,
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
@@ -30,7 +34,13 @@ internal fun MainShellPlayerOverlays(
 ) {
     // Android 14/15 予測型戻る（Predictive Back）によるプレイヤー縮小制御
     val predictiveBackState = rememberPlayerPredictiveBackState()
-    val isPredictiveBackEnabled = !isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED
+    LaunchedEffect(playerUiState.displayMode, isFullscreen) {
+        if (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isFullscreen) {
+            predictiveBackState.snapReset()
+        }
+    }
+    val isPredictiveBackEnabled = !hasActiveOverlay && !isFullscreen && !isInPip &&
+        playerUiState.displayMode == PlayerDisplayMode.EXPANDED
     PlayerPredictiveBackHandler(
         enabled = isPredictiveBackEnabled,
         state = predictiveBackState,
@@ -48,6 +58,7 @@ internal fun MainShellPlayerOverlays(
         PlayerSheetContent(
             exoPlayer = playerViewModel.playbackManager.exoPlayer,
             uiState = playerUiState,
+            hasActiveOverlay = hasActiveOverlay,
             modifier = Modifier.playerPredictiveBackGraphics(predictiveBackState),
             onToggleControls = { playerViewModel.toggleControlsVisibility() },
             onTogglePlayPause = { playerViewModel.togglePlayPause() },
@@ -70,6 +81,7 @@ internal fun MainShellPlayerOverlays(
             onRepeatToggle = { enabled -> playerViewModel.setRepeatOne(enabled) },
             onQualitySelected = { qId -> playerViewModel.changeQuality(qId) },
             onPlayVideo = onPlayVideo,
+            onOpenShort = onOpenShort,
             onOpenMylist = onOpenMylist,
             onOpenSeries = onOpenSeries,
             onAddNgUserId = { userId -> playerViewModel.addNgUserId(userId) },

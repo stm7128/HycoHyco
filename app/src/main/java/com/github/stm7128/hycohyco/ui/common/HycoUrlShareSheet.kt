@@ -16,19 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Numbers
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 共有・クリップボード操作ユーティリティ
@@ -83,23 +76,24 @@ object HycoShareUtils {
  * @param idLabel ID の説明ラベル（例: "ユーザーID", "マイリストID"）
  * @param onDismissRequest シート閉じるコールバック
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HycoUrlShareSheet(
+    visible: Boolean,
     headerTitle: String,
     title: String,
     url: String,
     rawId: String,
     idLabel: String,
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
         Column(
@@ -114,39 +108,39 @@ fun HycoUrlShareSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = headerTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = HycoTheme.colors.onBackground
                 )
-                IconButton(onClick = onDismissRequest) {
-                    Icon(Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
             // 対象情報カード
-            Surface(
+            HycoSurface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                color = HycoTheme.colors.surfaceContainer.copy(alpha = 0.7f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
+                    HycoText(
                         text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = HycoTheme.colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
+                    HycoText(
                         text = url,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = HycoTheme.colors.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -157,7 +151,7 @@ fun HycoUrlShareSheet(
 
             // 1. 他のアプリへ共有
             ShareActionRow(
-                icon = Icons.Default.Share,
+                icon = HycoIcons.Share,
                 title = "他のアプリへ共有",
                 subtitle = "SNS やメッセージアプリで URL を共有",
                 onClick = {
@@ -173,7 +167,7 @@ fun HycoUrlShareSheet(
 
             // 2. URL をコピー
             ShareActionRow(
-                icon = Icons.Default.ContentCopy,
+                icon = HycoIcons.ContentCopy,
                 title = "URL をコピー",
                 subtitle = url,
                 onClick = {
@@ -184,7 +178,7 @@ fun HycoUrlShareSheet(
 
             // 3. ID をコピー
             ShareActionRow(
-                icon = Icons.Default.Numbers,
+                icon = HycoIcons.Numbers,
                 title = "$idLabel をコピー",
                 subtitle = rawId,
                 onClick = {
@@ -203,9 +197,9 @@ private fun ShareActionRow(
     subtitle: String,
     onClick: () -> Unit
 ) {
-    Surface(
+    HycoSurface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = HycoTheme.colors.surface,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
@@ -218,24 +212,24 @@ private fun ShareActionRow(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            HycoIcon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = subtitle,
                     fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = HycoTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

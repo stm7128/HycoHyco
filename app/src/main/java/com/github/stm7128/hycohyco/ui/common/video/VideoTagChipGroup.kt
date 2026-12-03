@@ -1,10 +1,8 @@
-package com.github.stm7128.hycohyco.ui.designsystem.components
+package com.github.stm7128.hycohyco.ui.common.video
 
-import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,13 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,15 +36,16 @@ import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import com.github.stm7128.hycohyco.ui.player.PipHelper
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import java.net.URLEncoder
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画・ニコニコショート共通の折り返しタグチップ一覧コンポーネント
- *
- * - タップ: タグ検索へ遷移
- * - 「百」バッジタップ / 長押しメニュー: ニコニコ大百科記事を開く・一般タグを削除
- * - 編集可能時: 末尾の「＋ タグ追加」チップから新規タグを投稿
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,12 +58,12 @@ fun VideoTagChipGroup(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenNicodic: ((String) -> Unit)? = null,
+    onBeforeOpenExternalUri: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (tags.isEmpty() && !isEditable) return
 
     val colors = HycoTheme.colors
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var selectedTagForMenu by remember { mutableStateOf<VideoTag?>(null) }
     var isAddDialogVisible by remember { mutableStateOf(false) }
@@ -87,9 +78,7 @@ fun VideoTagChipGroup(
         if (onOpenNicodic != null) {
             onOpenNicodic(resolvedUrl)
         } else {
-            (context as? Activity)?.let { activity ->
-                PipHelper.enterPip(activity)
-            }
+            onBeforeOpenExternalUri()
             runCatching { uriHandler.openUri(resolvedUrl) }
         }
     }
@@ -104,14 +93,14 @@ fun VideoTagChipGroup(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
+                HycoText(
                     text = "タグ (${tags.size})",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurfaceVariant
                 )
                 if (hasR18Tag) {
-                    Text(
+                    HycoText(
                         text = "R-18",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -122,14 +111,14 @@ fun VideoTagChipGroup(
                     )
                 }
                 if (isSubmitting) {
-                    CircularProgressIndicator(
+                    HycoProgressIndicator(
                         modifier = Modifier.size(13.dp),
                         strokeWidth = 2.dp,
                         color = colors.primary
                     )
                 }
             }
-            Text(
+            HycoText(
                 text = "長押しで大百科・操作",
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariant.copy(alpha = 0.75f)
@@ -161,23 +150,24 @@ fun VideoTagChipGroup(
         }
     }
 
-    selectedTagForMenu?.let { targetTag ->
+    HycoAnimatedOverlaySlot(targetState = selectedTagForMenu) { visible, targetTag, onDismissFinished ->
         VideoTagActionDialog(
+            visible = visible,
             tag = targetTag,
             isEditable = isEditable,
             onDismiss = { selectedTagForMenu = null },
+            onDismissFinished = onDismissFinished,
             onSearchTag = { onTagClick(targetTag.name) },
             onOpenNicodic = { openNicodicArticle(targetTag) },
             onRequestDelete = { onDeleteTag(targetTag.name) }
         )
     }
 
-    if (isAddDialogVisible) {
-        AddVideoTagDialog(
-            onDismiss = { isAddDialogVisible = false },
-            onConfirmAdd = onAddTag
-        )
-    }
+    AddVideoTagDialog(
+        visible = isAddDialogVisible,
+        onDismiss = { isAddDialogVisible = false },
+        onConfirmAdd = onAddTag
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -198,7 +188,7 @@ private fun VideoTagChip(
         colors.outline.copy(alpha = 0.45f)
     }
 
-    Surface(
+    HycoSurface(
         shape = shape,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
@@ -211,8 +201,8 @@ private fun VideoTagChip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (tag.isLocked) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
+                HycoIcon(
+                    imageVector = HycoIcons.Lock,
                     contentDescription = "ロックタグ",
                     tint = colors.primary,
                     modifier = Modifier.size(12.dp)
@@ -220,7 +210,7 @@ private fun VideoTagChip(
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
-            Text(
+            HycoText(
                 text = tag.name,
                 fontSize = 12.sp,
                 fontWeight = if (tag.isLocked) FontWeight.SemiBold else FontWeight.Normal,
@@ -239,7 +229,7 @@ private fun VideoTagChip(
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    HycoText(
                         text = "百",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -261,7 +251,7 @@ private fun AddTagChip(
     val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     val shape = RoundedCornerShape(if (isHyperOs) 10.dp else 16.dp)
 
-    Surface(
+    HycoSurface(
         shape = shape,
         color = Color.Transparent,
         border = BorderStroke(1.dp, colors.primary.copy(alpha = if (enabled) 0.65f else 0.3f)),
@@ -273,14 +263,14 @@ private fun AddTagChip(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
+            HycoIcon(
+                imageVector = HycoIcons.Add,
                 contentDescription = "タグを追加",
                 tint = colors.primary,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(3.dp))
-            Text(
+            HycoText(
                 text = "タグ追加",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

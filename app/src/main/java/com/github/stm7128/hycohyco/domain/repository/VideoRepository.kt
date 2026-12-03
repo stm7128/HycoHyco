@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.domain.repository
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.ContentTreePage
+import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.HomeRecommendFeed
 import com.github.stm7128.hycohyco.domain.model.RankingGenre
 import com.github.stm7128.hycohyco.domain.model.SearchSort
@@ -147,4 +149,20 @@ interface VideoRepository {
      * ホーム画面「おすすめ」タブ用のパーソナライズ/人気レコメンドフィードを取得する
      */
     suspend fun getHomeRecommendFeed(limit: Int = 50): Result<HomeRecommendFeed>
+
+    /**
+     * 指定動画のコンテンツツリー（親作品・子作品プレビュー）を取得する
+     */
+    suspend fun getContentTreeRelatives(videoId: String, limit: Int = 10): Result<ContentTreeRelatives> =
+        Result.success(ContentTreeRelatives())
+
+    /**
+     * 指定動画の親作品または子作品一覧をページング取得する
+     */
+    suspend fun getContentTreePage(
+        videoId: String,
+        isParents: Boolean,
+        offset: Int = 0,
+        limit: Int = 20
+    ): Result<ContentTreePage> = Result.success(ContentTreePage())
 }

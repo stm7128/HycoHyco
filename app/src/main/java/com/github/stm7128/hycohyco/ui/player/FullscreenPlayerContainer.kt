@@ -39,7 +39,9 @@ fun FullscreenPlayerContainer(
     uiState: PlayerUiState,
     renderSurface: @Composable (
         isSidePanelOpen: Boolean,
+        isOverviewPanelActive: Boolean,
         onToggleSidePanel: () -> Unit,
+        onOpenOverviewPanel: () -> Unit,
         surfaceModifier: Modifier
     ) -> Unit,
     onPlayVideo: (String) -> Unit,
@@ -56,8 +58,20 @@ fun FullscreenPlayerContainer(
     onLoadPastComments: (Long, String) -> Unit,
     onResetToLatestComments: () -> Unit,
     modifier: Modifier = Modifier,
+    hasActiveOverlay: Boolean = false,
+    onToggleFollow: () -> Unit = {},
+    onOpenAddToPlaylist: () -> Unit = {},
+    onShareVideo: () -> Unit = {},
+    onOwnerClick: (Long, String) -> Unit = { _, _ -> },
+    onMylistClick: (Long) -> Unit = {},
+    onSeriesClick: (Long) -> Unit = {},
+    onTagClick: (String) -> Unit = {},
+    onAddTag: (String) -> Unit = {},
+    onDeleteTag: (String) -> Unit = {},
+    onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
 ) {
     var isSidePanelOpen by remember { mutableStateOf(false) }
+    var activeSidePanelTab by remember { mutableStateOf(FullscreenSidePanelTab.RECOMMENDS) }
 
     // 全画面終了時はサイドパネルを自動リセットする
     LaunchedEffect(isFullscreen) {
@@ -66,8 +80,8 @@ fun FullscreenPlayerContainer(
         }
     }
 
-    // サイドパネル表示中は全画面解除より先にパネルを閉じる
-    BackHandler(enabled = isFullscreen && isSidePanelOpen) {
+    // サイドパネル表示中は全画面解除より先にパネルを閉じる（オーバーレイ展開中は無効）
+    BackHandler(enabled = isFullscreen && isSidePanelOpen && !hasActiveOverlay) {
         isSidePanelOpen = false
     }
 
@@ -76,7 +90,7 @@ fun FullscreenPlayerContainer(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        val sidePanelWidth = (maxWidth * 0.34f).coerceIn(270.dp, 360.dp)
+        val sidePanelWidth = (maxWidth * 0.36f).coerceIn(280.dp, 380.dp)
 
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -86,7 +100,16 @@ fun FullscreenPlayerContainer(
             ) {
                 renderSurface(
                     isSidePanelOpen,
+                    isSidePanelOpen && activeSidePanelTab == FullscreenSidePanelTab.OVERVIEW,
                     { isSidePanelOpen = !isSidePanelOpen },
+                    {
+                        if (isSidePanelOpen && activeSidePanelTab == FullscreenSidePanelTab.OVERVIEW) {
+                            isSidePanelOpen = false
+                        } else {
+                            activeSidePanelTab = FullscreenSidePanelTab.OVERVIEW
+                            isSidePanelOpen = true
+                        }
+                    },
                     Modifier.fillMaxSize()
                 )
             }
@@ -112,6 +135,18 @@ fun FullscreenPlayerContainer(
                     onToggleNicoru = onToggleNicoru,
                     onLoadPastComments = onLoadPastComments,
                     onResetToLatestComments = onResetToLatestComments,
+                    activeTab = activeSidePanelTab,
+                    onSelectTab = { activeSidePanelTab = it },
+                    onToggleFollow = onToggleFollow,
+                    onOpenAddToPlaylist = onOpenAddToPlaylist,
+                    onShareVideo = onShareVideo,
+                    onOwnerClick = onOwnerClick,
+                    onMylistClick = onMylistClick,
+                    onSeriesClick = onSeriesClick,
+                    onTagClick = onTagClick,
+                    onAddTag = onAddTag,
+                    onDeleteTag = onDeleteTag,
+                    onOpenContentTreeMore = onOpenContentTreeMore,
                     modifier = Modifier.width(sidePanelWidth)
                 )
             }

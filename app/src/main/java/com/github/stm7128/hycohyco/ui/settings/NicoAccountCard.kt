@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,17 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,8 +24,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.UserSession
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.hycoPreferenceSegmentSurface
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ニコニコアカウントの状態表示・ログイン/ログアウト操作カード
@@ -46,10 +42,44 @@ fun NicoAccountCard(
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    wrapInCard: Boolean = true,
     onProfileClick: ((Long) -> Unit)? = null
 ) {
-    HycoCard(modifier = modifier) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    val content: @Composable () -> Unit = {
+        NicoAccountCardContent(
+            userSession = userSession,
+            onLoginClick = onLoginClick,
+            onLogoutClick = onLogoutClick,
+            onProfileClick = onProfileClick
+        )
+    }
+    if (wrapInCard) {
+        HycoCard(
+            modifier = modifier,
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            content()
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .hycoPreferenceSegmentSurface()
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NicoAccountCardContent(
+    userSession: UserSession,
+    onLoginClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onProfileClick: ((Long) -> Unit)?
+) {
+    val colors = HycoTheme.colors
+    Column(modifier = Modifier.padding(16.dp)) {
             if (userSession.isLoggedIn) {
                 Row(
                     modifier = Modifier
@@ -71,10 +101,10 @@ fun NicoAccountCard(
                                 .clip(CircleShape)
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
+                        HycoIcon(
+                            imageVector = HycoIcons.AccountCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = colors.primary,
                             modifier = Modifier.size(48.dp)
                         )
                     }
@@ -83,11 +113,11 @@ fun NicoAccountCard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
+                            HycoText(
                                 text = userSession.nickname,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.onSurface
                             )
                             if (userSession.isPremium) {
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -96,7 +126,7 @@ fun NicoAccountCard(
                                         .background(Color(0xFFE53935), RoundedCornerShape(4.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text(
+                                    HycoText(
                                         text = "PREMIUM",
                                         color = Color.White,
                                         fontSize = 10.sp,
@@ -105,22 +135,23 @@ fun NicoAccountCard(
                                 }
                             }
                         }
-                        Text(
+                        HycoText(
                             text = "ID: ${userSession.userId} • プロフィールを見る ›",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = colors.primary
                         )
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    OutlinedButton(
+                    HycoButton(
                         onClick = onLogoutClick,
-                        contentPadding = ButtonDefaults.TextButtonContentPadding
+                        isOutlined = true,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        HycoIcon(HycoIcons.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("ログアウト", fontSize = 12.sp)
+                        HycoText("ログアウト", fontSize = 12.sp)
                     }
                 }
             } else {
@@ -128,37 +159,36 @@ fun NicoAccountCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
+                    HycoIcon(
+                        imageVector = HycoIcons.AccountCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        HycoText(
                             text = "未ログイン (ゲスト利用中)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = colors.onSurface
                         )
-                        Text(
+                        HycoText(
                             text = "ログインするとセンシティブ動画の解放やあとで見る同期が利用できます",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.onSurfaceVariant
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
+                HycoButton(
                     onClick = onLoginClick,
                     modifier = Modifier.fillMaxWidth().height(42.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                    HycoIcon(HycoIcons.Login, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("ログインする", fontWeight = FontWeight.Bold)
+                    HycoText("ログインする", fontWeight = FontWeight.Bold)
                 }
             }
         }
-    }
 }

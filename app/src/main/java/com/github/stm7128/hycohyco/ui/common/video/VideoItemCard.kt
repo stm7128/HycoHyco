@@ -1,11 +1,12 @@
-package com.github.stm7128.hycohyco.ui.designsystem.components
+package com.github.stm7128.hycohyco.ui.common.video
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,16 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,19 +27,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画一覧・検索結果・ランキング・ライブラリ表示用の共通統一動画カード
- *
- * @param video 動画サマリデータ
- * @param onClick タップ時コールバック
- * @param modifier 修飾子
- * @param progressFraction 視聴進捗割合 (0.0f 〜 1.0f, null なら非表示)
- * @param progressDurationText 視聴進捗時間テキスト (例: "00:31 / 01:49", 指定時は投稿日時の代わりに表示)
- * @param trailingAction 右端に配置するカスタムアクション (削除ボタン等)
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoItemCard(
     video: VideoSummary,
@@ -61,20 +52,19 @@ fun VideoItemCard(
     val themeMode = LocalAppThemeMode.current
     val isHyperOs = themeMode == AppThemeMode.HYPER_OS
 
-    // HyperOS: Xiaomiスクワークル大角丸(18dp) + フラットコンテナ / Material You: M3標準角丸(12dp) + アウトライン
     val cardCornerRadius = if (isHyperOs) 18.dp else 12.dp
     val thumbnailCornerRadius = if (isHyperOs) 14.dp else 8.dp
-    val cardBg = if (isHyperOs) HycoTheme.colors.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    val cardBg = if (isHyperOs) HycoTheme.colors.surfaceContainer else HycoTheme.colors.surface
     val cardBorder = if (isHyperOs) {
         BorderStroke(0.5.dp, HycoTheme.colors.outline.copy(alpha = 0.25f))
     } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        BorderStroke(1.dp, HycoTheme.colors.outline.copy(alpha = 0.55f))
     }
 
     val titleColor = HycoTheme.colors.onSurface
     val subtitleColor = HycoTheme.colors.onSurfaceVariant
 
-    Surface(
+    HycoSurface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(cardCornerRadius))
@@ -89,7 +79,6 @@ fun VideoItemCard(
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 16:9 サムネイル領域
             Box(
                 modifier = Modifier
                     .width(136.dp)
@@ -102,26 +91,24 @@ fun VideoItemCard(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // 動画の長さバッジ (HyperOS: Xiaomiカプセルピル型 / M3: 標準角丸)
                 if (video.lengthSeconds > 0) {
                     val badgeShape = if (isHyperOs) RoundedCornerShape(percent = 50) else RoundedCornerShape(4.dp)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp)
-                            .background(color = Color.Black.copy(alpha = 0.75f), shape = badgeShape)
+                            .background(color = HycoTheme.colors.overVideoScrim, shape = badgeShape)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text(
+                        HycoText(
                             text = video.formattedDuration,
-                            color = Color.White,
+                            color = HycoTheme.colors.overVideoContent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
 
-                // 視聴進捗バー (赤ゲージ)
                 if (progressFraction != null && progressFraction > 0f) {
                     Box(
                         modifier = Modifier
@@ -142,17 +129,15 @@ fun VideoItemCard(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // タイトル & 投稿者 & 統計情報
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(vertical = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                // 1. タイトル (最大 2 行)
-                Text(
+                HycoText(
                     text = video.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = HycoTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 17.sp
                     ),
@@ -162,20 +147,19 @@ fun VideoItemCard(
                     fontSize = 13.5.sp
                 )
 
-                // 2. 投稿者名
                 if (video.ownerName.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
+                        HycoIcon(
+                            imageVector = HycoIcons.Person,
                             contentDescription = "投稿者",
                             modifier = Modifier.size(12.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text(
+                        HycoText(
                             text = video.ownerName,
                             fontSize = 11.sp,
                             color = subtitleColor,
@@ -185,83 +169,81 @@ fun VideoItemCard(
                     }
                 }
 
-                // 3. 統計情報バッジ (再生数 • コメント数 • いいね数 • マイリスト数 • 投稿日時/進捗)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // 再生数
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
+                        HycoIcon(
+                            imageVector = HycoIcons.PlayArrow,
                             contentDescription = "再生数",
                             modifier = Modifier.size(12.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(1.dp))
-                        Text(text = video.formattedViewCount, fontSize = 10.5.sp, color = subtitleColor)
+                        HycoText(text = video.formattedViewCount, fontSize = 10.5.sp, color = subtitleColor)
                     }
 
-                    // コメント数
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Comment,
+                        HycoIcon(
+                            imageVector = HycoIcons.Comment,
                             contentDescription = "コメント数",
                             modifier = Modifier.size(11.dp),
                             tint = subtitleColor
                         )
                         Spacer(modifier = Modifier.width(2.dp))
-                        Text(text = video.formattedCommentCount, fontSize = 10.5.sp, color = subtitleColor)
+                        HycoText(text = video.formattedCommentCount, fontSize = 10.5.sp, color = subtitleColor)
                     }
 
-                    // いいね数
                     if (video.likeCounter > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.ThumbUp,
+                            HycoIcon(
+                                imageVector = HycoIcons.ThumbUp,
                                 contentDescription = "いいね数",
                                 modifier = Modifier.size(10.5.dp),
                                 tint = subtitleColor
                             )
                             Spacer(modifier = Modifier.width(2.dp))
-                            Text(text = video.formattedLikeCount, fontSize = 10.5.sp, color = subtitleColor)
+                            HycoText(text = video.formattedLikeCount, fontSize = 10.5.sp, color = subtitleColor)
                         }
                     }
 
-                    // マイリスト数
                     if (video.mylistCounter > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Bookmark,
+                            HycoIcon(
+                                imageVector = HycoIcons.Bookmark,
                                 contentDescription = "マイリスト数",
                                 modifier = Modifier.size(10.5.dp),
                                 tint = subtitleColor
                             )
                             Spacer(modifier = Modifier.width(1.dp))
-                            Text(text = video.formattedMylistCount, fontSize = 10.5.sp, color = subtitleColor)
+                            HycoText(text = video.formattedMylistCount, fontSize = 10.5.sp, color = subtitleColor)
                         }
                     }
 
-                    // 進捗時間 または 投稿日
                     if (!progressDurationText.isNullOrBlank()) {
-                        Text(
+                        HycoText(
                             text = progressDurationText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFFE53935)
+                            color = Color(0xFFE53935),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     } else if (video.formattedRelativeTime.isNotBlank()) {
-                        Text(
+                        HycoText(
                             text = video.formattedRelativeTime,
                             fontSize = 10.sp,
-                            color = subtitleColor.copy(alpha = 0.8f)
+                            color = subtitleColor.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
             }
 
-            // 4. 右端カスタムアクション (プレイリスト削除等)
             trailingAction?.let { action ->
                 Spacer(modifier = Modifier.width(4.dp))
                 Box(

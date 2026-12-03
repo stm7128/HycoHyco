@@ -7,50 +7,44 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PersonOff
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * コメント長押し時に表示する NG 登録ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommentNgSheet(
+    visible: Boolean,
     comment: CommentItem?,
     onDismiss: () -> Unit,
     onAddNgUserId: (String) -> Unit,
     onAddNgWord: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    if (comment == null) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible && comment != null,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
+        if (comment == null) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -63,14 +57,14 @@ fun CommentNgSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "コメントの NG 登録",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismiss) {
+                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
@@ -79,19 +73,19 @@ fun CommentNgSheet(
             // 対象コメントプレビューカード
             HycoCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    Text(
+                    HycoText(
                         text = comment.body,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = HycoTheme.colors.onSurface,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
+                    HycoText(
                         text = "ユーザーID: ${if (comment.is184) "${comment.userId} (184)" else comment.userId}",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HycoTheme.colors.onSurfaceVariant
                     )
                 }
             }

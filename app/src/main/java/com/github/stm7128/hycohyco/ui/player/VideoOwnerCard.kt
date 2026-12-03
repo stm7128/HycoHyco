@@ -13,15 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,8 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 視聴画面の投稿者カード（アイコン・ニックネーム・ユーザーID・フォローボタン）
@@ -78,13 +74,13 @@ fun VideoOwnerCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                        .background(HycoTheme.colors.primary.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
+                    HycoIcon(
+                        imageVector = HycoIcons.AccountCircle,
                         contentDescription = "投稿者",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = HycoTheme.colors.primary,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -96,7 +92,7 @@ fun VideoOwnerCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Text(
+                HycoText(
                     text = detail.ownerName,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -105,7 +101,7 @@ fun VideoOwnerCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (detail.ownerId > 0L) {
-                    Text(
+                    HycoText(
                         text = "ユーザーID: ${detail.ownerId}",
                         fontSize = 12.sp,
                         color = secondaryColor,
@@ -137,7 +133,7 @@ private fun FollowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val primaryColor = HycoTheme.colors.primary
     val buttonBackground = if (isFollowed) {
         HycoTheme.colors.surfaceContainer
     } else {
@@ -146,10 +142,10 @@ private fun FollowButton(
     val contentColor = if (isFollowed) {
         HycoTheme.colors.onSurface
     } else {
-        MaterialTheme.colorScheme.onPrimary
+        HycoTheme.colors.overVideoContent
     }
 
-    Surface(
+    HycoSurface(
         onClick = onClick,
         enabled = !isSubmitting,
         shape = RoundedCornerShape(20.dp),
@@ -166,23 +162,23 @@ private fun FollowButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSubmitting) {
-                CircularProgressIndicator(
+                HycoProgressIndicator(
                     color = contentColor,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
             } else if (isFollowed) {
-                Icon(
-                    imageVector = Icons.Default.Check,
+                HycoIcon(
+                    imageVector = HycoIcons.Check,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             } else {
-                Icon(
-                    imageVector = Icons.Default.Add,
+                HycoIcon(
+                    imageVector = HycoIcons.Add,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(16.dp)
@@ -190,7 +186,7 @@ private fun FollowButton(
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
-            Text(
+            HycoText(
                 text = if (isFollowed) "フォロー中" else "フォロー",
                 fontSize = 13.sp,
                 fontWeight = if (isFollowed) FontWeight.Medium else FontWeight.Bold

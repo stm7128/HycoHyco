@@ -3,39 +3,26 @@ package com.github.stm7128.hycohyco.ui.settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceRow
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 設定画面のデータ管理・バックアップセクション
@@ -95,62 +82,52 @@ fun SettingsBackupSection(
         }
     }
 
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "データ管理・バックアップ",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
-            )
-            if (isProcessing) {
-                CircularProgressIndicator(
+    HycoPreferenceSection(
+        title = "データ管理・バックアップ",
+        modifier = modifier,
+        trailingAction = if (isProcessing) {
+            {
+                HycoProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary
+                    color = HycoTheme.colors.primary
                 )
             }
+        } else {
+            null
         }
-
-        HycoCard {
-            Column {
-                HycoPreferenceRow(
-                    title = "バックアップを書き出し (JSON)",
-                    summary = "設定、NG、プレイリスト、視聴履歴をファイルに保存します",
-                    onClick = {
-                        val dateStr = DateTimeFormatters.formatCurrentForBackup()
-                        exportLauncher.launch("hycohyco_backup_$dateStr.json")
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.FileUpload,
-                            contentDescription = "エクスポート",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                )
-
-                HycoPreferenceRow(
-                    title = "バックアップから復元 (JSON)",
-                    summary = "以前書き出した JSON ファイルから全データを復元します",
-                    onClick = {
-                        importLauncher.launch(arrayOf("application/json", "*/*"))
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.FileDownload,
-                            contentDescription = "インポート",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+    ) {
+        HycoArrowPreference(
+            title = "バックアップを書き出し (JSON)",
+            summary = "設定、NG、プレイリスト、視聴履歴をファイルに保存します",
+            enabled = !isProcessing,
+            onClick = {
+                val dateStr = DateTimeFormatters.formatCurrentForBackup()
+                exportLauncher.launch("hycohyco_backup_$dateStr.json")
+            },
+            trailing = {
+                HycoIcon(
+                    imageVector = HycoIcons.FileUpload,
+                    contentDescription = "エクスポート",
+                    tint = HycoTheme.colors.primary
                 )
             }
-        }
+        )
+
+        HycoArrowPreference(
+            title = "バックアップから復元 (JSON)",
+            summary = "以前書き出した JSON ファイルから全データを復元します",
+            enabled = !isProcessing,
+            onClick = {
+                importLauncher.launch(arrayOf("application/json", "*/*"))
+            },
+            trailing = {
+                HycoIcon(
+                    imageVector = HycoIcons.FileDownload,
+                    contentDescription = "インポート",
+                    tint = HycoTheme.colors.primary
+                )
+            }
+        )
     }
 }

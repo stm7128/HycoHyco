@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（244 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（258 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -27,7 +27,7 @@
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
-| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック & `:app:assembleDebug` 検証） |
+| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:assembleDebug`・単体テスト検証） |
 | `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の署名付き Release APK 自動ビルド & GitHub Releases 公開） |
 
 ---
@@ -55,6 +55,7 @@
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（あとで見る・マイリスト一覧/詳細・フォロー新着タイムライン）取得・追加・削除クライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
+| `NicoCommonsApiClient.kt` | コンテンツツリー API（`public-api.commons.nicovideo.jp/v1/tree/`）から親作品・子作品を取得 |
 | `NicoDicApiClient.kt` | ニコニコ大百科 API（`api.dic.nicovideo.jp`）照会クライアント（タグ「百」記事有無・要約補完） |
 | `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿 `postKey` 取得＆投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
 | `NicoRecommendApiClient.kt` | レコメンド API（`/v1/recommend`）から動画の関連動画・ホーム「おすすめ」フィードを取得 |
@@ -74,6 +75,7 @@
 | `InteractionDtos.kt` | いいね・コメント投稿 `postKey`・フォロー・ニコる操作レスポンス DTO |
 | `NicoAccountDtos.kt` | ユーザーセッション確認用 `/v1/users/me` レスポンス DTO |
 | `NicoCloudDtos.kt` | 公式「あとで見る」「マイリスト」「フォロー新着」レスポンス DTO 群 |
+| `NicoCommonsDtos.kt` | コンテンツツリー（親作品・子作品）API レスポンス DTO 群 |
 | `NicoShortsDtos.kt` | ショート連続視聴プレイリスト・ショート検索 API レスポンス DTO |
 | `NicoVideoDtos.kt` | `/v1/videos` 基本情報 API レスポンス DTO |
 | `NvCommentDto.kt` | `nvcomment` `/v1/threads` リクエスト／レスポンス DTO |
@@ -179,8 +181,7 @@
 | `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測に基づく衝突回避レーン割り当てエンジン |
 | `danmaku/DanmakuCanvas.kt` | 事前確保 `Paint`/`Typeface` による 120fps ゼロアロケーション弾幕 Canvas レンダラー（黒文字白縁取り対応） |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
-| `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化検知コンテナ |
-| `gesture/PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
+| `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知・ウィジェット連携を行う Foreground Service |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
@@ -194,11 +195,17 @@
 | :--- | :--- |
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
 | `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
+| `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
+| `ui/common/video/VideoItemCard.kt` | 動画一覧・検索・ランキング・履歴・プレイリスト共通の動画カード（進捗バー・4大指標対応） |
+| `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
+| `ui/common/video/VideoTagChipGroup.kt` | 動画・ショート共通の折り返しタグチップ一覧（ロック鍵・大百科「百」バッジ・追加ボタン） |
+| `ui/common/video/VideoTagDialogs.kt` | タグ長押しメニュー・大百科要約プレビュー・タグ追加/削除ダイアログ |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
 | `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションを統括 |
+| `ui/main/MainShellOverlayHelpers.kt` | `MainShellScreen` のタグ検索ジャンプ・ショート連携・`MainTab` サニタイズ補助関数群 |
 | `ui/main/MainShellPlayerOverlays.kt` | 展開プレイヤーシートとドラッグ移動可能ミニプレイヤーのオーバーレイホスト |
 | `ui/main/MainShellAuxiliaryOverlays.kt` | ショート全画面オーバーレイと単体ユーザー/マイリスト/シリーズ詳細シートのホスト |
 
@@ -206,20 +213,36 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme` |
-| `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー |
-| `components/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー |
+| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（動画上 HUD トークン `overVideo*` 含む）・`HycoTheme` アクセサ |
+| `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色を適用するスコープラッパー |
+| `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
+| `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
+| `components/HycoBlur.kt` | API 33+ ライブブラー公開 API・`resolveChromeBlurMode` 状態解決・API 26〜32 半透明フォールバック／遮蔽時不透明制御 |
+| `components/HycoBlurApi33.kt` | `@RequiresApi(33)` で隔離された `miuix-blur`（`LayerBackdrop` / `textureBlur` / `BlurColors`）呼び出し実体 |
 | `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
-| `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード |
-| `components/HycoControls.kt` | 共通ボタン・スイッチ・スライダー等のコントロール群 |
-| `components/HycoInputs.kt` | 共通テキスト入力フィールド・検索バー |
-| `components/HycoNavigation.kt` | 共通 TopAppBar・アイコンペア定義 `HycoNavIcon` |
+| `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
+| `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |
+| `components/HycoControls.kt` | 共通スイッチ `HycoSwitch` および `internal` M3 設定行ヘルパー `HycoPreferenceRow` |
+| `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`, `HycoDatePickerDialog`） |
+| `components/HycoDivider.kt` | デュアルテーマ共通区切り線（`HycoHorizontalDivider`, `HycoVerticalDivider`） |
+| `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
+| `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
+| `components/HycoIconButton.kt` | デュアルテーマ共通アイコンボタン（`HycoIconButton`） |
+| `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
+| `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
+| `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
+| `components/HycoPreferences.kt` | `miuix-preference` 準拠の設定セクション見出し・カードグループ・スイッチ/アロー/情報設定行・区切り線ラッパー群 |
+| `components/HycoProgress.kt` | 共通円形・線形進捗インジケータ（`HycoProgressIndicator`, `HycoLinearProgressIndicator`） |
 | `components/HycoPullToRefresh.kt` | `MiuixPullToRefresh` と M3 `PullToRefreshBox` を統合した Pull-to-Refresh コンテナ |
-| `components/HycoScaffold.kt` | 共通 Scaffold ラッパー |
-| `components/VideoItemCard.kt` | 動画一覧・検索・ランキング・履歴・プレイリスト共通の動画カード（進捗バー・4大指標対応） |
-| `components/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
-| `components/VideoTagChipGroup.kt` | 動画・ショート共通の折り返しタグチップ一覧（ロック鍵・大百科「百」バッジ・追加ボタン） |
-| `components/VideoTagDialogs.kt` | タグ長押しメニュー・大百科要約プレビュー・タグ追加/削除ダイアログ |
+| `components/HycoScaffold.kt` | 共通 Scaffold ラッパー（`popupHost = {}` でルート `HycoOverlayHost` へ委譲） |
+| `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet`（`allowPartialExpand` 対応） |
+| `components/HycoSurface.kt` | デュアルテーマ共通サーフェス（`HycoSurface` クリック／非クリック版、前景色・`LocalContentColor` 同期） |
+| `components/HycoTwoStageSheet.kt` | HyperOS 向け 2 段階スナップ（動画が見える中間高さ 64% ⇔ 全展開 94%）ボトムシート実装 |
+| `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` および `SliderPreference` 対応 `HycoSliderPreference` |
+| `components/HycoTabs.kt` | 等幅／可変長横スクロールピル対応の共通タブバー `HycoTabRow` |
+| `components/HycoText.kt` | デュアルテーマ共通テキスト描画（`HycoText` `String` / `AnnotatedString` 版） |
+| `components/PastCommentDatePickerUtils.kt` | 過去ログ日付ピッカー用の JST 境界・年範囲計算純粋ロジック（JVM テスト対象） |
+| `icons/HycoIcons.kt` | 全画面共通のセマンティックアイコンレジストリ `HycoIcons`（内部マップ `HycoMiuixIconMap` / `HycoMaterialIconMap`） |
 
 ### 6.3 ホーム画面 (`ui/home/`)
 
@@ -290,13 +313,17 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `PlayerSheetContent.kt` | 展開・全画面・PiP 時のプレイヤー全体ホスト |
+| `PlayerSheetAuxComponents.kt` | `PlayerSheetContent` から分離された横画面ヘッダーバー・最小化／動画切替用プレースホルダー部品 |
 | `PlayerSinglePaneLayout.kt` | 縦画面スマートフォン向けの 1 ペイン縦スクロールレイアウト |
 | `PlayerTwoPaneLayout.kt` | 画面幅/向きに応じた 2 ペイン / 1 ペイン分岐（`PlayerResponsiveLayout`）および横画面 2 ペインレイアウト |
 | `FullscreenPlayerContainer.kt` | 全画面再生時の映像縮小×右サイドパネル展開コンテナおよび `BackHandler` 制御 |
-| `FullscreenSidePanel.kt` | 全画面右側のダークサイドパネル本体（「関連動画 / コメント」切替・いいね/コメ投稿クイック操作） |
+| `FullscreenSidePanel.kt` | 全画面右側のダークサイドパネル本体（「概要 / コメント / 関連動画」切替・いいね/コメ投稿クイック操作） |
+| `FullscreenSidePanelHeader.kt` | 全画面サイドパネル上部のタブ・クイック操作・閉じるヘッダー |
 | `FullscreenRecommendList.kt` | 全画面サイドパネル内「関連動画」タブの大型 16:9 サムネイル動画リスト |
 | `FloatingMiniPlayer.kt` | 画面内をドラッグ移動できる YouTube スタイル 16:9 リアルタイム映像＋弾幕フローティング小窓 |
-| `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`keepScreenOn` を統合した再生サーフェス |
+| `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`PlayerGestureHud`・`keepScreenOn` を統合した再生サーフェス |
+| `PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
+| `VideoPlayerStatusOverlay.kt` | プレイヤーサーフェス上のバッファリング／エラー再試行ステータスオーバーレイ |
 | `VideoPlayerControlsOverlay.kt` | 再生/一時停止・シークバー・設定/PiP/弾幕/自動再生・全画面切替・サイドパネル開閉オーバーレイ |
 | `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画に対応したスマート動画シークバー |
 | `InteractiveMiniBottomSeekBar.kt` | コントロール非表示時も直接タップ/ドラッグ可能な画面下端 2.dp シークバー |
@@ -308,10 +335,14 @@
 #### 動画詳細・コメント・設定・共有ボトムシート群
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `VideoInfoSection.kt` | 動画タイトル・再生/コメ/いいね統計・アクションボタン・投稿者カード・タグ群・概要欄 |
+| `VideoInfoSection.kt` | 動画タイトル・再生/コメ/いいね統計・アクションボタン・投稿者カード・タグ群 |
+| `VideoDescriptionCard.kt` | 概要欄カード（動画ID/投稿日時・HTMLリンク直タップ・展開時親作品/子作品表示） |
+| `PlayerContentTreeOperations.kt` | レコメンド/コンテンツツリー非同期取得・自動PiP外部URL起動ヘルパー |
 | `VideoOwnerCard.kt` | 投稿者アイコン・名前・ID・フォローボタンカード |
 | `DescriptionLinkParser.kt` | 概要欄 HTML 装飾解析とインラインタップ（動画ID・タイムスタンプ・ユーザー・マイリスト・シリーズ・外部 URL）生成 |
 | `VideoChapterBar.kt` | 概要欄タイムスタンプからチャプターチップ一覧を抽出・表示するバー |
+| `ContentTreeSection.kt` | 概要欄展開時に親作品・子作品プレビューを表示するセクション |
+| `ContentTreeSheet.kt` | 親作品・子作品全一覧（タブ切替＋無限スクロール）を表示するボトムシート |
 | `SeriesSection.kt` | 動画所属シリーズ名および前後動画ナビゲーションカード |
 | `PlayerBottomTabs.kt` | 視聴画面下部の「コメント」／「関連動画」タブ切替バー |
 | `RecommendVideoSection.kt` | 関連動画一覧セクション |
@@ -320,6 +351,7 @@
 | `CommentRowItem.kt` | ニコるヒートマップ背景・ニコるボタン・長押し NG 登録対応のコメント行アイテム |
 | `DanmakuHeatmapHelper.kt` | コメント密度を 60 バケットに集計・平滑化するヒートマップ計算ヘルパー |
 | `DanmakuSettingsPanel.kt` | プレイヤー内で展開する弾幕カスタマイズ＆簡易 NG 設定パネル |
+| `CommentInputBar.kt` | コメント一覧下部に配置するコンパクトなコメント入力起動バー |
 | `CommentInputSheet.kt` | 184・色・位置・サイズコマンド選択付きコメント投稿ボトムシート |
 | `CommentNgSheet.kt` | コメント長押し時の NG ユーザー/NG ワード登録シート |
 | `CommentDeleteDialog.kt` | 自コメント削除確認ダイアログ |

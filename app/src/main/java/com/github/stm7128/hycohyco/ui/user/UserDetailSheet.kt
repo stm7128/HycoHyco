@@ -6,55 +6,51 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
-import kotlinx.coroutines.launch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.compose.koinInject
 
+private enum class UserDetailTab {
+    VIDEOS,
+    SHORTS,
+    SERIES,
+    MYLISTS,
+    FOLLOWEES,
+    FOLLOWERS
+}
+
 /**
- * 投稿者・ユーザー詳細情報ボトムシート（投稿動画・シリーズ・マイリスト・フォロー中・フォロワー）
+ * 投稿者・ユーザー詳細情報ボトムシート（投稿動画・ショート・シリーズ・マイリスト・フォロー中・フォロワー）
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserDetailSheet(
+    visible: Boolean,
     userId: Long,
     initialNickname: String = "",
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
+    onShortClick: (videoId: String, queue: List<VideoSummary>) -> Unit = { id, _ -> onVideoClick(id) },
+    onDismissFinished: () -> Unit = {},
     cloudLibraryRepository: CloudLibraryRepository = koinInject()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val coroutineScope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-
-    val closeSheet: () -> Unit = {
-        coroutineScope.launch {
-            sheetState.hide()
-            onDismissRequest()
-        }
-    }
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
     val currentUserId = userStack.lastOrNull() ?: userId
@@ -65,25 +61,41 @@ fun UserDetailSheet(
     var showSeriesShareSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == 3) state.ensureFolloweesLoaded()
-        else if (selectedTab == 4) state.ensureFollowersLoaded()
+        when (UserDetailTab.entries.getOrNull(selectedTab)) {
+            UserDetailTab.FOLLOWEES -> state.ensureFolloweesLoaded()
+            UserDetailTab.FOLLOWERS -> state.ensureFollowersLoaded()
+            else -> Unit
+        }
+    }
+
+    val openSelectedItem: (VideoSummary, List<VideoSummary>) -> Unit = { video, queue ->
+        onDismissRequest()
+        if (video.isShort) {
+            onShortClick(video.contentId, queue.filter { it.isShort }.ifEmpty { listOf(video) })
+        } else {
+            onVideoClick(video.contentId)
+        }
     }
 
     val canPopStack = userStack.size > 1
     val hasDrillDown = state.selectedSeries != null || state.selectedMylist != null
 
-    // シリーズ/マイリスト詳細、またはユーザー遷移スタックの戻る処理 (C-10: シート再帰破綻根絶)
-    BackHandler(enabled = hasDrillDown || canPopStack) {
-        if (state.selectedSeries != null) state.selectSeries(null)
-        else if (state.selectedMylist != null) state.selectMylist(null)
-        else if (canPopStack) userStack = userStack.dropLast(1)
-    }
-
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true
     ) {
+        // シリーズ/マイリスト詳細、またはユーザー遷移スタックの戻る処理 (C-10: シート再帰破綻根絶)
+        BackHandler(
+            enabled = visible && !showMylistShareSheet && !showSeriesShareSheet &&
+                (hasDrillDown || canPopStack)
+        ) {
+            if (state.selectedSeries != null) state.selectSeries(null)
+            else if (state.selectedMylist != null) state.selectMylist(null)
+            else if (canPopStack) userStack = userStack.dropLast(1)
+        }
+
         Column(modifier = Modifier.fillMaxWidth()) {
             // ユーザープロフィールヘッダー
             UserHeaderSection(
@@ -96,22 +108,22 @@ fun UserDetailSheet(
                     if (canPopStack) {
                         userStack = userStack.dropLast(1)
                     } else {
-                        closeSheet()
+                        onDismissRequest()
                     }
                 },
                 onPlayVideo = { videoId ->
-                    closeSheet()
+                    onDismissRequest()
                     onVideoClick(videoId)
                 },
                 onFolloweesClick = {
                     state.selectedSeries = null
                     state.selectedMylist = null
-                    selectedTab = 3
+                    selectedTab = UserDetailTab.FOLLOWEES.ordinal
                 },
                 onFollowersClick = {
                     state.selectedSeries = null
                     state.selectedMylist = null
-                    selectedTab = 4
+                    selectedTab = UserDetailTab.FOLLOWERS.ordinal
                 },
                 onUserClick = { newId -> userStack = userStack + newId },
                 onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
@@ -119,49 +131,29 @@ fun UserDetailSheet(
 
             // ドリルダウン表示中でない場合のみタブバーを表示
             if (state.selectedSeries == null && state.selectedMylist == null) {
-                ScrollableTabRow(
+                val followerCountStr = state.profile?.followerCount?.takeIf { it > 0 }?.toString()
+                    ?: "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
+                val tabs = listOf(
+                    "動画 (${state.videos.size}${if (state.hasMoreVideos) "+" else ""})",
+                    "ショート (${state.shorts.size}${if (state.hasMoreShorts) "+" else ""})",
+                    "シリーズ (${state.seriesList.size})",
+                    "マイリスト (${state.mylists.size})",
+                    "フォロー中 (${state.followees.size}${if (state.hasMoreFollowees) "+" else ""})",
+                    "フォロワー ($followerCountStr)"
+                )
+                HycoTabRow(
+                    tabs = tabs,
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    edgePadding = 16.dp
-                ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("動画 (${state.videos.size}${if (state.hasMoreVideos) "+" else ""})", fontSize = 12.sp) }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("シリーズ (${state.seriesList.size})", fontSize = 12.sp) }
-                    )
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        text = { Text("マイリスト (${state.mylists.size})", fontSize = 12.sp) }
-                    )
-                    Tab(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        text = { Text("フォロー中 (${state.followees.size}${if (state.hasMoreFollowees) "+" else ""})", fontSize = 12.sp) }
-                    )
-                    Tab(
-                        selected = selectedTab == 4,
-                        onClick = { selectedTab = 4 },
-                        text = {
-                            val countStr = state.profile?.followerCount?.takeIf { it > 0 }?.toString()
-                                ?: "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
-                            Text("フォロワー ($countStr)", fontSize = 12.sp)
-                        }
-                    )
-                }
+                    onTabSelected = { selectedTab = it },
+                    scrollable = true
+                )
             }
 
             // タブコンテンツまたはドリルダウン詳細ビュー
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                 if (state.isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 } else if (state.selectedSeries != null) {
                     UserItemDetailView(
@@ -170,10 +162,7 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectSeries(null) },
-                        onVideoClick = { videoId ->
-                            closeSheet()
-                            onVideoClick(videoId)
-                        },
+                        onVideoItemClick = openSelectedItem,
                         onShareClick = { showSeriesShareSheet = true }
                     )
                 } else if (state.selectedMylist != null) {
@@ -183,73 +172,85 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectMylist(null) },
-                        onVideoClick = { videoId ->
-                            closeSheet()
-                            onVideoClick(videoId)
-                        },
+                        onVideoItemClick = openSelectedItem,
                         onShareClick = { showMylistShareSheet = true }
                     )
                 } else {
-                    when (selectedTab) {
-                        0 -> UserVideosTab(
+                    when (UserDetailTab.entries.getOrNull(selectedTab)) {
+                        UserDetailTab.VIDEOS -> UserVideosTab(
                             videos = state.videos,
                             isLoadingMore = state.isLoadingMoreVideos,
                             hasMore = state.hasMoreVideos,
                             onLoadMore = { state.loadMoreVideos() },
-                            onVideoClick = {
-                                onVideoClick(it)
+                            onVideoItemClick = openSelectedItem
+                        )
+                        UserDetailTab.SHORTS -> UserVideosTab(
+                            videos = state.shorts,
+                            isLoadingMore = state.isLoadingMoreShorts,
+                            hasMore = state.hasMoreShorts,
+                            onLoadMore = { state.loadMoreShorts() },
+                            emptyMessage = "ショート動画がありません",
+                            onVideoItemClick = { video, sortedQueue ->
                                 onDismissRequest()
+                                onShortClick(video.contentId, sortedQueue)
                             }
                         )
-                        1 -> UserSeriesTab(
+                        UserDetailTab.SERIES -> UserSeriesTab(
                             seriesList = state.seriesList,
                             onSeriesClick = { state.selectSeries(it) }
                         )
-                        2 -> UserMylistsTab(
+                        UserDetailTab.MYLISTS -> UserMylistsTab(
                             mylists = state.mylists,
                             onMylistClick = { state.selectMylist(it) }
                         )
-                        3 -> UserFolloweesTab(
+                        UserDetailTab.FOLLOWEES -> UserFolloweesTab(
                             followees = state.followees,
                             isLoadingMore = state.isLoadingMoreFollowees,
                             hasMore = state.hasMoreFollowees,
                             onLoadMore = { state.loadMoreFollowees() },
                             onUserClick = { newId -> userStack = userStack + newId }
                         )
-                        4 -> UserFollowersTab(
+                        UserDetailTab.FOLLOWERS -> UserFollowersTab(
                             followers = state.followers,
                             isLoadingMore = state.isLoadingMoreFollowers,
                             hasMore = state.hasMoreFollowers,
                             onLoadMore = { state.loadMoreFollowers() },
                             onUserClick = { newId -> userStack = userStack + newId }
                         )
+                        null -> Unit
                     }
                 }
             }
         }
     }
 
-    if (showMylistShareSheet && state.selectedMylist != null) {
-        val mylist = state.selectedMylist!!
+    HycoAnimatedOverlaySlot(
+        targetState = if (showMylistShareSheet) state.selectedMylist else null
+    ) { shareVisible, mylist, onShareDismissFinished ->
         HycoUrlShareSheet(
+            visible = shareVisible,
             headerTitle = "マイリストを共有",
             title = mylist.name,
             url = HycoShareUtils.mylistUrl(mylist.id),
             rawId = mylist.id.toString(),
             idLabel = "マイリストID",
-            onDismissRequest = { showMylistShareSheet = false }
+            onDismissRequest = { showMylistShareSheet = false },
+            onDismissFinished = onShareDismissFinished
         )
     }
 
-    if (showSeriesShareSheet && state.selectedSeries != null) {
-        val series = state.selectedSeries!!
+    HycoAnimatedOverlaySlot(
+        targetState = if (showSeriesShareSheet) state.selectedSeries else null
+    ) { shareVisible, series, onShareDismissFinished ->
         HycoUrlShareSheet(
+            visible = shareVisible,
             headerTitle = "シリーズを共有",
             title = series.title,
             url = HycoShareUtils.seriesUrl(series.id),
             rawId = series.id.toString(),
             idLabel = "シリーズID",
-            onDismissRequest = { showSeriesShareSheet = false }
+            onDismissRequest = { showSeriesShareSheet = false },
+            onDismissFinished = onShareDismissFinished
         )
     }
 }

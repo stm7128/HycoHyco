@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -27,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
  * 画面を圧迫しないスリム＆スマートな動画シークバー
@@ -59,6 +58,7 @@ fun HycoVideoSeekBar(
     val hasHeatmap = heatmapDensity != null && heatmapDensity.isNotEmpty()
     val totalHeight = if (hasHeatmap) 36.dp else 24.dp
     val heatmapHeight = if (hasHeatmap) 14.dp else 0.dp
+    val primaryColor = HycoTheme.colors.primary
 
     // 通常時 3.5dp、ドラッグ中 6.dp にアニメーション
     val barHeight by animateDpAsState(
@@ -115,7 +115,8 @@ fun HycoVideoSeekBar(
                         density = heatmapDensity,
                         playedRatio = displayRatio,
                         topY = 0f,
-                        bottomY = waveBottom
+                        bottomY = waveBottom,
+                        accentColor = primaryColor
                     )
                 }
             }
@@ -143,9 +144,9 @@ fun HycoVideoSeekBar(
                 )
             }
 
-            // 再生進捗ゲージ (ニコニコブルー)
+            // 再生進捗ゲージ
             drawRoundRect(
-                color = Color(0xFF0095FF),
+                color = primaryColor,
                 topLeft = Offset(0f, barTop),
                 size = Size(width * displayRatio, barH),
                 cornerRadius = corner
@@ -170,9 +171,10 @@ fun HycoVideoSeekBar(
 fun MiniBottomProgressBar(currentPositionMs: Long, durationMs: Long, modifier: Modifier = Modifier) {
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     val ratio = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
+    val primaryColor = HycoTheme.colors.primary
     Canvas(modifier = modifier.fillMaxWidth().height(2.dp)) {
         drawRect(color = Color.White.copy(alpha = 0.2f), size = size)
-        drawRect(color = Color(0xFF0095FF), size = Size(size.width * ratio, size.height))
+        drawRect(color = primaryColor, size = Size(size.width * ratio, size.height))
     }
 }
 

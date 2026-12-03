@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.user
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -36,8 +28,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ユーザーのフォロー中クリエイタータブ (無限スクロール対応)
@@ -93,9 +90,10 @@ fun UserRelationshipUsersTab(
     onLoadMore: () -> Unit = {},
     onUserClick: (Long) -> Unit
 ) {
+    val colors = HycoTheme.colors
     if (users.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HycoText(emptyMessage, color = colors.onSurfaceVariant)
         }
     } else {
         val listState = rememberLazyListState()
@@ -122,14 +120,12 @@ fun UserRelationshipUsersTab(
         ) {
             items(users, key = { it.id }) { user ->
                 HycoCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onUserClick(user.id) }
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    onClick = { onUserClick(user.id) }
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (user.iconUrl.isNotBlank()) {
@@ -142,37 +138,37 @@ fun UserRelationshipUsersTab(
                                     .clip(CircleShape)
                             )
                         } else {
-                            Icon(
-                                Icons.Default.Person,
+                            HycoIcon(
+                                HycoIcons.Person,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = colors.primary,
                                 modifier = Modifier.size(44.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = user.nickname, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            HycoText(text = user.nickname, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             if (user.followerCount > 0) {
-                                Text(
+                                HycoText(
                                     text = "フォロワー: ${user.followerCount} 人",
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = colors.primary
                                 )
                             }
                             if (user.description.isNotBlank()) {
-                                Text(
+                                HycoText(
                                     text = user.description,
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = colors.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        HycoIcon(
+                            HycoIcons.ArrowForwardIos,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -187,7 +183,7 @@ fun UserRelationshipUsersTab(
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        HycoProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 }
             }

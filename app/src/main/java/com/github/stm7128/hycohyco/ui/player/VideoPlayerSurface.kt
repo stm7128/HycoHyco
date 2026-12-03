@@ -4,40 +4,12 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.CommentsDisabled
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.style.TextAlign
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,9 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -71,6 +41,7 @@ import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -109,7 +80,9 @@ fun VideoPlayerSurface(
     heatmapDensity: FloatArray? = null,
     isSurfaceActive: Boolean = true,
     isSidePanelOpen: Boolean = false,
+    isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
+    onOpenOverviewPanel: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val playerView = remember {
@@ -185,8 +158,15 @@ fun VideoPlayerSurface(
         gestureMode = gestureMode,
         isFullscreen = isFullscreen,
         onMinimize = onMinimize,
+        onToggleFullscreen = onToggleFullscreen,
         doubleTapSeekSeconds = doubleTapSeekSeconds,
         modifier = gestureModifier,
+        hudOverlay = { overlayState ->
+            PlayerGestureHud(
+                overlayState = overlayState,
+                accentColor = HycoTheme.colors.primary,
+            )
+        },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)
@@ -214,34 +194,11 @@ fun VideoPlayerSurface(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            if (isLoading || playbackState.isBuffering) {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(48.dp))
-            }
-
-            if (playbackState is PlaybackState.Error) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.8f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = playbackState.message,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HycoButton(
-                            text = "再読み込み",
-                            onClick = onTogglePlayPause,
-                        )
-                    }
-                }
-            }
+            VideoPlayerStatusOverlay(
+                playbackState = playbackState,
+                isLoading = isLoading,
+                onRetry = onTogglePlayPause,
+            )
 
             val effectiveDurationMs = if (playbackState.durationMs > 0L) playbackState.durationMs else totalDurationFallbackMs
 
@@ -267,7 +224,9 @@ fun VideoPlayerSurface(
                 onPreviewPositionMs = { previewPositionMs = it },
                 heatmapDensity = heatmapDensity,
                 isSidePanelOpen = isSidePanelOpen,
+                isOverviewPanelActive = isOverviewPanelActive,
                 onToggleSidePanel = onToggleSidePanel,
+                onOpenOverviewPanel = onOpenOverviewPanel,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー

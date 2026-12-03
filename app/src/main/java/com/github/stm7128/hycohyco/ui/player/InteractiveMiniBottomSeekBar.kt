@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -26,6 +24,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * コントロール非表示時でも直接タップ・ドラッグでシークできるインタラクティブ極細シークバー
@@ -50,6 +51,7 @@ fun InteractiveMiniBottomSeekBar(
         targetValue = if (isDragging) 5.dp else 2.5.dp,
         label = "MiniBarHeight"
     )
+    val primaryColor = HycoTheme.colors.primary
 
     Box(
         modifier = modifier
@@ -84,14 +86,14 @@ fun InteractiveMiniBottomSeekBar(
         // ドラッグ中のプレビュー時刻ピル
         if (isDragging) {
             val previewMs = (dragRatio * safeDuration).toLong()
-            Surface(
+            HycoSurface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color.Black.copy(alpha = 0.85f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 12.dp)
             ) {
-                Text(
+                HycoText(
                     text = "${formatDuration(previewMs)} / ${formatDuration(durationMs)}",
                     color = Color.White,
                     fontSize = 11.sp,
@@ -125,7 +127,7 @@ fun InteractiveMiniBottomSeekBar(
 
             // 3. 再生進捗
             drawRect(
-                color = Color(0xFF0095FF),
+                color = primaryColor,
                 size = Size(width * displayRatio, height)
             )
 

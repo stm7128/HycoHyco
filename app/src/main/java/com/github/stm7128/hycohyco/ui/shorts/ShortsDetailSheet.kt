@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,20 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircleOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,19 +26,25 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * ショート動画のタイトル全文・統計情報・概要欄・オフライン保存操作ボトムシート
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShortsDetailSheet(
+    visible: Boolean,
     detail: VideoDetail,
     isOwnerFollowed: Boolean,
     downloadItem: DownloadedVideoItem?,
@@ -65,13 +58,14 @@ fun ShortsDetailSheet(
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val colors = HycoTheme.colors
     val uriHandler = LocalUriHandler.current
+    val linkColor = colors.primary
 
-    val annotatedDescription = remember(detail.description) {
+    val annotatedDescription = remember(detail.description, linkColor) {
         DescriptionLinkParser.parseDescription(
             rawHtml = detail.description,
             handlers = DescriptionLinkHandlers(
@@ -88,14 +82,16 @@ fun ShortsDetailSheet(
                     onOpenOwnerProfile(uid, "")
                 },
                 onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
-            )
+            ),
+            linkColor = linkColor
         )
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surface,
+        onDismissFinished = onDismissFinished,
+        allowPartialExpand = true,
         modifier = modifier
     ) {
         Column(
@@ -112,19 +108,19 @@ fun ShortsDetailSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                HycoText(
                     text = "ショート動画の詳細・概要",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "閉じる", tint = colors.onSurfaceVariant)
+                HycoIconButton(onClick = onDismiss) {
+                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる", tint = colors.onSurfaceVariant)
                 }
             }
 
             // タイトル全文 + メタ情報
-            Text(
+            HycoText(
                 text = detail.title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -137,16 +133,16 @@ fun ShortsDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = detail.id, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                HycoText(text = detail.id, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
                 if (detail.registeredAt.isNotBlank()) {
-                    Text(
+                    HycoText(
                         text = detail.registeredAt.replace("T", " ").substringBefore("+").substringBefore("Z").take(16),
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
                     )
                 }
                 if (detail.videoWidth > 0 && detail.videoHeight > 0) {
-                    Text(
+                    HycoText(
                         text = "${detail.videoWidth}×${detail.videoHeight}",
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant
@@ -160,15 +156,16 @@ fun ShortsDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DetailStatBadge(Icons.Default.PlayArrow, formatCompactNumber(detail.viewCount), colors.onSurfaceVariant)
-                DetailStatBadge(Icons.AutoMirrored.Filled.Comment, formatCompactNumber(detail.commentCount), colors.onSurfaceVariant)
-                DetailStatBadge(Icons.Default.Favorite, formatCompactNumber(detail.likeCount), colors.onSurfaceVariant)
-                DetailStatBadge(Icons.Default.Folder, formatCompactNumber(detail.mylistCount), colors.onSurfaceVariant)
+                DetailStatBadge(HycoIcons.PlayArrow, formatCompactNumber(detail.viewCount), colors.onSurfaceVariant)
+                DetailStatBadge(HycoIcons.Comment, formatCompactNumber(detail.commentCount), colors.onSurfaceVariant)
+                DetailStatBadge(HycoIcons.Favorite, formatCompactNumber(detail.likeCount), colors.onSurfaceVariant)
+                DetailStatBadge(HycoIcons.Folder, formatCompactNumber(detail.mylistCount), colors.onSurfaceVariant)
             }
 
             // 投稿者カード
             HycoCard(
                 modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp),
                 onClick = if (detail.ownerId > 0L) {
                     {
                         onDismiss()
@@ -177,7 +174,7 @@ fun ShortsDetailSheet(
                 } else null
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HycoAsyncImage(
@@ -187,14 +184,14 @@ fun ShortsDetailSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        HycoText(
                             text = detail.ownerName.ifBlank { "投稿者不明" },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onSurface
                         )
                         if (detail.ownerId > 0L) {
-                            Text(text = "ID: ${detail.ownerId}", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                            HycoText(text = "ID: ${detail.ownerId}", fontSize = 11.sp, color = colors.onSurfaceVariant)
                         }
                     }
                     if (detail.ownerId > 0L) {
@@ -217,20 +214,21 @@ fun ShortsDetailSheet(
             if (baseVideo != null && baseVideo.videoId.isNotBlank()) {
                 HycoCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
                     onClick = {
                         onDismiss()
                         onPlayLinkedVideo(baseVideo.videoId)
                     }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.PlayCircleOutline, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+                        HycoIcon(HycoIcons.PlayCircleOutline, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "ピン留め本編動画を開く", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary)
-                            Text(
+                            HycoText(text = "ピン留め本編動画を開く", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                            HycoText(
                                 text = baseVideo.title.ifBlank { baseVideo.videoId },
                                 fontSize = 13.sp,
                                 color = colors.onSurface
@@ -251,17 +249,18 @@ fun ShortsDetailSheet(
                     onTagClick(tag)
                 },
                 onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag
+                onDeleteTag = onDeleteTag,
+                onBeforeOpenExternalUri = {}
             )
 
-            HorizontalDivider(color = colors.outline.copy(alpha = 0.35f))
+            HycoHorizontalDivider(color = colors.outline.copy(alpha = 0.35f))
 
             // 概要欄本文 (HTML装飾 + インラインリンク直タップ)
-            Text(text = "概要欄", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
+            HycoText(text = "概要欄", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
             if (annotatedDescription.text.isBlank()) {
-                Text(text = "概要欄はありません", fontSize = 13.sp, color = colors.onSurfaceVariant)
+                HycoText(text = "概要欄はありません", fontSize = 13.sp, color = colors.onSurfaceVariant)
             } else {
-                Text(
+                HycoText(
                     text = annotatedDescription,
                     color = colors.onSurface,
                     fontSize = 13.sp,
@@ -279,8 +278,8 @@ private fun DetailStatBadge(
     color: Color
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        HycoIcon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
         Spacer(modifier = Modifier.width(3.dp))
-        Text(text = text, fontSize = 12.sp, color = color)
+        HycoText(text = text, fontSize = 12.sp, color = color)
     }
 }

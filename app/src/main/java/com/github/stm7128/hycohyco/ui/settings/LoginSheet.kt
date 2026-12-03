@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -12,22 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,14 +22,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import kotlinx.coroutines.launch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private enum class LoginMode {
     WEB_LOGIN,
@@ -50,23 +46,31 @@ private enum class LoginMode {
 }
 
 /**
- * ニコニコログイン用ボトムシート。
+ * ニコニコログイン用ボトムシート（常駐 `visible` 契約）。
  * 公式ログイン画面 (WebView) による自動セッション取得、および Cookie 直接貼り付けに対応。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginSheet(
+    visible: Boolean,
     authRepository: AuthRepository,
     onDismissRequest: () -> Unit,
-    onLoginSuccess: (UserSession) -> Unit
+    onLoginSuccess: (UserSession) -> Unit,
+    onDismissFinished: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val colors = HycoTheme.colors
 
     var mode by remember { mutableStateOf(LoginMode.WEB_LOGIN) }
     var cookieInput by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            errorMessage = null
+            isLoading = false
+        }
+    }
 
     fun processSessionCookie(cookieValue: String) {
         isLoading = true
@@ -76,7 +80,6 @@ fun LoginSheet(
             isLoading = false
             result.onSuccess { session ->
                 onLoginSuccess(session)
-                sheetState.hide()
                 onDismissRequest()
             }.onFailure { e ->
                 errorMessage = "ログインセッションの取得に失敗しました: ${e.localizedMessage}"
@@ -84,10 +87,10 @@ fun LoginSheet(
         }
     }
 
-    ModalBottomSheet(
+    HycoModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        onDismissFinished = onDismissFinished,
         modifier = Modifier.fillMaxHeight(0.92f)
     ) {
         Column(
@@ -101,35 +104,37 @@ fun LoginSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    HycoText(
                         text = if (mode == LoginMode.WEB_LOGIN) "ニコニコ公式ログイン" else "Cookie直接貼り付け",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colors.onSurface
                     )
-                    Text(
+                    HycoText(
                         text = if (mode == LoginMode.WEB_LOGIN) {
                             "ログインが完了すると自動でセッションを保存して閉じます"
                         } else {
                             "ブラウザの user_session Cookie を入力してください"
                         },
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = onDismissRequest) {
-                    Icon(Icons.Default.Close, contentDescription = "閉じる")
+                HycoIconButton(onClick = onDismissRequest) {
+                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
 
             AnimatedVisibility(visible = errorMessage != null) {
-                HycoCard(modifier = Modifier.padding(vertical = 8.dp)) {
-                    Text(
+                HycoCard(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    HycoText(
                         text = errorMessage.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(12.dp)
+                        color = colors.error,
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -142,12 +147,12 @@ fun LoginSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        HycoProgressIndicator(color = colors.primary)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
+                        HycoText(
                             text = "アカウント情報を取得中...",
                             fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.onSurfaceVariant
                         )
                     }
                 }
@@ -167,47 +172,47 @@ fun LoginSheet(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            TextButton(onClick = { errorMessage = null; mode = LoginMode.COOKIE_IMPORT }) {
-                                Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("Cookie直接貼り付けでログイン", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                            HycoTextButton(onClick = { errorMessage = null; mode = LoginMode.COOKIE_IMPORT }) {
+                                HycoIcon(HycoIcons.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                                HycoText("Cookie直接貼り付けでログイン", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                     }
 
                     LoginMode.COOKIE_IMPORT -> {
                         Spacer(modifier = Modifier.height(16.dp))
-                        OutlinedTextField(
+                        HycoTextField(
                             value = cookieInput,
                             onValueChange = { cookieInput = it },
-                            label = { Text("user_session=...") },
-                            placeholder = { Text("user_session_123456_abcdef...") },
+                            label = "user_session=...",
+                            placeholder = "user_session_123456_abcdef...",
                             singleLine = false,
                             maxLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Button(
+                        HycoButton(
                             onClick = {
                                 if (cookieInput.isBlank()) {
                                     errorMessage = "Cookie を入力してください"
-                                    return@Button
+                                    return@HycoButton
                                 }
                                 processSessionCookie(cookieInput)
                             },
                             enabled = !isLoading,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Cookie でログイン", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            HycoText("Cookie でログイン", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(
+                        HycoTextButton(
                             onClick = { errorMessage = null; mode = LoginMode.WEB_LOGIN },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Webログイン画面に戻る", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                            HycoIcon(HycoIcons.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+                            HycoText("Webログイン画面に戻る", fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                         }
                         Spacer(modifier = Modifier.weight(1f))
                     }

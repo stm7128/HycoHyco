@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,11 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +28,14 @@ import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import org.koin.androidx.compose.koinViewModel
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 動画・タグ検索画面
@@ -47,6 +47,7 @@ fun SearchScreen(
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: SearchViewModel = koinViewModel()
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -59,7 +60,11 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var selectedUser by remember { mutableStateOf<Pair<Long, String>?>(null) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
+    ) {
         // 検索入力バー
         HycoTextField(
             value = query,
@@ -69,12 +74,12 @@ fun SearchScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = "動画タイトル・タグを入力",
             leadingIcon = {
-                Icon(imageVector = Icons.Default.Search, contentDescription = "検索")
+                HycoIcon(imageVector = HycoIcons.Search, contentDescription = "検索")
             },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.onQueryChange("") }) {
-                        Icon(imageVector = Icons.Default.Clear, contentDescription = "クリア")
+                    HycoIconButton(onClick = { viewModel.onQueryChange("") }) {
+                        HycoIcon(imageVector = HycoIcons.Clear, contentDescription = "クリア")
                     }
                 }
             },
@@ -153,21 +158,29 @@ fun SearchScreen(
             onPlayVideo = onPlayVideo,
             onOpenShort = onOpenShort,
             onUserClick = { id, name -> selectedUser = Pair(id, name) },
+            bottomPadding = contentPadding.calculateBottomPadding(),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
         )
     }
 
-    selectedUser?.let { (userId, nickname) ->
+    HycoAnimatedOverlaySlot(targetState = selectedUser) { visible, userPair, onDismissFinished ->
+        val (userId, nickname) = userPair
         UserDetailSheet(
+            visible = visible,
             userId = userId,
             initialNickname = nickname,
             onDismissRequest = { selectedUser = null },
             onVideoClick = { videoId ->
                 selectedUser = null
                 onPlayVideo(videoId)
-            }
+            },
+            onShortClick = { videoId, queue ->
+                selectedUser = null
+                onOpenShort(videoId, queue)
+            },
+            onDismissFinished = onDismissFinished
         )
     }
 }

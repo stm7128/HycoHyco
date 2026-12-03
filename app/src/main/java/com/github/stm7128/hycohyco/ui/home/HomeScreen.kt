@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,10 +35,13 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
-import com.github.stm7128.hycohyco.ui.designsystem.components.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import org.koin.androidx.compose.koinViewModel
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * ホーム画面（おすすめ / 人気動画ランキング / フォロー新着 / ショート）
@@ -52,6 +52,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onSearchTag: (String) -> Unit = {},
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val textColor = HycoTheme.colors.onBackground
@@ -74,8 +75,13 @@ fun HomeScreen(
 
     var inputVideoId by remember { mutableStateOf("") }
     var isDirectInputExpanded by remember { mutableStateOf(false) }
+    val bottomPadding: Dp = contentPadding.calculateBottomPadding()
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
+    ) {
         // 1. ホームモード切替 (おすすめ / ランキング / フォロー新着 / ショート)
         Row(
             modifier = Modifier
@@ -102,7 +108,8 @@ fun HomeScreen(
                 onRefresh = viewModel::loadRecommendFeed,
                 onPlayVideo = onPlayVideo,
                 onOpenShort = onOpenShort,
-                onTagClick = onSearchTag
+                onTagClick = onSearchTag,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.SHORTS -> HomeShortsFeedView(
@@ -110,7 +117,8 @@ fun HomeScreen(
                 isLoading = isShortsLoading,
                 errorMessage = shortsError,
                 onRefresh = viewModel::loadShortsFeed,
-                onOpenShort = onOpenShort
+                onOpenShort = onOpenShort,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.FOLLOW -> HomeFollowFeedView(
@@ -120,7 +128,8 @@ fun HomeScreen(
                 errorMessage = followError,
                 onRefresh = viewModel::loadFollowFeed,
                 onPlayVideo = onPlayVideo,
-                onOpenShort = onOpenShort
+                onOpenShort = onOpenShort,
+                bottomPadding = bottomPadding
             )
 
             HomeMode.RANKING -> {
@@ -131,7 +140,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
+                        HycoText(
                             text = "人気ランキング",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
@@ -139,9 +148,10 @@ fun HomeScreen(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { isDirectInputExpanded = !isDirectInputExpanded }) {
-                                Text(if (isDirectInputExpanded) "ID入力を閉じる" else "動画ID直接指定")
-                            }
+                            HycoTextButton(
+                                text = if (isDirectInputExpanded) "ID入力を閉じる" else "動画ID直接指定",
+                                onClick = { isDirectInputExpanded = !isDirectInputExpanded }
+                            )
                             HomeRefreshButton(
                                 isLoading = isRankingRefreshing || uiState is HomeRankingUiState.Loading,
                                 onClick = viewModel::refresh
@@ -216,7 +226,7 @@ fun HomeScreen(
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     when (val state = uiState) {
                         is HomeRankingUiState.Loading -> {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                            HycoProgressIndicator(modifier = Modifier.align(Alignment.Center))
                         }
 
                         is HomeRankingUiState.Error -> {
@@ -231,15 +241,13 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     item {
-                                        Text(
+                                        HycoText(
                                             text = state.message,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.error
+                                            style = HycoTheme.typography.bodyMedium,
+                                            color = HycoTheme.colors.error
                                         )
                                         Spacer(modifier = Modifier.height(12.dp))
-                                        TextButton(onClick = viewModel::refresh) {
-                                            Text("再読み込み")
-                                        }
+                                        HycoTextButton(text = "再読み込み", onClick = viewModel::refresh)
                                     }
                                 }
                             }
@@ -253,7 +261,12 @@ fun HomeScreen(
                             ) {
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = 8.dp + bottomPadding
+                                    ),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     items(state.videos, key = { it.contentId }) { video ->

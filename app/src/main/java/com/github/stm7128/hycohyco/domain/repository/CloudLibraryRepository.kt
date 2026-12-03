@@ -70,6 +70,16 @@ interface CloudLibraryRepository {
     ): Result<List<VideoSummary>>
 
     /**
+     * 指定された投稿者のニコニコショート一覧を取得する (デフォルト: 投稿日時が新しい順)
+     */
+    suspend fun getOwnerShorts(
+        userId: Long,
+        page: Int = 1,
+        sortKey: String = "registeredAt",
+        sortOrder: String = "desc"
+    ): Result<List<VideoSummary>>
+
+    /**
      * 投稿者のプロフィールを取得する
      */
     suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile>

@@ -1,10 +1,10 @@
 package com.github.stm7128.hycohyco.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,14 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +27,13 @@ import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 1件のダウンロードアイテムカード
@@ -51,15 +48,11 @@ fun DownloadItemCard(
     val isAudio = item.downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
 
     HycoCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -79,8 +72,8 @@ fun DownloadItemCard(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Icon(
-                            imageVector = if (isAudio) Icons.Default.MusicNote else Icons.Default.Videocam,
+                        HycoIcon(
+                            imageVector = if (isAudio) HycoIcons.MusicNote else HycoIcons.Videocam,
                             contentDescription = null,
                             tint = HycoTheme.colors.onSurfaceVariant,
                             modifier = Modifier.size(28.dp)
@@ -96,7 +89,7 @@ fun DownloadItemCard(
                                 .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                         ) {
-                            Text(
+                            HycoText(
                                 text = item.formattedDuration,
                                 color = Color.White,
                                 fontSize = 10.sp,
@@ -110,7 +103,7 @@ fun DownloadItemCard(
 
                 // タイトル & メタデータ
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    HycoText(
                         text = item.title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -132,7 +125,7 @@ fun DownloadItemCard(
                                 )
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text(
+                            HycoText(
                                 text = if (isAudio) "音声+弾幕" else "動画+弾幕",
                                 fontSize = 10.sp,
                                 color = HycoTheme.colors.primary,
@@ -142,13 +135,13 @@ fun DownloadItemCard(
 
                         // ステータスまたは容量
                         if (item.status == DownloadStatus.COMPLETED) {
-                            Text(
+                            HycoText(
                                 text = item.formattedTotalSize,
                                 fontSize = 11.sp,
                                 color = HycoTheme.colors.onSurfaceVariant
                             )
                         } else {
-                            Text(
+                            HycoText(
                                 text = item.status.displayName,
                                 fontSize = 11.sp,
                                 color = if (item.status == DownloadStatus.FAILED) HycoTheme.colors.error else HycoTheme.colors.onSurfaceVariant
@@ -158,9 +151,9 @@ fun DownloadItemCard(
                 }
 
                 // 削除ボタン
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
+                HycoIconButton(onClick = onDelete) {
+                    HycoIcon(
+                        imageVector = HycoIcons.DeleteOutline,
                         contentDescription = "削除",
                         tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -174,7 +167,7 @@ fun DownloadItemCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    LinearProgressIndicator(
+                    HycoLinearProgressIndicator(
                         progress = { (item.progressPercent.coerceIn(0, 100)) / 100f },
                         modifier = Modifier
                             .weight(1f)
@@ -184,7 +177,7 @@ fun DownloadItemCard(
                         trackColor = HycoTheme.colors.surfaceContainer
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    HycoText(
                         text = "${item.progressPercent}%",
                         fontSize = 11.sp,
                         color = HycoTheme.colors.primary,

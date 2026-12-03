@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,13 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSeriesItem
 import com.github.stm7128.hycohyco.domain.model.VideoSeriesNav
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 視聴画面のシリーズ巡回セクション (シリーズ名 ＆ 前後動画ナビゲーション)
@@ -44,25 +42,24 @@ fun SeriesSection(
     modifier: Modifier = Modifier
 ) {
     HycoCard(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             // シリーズヘッダー
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.VideoLibrary,
+                HycoIcon(
+                    imageVector = HycoIcons.VideoLibrary,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = HycoTheme.colors.primary,
                     modifier = Modifier.size(20.dp)
                 )
-                Text(
+                HycoText(
                     text = "シリーズ: ${series.title}",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -130,17 +127,17 @@ private fun SeriesNavCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = if (isPrev) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.ArrowForward,
+            HycoIcon(
+                imageVector = if (isPrev) HycoIcons.ArrowBack else HycoIcons.ArrowForward,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(14.dp)
             )
-            Text(
+            HycoText(
                 text = if (isPrev) "前の動画" else "次の動画",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
+                color = HycoTheme.colors.primary
             )
         }
 
@@ -160,7 +157,7 @@ private fun SeriesNavCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            Text(
+            HycoText(
                 text = video.title,
                 fontSize = 11.sp,
                 color = textColor,

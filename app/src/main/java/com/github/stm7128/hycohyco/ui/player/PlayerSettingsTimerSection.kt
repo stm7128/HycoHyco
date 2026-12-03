@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.player.SleepTimerMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 再生設定シート内のスリープタイマー & オーディオフォーカス共存設定セクション
@@ -44,13 +44,13 @@ fun PlayerSettingsTimerSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
+                HycoText(
                     text = "スリープタイマー",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = if (remainingSeconds != null && remainingSeconds > 0) {
                         "自動停止まで残り: ${formatDuration(remainingSeconds * 1000L)}"
                     } else if (currentTimerMode == SleepTimerMode.END_OF_VIDEO) {
@@ -59,7 +59,7 @@ fun PlayerSettingsTimerSection(
                         "設定時間経過後に動画の再生を自動停止"
                     },
                     fontSize = 12.sp,
-                    color = if (remainingSeconds != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (remainingSeconds != null) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant,
                     fontWeight = if (remainingSeconds != null) FontWeight.Medium else FontWeight.Normal
                 )
             }
@@ -91,16 +91,16 @@ fun PlayerSettingsTimerSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = "他アプリの音と同時再生",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = "ゲームや音楽アプリの音を止めずに裏で再生（オーディオフォーカスを要求しない）",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -119,16 +119,16 @@ fun PlayerSettingsTimerSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                HycoText(
                     text = "ホーム移動時に自動でPiP小窓化",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = HycoTheme.colors.onSurface
                 )
-                Text(
+                HycoText(
                     text = "オフにすると小窓を出さずバックグラウンド再生＋スーパー島（通知）へ移行します",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = HycoTheme.colors.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

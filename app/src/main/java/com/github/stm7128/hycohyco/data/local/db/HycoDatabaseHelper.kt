@@ -73,24 +73,29 @@ class HycoDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     fun getAllWatchHistory(): List<WatchHistoryItem> {
         val result = mutableListOf<WatchHistoryItem>()
-        readableDatabase.query(TABLE_WATCH_HISTORY, null, null, null, null, null, "last_watched_at DESC").use { c ->
-            val vId = c.getColumnIndexOrThrow("video_id"); val tId = c.getColumnIndexOrThrow("title")
-            val thId = c.getColumnIndexOrThrow("thumbnail_url"); val dId = c.getColumnIndexOrThrow("duration_ms")
-            val pId = c.getColumnIndexOrThrow("last_position_ms"); val wId = c.getColumnIndexOrThrow("last_watched_at")
-            val oId = c.getColumnIndexOrThrow("owner_name")
-            val vc = c.getColumnIndex("view_counter"); val cc = c.getColumnIndex("comment_counter")
-            val lc = c.getColumnIndex("like_counter"); val mc = c.getColumnIndex("mylist_counter")
-            while (c.moveToNext()) {
+        val cursor = readableDatabase.query(
+            TABLE_WATCH_HISTORY, null, null, null, null, null, "last_watched_at DESC"
+        )
+        try {
+            val vId = cursor.getColumnIndexOrThrow("video_id"); val tId = cursor.getColumnIndexOrThrow("title")
+            val thId = cursor.getColumnIndexOrThrow("thumbnail_url"); val dId = cursor.getColumnIndexOrThrow("duration_ms")
+            val pId = cursor.getColumnIndexOrThrow("last_position_ms"); val wId = cursor.getColumnIndexOrThrow("last_watched_at")
+            val oId = cursor.getColumnIndexOrThrow("owner_name")
+            val vc = cursor.getColumnIndex("view_counter"); val cc = cursor.getColumnIndex("comment_counter")
+            val lc = cursor.getColumnIndex("like_counter"); val mc = cursor.getColumnIndex("mylist_counter")
+            while (cursor.moveToNext()) {
                 result.add(
                     WatchHistoryItem(
-                        videoId = c.getString(vId), title = c.getString(tId), thumbnailUrl = c.getString(thId),
-                        durationMs = c.getLong(dId), lastPositionMs = c.getLong(pId), lastWatchedAt = c.getLong(wId),
-                        ownerName = c.getString(oId), viewCounter = if (vc >= 0) c.getInt(vc) else 0,
-                        commentCounter = if (cc >= 0) c.getInt(cc) else 0, likeCounter = if (lc >= 0) c.getInt(lc) else 0,
-                        mylistCounter = if (mc >= 0) c.getInt(mc) else 0
+                        videoId = cursor.getString(vId), title = cursor.getString(tId), thumbnailUrl = cursor.getString(thId),
+                        durationMs = cursor.getLong(dId), lastPositionMs = cursor.getLong(pId), lastWatchedAt = cursor.getLong(wId),
+                        ownerName = cursor.getString(oId), viewCounter = if (vc >= 0) cursor.getInt(vc) else 0,
+                        commentCounter = if (cc >= 0) cursor.getInt(cc) else 0, likeCounter = if (lc >= 0) cursor.getInt(lc) else 0,
+                        mylistCounter = if (mc >= 0) cursor.getInt(mc) else 0
                     )
                 )
             }
+        } finally {
+            cursor.close()
         }
         return result
     }
