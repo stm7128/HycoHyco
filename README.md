@@ -15,6 +15,7 @@
     <strong>👉 <a href="https://github.com/stm7128/HycoHyco/releases/latest">最新版の APK をダウンロード（GitHub Releases）</a></strong>
   </p>
   <p>
+    <a href="#スクリーンショット">スクリーンショット</a> ・
     <a href="#ダウンロード--インストール">インストール方法</a> ・
     <a href="#主な機能">主な機能</a> ・
     <a href="#技術スタック">技術スタック</a> ・
@@ -33,6 +34,49 @@
 > **名前の由来**: **HyperOS + niconico** を組み合わせた造語です（いい名前が思いつかなかったため、ストレートに名付けました）。
 >
 > **開発スタイルについて**: 本プロジェクトは **AI エージェントを活用したバイブコーディング（AI 支援開発）** によって構築されています（要件・UX 方針の決定、実機での動作確認およびフィードバックは作者が行っています）。AI 生成コードが含まれることを明示したうえで公開していますので、その点をご理解のうえご利用・ご参照ください。
+
+---
+
+## スクリーンショット
+
+<div align="center">
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="doc/assets/screenshots/home_hyperos.jpg" width="210" alt="ホーム・ランキング (HyperOS)" /><br />
+      <sub><b>ホーム・ランキング</b><br />HyperOS × ライブブラー</sub>
+    </td>
+    <td align="center">
+      <img src="doc/assets/screenshots/player_portrait.jpg" width="210" alt="動画再生・コメントログ" /><br />
+      <sub><b>縦画面プレイヤー</b><br />CA 弾幕・タグ大百科・追従コメント</sub>
+    </td>
+    <td align="center">
+      <img src="doc/assets/screenshots/shorts_vertical.jpg" width="210" alt="ニコニコショート縦型再生" /><br />
+      <sub><b>ニコニコショート</b><br />9:16 縦型連続再生＆弾幕</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="doc/assets/screenshots/user_sheet_m3.jpg" width="210" alt="投稿者詳細シート (Material You)" /><br />
+      <sub><b>ユーザー詳細シート</b><br />動画・ショート・シリーズ・並び替え</sub>
+    </td>
+    <td align="center">
+      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You / Dynamic Color)" /><br />
+      <sub><b>設定（Material You）</b><br />Dynamic Color × AMOLED Pure Black</sub>
+    </td>
+  </tr>
+</table>
+
+<p>
+  <img src="doc/assets/screenshots/fullscreen_sidepanel.jpg" width="660" alt="全画面再生と右側サイドパネル（概要・親作品/子作品・コメント）" /><br />
+  <sub><b>全画面プレイヤー ＋ サイドパネル</b>（CA/AA 弾幕再現 ＆「概要 / コメ / 関連」＋ 親作品・子作品表示）</sub>
+</p>
+
+</div>
 
 ---
 
