@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,14 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+
+private const val AUTO_SCROLL_THROTTLE_MS = 1000L
+
+/**
+ * 現在の再生位置に対応するコメントインデックスから自動追従先の先頭アイテム番号を算出する。
+ */
+internal fun resolveCommentAutoScrollTargetIndex(currentIndex: Int, totalCount: Int): Int? =
+    if (currentIndex in 0 until totalCount) (currentIndex - 1).coerceAtLeast(0) else null
 
 /**
  * 展開プレイヤー下部に配置するコメント一覧および弾幕・NG設定セクション
@@ -89,6 +99,7 @@ fun CommentListSection(
     // 自動スクロール（動画時間追従）状態
     var isAutoScrollEnabled by remember { mutableStateOf(true) }
     var isUserScrollingPaused by remember { mutableStateOf(false) }
+    var lastAutoScrolledTarget by remember { mutableIntStateOf(-1) }
 
     val listState = rememberLazyListState()
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
@@ -97,26 +108,39 @@ fun CommentListSection(
     LaunchedEffect(isDragged) {
         if (isDragged) {
             isUserScrollingPaused = true
+            lastAutoScrolledTarget = -1
         }
+    }
+
+    // 動画や過去ログが切り替わったら追従状態をリセット
+    LaunchedEffect(comments.firstOrNull()?.id, pastLogDateLabel) {
+        lastAutoScrolledTarget = -1
+        isUserScrollingPaused = false
     }
 
     // 現在の再生時間に対応する最新のコメントインデックス
     val currentIndex = remember(filteredComments, currentPositionMs) {
         filteredComments.indexOfLast { it.vposMs <= currentPositionMs }
     }
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    val latestCommentCount by rememberUpdatedState(filteredComments.size)
 
-    // 自動スクロール追従実行 (I-05: 1秒スロットルでチラつきとCPU負荷を低減)
-    LaunchedEffect(isAutoScrollEnabled, isUserScrollingPaused, isPlaying) {
-        if (!isAutoScrollEnabled || isUserScrollingPaused || !isPlaying) return@LaunchedEffect
+    // 自動スクロール追従実行 (rememberUpdatedState により再生進行に連続追従し、再生中は 1 秒間隔で更新)
+    LaunchedEffect(
+        isAutoScrollEnabled,
+        isUserScrollingPaused,
+        isPlaying,
+        if (!isPlaying) currentIndex else 0
+    ) {
+        if (!isAutoScrollEnabled || isUserScrollingPaused) return@LaunchedEffect
         while (isActive) {
-            val idx = filteredComments.indexOfLast { it.vposMs <= currentPositionMs }
-            if (idx >= 0) {
-                val targetIndex = (idx - 1).coerceAtLeast(0)
-                if (targetIndex != listState.firstVisibleItemIndex) {
-                    listState.animateScrollToItem(targetIndex)
-                }
+            val targetIndex = resolveCommentAutoScrollTargetIndex(latestCurrentIndex, latestCommentCount)
+            if (targetIndex != null && targetIndex != lastAutoScrolledTarget && targetIndex != listState.firstVisibleItemIndex) {
+                lastAutoScrolledTarget = targetIndex
+                listState.animateScrollToItem(targetIndex)
             }
-            delay(1000L)
+            if (!isPlaying) break
+            delay(AUTO_SCROLL_THROTTLE_MS)
         }
     }
 
@@ -135,6 +159,7 @@ fun CommentListSection(
                     isAutoScrollEnabled = !isAutoScrollEnabled
                     if (isAutoScrollEnabled) {
                         isUserScrollingPaused = false
+                        lastAutoScrolledTarget = -1
                     }
                 },
                 textColor = textColor,
@@ -222,6 +247,7 @@ fun CommentListSection(
                             color = HycoTheme.colors.primary,
                             shadowElevation = 4.dp,
                             modifier = Modifier.clickable {
+                                lastAutoScrolledTarget = -1
                                 isUserScrollingPaused = false
                             }
                         ) {
@@ -232,13 +258,11 @@ fun CommentListSection(
                                 HycoIcon(
                                     imageVector = HycoIcons.ArrowDownward,
                                     contentDescription = null,
-                                    tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 HycoText(
                                     text = "再生位置へ追従",
-                                    color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
