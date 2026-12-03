@@ -32,3 +32,12 @@
 # 4. Koin
 -dontwarn org.koin.**
 -keep class org.koin.** { *; }
+
+# 5. AndroidX Room / WorkManager / Glance (R8 9.1 で <init>() が削除されるクラッシュを防止)
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep public class * extends androidx.glance.appwidget.action.ActionCallback {
+    <init>();
+}
