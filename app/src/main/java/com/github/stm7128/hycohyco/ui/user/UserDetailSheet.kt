@@ -87,7 +87,10 @@ fun UserDetailSheet(
         allowPartialExpand = true
     ) {
         // シリーズ/マイリスト詳細、またはユーザー遷移スタックの戻る処理 (C-10: シート再帰破綻根絶)
-        BackHandler(enabled = visible && (hasDrillDown || canPopStack)) {
+        BackHandler(
+            enabled = visible && !showMylistShareSheet && !showSeriesShareSheet &&
+                (hasDrillDown || canPopStack)
+        ) {
             if (state.selectedSeries != null) state.selectSeries(null)
             else if (state.selectedMylist != null) state.selectMylist(null)
             else if (canPopStack) userStack = userStack.dropLast(1)

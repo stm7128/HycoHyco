@@ -46,6 +46,7 @@ fun PlayerSheetContent(
     onSpeedChange: (Float) -> Unit = {},
     onEnterPip: () -> Unit = {},
     isFullscreen: Boolean = false,
+    hasActiveOverlay: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onCloseSettings: () -> Unit = {},
@@ -95,8 +96,7 @@ fun PlayerSheetContent(
 ) {
     val isInPip = LocalIsInPipMode.current
     val backgroundColor = HycoTheme.colors.background
-    val textColor = HycoTheme.colors.onBackground
-    val secondaryColor = HycoTheme.colors.onBackgroundVariant
+    val textColor = HycoTheme.colors.onBackground; val secondaryColor = HycoTheme.colors.onBackgroundVariant
     var selectedOwnerInfo by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var isShareSheetVisible by remember { mutableStateOf(false) }
     var contentTreeSheetTarget by remember { mutableStateOf<ContentTreeSheetTarget?>(null) }
@@ -163,6 +163,7 @@ fun PlayerSheetContent(
         if (isFullscreen) {
             FullscreenPlayerContainer(
                 isFullscreen = true,
+                hasActiveOverlay = hasActiveOverlay,
                 uiState = uiState,
                 renderSurface = { isSidePanelOpen, isOverviewActive, onToggleSidePanel, onOpenOverview, surfMod ->
                     RenderSurface(
@@ -256,15 +257,9 @@ fun PlayerSheetContent(
         }
 
         PlayerDialogsAndSheets(
-            uiState = uiState,
-            selectedOwnerInfo = selectedOwnerInfo,
-            onDismissOwnerSheet = { selectedOwnerInfo = null },
-            onCloseSettings = onCloseSettings,
-            onSpeedSelected = onSpeedSelected,
-            onRepeatToggle = onRepeatToggle,
-            onQualitySelected = onQualitySelected,
-            onGestureModeSelected = onGestureModeSelected,
-            onDownloadVideo = onDownloadVideo,
+            uiState = uiState, selectedOwnerInfo = selectedOwnerInfo, onDismissOwnerSheet = { selectedOwnerInfo = null },
+            onCloseSettings = onCloseSettings, onSpeedSelected = onSpeedSelected, onRepeatToggle = onRepeatToggle,
+            onQualitySelected = onQualitySelected, onGestureModeSelected = onGestureModeSelected, onDownloadVideo = onDownloadVideo,
             onCloseAddToPlaylist = onCloseAddToPlaylist,
             onAddToPlaylist = onAddToPlaylist,
             onCreateAndAddToPlaylist = onCreateAndAddToPlaylist,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,10 @@ fun FullscreenSidePanel(
 ) {
     val safeEndInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
+    val overviewScrollState = rememberScrollState()
+    LaunchedEffect(uiState.videoDetail?.id) {
+        overviewScrollState.scrollTo(0)
+    }
 
     Row(
         modifier = modifier
@@ -106,7 +111,7 @@ fun FullscreenSidePanel(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(overviewScrollState)
                                 .padding(12.dp)
                         ) {
                             VideoInfoSection(

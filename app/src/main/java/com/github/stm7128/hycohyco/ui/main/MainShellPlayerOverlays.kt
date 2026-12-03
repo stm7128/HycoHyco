@@ -58,6 +58,7 @@ internal fun MainShellPlayerOverlays(
         PlayerSheetContent(
             exoPlayer = playerViewModel.playbackManager.exoPlayer,
             uiState = playerUiState,
+            hasActiveOverlay = hasActiveOverlay,
             modifier = Modifier.playerPredictiveBackGraphics(predictiveBackState),
             onToggleControls = { playerViewModel.toggleControlsVisibility() },
             onTogglePlayPause = { playerViewModel.togglePlayPause() },

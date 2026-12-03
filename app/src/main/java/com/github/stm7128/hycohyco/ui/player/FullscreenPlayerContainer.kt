@@ -58,6 +58,7 @@ fun FullscreenPlayerContainer(
     onLoadPastComments: (Long, String) -> Unit,
     onResetToLatestComments: () -> Unit,
     modifier: Modifier = Modifier,
+    hasActiveOverlay: Boolean = false,
     onToggleFollow: () -> Unit = {},
     onOpenAddToPlaylist: () -> Unit = {},
     onShareVideo: () -> Unit = {},
@@ -79,8 +80,8 @@ fun FullscreenPlayerContainer(
         }
     }
 
-    // サイドパネル表示中は全画面解除より先にパネルを閉じる
-    BackHandler(enabled = isFullscreen && isSidePanelOpen) {
+    // サイドパネル表示中は全画面解除より先にパネルを閉じる（オーバーレイ展開中は無効）
+    BackHandler(enabled = isFullscreen && isSidePanelOpen && !hasActiveOverlay) {
         isSidePanelOpen = false
     }
 

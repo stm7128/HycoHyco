@@ -221,6 +221,7 @@ fun MainShellScreen(
 
                         MainTab.LIBRARY -> LibraryScreen(
                             isPlayerExpanded = playerUiState.displayMode == PlayerDisplayMode.EXPANDED,
+                            hasActiveOverlay = hasActiveOverlay,
                             onPlayVideo = { id -> playStandardOrShort(id, null, false) },
                             onPlayVideoAtPosition = { id, posMs -> playStandardOrShort(id, posMs, false) },
                             onPlayDownloadedVideo = { id -> playStandardOrShort(id, null, true) },

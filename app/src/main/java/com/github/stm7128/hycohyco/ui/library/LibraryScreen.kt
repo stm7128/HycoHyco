@@ -30,6 +30,7 @@ fun LibraryScreen(
     onPlayPlaylist: (videoIds: List<String>, startIndex: Int) -> Unit,
     modifier: Modifier = Modifier,
     isPlayerExpanded: Boolean = false,
+    hasActiveOverlay: Boolean = false,
     onPlayDownloadedVideo: (String) -> Unit = onPlayVideo,
     onPlayVideoAtPosition: (String, Long?) -> Unit = { id, _ -> onPlayVideo(id) },
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -45,7 +46,7 @@ fun LibraryScreen(
         viewModel.clearActionMessage()
     }
 
-    val isBackEnabled = !isPlayerExpanded
+    val isBackEnabled = !isPlayerExpanded && !hasActiveOverlay
     if (uiState.activePlaylist != null) {
         BackHandler(enabled = isBackEnabled) { viewModel.closePlaylistDetail() }
     } else if (uiState.activeCloudMylist != null) {

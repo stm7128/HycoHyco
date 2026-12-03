@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 展開プレイヤー向け Predictive Back (予測型戻る) 状態
@@ -86,8 +88,10 @@ fun PlayerPredictiveBackHandler(
             // スワイプまたは戻る操作確定時は待たずに即時コールバックし、退出アニメへ直結させる
             onComplete()
         } catch (e: CancellationException) {
-            // ユーザーが画面端へ指を戻してキャンセルした際
-            state.reset()
+            // ユーザーが画面端へ指を戻してキャンセルした際（キャンセル済みジョブでも復帰アニメを完走させる）
+            withContext(NonCancellable) {
+                state.reset()
+            }
         }
     }
 }

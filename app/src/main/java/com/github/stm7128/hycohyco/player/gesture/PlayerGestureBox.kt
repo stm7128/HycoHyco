@@ -58,15 +58,30 @@ fun PlayerGestureBox(
     var isLongPress2xActive by remember { mutableStateOf(false) }
     var speedBeforeLongPress by remember { mutableFloatStateOf(1.0f) }
     val currentSpeedState by rememberUpdatedState(currentSpeed)
+    val latestOnToggleControls by rememberUpdatedState(onToggleControls)
+    val latestOnSeekBy by rememberUpdatedState(onSeekBy)
+    val latestOnSpeedChange by rememberUpdatedState(onSpeedChange)
+    val latestDoubleTapSeekSeconds by rememberUpdatedState(doubleTapSeekSeconds)
     val latestOnMinimize by rememberUpdatedState(onMinimize)
     val latestOnToggleFullscreen by rememberUpdatedState(onToggleFullscreen)
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val activity = remember { context as? Activity }
 
-    // 画面離脱時に画面輝度オーバーライドを確実に解除 (OS設定値へ復帰)
+    fun releaseLongPress2x() {
+        if (isLongPress2xActive) {
+            isLongPress2xActive = false
+            latestOnSpeedChange(speedBeforeLongPress)
+            if (overlayState is PlayerGestureOverlay.Speed2x) {
+                overlayState = PlayerGestureOverlay.None
+            }
+        }
+    }
+
+    // 画面離脱時に画面輝度オーバーライドと長押し倍速状態を確実に解除
     DisposableEffect(Unit) {
         onDispose {
+            releaseLongPress2x()
             activity?.let { act ->
                 val lp = act.window.attributes
                 lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -98,31 +113,29 @@ fun PlayerGestureBox(
             // 1. タップ・ダブルタップ・長押し検知
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onToggleControls() },
+                    onTap = { latestOnToggleControls() },
                     onDoubleTap = { offset ->
+                        val seekSec = latestDoubleTapSeekSeconds
                         val isLeftSide = offset.x < size.width / 2f
-                        val delta = if (isLeftSide) -(doubleTapSeekSeconds * 1000L) else +(doubleTapSeekSeconds * 1000L)
-                        onSeekBy(delta)
+                        val delta = if (isLeftSide) -(seekSec * 1000L) else +(seekSec * 1000L)
+                        latestOnSeekBy(delta)
                         showOverlayWithTimeout(
-                            PlayerGestureOverlay.Seek(if (isLeftSide) -doubleTapSeekSeconds else doubleTapSeekSeconds),
+                            PlayerGestureOverlay.Seek(if (isLeftSide) -seekSec else seekSec),
                             timeoutMs = 600L
                         )
                     },
                     onLongPress = {
                         speedBeforeLongPress = currentSpeedState
                         isLongPress2xActive = true
-                        onSpeedChange(2.0f)
+                        latestOnSpeedChange(2.0f)
                         hideJob?.cancel()
                         overlayState = PlayerGestureOverlay.Speed2x
                     },
                     onPress = {
-                        val released = tryAwaitRelease()
-                        if (released && isLongPress2xActive) {
-                            isLongPress2xActive = false
-                            onSpeedChange(speedBeforeLongPress)
-                            if (overlayState is PlayerGestureOverlay.Speed2x) {
-                                overlayState = PlayerGestureOverlay.None
-                            }
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            releaseLongPress2x()
                         }
                     }
                 )
@@ -133,6 +146,11 @@ fun PlayerGestureBox(
                 detectVerticalDragGestures(
                     onDragStart = { offset ->
                         verticalDragAccumulator = 0f
+                        if (isLongPress2xActive) {
+                            isDragAllowed = false
+                            isScreenSwipeAllowed = false
+                            return@detectVerticalDragGestures
+                        }
                         val isAboveSeekBar = offset.y < size.height * 0.78f
                         val widthPx = size.width.toFloat()
                         isDragAllowed = isBrightnessVolumeDragAllowed(
@@ -175,6 +193,7 @@ fun PlayerGestureBox(
                         isScreenSwipeAllowed = false
                     },
                     onVerticalDrag = { change, dragAmount ->
+                        if (isLongPress2xActive) return@detectVerticalDragGestures
                         if (isScreenSwipeAllowed) {
                             verticalDragAccumulator += dragAmount
                             when (
