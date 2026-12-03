@@ -110,16 +110,19 @@ class UserDetailState(
     fun ensureFolloweesLoaded() {
         if (isFolloweesLoaded || isLoadingMoreFollowees) return
         isFolloweesLoaded = true
+        isLoadingMoreFollowees = true
         coroutineScope.launch {
-            isLoadingMoreFollowees = true
-            repo.getFollowingUsers(userId, page = 1).fold(
-                onSuccess = {
-                    followees = it
-                    hasMoreFollowees = it.size >= 100
-                },
-                onFailure = { hasMoreFollowees = false }
-            )
-            isLoadingMoreFollowees = false
+            try {
+                repo.getFollowingUsers(userId, page = 1).fold(
+                    onSuccess = {
+                        followees = it
+                        hasMoreFollowees = it.size >= USER_RELATION_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreFollowees = false }
+                )
+            } finally {
+                isLoadingMoreFollowees = false
+            }
         }
     }
 
@@ -127,123 +130,107 @@ class UserDetailState(
     fun ensureFollowersLoaded() {
         if (isFollowersLoaded || isLoadingMoreFollowers) return
         isFollowersLoaded = true
+        isLoadingMoreFollowers = true
         coroutineScope.launch {
-            isLoadingMoreFollowers = true
-            repo.getFollowers(userId, page = 1).fold(
-                onSuccess = {
-                    followers = it
-                    hasMoreFollowers = it.size >= 100
-                },
-                onFailure = { hasMoreFollowers = false }
-            )
-            isLoadingMoreFollowers = false
+            try {
+                repo.getFollowers(userId, page = 1).fold(
+                    onSuccess = {
+                        followers = it
+                        hasMoreFollowers = it.size >= USER_RELATION_PAGE_SIZE
+                    },
+                    onFailure = { hasMoreFollowers = false }
+                )
+            } finally {
+                isLoadingMoreFollowers = false
+            }
         }
     }
 
-    fun loadMoreVideos() {
-        loadNextVideoPage(
-            currentItems = videos,
-            currentPage = videosPage,
-            isLoadingMore = isLoadingMoreVideos,
-            hasMore = hasMoreVideos,
-            setLoadingMore = { isLoadingMoreVideos = it },
-            setHasMore = { hasMoreVideos = it },
-            fetchPage = { page -> repo.getOwnerVideos(userId, page = page) },
-            onAppended = { merged, nextPage ->
-                videos = merged
-                videosPage = nextPage
-            }
-        )
-    }
+    fun loadMoreVideos() = loadNextPage(
+        currentItems = videos,
+        currentPage = videosPage,
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreVideos,
+        hasMore = hasMoreVideos,
+        setLoadingMore = { isLoadingMoreVideos = it },
+        setHasMore = { hasMoreVideos = it },
+        keySelector = { it.contentId },
+        fetchPage = { page -> repo.getOwnerVideos(userId, page = page) },
+        onAppended = { merged, nextPage -> videos = merged; videosPage = nextPage }
+    )
 
     /** 投稿者ショート一覧の追加ページを読み込む */
-    fun loadMoreShorts() {
-        loadNextVideoPage(
-            currentItems = shorts,
-            currentPage = shortsPage,
-            isLoadingMore = isLoadingMoreShorts,
-            hasMore = hasMoreShorts,
-            setLoadingMore = { isLoadingMoreShorts = it },
-            setHasMore = { hasMoreShorts = it },
-            fetchPage = { page -> repo.getOwnerShorts(userId, page = page) },
-            onAppended = { merged, nextPage ->
-                shorts = merged
-                shortsPage = nextPage
-            }
-        )
-    }
+    fun loadMoreShorts() = loadNextPage(
+        currentItems = shorts,
+        currentPage = shortsPage,
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreShorts,
+        hasMore = hasMoreShorts,
+        setLoadingMore = { isLoadingMoreShorts = it },
+        setHasMore = { hasMoreShorts = it },
+        keySelector = { it.contentId },
+        fetchPage = { page -> repo.getOwnerShorts(userId, page = page) },
+        onAppended = { merged, nextPage -> shorts = merged; shortsPage = nextPage }
+    )
 
-    private fun loadNextVideoPage(
-        currentItems: List<VideoSummary>,
+    fun loadMoreFollowees() = loadNextPage(
+        currentItems = followees,
+        currentPage = followeesPage,
+        pageSize = USER_RELATION_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreFollowees,
+        hasMore = hasMoreFollowees,
+        setLoadingMore = { isLoadingMoreFollowees = it },
+        setHasMore = { hasMoreFollowees = it },
+        keySelector = { it.id },
+        fetchPage = { page -> repo.getFollowingUsers(userId, page = page) },
+        onAppended = { merged, nextPage -> followees = merged; followeesPage = nextPage }
+    )
+
+    fun loadMoreFollowers() = loadNextPage(
+        currentItems = followers,
+        currentPage = followersPage,
+        pageSize = USER_RELATION_PAGE_SIZE,
+        isLoadingMore = isLoadingMoreFollowers,
+        hasMore = hasMoreFollowers,
+        setLoadingMore = { isLoadingMoreFollowers = it },
+        setHasMore = { hasMoreFollowers = it },
+        keySelector = { it.id },
+        fetchPage = { page -> repo.getFollowers(userId, page = page) },
+        onAppended = { merged, nextPage -> followers = merged; followersPage = nextPage }
+    )
+
+    private fun <T, K> loadNextPage(
+        currentItems: List<T>,
         currentPage: Int,
+        pageSize: Int,
         isLoadingMore: Boolean,
         hasMore: Boolean,
         setLoadingMore: (Boolean) -> Unit,
         setHasMore: (Boolean) -> Unit,
-        fetchPage: suspend (Int) -> Result<List<VideoSummary>>,
-        onAppended: (List<VideoSummary>, Int) -> Unit
+        keySelector: (T) -> K,
+        fetchPage: suspend (Int) -> Result<List<T>>,
+        onAppended: (List<T>, Int) -> Unit
     ) {
         if (isLoadingMore || !hasMore) return
+        setLoadingMore(true)
         coroutineScope.launch {
-            setLoadingMore(true)
-            val nextPage = currentPage + 1
-            fetchPage(nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        setHasMore(false)
-                    } else {
-                        val existingIds = currentItems.map { it.contentId }.toSet()
-                        onAppended(currentItems + newItems.filterNot { it.contentId in existingIds }, nextPage)
-                        if (newItems.size < USER_VIDEO_PAGE_SIZE) setHasMore(false)
-                    }
-                },
-                onFailure = { setHasMore(false) }
-            )
-            setLoadingMore(false)
-        }
-    }
-
-    fun loadMoreFollowees() {
-        if (isLoadingMoreFollowees || !hasMoreFollowees) return
-        coroutineScope.launch {
-            isLoadingMoreFollowees = true
-            val nextPage = followeesPage + 1
-            repo.getFollowingUsers(userId, page = nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        hasMoreFollowees = false
-                    } else {
-                        val existingIds = followees.map { it.id }.toSet()
-                        followees = followees + newItems.filterNot { it.id in existingIds }
-                        followeesPage = nextPage
-                        if (newItems.size < 100) hasMoreFollowees = false
-                    }
-                },
-                onFailure = { hasMoreFollowees = false }
-            )
-            isLoadingMoreFollowees = false
-        }
-    }
-
-    fun loadMoreFollowers() {
-        if (isLoadingMoreFollowers || !hasMoreFollowers) return
-        coroutineScope.launch {
-            isLoadingMoreFollowers = true
-            val nextPage = followersPage + 1
-            repo.getFollowers(userId, page = nextPage).fold(
-                onSuccess = { newItems ->
-                    if (newItems.isEmpty()) {
-                        hasMoreFollowers = false
-                    } else {
-                        val existingIds = followers.map { it.id }.toSet()
-                        followers = followers + newItems.filterNot { it.id in existingIds }
-                        followersPage = nextPage
-                        if (newItems.size < 100) hasMoreFollowers = false
-                    }
-                },
-                onFailure = { hasMoreFollowers = false }
-            )
-            isLoadingMoreFollowers = false
+            try {
+                val nextPage = currentPage + 1
+                fetchPage(nextPage).fold(
+                    onSuccess = { newItems ->
+                        if (newItems.isEmpty()) {
+                            setHasMore(false)
+                        } else {
+                            val existingKeys = currentItems.map(keySelector).toSet()
+                            onAppended(currentItems + newItems.filterNot { keySelector(it) in existingKeys }, nextPage)
+                            if (newItems.size < pageSize) setHasMore(false)
+                        }
+                    },
+                    onFailure = { setHasMore(false) }
+                )
+            } finally {
+                setLoadingMore(false)
+            }
         }
     }
 

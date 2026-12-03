@@ -73,7 +73,10 @@ class HycoDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     fun getAllWatchHistory(): List<WatchHistoryItem> {
         val result = mutableListOf<WatchHistoryItem>()
-        readableDatabase.query(TABLE_WATCH_HISTORY, null, null, null, null, null, "last_watched_at DESC").use { c ->
+        val cursor = readableDatabase.query(
+            TABLE_WATCH_HISTORY, null, null, null, null, null, "last_watched_at DESC"
+        )
+        cursor.use { c ->
             val vId = c.getColumnIndexOrThrow("video_id"); val tId = c.getColumnIndexOrThrow("title")
             val thId = c.getColumnIndexOrThrow("thumbnail_url"); val dId = c.getColumnIndexOrThrow("duration_ms")
             val pId = c.getColumnIndexOrThrow("last_position_ms"); val wId = c.getColumnIndexOrThrow("last_watched_at")

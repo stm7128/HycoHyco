@@ -50,7 +50,10 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     internal var seriesCountdownJob: kotlinx.coroutines.Job? = null
     internal var playJob: kotlinx.coroutines.Job? = null
+    internal var commentLoadJob: kotlinx.coroutines.Job? = null
+    internal var auxiliaryLoadJob: kotlinx.coroutines.Job? = null
     internal var danmakuSaveJob: kotlinx.coroutines.Job? = null
+    @Volatile internal var activeVideoId: String? = null
 
     internal fun updatePlayerUiState(transform: (PlayerUiState) -> PlayerUiState) {
         _uiState.update(transform)
@@ -103,6 +106,9 @@ class PlayerViewModel(
     /** 指定された動画 ID の再生を開始する */
     fun playVideo(videoId: String, context: Context? = null, forceOffline: Boolean = false, initialPositionMs: Long? = null) {
         playJob?.cancel()
+        commentLoadJob?.cancel()
+        auxiliaryLoadJob?.cancel()
+        activeVideoId = videoId
         playJob = viewModelScope.launch {
             seriesCountdownJob?.cancel()
             seriesCountdownJob = null
@@ -136,8 +142,11 @@ class PlayerViewModel(
     }
 
     private suspend fun playOnlineVideo(videoId: String, context: Context?, initialPositionMs: Long? = null) {
-        viewModelScope.launch { loadCommentsWithTimestamp(videoId) }
-        PlayerContentTreeOperations.launchAuxiliaryLoads(viewModelScope, videoRepository, videoId, _uiState)
+        commentLoadJob = viewModelScope.launch { loadCommentsWithTimestamp(videoId) }
+        auxiliaryLoadJob = PlayerContentTreeOperations.launchAuxiliaryLoads(
+            scope = viewModelScope, videoRepository = videoRepository, videoId = videoId, uiState = _uiState,
+            isStillCurrent = { activeVideoId == videoId }
+        )
 
         val detailResult = videoRepository.getVideoDetail(videoId)
         if (detailResult.isFailure) {
@@ -235,6 +244,8 @@ class PlayerViewModel(
     fun toggleControlsVisibility() = _uiState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
 
     fun closePlayer() {
+        activeVideoId = null
+        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
         saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {

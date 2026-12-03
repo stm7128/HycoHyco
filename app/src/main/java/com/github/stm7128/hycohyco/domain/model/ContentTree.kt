@@ -72,4 +72,5 @@ data class ContentTreePage(
     val total: Int = 0,
     val items: List<ContentTreeItem> = emptyList(),
     val hasMore: Boolean = false,
+    val nextOffset: Int = items.size,
 )

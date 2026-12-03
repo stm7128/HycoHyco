@@ -22,6 +22,7 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -50,7 +51,7 @@ class BackupManager(
      * 全設定・プレイリスト・視聴履歴・検索履歴を JSON として指定 URI へ書き出す
      */
     suspend fun exportBackup(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             val theme = themePreferences.themeSettings.first()
             val ng = ngPreferences.ngConfig.first()
             val gesture = playerPreferences.gestureMode.first()
@@ -169,7 +170,7 @@ class BackupManager(
      * 指定 URI の JSON ファイルからデータを復元する
      */
     suspend fun importBackup(context: Context, uri: Uri): Result<BackupRestoreSummary> = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             val jsonString = context.contentResolver.openInputStream(uri)?.use { ins ->
                 BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText()
             } ?: throw IllegalStateException("入力ストリームを開けませんでした")

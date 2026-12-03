@@ -52,6 +52,7 @@ data class ContentTreeSheetTarget(
 private data class TreeSidePagingState(
     val items: List<ContentTreeItem> = emptyList(),
     val total: Int = 0,
+    val nextOffset: Int = 0,
     val hasMore: Boolean = false,
     val isLoading: Boolean = false,
     val isLoadedOnce: Boolean = false,
@@ -86,7 +87,7 @@ internal fun ContentTreeSheet(
     fun loadSide(isParents: Boolean, reset: Boolean) {
         val current = if (isParents) parentsState else childrenState
         if (current.isLoading) return
-        val offset = if (reset) 0 else current.items.size
+        val offset = if (reset) 0 else current.nextOffset
         val updateState: (TreeSidePagingState) -> Unit = { next ->
             if (isParents) parentsState = next else childrenState = next
         }
@@ -104,6 +105,7 @@ internal fun ContentTreeSheet(
                     TreeSidePagingState(
                         items = merged,
                         total = page.total,
+                        nextOffset = page.nextOffset,
                         hasMore = page.hasMore,
                         isLoading = false,
                         isLoadedOnce = true,
@@ -170,6 +172,9 @@ internal fun ContentTreeSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             val listState = rememberLazyListState()
+            LaunchedEffect(selectedTab, target.videoId) {
+                listState.scrollToItem(0)
+            }
             val shouldLoadMore by remember(activeState.items.size, activeState.hasMore, activeState.isLoading) {
                 derivedStateOf {
                     val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
@@ -177,7 +182,7 @@ internal fun ContentTreeSheet(
                     totalCount > 0 && last >= totalCount - 3
                 }
             }
-            LaunchedEffect(shouldLoadMore, isParentsTab) {
+            LaunchedEffect(shouldLoadMore, isParentsTab, activeState.items.size, activeState.hasMore, activeState.isLoading) {
                 if (shouldLoadMore && activeState.hasMore && !activeState.isLoading) {
                     loadSide(isParents = isParentsTab, reset = false)
                 }

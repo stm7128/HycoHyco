@@ -8,9 +8,12 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 
 /**
  * プレイヤーのレコメンド動画・コンテンツツリー（親作品/子作品）非同期取得ヘルパー
@@ -21,33 +24,40 @@ internal object PlayerContentTreeOperations {
         scope: CoroutineScope,
         videoRepository: VideoRepository,
         videoId: String,
-        uiState: MutableStateFlow<PlayerUiState>
-    ) {
-        scope.launch {
-            PlayerRecommendOperations.loadRecommendVideos(videoRepository, videoId) { recs, loading ->
-                uiState.update { it.copy(recommendVideos = recs, isRecommendLoading = loading) }
+        uiState: MutableStateFlow<PlayerUiState>,
+        isStillCurrent: () -> Boolean = { true }
+    ): Job = scope.launch {
+        supervisorScope {
+            launch {
+                PlayerRecommendOperations.loadRecommendVideos(videoRepository, videoId) { recs, loading ->
+                    if (!isStillCurrent()) return@loadRecommendVideos
+                    uiState.update { it.copy(recommendVideos = recs, isRecommendLoading = loading) }
+                }
             }
-        }
-        scope.launch {
-            uiState.update { it.copy(isContentTreeLoading = true, contentTreeError = null) }
-            videoRepository.getContentTreeRelatives(videoId = videoId, limit = 10)
-                .onSuccess { tree: ContentTreeRelatives ->
-                    uiState.update {
-                        if (it.videoDetail?.id == null || it.videoDetail.id == videoId) {
-                            it.copy(contentTree = tree, isContentTreeLoading = false)
-                        } else {
-                            it
+            launch {
+                if (!isStillCurrent()) return@launch
+                uiState.update { it.copy(isContentTreeLoading = true, contentTreeError = null) }
+                videoRepository.getContentTreeRelatives(videoId = videoId, limit = 10)
+                    .onSuccess { tree: ContentTreeRelatives ->
+                        if (!isStillCurrent()) return@onSuccess
+                        uiState.update {
+                            if (it.videoDetail?.id == null || it.videoDetail.id == videoId) {
+                                it.copy(contentTree = tree, isContentTreeLoading = false)
+                            } else {
+                                it
+                            }
                         }
                     }
-                }
-                .onFailure { err ->
-                    uiState.update {
-                        it.copy(
-                            isContentTreeLoading = false,
-                            contentTreeError = err.localizedMessage
-                        )
+                    .onFailure { err ->
+                        if (!isStillCurrent()) return@onFailure
+                        uiState.update {
+                            it.copy(
+                                isContentTreeLoading = false,
+                                contentTreeError = err.localizedMessage
+                            )
+                        }
                     }
-                }
+            }
         }
     }
 

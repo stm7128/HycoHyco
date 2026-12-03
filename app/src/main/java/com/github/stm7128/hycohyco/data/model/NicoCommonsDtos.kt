@@ -91,11 +91,13 @@ fun CommonsRelativesRootDto.toDomain(): ContentTreeRelatives {
 
 fun CommonsBucketDto.toDomainPage(offset: Int): ContentTreePage {
     val mapped = contents.mapNotNull { it.toDomainOrNull() }
+    val rawNextOffset = offset + contents.size
     val safeTotal = total.coerceAtLeast(offset + mapped.size)
-    val hasMore = contents.isNotEmpty() && (offset + contents.size) < total
+    val hasMore = contents.isNotEmpty() && rawNextOffset < total
     return ContentTreePage(
         total = safeTotal,
         items = mapped,
         hasMore = hasMore,
+        nextOffset = rawNextOffset,
     )
 }
