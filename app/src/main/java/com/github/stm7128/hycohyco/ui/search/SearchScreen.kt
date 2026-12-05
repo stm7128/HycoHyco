@@ -72,7 +72,11 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = "動画タイトル・タグを入力",
+            placeholder = if (target == SearchTarget.USER) {
+                "ユーザー名・user/ID を入力"
+            } else {
+                "動画タイトル・タグを入力"
+            },
             leadingIcon = {
                 HycoIcon(imageVector = HycoIcons.Search, contentDescription = "検索")
             },

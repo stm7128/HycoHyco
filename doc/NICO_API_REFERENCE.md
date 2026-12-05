@@ -619,9 +619,12 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
   ```
 
 ### 8.9 ユーザーキーワード検索 API (生放送・コミュニティ共通API)
-- **URL**: `GET https://api.cas.nicovideo.jp/v1/search/users?searchWord={keyword}&limit={limit}`
+- **URL**: `GET https://api.cas.nicovideo.jp/v1/search/users?searchWord={keyword}&offset={offset}&limit={limit}`
 - **必須ヘッダー**:
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
+- **制約・注意点**:
+  - **`limit` の上限は `25` 固定**。`26` 以上（旧設定の `30` など）を渡すと `HTTP 400 Bad Request`（`INVALID_PARAMETER / invalid offset`）が返り、ユーザー検索が全滅する。
+  - アイコン `50x50` にはダミー値 `https://example.com` が返る場合があるため、`150x150` を優先しダミー URL は空として扱う。
 - **レスポンス構造**:
   ```json
   {
@@ -664,6 +667,7 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
 | **`400 INVALID_PARAMETER`** | コメント削除 API | `params` でラップした、または `targets` に `id` を渡した | `{ no, operation: "DELETE" }` のフラット JSON を送信する |
 | **`400 INVALID_TOKEN`** | コメント投稿 API | リクエストヘッダーに `Cookie: user_session` が欠落していた | ログイン Cookie をヘッダーに付与する |
 | **`isFollowing: false` 固定** | フォロー状態 bulk API | パラメータに `userIds` を渡した、またはヘッダー不足 | `?targetIds={userId}` と完全な Origin/Referer/Cookie を送信する |
+| **`400 INVALID_PARAMETER`** | ユーザー検索 API | `limit` に `26` 以上（例: `30`）を指定した | `limit <= 25`（`USER_SEARCH_MAX_LIMIT = 25`）と `offset >= 0` を指定する |
 | **制限動画エラー** | Watch API | `reasonCode == "HARMFUL_VIDEO"` | ゲスト再生不可。`user_session` 付きの `v3` で再リクエストして昇格 |
 
 ---

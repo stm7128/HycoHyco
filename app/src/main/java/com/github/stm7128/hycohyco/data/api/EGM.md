@@ -30,6 +30,7 @@
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]`: HTTP 非成功かつ `meta.errorCode == "KEY_EXPIRED"` の場合に `[NicoTagApiClient.kt:TagKeyExpiredException]` をスローする。
+- `[NicoUserApiClient.kt:searchUsers]`: `api.cas.nicovideo.jp/v1/search/users` の仕様上限に従い `limit` を `USER_SEARCH_MAX_LIMIT = 25` 以内にクランプし、`offset >= 0` を付与する（`26` 以上は HTTP 400 となるため禁止）。
 
 ## Side Effects
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]` 〜 `[NicoWatchApiClient.kt:NicoWatchApiClient]`: ニコニコ各外部 HTTPS エンドポイントに対して HTTP GET/POST/PUT/DELETE 通信を実行し、いいね・コメント投稿/削除・ニコる・フォロー・タグ編集・あとで見る/マイリスト/視聴履歴の変更を伴う。

@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.data.model.SeriesDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserSeriesRootDto
 import com.github.stm7128.hycohyco.data.model.UserVideosRootDto
+import com.github.stm7128.hycohyco.data.model.toDomainProfiles
 import com.github.stm7128.hycohyco.data.model.toVideoSummary
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
@@ -66,6 +67,7 @@ class NicoUserApiClient(
 
     companion object {
         private const val CONTENT_TYPE_SHORT = "short"
+        internal const val USER_SEARCH_MAX_LIMIT = 25
     }
 
     /** 投稿者の詳細プロフィールを取得する */
@@ -169,32 +171,31 @@ class NicoUserApiClient(
     }
 
     /** ユーザーID直接指定またはキーワード検索でユーザーを検索・解決する */
-    suspend fun searchUsers(keyword: String): Result<List<OwnerProfile>> = suspendRunCatching {
+    suspend fun searchUsers(
+        keyword: String,
+        offset: Int = 0,
+        limit: Int = USER_SEARCH_MAX_LIMIT
+    ): Result<List<OwnerProfile>> = suspendRunCatching {
         val clean = keyword.trim()
+        if (clean.isEmpty()) return@suspendRunCatching emptyList()
         val directId = clean.removePrefix("user/").toLongOrNull()
         if (directId != null && directId > 0L) {
-            val profile = fetchOwnerProfile(directId).getOrThrow()
-            return@suspendRunCatching listOf(profile)
+            fetchOwnerProfile(directId).getOrNull()?.let { profile ->
+                return@suspendRunCatching listOf(profile)
+            }
         }
 
-        // キーワードによる公式ユーザー検索 API (api.cas.nicovideo.jp)
+        // キーワードによる公式ユーザー検索 API (api.cas.nicovideo.jp / 上限 25 件)
+        val safeLimit = limit.coerceIn(1, USER_SEARCH_MAX_LIMIT)
         val response = httpClient.get("https://api.cas.nicovideo.jp/v1/search/users") {
             applyNicoHeaders()
             parameter("searchWord", clean)
-            parameter("limit", 30)
+            parameter("offset", offset.coerceAtLeast(0))
+            parameter("limit", safeLimit)
         }
         response.ensureSuccess("searchUsers")
         val dto: CasUserSearchRootDto = decodeResponse(response.bodyAsText())
-        dto.data?.users.orEmpty().map { item ->
-            val icon = item.icons?.urls?.get("150x150") ?: item.icons?.urls?.get("50x50").orEmpty()
-            OwnerProfile(
-                id = item.id.toLongOrNull() ?: 0L,
-                nickname = item.nickname,
-                description = item.description,
-                iconUrl = icon,
-                followerCount = item.followerCount.toLong()
-            )
-        }
+        dto.toDomainProfiles()
     }
 
     private inline fun <reified T> decodeResponse(text: String): T = NicoApiConstants.sharedJsonParser.decodeFromString(text)

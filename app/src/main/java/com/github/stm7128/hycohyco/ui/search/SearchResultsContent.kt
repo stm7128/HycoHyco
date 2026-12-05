@@ -78,7 +78,11 @@ internal fun SearchResultsContent(
                     verticalArrangement = Arrangement.Center
                 ) {
                     HycoText(
-                        text = "該当する動画が見つかりませんでした",
+                        text = if (target == SearchTarget.USER) {
+                            "該当するユーザーが見つかりませんでした"
+                        } else {
+                            "該当する動画が見つかりませんでした"
+                        },
                         style = HycoTheme.typography.bodyLarge,
                         color = HycoTheme.colors.onSurfaceVariant
                     )
