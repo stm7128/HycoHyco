@@ -71,6 +71,21 @@ data class OwnerProfile(
 )
 
 /**
+ * ユーザー検索の 1 ページ分の結果
+ *
+ * @property users 当該ページのユーザー一覧
+ * @property hasMore 次ページが存在するか
+ * @property nextOffset 次ページ取得時に指定する `offset`
+ * @property totalCount 検索ヒット総数 (不明な場合は null)
+ */
+data class UserSearchPage(
+    val users: List<OwnerProfile> = emptyList(),
+    val hasMore: Boolean = false,
+    val nextOffset: Int = 0,
+    val totalCount: Int? = null
+)
+
+/**
  * 公式マイリスト情報
  */
 data class CloudMylist(

@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 
@@ -115,9 +116,9 @@ interface CloudLibraryRepository {
     suspend fun getFollowers(userId: Long, page: Int = 1): Result<List<OwnerProfile>>
 
     /**
-     * ユーザーIDまたはキーワードでユーザーを検索・解決する
+     * ユーザーIDまたはキーワードでユーザーを検索・解決する (`offset` によるページネーション対応)
      */
-    suspend fun searchUsers(keyword: String): Result<List<OwnerProfile>>
+    suspend fun searchUsers(keyword: String, offset: Int = 0): Result<UserSearchPage>
 
     /** クラウド視聴履歴を取得する (カーソルページネーション対応) */
     suspend fun getCloudWatchHistory(cursor: String? = null): Result<CloudHistoryPage<CloudWatchHistoryItem>>

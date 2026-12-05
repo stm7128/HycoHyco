@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.model
 
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import kotlinx.serialization.Serializable
 
 private const val CAS_DUMMY_ICON_URL = "https://example.com"
@@ -39,6 +40,25 @@ data class CasUserItemDto(
 data class CasUserIconsDto(
     val urls: Map<String, String> = emptyMap()
 )
+
+/**
+ * ユーザー検索 DTO を 1 ページ分の結果へ変換する。
+ *
+ * 次ページ位置は不正 ID 除外前の生件数 (`data.users.size`) で進め、
+ * `meta.totalCount` がある場合は総数との比較、無い場合は取得件数が `limit` に達したかで `hasMore` を判定する。
+ */
+fun CasUserSearchRootDto.toUserSearchPage(offset: Int, limit: Int): UserSearchPage {
+    val rawCount = data?.users.orEmpty().size
+    val nextOffset = offset + rawCount
+    val total = meta?.totalCount
+    val hasMore = rawCount > 0 && if (total != null) nextOffset < total else rawCount >= limit
+    return UserSearchPage(
+        users = toDomainProfiles(),
+        hasMore = hasMore,
+        nextOffset = nextOffset,
+        totalCount = total
+    )
+}
 
 /**
  * ユーザー検索 DTO をドメインモデル一覧へ変換する。

@@ -7,10 +7,11 @@ import com.github.stm7128.hycohyco.data.model.SeriesDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserSeriesRootDto
 import com.github.stm7128.hycohyco.data.model.UserVideosRootDto
-import com.github.stm7128.hycohyco.data.model.toDomainProfiles
+import com.github.stm7128.hycohyco.data.model.toUserSearchPage
 import com.github.stm7128.hycohyco.data.model.toVideoSummary
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -175,27 +176,34 @@ class NicoUserApiClient(
         keyword: String,
         offset: Int = 0,
         limit: Int = USER_SEARCH_MAX_LIMIT
-    ): Result<List<OwnerProfile>> = suspendRunCatching {
+    ): Result<UserSearchPage> = suspendRunCatching {
         val clean = keyword.trim()
-        if (clean.isEmpty()) return@suspendRunCatching emptyList()
+        if (clean.isEmpty()) return@suspendRunCatching UserSearchPage()
         val directId = clean.removePrefix("user/").toLongOrNull()
-        if (directId != null && directId > 0L) {
+        // ユーザーID直接指定は先頭ページ (offset = 0) のみ 1 件解決して終了する
+        if (directId != null && directId > 0L && offset <= 0) {
             fetchOwnerProfile(directId).getOrNull()?.let { profile ->
-                return@suspendRunCatching listOf(profile)
+                return@suspendRunCatching UserSearchPage(
+                    users = listOf(profile),
+                    hasMore = false,
+                    nextOffset = 1,
+                    totalCount = 1
+                )
             }
         }
 
         // キーワードによる公式ユーザー検索 API (api.cas.nicovideo.jp / 上限 25 件)
         val safeLimit = limit.coerceIn(1, USER_SEARCH_MAX_LIMIT)
+        val safeOffset = offset.coerceAtLeast(0)
         val response = httpClient.get("https://api.cas.nicovideo.jp/v1/search/users") {
             applyNicoHeaders()
             parameter("searchWord", clean)
-            parameter("offset", offset.coerceAtLeast(0))
+            parameter("offset", safeOffset)
             parameter("limit", safeLimit)
         }
         response.ensureSuccess("searchUsers")
         val dto: CasUserSearchRootDto = decodeResponse(response.bodyAsText())
-        dto.toDomainProfiles()
+        dto.toUserSearchPage(offset = safeOffset, limit = safeLimit)
     }
 
     private inline fun <reified T> decodeResponse(text: String): T = NicoApiConstants.sharedJsonParser.decodeFromString(text)

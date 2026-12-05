@@ -35,7 +35,11 @@ sealed interface SearchUiState {
     ) : SearchUiState
 
     /** 検索結果表示 (ユーザー) */
-    data class UserSuccess(val users: List<OwnerProfile>) : SearchUiState
+    data class UserSuccess(
+        val users: List<OwnerProfile>,
+        val hasMore: Boolean = false,
+        val isLoadingMore: Boolean = false
+    ) : SearchUiState
 
     /** 検索結果 0 件 */
     data object Empty : SearchUiState
@@ -101,6 +105,7 @@ class SearchViewModel(
     }
 
     private var currentOffset = 0
+    private var currentUserOffset = 0
     private var currentShortPage = 1
     private var searchJob: kotlinx.coroutines.Job? = null
     private var loadMoreJob: kotlinx.coroutines.Job? = null
@@ -131,9 +136,14 @@ class SearchViewModel(
             libraryRepository.recordSearch(currentQuery)
 
             if (_target.value == SearchTarget.USER) {
-                cloudLibraryRepository.searchUsers(currentQuery).onSuccess { users ->
+                cloudLibraryRepository.searchUsers(currentQuery, 0).onSuccess { page ->
+                    currentUserOffset = page.nextOffset
                     _isRefreshing.value = false
-                    _uiState.value = if (users.isEmpty()) SearchUiState.Empty else SearchUiState.UserSuccess(users)
+                    _uiState.value = if (page.users.isEmpty()) {
+                        SearchUiState.Empty
+                    } else {
+                        SearchUiState.UserSuccess(page.users, hasMore = page.hasMore)
+                    }
                 }.onFailure { error ->
                     _isRefreshing.value = false
                     if (!canKeep) {
@@ -187,12 +197,16 @@ class SearchViewModel(
     /** Pull-to-Refresh 用に現在の検索結果を保ったまま再検索する */
     fun refresh() = search(keepExistingContent = true)
 
-    /** 次ページ（さらに30件）を追加取得する */
+    /** 次ページ（動画・ショートは 30 件、ユーザーは 25 件）を追加取得する */
     fun loadNextPage() {
+        val currentQuery = _query.value.trim()
+        if (currentQuery.isBlank()) return
+        if (_target.value == SearchTarget.USER) {
+            loadNextUserPage(currentQuery)
+            return
+        }
         val currentState = _uiState.value as? SearchUiState.Success ?: return
         if (!currentState.hasMore || currentState.isLoadingMore) return
-        val currentQuery = _query.value.trim()
-        if (currentQuery.isBlank() || _target.value == SearchTarget.USER) return
 
         _uiState.value = currentState.copy(isLoadingMore = true)
         loadMoreJob?.cancel()
@@ -229,6 +243,27 @@ class SearchViewModel(
                 )
             }.onFailure { error ->
                 android.util.Log.e("SearchViewModel", "次ページ取得失敗", error)
+                _uiState.value = currentState.copy(isLoadingMore = false)
+            }
+        }
+    }
+
+    /** ユーザー検索の次ページ (`offset = currentUserOffset`) を追加取得する */
+    private fun loadNextUserPage(currentQuery: String) {
+        val currentState = _uiState.value as? SearchUiState.UserSuccess ?: return
+        if (!currentState.hasMore || currentState.isLoadingMore) return
+        _uiState.value = currentState.copy(isLoadingMore = true)
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
+            cloudLibraryRepository.searchUsers(currentQuery, currentUserOffset).onSuccess { page ->
+                currentUserOffset = page.nextOffset
+                _uiState.value = currentState.copy(
+                    users = (currentState.users + page.users).distinctBy { it.id },
+                    hasMore = page.hasMore,
+                    isLoadingMore = false
+                )
+            }.onFailure { error ->
+                android.util.Log.e("SearchViewModel", "ユーザー検索次ページ取得失敗", error)
                 _uiState.value = currentState.copy(isLoadingMore = false)
             }
         }

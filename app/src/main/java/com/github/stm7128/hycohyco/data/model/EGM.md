@@ -15,7 +15,7 @@
 - `[RecommendDto.kt]`: `RecommendRootDto`, `RecommendDataDto`, `RecommendItemDto` (with `toHomeRecommendVideoOrNull`), `RecommendReasonDto`, `RecommendVideoContentDto` (with `toVideoSummary`), `RecommendThumbnailDto`, `RecommendCountDto`, `RecommendOwnerDto` — レコメンド動画フィード DTO。
 - `[SnapshotSearchDto.kt]`: `SnapshotSearchResponseDto`, `SnapshotSearchMetaDto`, `SnapshotSearchItemDto` (with `toDomain`) — スナップショット検索 API v2 レスポンス DTO。
 - `[TagDtos.kt]`: `WatchTagRootDto`, `WatchTagItemDto` (with `toDomainOrNull`), `WatchTagEditDto`, `TagMutationRootDto`, `TagMutationMetaDto`, `TagMutationDataDto` — タグ情報およびタグ追加/削除レスポンス DTO。
-- `[UserSearchDto.kt]`: `CasUserSearchRootDto`, `CasMetaDto`, `CasUserDataDto`, `CasUserItemDto`, `CasUserIconsDto` (`with toDomainProfiles`) — ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO。
+- `[UserSearchDto.kt]`: `CasUserSearchRootDto`, `CasMetaDto`, `CasUserDataDto`, `CasUserItemDto`, `CasUserIconsDto` (`with toDomainProfiles`, `toUserSearchPage`) — ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO。
 - `[WatchResponseDto.kt]`: `WatchResponseRootDto`, `WatchMetaDto`, `WatchDataDto`, `WatchBaseVideoDto`, `WatchBaseThumbnailDto`, `WatchLikeDto`, `WatchSeriesDto`, `WatchSeriesVideoNavDto`, `WatchSeriesItemDto`, `WatchCommentRootDto`, `WatchCommentThreadDto`, `WatchNvCommentDto`, `NvCommentParamsDto`, `NvCommentTargetDto`, `WatchVideoDto`, `WatchVideoViewerDto`, `WatchThumbnailDto`, `WatchCountDto`, `WatchClientDto`, `WatchMediaDto`, `WatchDomandDto`, `DomandVideoTrackDto`, `DomandAudioTrackDto`, `WatchOwnerDto`, `WatchOwnerViewerDto`, `WatchChannelDto`, `WatchChannelThumbnailDto`, `formatWatchErrorMessage` — Watch v3/v3_guest レスポンス DTO 群とエラーメッセージ変換関数。
 
 ## Invariants
@@ -23,6 +23,7 @@
 - `[RecommendDto.kt:toHomeRecommendVideoOrNull]`: `contentType == "video"` かつ `content != null` かつ `summary.contentId.isNotBlank()` の場合のみ `HomeRecommendVideo` を返す。
 - `[SnapshotSearchDto.kt:toDomain]`: `http://` で始まるサムネイル URL を `https://` へ正規化する。
 - `[TagDtos.kt:toDomainOrNull]`: `name.trim()` が空の場合は `null` を返して空白タグを除外する。
+- `[UserSearchDto.kt:toUserSearchPage]`: 不正 ID 除外前の生件数 (`data.users.size`) を `nextOffset = offset + 生件数` に反映し、`meta.totalCount` があれば `nextOffset < totalCount`、無ければ `生件数 >= limit` かつ生件数 > 0 のときに `hasMore = true` とする。
 - `[UserSearchDto.kt:toDomainProfiles]`: 正数値の `id` のみを抽出し、`icons.urls["150x150"]` を優先しつつ `"https://example.com"` ダミーアイコン URL を除外する。
 - `[WatchResponseDto.kt:formatWatchErrorMessage]`: `deletedMessage` が非空の場合は HTML の `<br>` 系タグを改行へ置換して優先返却し、空の場合は `reasonCode`、次に `errorCode` 順で日本語メッセージへ変換する。
 

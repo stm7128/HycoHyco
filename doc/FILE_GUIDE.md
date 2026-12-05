@@ -82,7 +82,7 @@
 | `RecommendDto.kt` | `/v1/recommend` レコメンド動画・推薦レシピ情報 DTO |
 | `SnapshotSearchDto.kt` | スナップショット検索 API v2 ルート・メタ・検索結果アイテム DTO |
 | `TagDtos.kt` | Watch API・タグ編集 API 共通のタグ DTO |
-| `UserSearchDto.kt` | ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO |
+| `UserSearchDto.kt` | ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO と `UserSearchPage`（`hasMore` / `nextOffset`）変換 |
 | `WatchResponseDto.kt` | Watch v3 / v3_guest API ルート DTO（動画詳細・ストリーム情報・投稿者・タグ・シリーズ等） |
 
 ### 3.3 ローカル保存・DB・バックアップ・オフライン DL (`data/local/`, `data/backup/`, `data/download/`)
@@ -141,7 +141,7 @@
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴ドメインモデル |
-| `NicoAccountModels.kt` | ログインセッション情報モデル `UserSession` |
+| `NicoAccountModels.kt` | ログインセッション情報 `UserSession`・投稿者プロフィール `OwnerProfile`・ユーザー検索ページ `UserSearchPage` 等 |
 | `PlayerGestureMode.kt` | スライド音量/輝度ジェスチャー有効範囲 Enum（常時 / 全画面のみ / 無効） |
 | `QualityPreference.kt` | デフォルト画質プリファレンス Enum（AUTO〜1080p） |
 | `SearchFilter.kt` | 検索ターゲット種別（キーワード / タグ / ユーザー / ショート）および公式並び替え14項目 |

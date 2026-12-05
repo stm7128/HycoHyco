@@ -672,6 +672,7 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
 - **制約・注意点**:
   - **`limit` の上限は `25` 固定**。`26` 以上（旧設定の `30` など）を渡すと `HTTP 400 Bad Request`（`INVALID_PARAMETER / invalid offset`）が返り、ユーザー検索が全滅する。
+  - **ページング**: `offset` を `0, 25, 50, ...` と進めることで全件走査できる（`searchWord=a` で `meta.totalCount=29326` に対し `offset=29300` まで `200 OK` を確認。`offset` 自体に目立った上限はない）。HycoHyco では不正 ID 除外前の生件数で `offset` を進め、`nextOffset < meta.totalCount` で続行判定する（`UserSearchPage`）。
   - アイコン `50x50` にはダミー値 `https://example.com` が返る場合があるため、`150x150` を優先しダミー URL は空として扱う。
 - **レスポンス構造**:
   ```json

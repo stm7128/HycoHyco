@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
@@ -127,8 +128,8 @@ class CloudLibraryRepositoryImpl(
         return userApiClient.fetchFollowers(userId, page = page)
     }
 
-    override suspend fun searchUsers(keyword: String): Result<List<OwnerProfile>> {
-        return userApiClient.searchUsers(keyword)
+    override suspend fun searchUsers(keyword: String, offset: Int): Result<UserSearchPage> {
+        return userApiClient.searchUsers(keyword, offset = offset)
     }
 
     private suspend inline fun <T> withCookie(block: (String) -> Result<T>): Result<T> {

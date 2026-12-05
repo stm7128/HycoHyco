@@ -178,6 +178,9 @@ internal fun SearchResultsContent(
                         users = uiState.users,
                         onUserClick = onUserClick,
                         bottomPadding = bottomPadding,
+                        hasMore = uiState.hasMore,
+                        isLoadingMore = uiState.isLoadingMore,
+                        onLoadMore = onLoadMore,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
