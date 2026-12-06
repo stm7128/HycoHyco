@@ -104,3 +104,28 @@ internal fun shouldDismissSheetOnRelease(
     velocityY: Float,
     dismissThresholdPx: Float
 ): Boolean = dismissOffsetPx > dismissThresholdPx || velocityY > SHEET_DISMISS_VELOCITY_THRESHOLD
+
+/**
+ * 画面回転やウィンドウサイズ変更時に現在の高さ比率を引き継ぎつつ、新しい境界内へ収める。
+ */
+internal fun rescaleSheetHeightOnBoundsChange(
+    currentHeightPx: Float,
+    previousMaxHeightPx: Float,
+    newMaxHeightPx: Float,
+    bounds: HycoSheetHeightBounds
+): Float {
+    if (previousMaxHeightPx <= 1f || abs(previousMaxHeightPx - newMaxHeightPx) < 1f) {
+        return currentHeightPx.coerceIn(bounds.minHeightPx, bounds.expandedHeightPx)
+    }
+    val fraction = (currentHeightPx / previousMaxHeightPx).coerceIn(0f, 1f)
+    return (fraction * newMaxHeightPx).coerceIn(bounds.minHeightPx, bounds.expandedHeightPx)
+}
+
+/**
+ * シートの実描画高さが現在の上限キャップより小さく、内容全体がすでに収まっているかを判定する。
+ */
+internal fun hasReachedIntrinsicMaxHeight(
+    sheetHeightPx: Float,
+    renderedSheetHeightPx: Float,
+    tolerancePx: Float = 2f
+): Boolean = renderedSheetHeightPx > 1f && renderedSheetHeightPx < sheetHeightPx - tolerancePx

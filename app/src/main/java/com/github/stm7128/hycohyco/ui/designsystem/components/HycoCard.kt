@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.LocalIsDarkTheme
 import androidx.compose.material3.Card as MaterialCard
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
@@ -57,7 +58,7 @@ fun HycoCard(
             AppThemeMode.HYPER_OS -> {
                 val inSheet = LocalInOverlaySheet.current
                 val cardColors = if (inSheet) {
-                    val container = if (MiuixTheme.colorScheme.surface == Color.Black) {
+                    val container = if (LocalIsDarkTheme.current) {
                         MiuixTheme.colorScheme.surfaceContainerHighest
                     } else {
                         MiuixTheme.colorScheme.surface
@@ -80,7 +81,13 @@ fun HycoCard(
             }
 
             AppThemeMode.MATERIAL_YOU -> {
-                val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                val cardColors = CardDefaults.cardColors(
+                    containerColor = if (LocalInOverlaySheet.current) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    }
+                )
                 val cardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 val cardContent: @Composable ColumnScope.() -> Unit = {
                     Box(modifier = Modifier.padding(contentPadding), content = content)

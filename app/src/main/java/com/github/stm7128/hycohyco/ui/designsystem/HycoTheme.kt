@@ -43,6 +43,11 @@ val LocalAppThemeMode = staticCompositionLocalOf { AppThemeMode.HYPER_OS }
 val LocalThemeSettings = staticCompositionLocalOf { ThemeSettings() }
 
 /**
+ * 現在アクティブなテーマがダーク基調かを提供する CompositionLocal
+ */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
+/**
  * HycoHyco 統合テーマラッパー
  *
  * 設定された [themeSettings] に応じて、HyperOS (Miuix) と Material You (Material 3) の
@@ -114,6 +119,7 @@ fun HycoTheme(
     CompositionLocalProvider(
         LocalAppThemeMode provides themeSettings.themeMode,
         LocalThemeSettings provides themeSettings,
+        LocalIsDarkTheme provides isDark,
         LocalHycoColors provides hycoColorScheme,
     ) {
         MiuixTheme(controller = miuixController) {

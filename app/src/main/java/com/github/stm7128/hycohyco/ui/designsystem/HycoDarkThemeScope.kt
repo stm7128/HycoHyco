@@ -68,7 +68,12 @@ fun HycoDarkThemeScope(
     val targetContentColor = if (enabled) darkHycoColors.onBackground else LocalContentColor.current
     val targetMiuixContentColor = if (enabled) darkHycoColors.onBackground else MiuixLocalContentColor.current
 
-    CompositionLocalProvider(LocalHycoColors provides targetHycoColors) {
+    val targetIsDark = if (enabled) true else LocalIsDarkTheme.current
+
+    CompositionLocalProvider(
+        LocalHycoColors provides targetHycoColors,
+        LocalIsDarkTheme provides targetIsDark
+    ) {
         MiuixTheme(colors = targetMiuixColors) {
             MaterialTheme(colorScheme = targetM3Scheme) {
                 CompositionLocalProvider(

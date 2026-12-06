@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.LocalIsDarkTheme
 import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.basic.TabRowDefaults as MiuixTabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
@@ -44,33 +45,40 @@ fun HycoTabRow(
     contour: Boolean = false
 ) {
     if (tabs.isEmpty()) return
+    val safeSelectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex)
 
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
             val listState = rememberLazyListState()
-            val textMeasurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val measureStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold)
-            val widestTabWidth = remember(tabs, measureStyle, density) {
-                val maxPx = tabs.maxOfOrNull { label ->
-                    textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width
-                } ?: 0
-                with(density) { maxPx.toDp() } + TAB_ITEM_HORIZONTAL_PADDING
+            val widestTabWidth = if (scrollable) {
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val measureStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold)
+                remember(tabs, measureStyle, density) {
+                    val maxPx = tabs.maxOfOrNull { label ->
+                        textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width
+                    } ?: 0
+                    with(density) { maxPx.toDp() } + TAB_ITEM_HORIZONTAL_PADDING
+                }
+            } else {
+                0.dp
             }
 
-            LaunchedEffect(selectedTabIndex, tabs.size) {
-                if (selectedTabIndex in tabs.indices) {
-                    listState.animateScrollToItem(selectedTabIndex)
-                }
+            LaunchedEffect(safeSelectedIndex, tabs.size) {
+                listState.animateScrollToItem(safeSelectedIndex)
             }
 
             val inSheet = LocalInOverlaySheet.current
-            val baseColors = if (inSheet) {
-                MiuixTabRowDefaults.tabRowColors(
+            val isDark = LocalIsDarkTheme.current
+            val baseColors = when {
+                inSheet && isDark -> MiuixTabRowDefaults.tabRowColors(
                     selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainerHighest
                 )
-            } else {
-                MiuixTabRowDefaults.tabRowColors()
+                inSheet -> MiuixTabRowDefaults.tabRowColors(
+                    backgroundColor = MiuixTheme.colorScheme.surfaceContainerHighest,
+                    selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer
+                )
+                else -> MiuixTabRowDefaults.tabRowColors()
             }
 
             SurfaceContentColorBridge {
@@ -97,7 +105,7 @@ fun HycoTabRow(
                     if (contour) {
                         MiuixTabRowWithContour(
                             tabs = tabs,
-                            selectedTabIndex = selectedTabIndex,
+                            selectedTabIndex = safeSelectedIndex,
                             onTabSelected = onTabSelected,
                             modifier = Modifier.fillMaxWidth(),
                             colors = baseColors,
@@ -109,7 +117,7 @@ fun HycoTabRow(
                     } else {
                         MiuixTabRow(
                             tabs = tabs,
-                            selectedTabIndex = selectedTabIndex,
+                            selectedTabIndex = safeSelectedIndex,
                             onTabSelected = onTabSelected,
                             modifier = Modifier.fillMaxWidth(),
                             colors = baseColors,
@@ -128,7 +136,7 @@ fun HycoTabRow(
                 val tabItems: @Composable () -> Unit = {
                     tabs.forEachIndexed { index, title ->
                         Tab(
-                            selected = selectedTabIndex == index,
+                            selected = safeSelectedIndex == index,
                             onClick = { onTabSelected(index) },
                             text = {
                                 Text(
@@ -142,7 +150,7 @@ fun HycoTabRow(
                 }
                 if (scrollable) {
                     ScrollableTabRow(
-                        selectedTabIndex = selectedTabIndex,
+                        selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,
                         contentColor = HycoTheme.colors.primary,
@@ -151,7 +159,7 @@ fun HycoTabRow(
                     )
                 } else {
                     TabRow(
-                        selectedTabIndex = selectedTabIndex,
+                        selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,
                         contentColor = HycoTheme.colors.primary,

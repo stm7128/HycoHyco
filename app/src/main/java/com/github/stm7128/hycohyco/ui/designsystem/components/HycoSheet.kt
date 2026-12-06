@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param onDismissFinished 閉鎖アニメーション完了時の通知
  * @param modifier コンテンツ装飾用修飾子
  * @param title 任意のシート見出し文字列（null の場合はヘッダを表示しない）
- * @param allowPartialExpand true かつ title == null の場合、中間高さ停止付き 2 段階シートとして動作する
+ * @param allowPartialExpand true の場合、title の有無を問わず動画視認・自由高さ調整シートとして動作する
  * @param startAction タイトル左側のアクション（null かつ title != null & showCloseButton 時、既定の閉じるボタンを表示）
  * @param endAction タイトル右側のアクション
  * @param showCloseButton title != null かつ startAction == null のとき自動で閉じるボタンを置くか

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.LocalIsDarkTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
@@ -134,10 +135,11 @@ fun HycoFilterChip(
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
             val inSheet = LocalInOverlaySheet.current
-            val unselectedBg = if (inSheet && MiuixTheme.colorScheme.surface == Color.Black) {
-                MiuixTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MiuixTheme.colorScheme.surfaceContainer
+            val isDark = LocalIsDarkTheme.current
+            val unselectedBg = when {
+                inSheet && isDark -> MiuixTheme.colorScheme.surfaceContainerHighest
+                inSheet -> MiuixTheme.colorScheme.secondaryContainer
+                else -> MiuixTheme.colorScheme.surfaceContainer
             }
             val bgColor = if (selected) {
                 HycoTheme.colors.primary
