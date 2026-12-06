@@ -34,6 +34,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -123,18 +124,17 @@ fun WatchLaterListView(
                         video = video,
                         onClick = { onVideoClick(video.contentId) },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        trailingAction = onDeleteVideo?.let { onDelete ->
-                            {
-                                HycoIconButton(onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }) {
-                                    HycoIcon(
-                                        imageVector = HycoIcons.Delete,
-                                        contentDescription = "削除",
-                                        tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
+                        hideWatchLaterAction = true,
+                        contextActions = onDeleteVideo?.let { onDelete ->
+                            listOf(
+                                VideoCardContextAction(
+                                    id = "delete_watch_later",
+                                    label = "「あとで見る」から削除",
+                                    isDestructive = true,
+                                    onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) }
+                                )
+                            )
+                        } ?: emptyList()
                     )
                 }
             }

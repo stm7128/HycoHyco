@@ -26,6 +26,7 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
+import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -86,19 +87,14 @@ fun HistoryListView(
                         onClick = { onPlayVideo(item.videoId) },
                         progressFraction = item.progressRatio,
                         progressDurationText = "${formatDuration(item.lastPositionMs)} / ${formatDuration(item.durationMs)}",
-                        trailingAction = {
-                            HycoIconButton(
-                                onClick = { onDeleteHistory(item.videoId) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                HycoIcon(
-                                    imageVector = HycoIcons.DeleteOutline,
-                                    contentDescription = "削除",
-                                    tint = HycoTheme.colors.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+                        contextActions = listOf(
+                            VideoCardContextAction(
+                                id = "delete_local_history",
+                                label = "視聴履歴から削除",
+                                isDestructive = true,
+                                onClick = { onDeleteHistory(item.videoId) }
+                            )
+                        )
                     )
                 }
             }

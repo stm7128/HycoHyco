@@ -28,10 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.video.LocalVideoItemActionDispatcher
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemActionRequest
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -82,11 +85,15 @@ private fun FullscreenRecommendCard(
     video: VideoSummary,
     onClick: () -> Unit,
 ) {
+    val actionDispatcher = LocalVideoItemActionDispatcher.current
+    val openMenu: (() -> Unit)? = actionDispatcher?.let { dispatcher ->
+        { dispatcher.open(VideoItemActionRequest(video = video)) }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .hycoBounceClick(onClick = onClick)
+            .hycoBounceClick(onClick = onClick, onLongClick = openMenu)
             .padding(bottom = 4.dp)
     ) {
         Box(
@@ -121,16 +128,36 @@ private fun FullscreenRecommendCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        HycoText(
-            text = video.title,
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 17.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 2.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
+            HycoText(
+                text = video.title,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 2.dp)
+            )
+            if (openMenu != null) {
+                HycoIconButton(
+                    onClick = openMenu,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    HycoIcon(
+                        imageVector = HycoIcons.MoreVert,
+                        contentDescription = "動画メニュー",
+                        tint = MUTED_TEXT,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(3.dp))
 

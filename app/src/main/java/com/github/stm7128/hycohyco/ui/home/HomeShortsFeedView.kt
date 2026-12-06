@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,11 +35,14 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.video.LocalVideoItemActionDispatcher
+import com.github.stm7128.hycohyco.ui.common.video.VideoItemActionRequest
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
@@ -154,13 +158,18 @@ private fun HomeShortGridCard(
     video: VideoSummary,
     onClick: () -> Unit
 ) {
+    val actionDispatcher = LocalVideoItemActionDispatcher.current
+    val openMenu: (() -> Unit)? = actionDispatcher?.let { dispatcher ->
+        { dispatcher.open(VideoItemActionRequest(video = video)) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(9f / 16f)
             .clip(RoundedCornerShape(14.dp))
             .background(Color.Black)
-            .hycoBounceClick(onClick = onClick)
+            .hycoBounceClick(onClick = onClick, onLongClick = openMenu)
     ) {
         HycoAsyncImage(
             url = video.shortThumbnailUrl.ifBlank { video.thumbnailUrl },
@@ -183,7 +192,7 @@ private fun HomeShortGridCard(
             color = Color.Black.copy(alpha = 0.58f),
             shape = RoundedCornerShape(6.dp),
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopStart)
                 .padding(8.dp)
         ) {
             Row(
@@ -201,6 +210,25 @@ private fun HomeShortGridCard(
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        if (openMenu != null) {
+            HycoIconButton(
+                onClick = openMenu,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+            ) {
+                HycoIcon(
+                    imageVector = HycoIcons.MoreVert,
+                    contentDescription = "動画メニュー",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

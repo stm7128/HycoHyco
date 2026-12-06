@@ -38,6 +38,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -126,11 +127,14 @@ fun CloudWatchHistoryView(
                             onClick = { onPlayVideo(item.video.contentId, posMs) },
                             progressFraction = item.progressFraction.takeIf { it > 0f },
                             progressDurationText = progressText,
-                            trailingAction = {
-                                HycoIconButton(onClick = { onDeleteItem(item.video.contentId) }, modifier = Modifier.size(34.dp)) {
-                                    HycoIcon(HycoIcons.DeleteOutline, contentDescription = "履歴から削除", tint = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                }
-                            }
+                            contextActions = listOf(
+                                VideoCardContextAction(
+                                    id = "delete_cloud_history",
+                                    label = "クラウド視聴履歴から削除",
+                                    isDestructive = true,
+                                    onClick = { onDeleteItem(item.video.contentId) }
+                                )
+                            )
                         )
                     }
                     pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, onLoadMore = onLoadMore)
@@ -218,11 +222,14 @@ fun CloudLikeHistoryView(
                             VideoItemCard(
                                 video = item.video.copy(startTime = item.likedAt.ifBlank { item.video.startTime }),
                                 onClick = { onPlayVideo(item.video.contentId, null) },
-                                trailingAction = {
-                                    HycoIconButton(onClick = { unlikeTarget = item }) {
-                                        HycoIcon(HycoIcons.Favorite, contentDescription = "いいね！解除", tint = ownerAccent, modifier = Modifier.size(18.dp))
-                                    }
-                                }
+                                contextActions = listOf(
+                                    VideoCardContextAction(
+                                        id = "unlike_video",
+                                        label = "いいね！を解除",
+                                        isDestructive = true,
+                                        onClick = { unlikeTarget = item }
+                                    )
+                                )
                             )
                             // お礼メッセージが存在する場合はカード直下に表示
                             if (!item.thanksMessage.isNullOrBlank()) {

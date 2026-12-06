@@ -33,6 +33,7 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -139,19 +140,14 @@ fun PlaylistDetailView(
                         video = video,
                         onClick = { onPlayItem(originalIndex) },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        trailingAction = {
-                            HycoIconButton(
-                                onClick = { onRemoveItem(video.contentId) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                HycoIcon(
-                                    imageVector = HycoIcons.DeleteOutline,
-                                    contentDescription = "削除",
-                                    tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+                        contextActions = listOf(
+                            VideoCardContextAction(
+                                id = "remove_playlist_item",
+                                label = "プレイリストから削除",
+                                isDestructive = true,
+                                onClick = { onRemoveItem(video.contentId) }
+                            )
+                        )
                     )
                 }
             }

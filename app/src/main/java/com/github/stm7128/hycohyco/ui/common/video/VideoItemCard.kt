@@ -30,6 +30,7 @@ import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -44,15 +45,33 @@ fun VideoItemCard(
     modifier: Modifier = Modifier,
     progressFraction: Float? = null,
     progressDurationText: String? = null,
+    hideWatchLaterAction: Boolean = false,
+    showActionMenu: Boolean = true,
+    contextActions: List<VideoCardContextAction> = emptyList(),
     trailingAction: @Composable (() -> Unit)? = null
 ) {
     val thumbnailCornerRadius = 10.dp
     val titleColor = HycoTheme.colors.onSurface
     val subtitleColor = HycoTheme.colors.onSurfaceVariant
+    val actionDispatcher = LocalVideoItemActionDispatcher.current
+    val openActionMenu: (() -> Unit)? = if (showActionMenu && actionDispatcher != null) {
+        {
+            actionDispatcher.open(
+                VideoItemActionRequest(
+                    video = video,
+                    hideWatchLater = hideWatchLaterAction,
+                    contextActions = contextActions,
+                )
+            )
+        }
+    } else {
+        null
+    }
 
     HycoCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
+        onLongClick = openActionMenu,
         contentPadding = PaddingValues(10.dp)
     ) {
         Row(
@@ -115,17 +134,36 @@ fun VideoItemCard(
                     .padding(vertical = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                HycoText(
-                    text = video.title,
-                    style = HycoTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 17.sp
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = titleColor,
-                    fontSize = 13.5.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    HycoText(
+                        text = video.title,
+                        style = HycoTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 17.sp
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = titleColor,
+                        fontSize = 13.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (openActionMenu != null) {
+                        HycoIconButton(
+                            onClick = openActionMenu,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            HycoIcon(
+                                imageVector = HycoIcons.MoreVert,
+                                contentDescription = "動画メニュー",
+                                tint = subtitleColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
 
                 if (video.ownerName.isNotBlank()) {
                     Row(
