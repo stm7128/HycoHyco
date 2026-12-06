@@ -112,6 +112,7 @@ fun HycoDropdownPreference(
             LaunchedEffect(enabled) {
                 if (!enabled) isExpanded = false
             }
+            TrackOverlayPresence(visible = isExpanded && enabled)
             val colors = HycoTheme.colors
             val contentAlpha = if (enabled) 1f else 0.38f
 

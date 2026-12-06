@@ -25,17 +25,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.layout.BottomSheetDefaults as MiuixBottomSheetDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 部分展開対応 HyperOS シートのドラッグ可能ヘッダー（ハンドルバー ＋ 任意タイトル行）。
+ * 部分展開対応シートのドラッグ可能ヘッダー（ハンドルバー ＋ 任意タイトル行）。
  */
 @Composable
 internal fun TwoStageSheetHeader(
     title: String?,
     startAction: (@Composable () -> Unit)?,
     endAction: (@Composable () -> Unit)?,
+    isMiuix: Boolean,
+    dragHandleColor: Color,
+    titleColor: Color,
     onDragDelta: (Float) -> Unit,
     onDragStopped: (Float) -> Unit,
     onHandleTap: () -> Unit
@@ -65,7 +66,7 @@ internal fun TwoStageSheetHeader(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(MiuixBottomSheetDefaults.dragHandleColor())
+                    .background(dragHandleColor)
             )
         }
         if (title != null || startAction != null || endAction != null) {
@@ -73,8 +74,8 @@ internal fun TwoStageSheetHeader(
                 title = title,
                 startAction = startAction,
                 endAction = endAction,
-                isMiuix = true,
-                textColor = MiuixTheme.colorScheme.onBackground,
+                isMiuix = isMiuix,
+                textColor = titleColor,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
             )
         }

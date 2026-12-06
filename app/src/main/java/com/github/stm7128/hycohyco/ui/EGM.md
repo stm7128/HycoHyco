@@ -23,7 +23,7 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 - `./widget/EGM.md` — Glance `HycoPlayerWidget` and playback control `BroadcastReceiver`.
 
 ## Invariants
-- `MainActivity.kt:MainActivity.onUserLeaveHint` suppresses auto-PiP when `shortsViewModel.uiState.value.isActiveOverlay` is `true`, entering PiP only when `playbackManager.exoPlayer.isPlaying`, `pState.isAutoEnterPip` is `true`, and `pState.displayMode == PlayerDisplayMode.EXPANDED`.
+- `MainActivity.kt:MainActivity.onUserLeaveHint` delegates to `PipHelper.shouldAutoEnterPip(...)`, suppressing auto-PiP when `shortsViewModel.uiState.value.isActiveOverlay` is `true` and entering PiP with `PipHelper.resolvePipAspectRatio(...)` when `playbackManager.exoPlayer.isPlaying`, `pState.isAutoEnterPip` is `true`, and `pState.displayMode` is `PlayerDisplayMode.EXPANDED` or `PlayerDisplayMode.MINI`.
 - `MainActivity.kt:MainActivity.onStop` preserves background playback when screen is off (`!(powerManager?.isInteractive ?: true)`) and calls `handlePipDismissed()` (guarded by `isPipDismissed`) when PiP was dismissed while screen stays interactive.
 - `MainActivity.kt:MainActivity.handleIncomingIntent` enforces mutual exclusion between standard video and Shorts (`shortsViewModel.closeOverlay()` before `playerViewModel.playVideo(...)`, and `playerViewModel.closePlayer()` before `shortsViewModel.openShortById(...)`).
 - `MainViewModel.kt:MainViewModel.init` automatically resets `_selectedTab` from `MainTab.SHORTS` back to `MainTab.HOME` whenever `showShortsBottomTab` becomes `false`.

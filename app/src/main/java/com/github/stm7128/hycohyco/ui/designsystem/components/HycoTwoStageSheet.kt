@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults as MiuixBottomSheetDefaults
@@ -79,48 +82,91 @@ internal fun HyperOsTwoStageBottomSheet(
         onDismissFinished = onDismissFinished,
         renderInRootScaffold = true
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-            val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
-            val bounds = remember(maxHeightPx, maxWidthPx) {
-                resolveSheetHeightBounds(maxHeightPx = maxHeightPx, maxWidthPx = maxWidthPx)
-            }
-            val dismissThresholdPx = with(density) { 96.dp.toPx() }
-            val edgeSnapTolerancePx = with(density) { 16.dp.toPx() }
+        TwoStageSheetBody(
+            visible = visible,
+            onDismissRequest = onDismissRequest,
+            dimAlphaState = dimAlphaState,
+            cornerRadius = MiuixBottomSheetDefaults.cornerRadius,
+            containerColor = MiuixBottomSheetDefaults.backgroundColor(),
+            contentColor = MiuixTheme.colorScheme.onBackground,
+            dragHandleColor = MiuixBottomSheetDefaults.dragHandleColor(),
+            isMiuix = true,
+            includeScrimClickLayer = true,
+            modifier = modifier,
+            title = title,
+            startAction = startAction,
+            endAction = endAction,
+            content = content,
+        )
+    }
+}
 
-            val controller = remember {
-                TwoStageSheetController(
-                    initialBounds = bounds,
-                    initialMaxHeightPx = maxHeightPx,
-                    dimAlphaState = dimAlphaState,
-                    coroutineScope = coroutineScope
-                )
-            }
-            SideEffect {
-                controller.dismissThresholdPx = dismissThresholdPx
-                controller.edgeSnapTolerancePx = edgeSnapTolerancePx
-                controller.onDismissRequest = onDismissRequest
-            }
+/**
+ * HyperOS / Material You 共通の自由高さ調整シート本体（バーのみ高さ調整・リスト上スクロール独立）。
+ */
+@Composable
+internal fun TwoStageSheetBody(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    dimAlphaState: MutableFloatState,
+    cornerRadius: Dp,
+    containerColor: Color,
+    contentColor: Color,
+    dragHandleColor: Color,
+    isMiuix: Boolean,
+    includeScrimClickLayer: Boolean,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    startAction: (@Composable () -> Unit)? = null,
+    endAction: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
-            LaunchedEffect(visible) {
-                if (visible) {
-                    controller.bounds = bounds
-                    controller.resetForOpen(maxHeightPx)
-                }
-            }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val bounds = remember(maxHeightPx, maxWidthPx) {
+            resolveSheetHeightBounds(maxHeightPx = maxHeightPx, maxWidthPx = maxWidthPx)
+        }
+        val dismissThresholdPx = with(density) { 96.dp.toPx() }
+        val edgeSnapTolerancePx = with(density) { 16.dp.toPx() }
 
-            LaunchedEffect(bounds, maxHeightPx) {
-                controller.onBoundsChanged(
-                    newMaxHeightPx = maxHeightPx,
-                    newBounds = bounds,
-                    visible = visible
-                )
-            }
+        val controller = remember {
+            TwoStageSheetController(
+                initialBounds = bounds,
+                initialMaxHeightPx = maxHeightPx,
+                dimAlphaState = dimAlphaState,
+                coroutineScope = coroutineScope
+            )
+        }
+        SideEffect {
+            controller.dismissThresholdPx = dismissThresholdPx
+            controller.edgeSnapTolerancePx = edgeSnapTolerancePx
+            controller.onDismissRequest = onDismissRequest
+        }
 
-            val nestedScrollConnection = remember(controller) {
-                controller.createNestedScrollConnection()
+        LaunchedEffect(visible) {
+            if (visible) {
+                controller.bounds = bounds
+                controller.resetForOpen(maxHeightPx)
             }
+        }
 
+        LaunchedEffect(bounds, maxHeightPx) {
+            controller.onBoundsChanged(
+                newMaxHeightPx = maxHeightPx,
+                newBounds = bounds,
+                visible = visible
+            )
+        }
+
+        val nestedScrollConnection = remember(controller) {
+            controller.createNestedScrollConnection()
+        }
+
+        if (includeScrimClickLayer) {
             Box(
                 modifier = Modifier.fillMaxSize().clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -128,42 +174,45 @@ internal fun HyperOsTwoStageBottomSheet(
                     onClick = onDismissRequest
                 )
             )
+        }
 
-            val currentCapDp = with(density) { controller.sheetHeightPx.coerceAtLeast(1f).toDp() }
-            Surface(
-                modifier = modifier
-                    .align(Alignment.BottomCenter)
-                    .imePadding()
+        val currentCapDp = with(density) { controller.sheetHeightPx.coerceAtLeast(1f).toDp() }
+        Surface(
+            modifier = modifier
+                .align(Alignment.BottomCenter)
+                .imePadding()
+                .fillMaxWidth()
+                .heightIn(max = currentCapDp)
+                .onSizeChanged { controller.renderedSheetHeightPx = it.height.toFloat() }
+                .offset { IntOffset(0, controller.dismissOffsetPx.roundToInt().coerceAtLeast(0)) }
+                .nestedScroll(nestedScrollConnection)
+                .pointerInput(Unit) { detectTapGestures { /* シート内タップを消費 */ } },
+            shape = RoundedCornerShape(
+                topStart = cornerRadius,
+                topEnd = cornerRadius
+            ),
+            color = containerColor,
+            contentColor = contentColor
+        ) {
+            Column(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = currentCapDp)
-                    .onSizeChanged { controller.renderedSheetHeightPx = it.height.toFloat() }
-                    .offset { IntOffset(0, controller.dismissOffsetPx.roundToInt().coerceAtLeast(0)) }
-                    .nestedScroll(nestedScrollConnection)
-                    .pointerInput(Unit) { detectTapGestures { /* シート内タップを消費 */ } },
-                shape = RoundedCornerShape(
-                    topStart = MiuixBottomSheetDefaults.cornerRadius,
-                    topEnd = MiuixBottomSheetDefaults.cornerRadius
-                ),
-                color = MiuixBottomSheetDefaults.backgroundColor(),
-                contentColor = MiuixTheme.colorScheme.onBackground
+                    .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-                ) {
-                    TwoStageSheetHeader(
-                        title = title,
-                        startAction = startAction,
-                        endAction = endAction,
-                        onDragDelta = { delta -> controller.applyDragDelta(delta) },
-                        onDragStopped = { velocity -> controller.settleSheet(velocity) },
-                        onHandleTap = { controller.togglePartialAndExpanded() }
-                    )
-                    BackHandler(enabled = visible) { onDismissRequest() }
-                    CompositionLocalProvider(LocalInOverlaySheet provides true) {
-                        SurfaceContentColorBridge(content)
-                    }
+                TwoStageSheetHeader(
+                    title = title,
+                    startAction = startAction,
+                    endAction = endAction,
+                    isMiuix = isMiuix,
+                    dragHandleColor = dragHandleColor,
+                    titleColor = contentColor,
+                    onDragDelta = { delta -> controller.applyDragDelta(delta) },
+                    onDragStopped = { velocity -> controller.settleSheet(velocity) },
+                    onHandleTap = { controller.togglePartialAndExpanded() }
+                )
+                BackHandler(enabled = visible) { onDismissRequest() }
+                CompositionLocalProvider(LocalInOverlaySheet provides true) {
+                    SurfaceContentColorBridge(content)
                 }
             }
         }

@@ -16,8 +16,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -114,58 +118,78 @@ fun HycoModalBottomSheet(
         }
 
         AppThemeMode.MATERIAL_YOU -> {
-            MaterialOverlayDismissObserver(
-                visible = visible,
-                onDismissFinished = onDismissFinished
-            )
-            if (visible) {
+            val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
+                {
+                    MaterialIconButton(onClick = onDismissRequest) {
+                        MaterialIcon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "閉じる"
+                        )
+                    }
+                }
+            } else null
+
+            if (allowPartialExpand) {
+                MaterialTwoStageBottomSheet(
+                    visible = visible,
+                    onDismissRequest = onDismissRequest,
+                    onDismissFinished = onDismissFinished,
+                    modifier = modifier,
+                    title = title,
+                    startAction = resolvedStartAction,
+                    endAction = endAction,
+                    content = content
+                )
+            } else {
                 val sheetState = rememberBottomSheetState(
                     initialValue = SheetValue.Hidden,
-                    enabledValues = if (allowPartialExpand) {
-                        setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
-                    } else {
-                        setOf(SheetValue.Hidden, SheetValue.Expanded)
-                    }
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
                 )
-                ModalBottomSheet(
-                    onDismissRequest = onDismissRequest,
-                    sheetState = sheetState,
-                    modifier = modifier,
-                    containerColor = HycoTheme.colors.surface,
-                    contentColor = HycoTheme.colors.onSurface,
-                    scrimColor = if (allowPartialExpand) {
-                        Color.Black.copy(alpha = 0.22f)
-                    } else {
-                        BottomSheetDefaults.ScrimColor
-                    }
-                ) {
-                    CompositionLocalProvider(LocalInOverlaySheet provides true) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .imePadding()
-                                .navigationBarsPadding()
-                        ) {
-                            if (title != null) {
-                                SheetTitleBarRow(
-                                    title = title,
-                                    startAction = startAction ?: if (showCloseButton) {
-                                        {
-                                            MaterialIconButton(onClick = onDismissRequest) {
-                                                MaterialIcon(
-                                                    imageVector = Icons.Default.Close,
-                                                    contentDescription = "閉じる"
-                                                )
-                                            }
-                                        }
-                                    } else null,
-                                    endAction = endAction,
-                                    isMiuix = false,
-                                    textColor = HycoTheme.colors.onSurface,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                )
+                var showModalSheet by remember { mutableStateOf(visible) }
+
+                LaunchedEffect(visible) {
+                    if (visible) {
+                        showModalSheet = true
+                    } else if (showModalSheet) {
+                        try {
+                            if (sheetState.isVisible) {
+                                sheetState.hide()
                             }
-                            SurfaceContentColorBridge(content)
+                        } finally {
+                            showModalSheet = false
+                            onDismissFinished()
+                        }
+                    }
+                }
+
+                if (showModalSheet) {
+                    ModalBottomSheet(
+                        onDismissRequest = onDismissRequest,
+                        sheetState = sheetState,
+                        modifier = modifier,
+                        containerColor = HycoTheme.colors.surface,
+                        contentColor = HycoTheme.colors.onSurface,
+                        scrimColor = BottomSheetDefaults.ScrimColor
+                    ) {
+                        CompositionLocalProvider(LocalInOverlaySheet provides true) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .imePadding()
+                                    .navigationBarsPadding()
+                            ) {
+                                if (title != null) {
+                                    SheetTitleBarRow(
+                                        title = title,
+                                        startAction = resolvedStartAction,
+                                        endAction = endAction,
+                                        isMiuix = false,
+                                        textColor = HycoTheme.colors.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                    )
+                                }
+                                SurfaceContentColorBridge(content)
+                            }
                         }
                     }
                 }
