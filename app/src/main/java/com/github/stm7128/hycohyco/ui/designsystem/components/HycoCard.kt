@@ -1,5 +1,7 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,6 +15,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -36,10 +41,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param cornerRadius 角丸の半径 (dp)
  * @param content カード内部のコンテンツ
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HycoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
@@ -47,6 +54,15 @@ fun HycoCard(
 ) {
     val themeMode = LocalAppThemeMode.current
     val onSurfaceColor = HycoTheme.colors.onSurface
+    val haptic = LocalHapticFeedback.current
+    val longClickWithHaptic: (() -> Unit)? = if (enabled && onLongClick != null) {
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onLongClick()
+        }
+    } else {
+        null
+    }
 
     CompositionLocalProvider(
         LocalContentColor provides onSurfaceColor,
@@ -69,7 +85,8 @@ fun HycoCard(
                     modifier = modifier.fillMaxWidth(),
                     cornerRadius = if (cornerRadius == 16.dp) 18.dp else cornerRadius,
                     colors = cardColors,
-                    onClick = if (enabled) onClick else null
+                    onClick = if (enabled) onClick else null,
+                    onLongPress = longClickWithHaptic
                 ) {
                     Box(
                         modifier = Modifier.padding(contentPadding),
@@ -79,6 +96,7 @@ fun HycoCard(
             }
 
             AppThemeMode.MATERIAL_YOU -> {
+                val cardShape = RoundedCornerShape(cornerRadius)
                 val cardColors = CardDefaults.cardColors(
                     containerColor = if (LocalInOverlaySheet.current) {
                         MaterialTheme.colorScheme.surfaceContainerHigh
@@ -90,12 +108,27 @@ fun HycoCard(
                 val cardContent: @Composable ColumnScope.() -> Unit = {
                     Box(modifier = Modifier.padding(contentPadding), content = content)
                 }
-                if (onClick != null) {
+                if (longClickWithHaptic != null) {
+                    MaterialCard(
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .combinedClickable(
+                                enabled = enabled,
+                                onClick = { onClick?.invoke() },
+                                onLongClick = longClickWithHaptic
+                            ),
+                        shape = cardShape,
+                        colors = cardColors,
+                        elevation = cardElevation,
+                        content = cardContent
+                    )
+                } else if (onClick != null) {
                     MaterialCard(
                         modifier = modifier.fillMaxWidth(),
                         onClick = onClick,
                         enabled = enabled,
-                        shape = RoundedCornerShape(cornerRadius),
+                        shape = cardShape,
                         colors = cardColors,
                         elevation = cardElevation,
                         content = cardContent
@@ -103,7 +136,7 @@ fun HycoCard(
                 } else {
                     MaterialCard(
                         modifier = modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(cornerRadius),
+                        shape = cardShape,
                         colors = cardColors,
                         elevation = cardElevation,
                         content = cardContent

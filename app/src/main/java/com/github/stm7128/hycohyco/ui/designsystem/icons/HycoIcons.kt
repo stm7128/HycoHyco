@@ -39,6 +39,7 @@ object HycoIcons {
     val Edit: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.edit, HycoMaterialIconMap.edit)
     val Info: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.info, HycoMaterialIconMap.info)
     val Lock: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.lock, HycoMaterialIconMap.lock)
+    val MoreVert: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.moreVert, HycoMaterialIconMap.moreVert)
     val OpenInNew: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.openInNew
     val Refresh: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.refresh, HycoMaterialIconMap.refresh)
     val Search: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.search, HycoMaterialIconMap.search)
@@ -75,6 +76,8 @@ object HycoIcons {
     val Person: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.person, HycoMaterialIconMap.person)
     val PlaylistAdd: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.playlistAdd
     val PlaylistPlay: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.playlistPlay, HycoMaterialIconMap.playlistPlay)
+    val QueueMusic: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.queueMusic
+    val QueuePlayNext: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.queuePlayNext
     val Schedule: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.schedule, HycoMaterialIconMap.schedule)
     val SentimentSatisfied: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.sentimentSatisfied
     val SentimentSatisfiedAlt: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.sentimentSatisfiedAlt

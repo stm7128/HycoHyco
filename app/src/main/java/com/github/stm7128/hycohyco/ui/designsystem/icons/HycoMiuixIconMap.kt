@@ -25,6 +25,7 @@ import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Pause
@@ -84,6 +85,7 @@ internal object HycoMiuixIconMap {
     val keyboardArrowDown: ImageVector get() = MiuixIcons.ExpandMore
     val keyboardArrowUp: ImageVector get() = MiuixIcons.ExpandLess
     val lock: ImageVector get() = MiuixIcons.Lock
+    val moreVert: ImageVector get() = MiuixIcons.More
     val musicNote: ImageVector get() = MiuixIcons.Music
     val pause: ImageVector get() = MiuixIcons.Pause
     val person: ImageVector get() = MiuixIcons.Contacts

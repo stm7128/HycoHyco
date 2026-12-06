@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Pause
@@ -62,6 +64,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -132,6 +135,7 @@ internal object HycoMaterialIconMap {
     val lock: ImageVector get() = Icons.Default.Lock
     val login: ImageVector get() = Icons.AutoMirrored.Filled.Login
     val logout: ImageVector get() = Icons.AutoMirrored.Filled.Logout
+    val moreVert: ImageVector get() = Icons.Default.MoreVert
     val musicNote: ImageVector get() = Icons.Default.MusicNote
     val numbers: ImageVector get() = Icons.Default.Numbers
     val openInNew: ImageVector get() = Icons.AutoMirrored.Filled.OpenInNew
@@ -143,6 +147,8 @@ internal object HycoMaterialIconMap {
     val playCircleOutline: ImageVector get() = Icons.Default.PlayCircleOutline
     val playlistAdd: ImageVector get() = Icons.AutoMirrored.Filled.PlaylistAdd
     val playlistPlay: ImageVector get() = Icons.AutoMirrored.Filled.PlaylistPlay
+    val queueMusic: ImageVector get() = Icons.AutoMirrored.Filled.QueueMusic
+    val queuePlayNext: ImageVector get() = Icons.Default.QueuePlayNext
     val refresh: ImageVector get() = Icons.Default.Refresh
     val schedule: ImageVector get() = Icons.Default.Schedule
     val search: ImageVector get() = Icons.Default.Search

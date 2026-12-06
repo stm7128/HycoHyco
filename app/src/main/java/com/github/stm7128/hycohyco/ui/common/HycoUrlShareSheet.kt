@@ -39,6 +39,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
  * 共有・クリップボード操作ユーティリティ
  */
 object HycoShareUtils {
+    /** 動画公式共有 URL (常に nicovideo.jp を使用) */
+    fun videoUrl(videoId: String): String = "https://www.nicovideo.jp/watch/$videoId"
+
     /** ユーザー公式共有 URL (常に nicovideo.jp を使用) */
     fun userUrl(userId: Long): String = "https://www.nicovideo.jp/user/$userId"
 
