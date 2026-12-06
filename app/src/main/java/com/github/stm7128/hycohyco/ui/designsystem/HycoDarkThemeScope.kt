@@ -101,7 +101,7 @@ fun HycoDarkThemeScope(
         LocalIsDarkTheme provides targetIsDark
     ) {
         MiuixTheme(colors = targetMiuixColors) {
-            MaterialTheme(colorScheme = targetM3Scheme) {
+            ApplyHycoMaterialTheme(isHyperOs = isHyperOs, colorScheme = targetM3Scheme) {
                 CompositionLocalProvider(
                     LocalContentColor provides targetContentColor,
                     MiuixLocalContentColor provides targetMiuixContentColor,

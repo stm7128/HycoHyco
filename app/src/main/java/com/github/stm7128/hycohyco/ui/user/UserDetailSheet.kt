@@ -27,7 +27,7 @@ import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoExpressiveLoadingIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.compose.koinInject
 
@@ -193,7 +193,7 @@ fun UserDetailSheet(
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                 if (state.isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        HycoProgressIndicator(modifier = Modifier.size(36.dp))
+                        HycoExpressiveLoadingIndicator(modifier = Modifier.size(44.dp))
                     }
                 } else if (state.selectedSeries != null) {
                     UserItemDetailView(

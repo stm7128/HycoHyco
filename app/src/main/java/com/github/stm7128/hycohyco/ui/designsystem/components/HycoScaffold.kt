@@ -2,9 +2,14 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -33,6 +38,8 @@ fun HycoScaffold(
     isChromeOccluded: Boolean = false,
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    contentWindowInsets: WindowInsets? = null,
     content: @Composable (PaddingValues) -> Unit
 ) {
     val themeMode = LocalAppThemeMode.current
@@ -61,8 +68,10 @@ fun HycoScaffold(
                     modifier = modifier,
                     topBar = topBar,
                     bottomBar = bottomBar,
+                    snackbarHost = snackbarHost,
                     popupHost = {},
                     containerColor = HycoTheme.colors.background,
+                    contentWindowInsets = contentWindowInsets ?: WindowInsets.systemBars.union(WindowInsets.displayCutout),
                     content = wrappedContent
                 )
             }
@@ -72,7 +81,9 @@ fun HycoScaffold(
                     modifier = modifier,
                     topBar = topBar,
                     bottomBar = bottomBar,
+                    snackbarHost = snackbarHost,
                     containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = contentWindowInsets ?: ScaffoldDefaults.contentWindowInsets,
                     content = wrappedContent
                 )
             }

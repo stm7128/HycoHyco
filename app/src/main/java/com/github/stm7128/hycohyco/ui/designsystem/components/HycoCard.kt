@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,8 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -43,6 +40,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun HycoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable BoxScope.() -> Unit
@@ -71,7 +69,7 @@ fun HycoCard(
                     modifier = modifier.fillMaxWidth(),
                     cornerRadius = if (cornerRadius == 16.dp) 18.dp else cornerRadius,
                     colors = cardColors,
-                    onClick = onClick
+                    onClick = if (enabled) onClick else null
                 ) {
                     Box(
                         modifier = Modifier.padding(contentPadding),
@@ -96,6 +94,7 @@ fun HycoCard(
                     MaterialCard(
                         modifier = modifier.fillMaxWidth(),
                         onClick = onClick,
+                        enabled = enabled,
                         shape = RoundedCornerShape(cornerRadius),
                         colors = cardColors,
                         elevation = cardElevation,

@@ -1,7 +1,9 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.material3.CircularProgressIndicator as MaterialCircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator as MaterialLinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator as MaterialLoadingIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults as MaterialProgressDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -171,6 +173,35 @@ fun HycoLinearProgressIndicator(
                 modifier = modifier,
                 color = color,
                 trackColor = resolvedTrack
+            )
+        }
+    }
+}
+
+/**
+ * M3 Expressive (`LoadingIndicator`) 対応の中央ローディング表示コンポーネント。
+ *
+ * HyperOS モード時は Miuix の不定型円形インジケータ、Material You モード時は
+ * `material3:1.5.0` のモーフィング型 `LoadingIndicator` を描画する。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun HycoExpressiveLoadingIndicator(
+    modifier: Modifier = Modifier,
+    color: Color = HycoTheme.colors.primary,
+) {
+    when (LocalAppThemeMode.current) {
+        AppThemeMode.HYPER_OS -> {
+            HycoProgressIndicator(
+                modifier = modifier,
+                color = color,
+            )
+        }
+
+        AppThemeMode.MATERIAL_YOU -> {
+            MaterialLoadingIndicator(
+                modifier = modifier,
+                color = color,
             )
         }
     }

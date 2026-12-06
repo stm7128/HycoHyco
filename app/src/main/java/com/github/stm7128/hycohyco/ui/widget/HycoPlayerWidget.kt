@@ -54,10 +54,10 @@ import com.github.stm7128.hycohyco.ui.MainActivity
  * API 31 未満端末向けウィジェット M3 カラースキーム。
  */
 private object HycoWidgetColorScheme {
-    private val brandBlue = Color(0xFF007AFF)
+    private val accessibleBrandBlue = Color(0xFF0066CC)
     val colors = ColorProviders(
-        light = lightColorScheme(primary = brandBlue, onPrimary = Color.White),
-        dark = darkColorScheme(primary = brandBlue, onPrimary = Color.White),
+        light = lightColorScheme(primary = accessibleBrandBlue, onPrimary = Color.White),
+        dark = darkColorScheme(primary = accessibleBrandBlue, onPrimary = Color.White),
     )
 }
 

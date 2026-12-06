@@ -59,18 +59,19 @@ fun LikeThanksDialog(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val ownerAccent = HycoTheme.colors.ownerAccent
             // ハートアイコンバッジ
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFFF4081).copy(alpha = 0.15f)),
+                    .background(ownerAccent.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 HycoIcon(
                     imageVector = HycoIcons.Favorite,
                     contentDescription = "いいね",
-                    tint = Color(0xFFFF4081),
+                    tint = ownerAccent,
                     modifier = Modifier.size(28.dp)
                 )
             }

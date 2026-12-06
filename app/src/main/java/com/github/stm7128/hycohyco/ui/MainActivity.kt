@@ -32,6 +32,7 @@ import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
 import com.github.stm7128.hycohyco.ui.main.MainShellScreen
 import com.github.stm7128.hycohyco.ui.player.PipHelper
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
@@ -97,9 +98,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    if (isSystemInDarkTheme()) Color.Black else Color(0xFFF7F7F7)
-                                )
+                                .background(rememberInitialSplashBackgroundColor())
                         )
                     }
 

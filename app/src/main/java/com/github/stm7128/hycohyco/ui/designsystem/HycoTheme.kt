@@ -4,7 +4,9 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -123,7 +125,7 @@ fun HycoTheme(
         LocalHycoColors provides hycoColorScheme,
     ) {
         MiuixTheme(controller = miuixController) {
-            MaterialTheme(colorScheme = effectiveM3Scheme) {
+            ApplyHycoMaterialTheme(isHyperOs = isHyperOs, colorScheme = effectiveM3Scheme) {
                 val miuixTextStyles = MiuixTheme.textStyles
                 val materialTypography = MaterialTheme.typography
                 val hycoTypography = remember(
@@ -144,6 +146,36 @@ fun HycoTheme(
                     content = content
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ApplyHycoMaterialTheme(
+    isHyperOs: Boolean,
+    colorScheme: ColorScheme,
+    content: @Composable () -> Unit,
+) {
+    if (isHyperOs) {
+        MaterialTheme(colorScheme = colorScheme, content = content)
+    } else {
+        MaterialExpressiveTheme(colorScheme = colorScheme, content = content)
+    }
+}
+
+/**
+ * テーマ設定読込完了前のスプラッシュ／初期描画用背景色を端末テーマに連動して返す。
+ */
+@Composable
+fun rememberInitialSplashBackgroundColor(): Color {
+    val isDark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    return remember(isDark, context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isDark) dynamicDarkColorScheme(context).background else dynamicLightColorScheme(context).background
+        } else {
+            if (isDark) darkColorScheme().background else lightColorScheme().background
         }
     }
 }
