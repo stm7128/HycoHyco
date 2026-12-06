@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.LocalIsDarkTheme
 
 /**
  * Material You モード用の自由高さ調整ボトムシート。
@@ -80,10 +82,14 @@ internal fun MaterialTwoStageBottomSheet(
         ),
     ) {
         val view = LocalView.current
+        val isDark = LocalIsDarkTheme.current
         SideEffect {
             (view.parent as? DialogWindowProvider)?.window?.let { window ->
                 window.setDimAmount(0f)
                 window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
             }
         }
 

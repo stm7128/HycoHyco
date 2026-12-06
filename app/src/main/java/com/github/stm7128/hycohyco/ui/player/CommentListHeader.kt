@@ -64,7 +64,7 @@ fun CommentListHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             HycoIcon(
-                imageVector = HycoIcons.ChatBubbleOutline,
+                imageVector = HycoIcons.Comment,
                 contentDescription = null,
                 tint = HycoTheme.colors.primary,
                 modifier = Modifier.size(20.dp)

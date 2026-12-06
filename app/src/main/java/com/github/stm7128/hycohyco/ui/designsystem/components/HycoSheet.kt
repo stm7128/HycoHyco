@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,9 +67,9 @@ fun HycoModalBottomSheet(
     showCloseButton: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    TrackOverlayPresence(visible = visible)
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
+            TrackOverlayPresence(visible = visible)
             val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
                 {
                     MiuixIconButton(onClick = onDismissRequest) {
@@ -131,6 +132,7 @@ fun HycoModalBottomSheet(
             } else null
 
             if (allowPartialExpand) {
+                TrackOverlayPresence(visible = visible)
                 MaterialTwoStageBottomSheet(
                     visible = visible,
                     onDismissRequest = onDismissRequest,
@@ -147,6 +149,8 @@ fun HycoModalBottomSheet(
                     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
                 )
                 var showModalSheet by remember { mutableStateOf(visible) }
+                // hide() アニメーション完了までオーバーレイ存在フラグを維持する（P2-7）
+                TrackOverlayPresence(visible = visible || showModalSheet)
 
                 LaunchedEffect(visible) {
                     if (visible) {
@@ -175,12 +179,13 @@ fun HycoModalBottomSheet(
                 }
 
                 if (showModalSheet) {
+                    val containerColor = BottomSheetDefaults.ContainerColor
                     ModalBottomSheet(
                         onDismissRequest = onDismissRequest,
                         sheetState = sheetState,
                         modifier = modifier,
-                        containerColor = HycoTheme.colors.surface,
-                        contentColor = HycoTheme.colors.onSurface,
+                        containerColor = containerColor,
+                        contentColor = contentColorFor(containerColor),
                         scrimColor = BottomSheetDefaults.ScrimColor
                     ) {
                         CompositionLocalProvider(LocalInOverlaySheet provides true) {
@@ -188,7 +193,6 @@ fun HycoModalBottomSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .imePadding()
-                                    .navigationBarsPadding()
                             ) {
                                 if (title != null) {
                                     SheetTitleBarRow(

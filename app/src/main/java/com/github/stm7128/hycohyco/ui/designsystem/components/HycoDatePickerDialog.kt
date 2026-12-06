@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -136,15 +139,24 @@ fun HycoDatePickerDialog(
                         }
                     }
                 ) {
-                    DatePicker(
-                        state = datePickerState,
-                        title = {
-                            Text(
-                                text = "過去ログの日付を選択",
-                                modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                    CompositionLocalProvider(LocalInOverlaySheet provides true) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            DatePicker(
+                                state = datePickerState,
+                                title = {
+                                    Text(
+                                        text = "過去ログの日付を選択",
+                                        style = HycoTheme.typography.titleMedium,
+                                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                                    )
+                                }
                             )
                         }
-                    )
+                    }
                 }
             }
         }

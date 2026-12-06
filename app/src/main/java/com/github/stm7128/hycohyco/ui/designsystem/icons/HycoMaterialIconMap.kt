@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.CommentsDisabled
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Edit
@@ -100,7 +98,8 @@ internal object HycoMaterialIconMap {
     val bookmark: ImageVector get() = Icons.Default.Bookmark
     val brightnessHigh: ImageVector get() = Icons.Default.BrightnessHigh
     val brokenImage: ImageVector get() = Icons.Default.BrokenImage
-    val chatBubbleOutline: ImageVector get() = Icons.Default.ChatBubbleOutline
+    // Material You 全体で Filled トーンへ統一し、同義エイリアス（Comment / Delete）の視覚差異をなくす
+    val chatBubbleOutline: ImageVector get() = Icons.AutoMirrored.Filled.Comment
     val check: ImageVector get() = Icons.Default.Check
     val checkCircle: ImageVector get() = Icons.Default.CheckCircle
     val clear: ImageVector get() = Icons.Default.Clear
@@ -111,7 +110,7 @@ internal object HycoMaterialIconMap {
     val commentsDisabled: ImageVector get() = Icons.Default.CommentsDisabled
     val contentCopy: ImageVector get() = Icons.Default.ContentCopy
     val delete: ImageVector get() = Icons.Default.Delete
-    val deleteOutline: ImageVector get() = Icons.Default.DeleteOutline
+    val deleteOutline: ImageVector get() = Icons.Default.Delete
     val download: ImageVector get() = Icons.Default.Download
     val downloadDone: ImageVector get() = Icons.Default.DownloadDone
     val edit: ImageVector get() = Icons.Default.Edit

@@ -20,10 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
 /**
@@ -53,10 +54,12 @@ internal fun TwoStageSheetHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(22.dp)
+                .height(48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    role = Role.Button,
+                    onClickLabel = "シートの高さを切り替え",
                     onClick = onHandleTap
                 ),
             contentAlignment = Alignment.Center
@@ -102,11 +105,11 @@ internal fun SheetTitleBarRow(
             val titleModifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 48.dp)
+            val titleStyle = HycoTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             if (isMiuix) {
                 MiuixText(
                     text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = titleStyle,
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -115,8 +118,7 @@ internal fun SheetTitleBarRow(
             } else {
                 MaterialText(
                     text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = titleStyle,
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

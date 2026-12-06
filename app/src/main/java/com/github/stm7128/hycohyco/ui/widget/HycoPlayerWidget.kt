@@ -1,7 +1,15 @@
 package com.github.stm7128.hycohyco.ui.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.util.Log
+import android.widget.RemoteViews
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -11,10 +19,13 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionSendBroadcast
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -30,6 +41,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.material3.ColorProviders
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
@@ -39,12 +51,24 @@ import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.ui.MainActivity
 
 /**
+ * API 31 未満端末向けウィジェット M3 カラースキーム。
+ */
+private object HycoWidgetColorScheme {
+    private val brandBlue = Color(0xFF007AFF)
+    val colors = ColorProviders(
+        light = lightColorScheme(primary = brandBlue, onPrimary = Color.White),
+        dark = darkColorScheme(primary = brandBlue, onPrimary = Color.White),
+    )
+}
+
+/**
  * ホーム画面から再生中の動画情報確認および再生/一時停止・10秒スキップ操作を行う Glance ウィジェット
- * (Jetpack Compose Glance 1.1.1 準拠)
+ * (Jetpack Compose Glance 1.2.0 準拠)
  */
 class HycoPlayerWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+    override val sizeMode: SizeMode = SizeMode.Responsive(RESPONSIVE_BUCKETS)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
@@ -56,11 +80,19 @@ class HycoPlayerWidget : GlanceAppWidget() {
             val videoId = prefs[HycoPlayerWidgetKeys.KEY_VIDEO_ID] ?: ""
 
             val openAppAction = actionStartActivity<MainActivity>()
+            val showAppBadge = LocalSize.current.width >= MEDIUM_SIZE.width
 
-            GlanceTheme {
+            GlanceTheme(
+                colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    GlanceTheme.colors
+                } else {
+                    HycoWidgetColorScheme.colors
+                }
+            ) {
                 Box(
                     modifier = GlanceModifier
                         .fillMaxSize()
+                        .appWidgetBackground()
                         .background(GlanceTheme.colors.widgetBackground)
                         .cornerRadius(16.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -70,23 +102,25 @@ class HycoPlayerWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 1. アプリアイコン（タップでアプリ起動）
-                        Box(
-                            modifier = GlanceModifier
-                                .size(46.dp)
-                                .cornerRadius(12.dp)
-                                .background(GlanceTheme.colors.primaryContainer)
-                                .clickable(openAppAction),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                provider = ImageProvider(R.mipmap.ic_launcher),
-                                contentDescription = "HycoHyco",
-                                modifier = GlanceModifier.size(36.dp)
-                            )
-                        }
+                        // 1. アプリアイコン（幅に余裕がある場合のみ表示・48dp タッチ領域）
+                        if (showAppBadge) {
+                            Box(
+                                modifier = GlanceModifier
+                                    .size(48.dp)
+                                    .cornerRadius(12.dp)
+                                    .background(GlanceTheme.colors.primaryContainer)
+                                    .clickable(openAppAction),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    provider = ImageProvider(R.mipmap.ic_launcher),
+                                    contentDescription = "HycoHyco",
+                                    modifier = GlanceModifier.size(36.dp)
+                                )
+                            }
 
-                        Spacer(modifier = GlanceModifier.width(10.dp))
+                            Spacer(modifier = GlanceModifier.width(10.dp))
+                        }
 
                         // 2. 動画情報エリア（タップでアプリ復帰）
                         Column(
@@ -120,9 +154,9 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             )
                         }
 
-                        Spacer(modifier = GlanceModifier.width(8.dp))
+                        Spacer(modifier = GlanceModifier.width(6.dp))
 
-                        // 3. メディア操作ボタン群（10秒戻る, 再生/一時停止, 10秒進む）
+                        // 3. メディア操作ボタン群（全ボタン 48dp タッチターゲット確保）
                         Row(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -132,8 +166,8 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             }
                             Box(
                                 modifier = GlanceModifier
-                                    .size(34.dp)
-                                    .cornerRadius(17.dp)
+                                    .size(48.dp)
+                                    .cornerRadius(24.dp)
                                     .clickable(actionSendBroadcast(rewIntent)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -144,8 +178,6 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                     modifier = GlanceModifier.size(20.dp)
                                 )
                             }
-
-                            Spacer(modifier = GlanceModifier.width(4.dp))
 
                             // 再生 / 一時停止
                             val toggleIntent = Intent(context, HycoPlayerWidgetReceiver::class.java).apply {
@@ -158,8 +190,8 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             }
                             Box(
                                 modifier = GlanceModifier
-                                    .size(40.dp)
-                                    .cornerRadius(20.dp)
+                                    .size(48.dp)
+                                    .cornerRadius(24.dp)
                                     .background(GlanceTheme.colors.primary)
                                     .clickable(actionSendBroadcast(toggleIntent)),
                                 contentAlignment = Alignment.Center
@@ -172,16 +204,14 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                 )
                             }
 
-                            Spacer(modifier = GlanceModifier.width(4.dp))
-
                             // 10秒早送り
                             val ffIntent = Intent(context, HycoPlayerWidgetReceiver::class.java).apply {
                                 action = HycoPlayerWidgetKeys.ACTION_SEEK_FORWARD
                             }
                             Box(
                                 modifier = GlanceModifier
-                                    .size(34.dp)
-                                    .cornerRadius(17.dp)
+                                    .size(48.dp)
+                                    .cornerRadius(24.dp)
                                     .clickable(actionSendBroadcast(ffIntent)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -197,5 +227,29 @@ class HycoPlayerWidget : GlanceAppWidget() {
                 }
             }
         }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable,
+    ) {
+        Log.e(TAG, "ウィジェット描画中にエラーが発生しました (id=$appWidgetId)", throwable)
+        try {
+            val fallback = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply {
+                setTextViewText(android.R.id.text1, "HycoHyco ウィジェットを読み込めませんでした")
+            }
+            AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, fallback)
+        } catch (fallbackError: Throwable) {
+            Log.w(TAG, "フォールバックウィジェット更新に失敗しました", fallbackError)
+        }
+    }
+
+    companion object {
+        private const val TAG = "HycoPlayerWidget"
+        private val COMPACT_SIZE = DpSize(180.dp, 80.dp)
+        private val MEDIUM_SIZE = DpSize(260.dp, 80.dp)
+        private val RESPONSIVE_BUCKETS = setOf(COMPACT_SIZE, MEDIUM_SIZE)
     }
 }
