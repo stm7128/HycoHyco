@@ -25,7 +25,11 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 internal object HycoBlurApi33 {
 
     @Composable
-    fun rememberBackdropHandle(): Any = rememberLayerBackdrop()
+    fun rememberBackdropHandle(backgroundColor: Color): Any = rememberLayerBackdrop {
+        // Scaffold の背景色は子要素に記録されないため、透明領域でのブラー滲みを防ぐよう不透明背景を先に描画する
+        drawRect(backgroundColor)
+        drawContent()
+    }
 
     @Composable
     fun createBlurColorsHandle(tintColor: Color): Any = BlurDefaults.blurColors(

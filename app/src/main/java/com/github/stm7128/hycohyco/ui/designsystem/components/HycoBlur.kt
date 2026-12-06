@@ -89,7 +89,7 @@ internal fun rememberHycoChromeBlurState(
 
     // API 33 未満の端末では RuntimeShader 非対応のため LayerBackdrop を生成しない（スロット構造不変）
     val backdropHandle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        HycoBlurApi33.rememberBackdropHandle()
+        HycoBlurApi33.rememberBackdropHandle(colors.background)
     } else {
         null
     }
