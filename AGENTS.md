@@ -87,6 +87,9 @@
 - **`ui/`**: Jetpack Compose 画面、ViewModel (`StateFlow` + イベント)、デザインシステム (`designsystem/`)
 
 ### デュアル・デザインシステム（HyperOS × Material You）の掟
+- **Miuix 公式ドキュメント (`docs/miuix/`) の事前参照義務（ローカル限定・コミット除外）**:
+  - HyperOS モードや `ui/designsystem/` 配下の Miuix ラッパーを設計・実装・修正する際は、推測やバイナリ解析の前に必ずローカルの `docs/miuix/`（`components/*.md`, `guide/*.md`, `demo/` — `compose-miuix-ui/miuix` の導入バージョン相当）を参照して純正 API・カラー仕様・デフォルト挙動を確認すること。
+  - ローカル環境に `docs/miuix/` が未配置の場合は、`libs.versions.toml` の `miuix` バージョンタグから `docs/` をダウンロードして `docs/miuix/` に配置し、**必ず `.git/info/exclude` に `docs/miuix/` を追記して Git 追跡対象から除外する**（リポジトリへコミットしない）。
 - 各画面（Home, Search, Player, Settings 等）の Composable から、特定のテーマ専用コンポーネントを無秩序に直呼び出ししないこと。
 - `ui/designsystem/` 配下にテーマ切り替え状態（`AppThemeMode.HYPER_OS` / `AppThemeMode.MATERIAL_YOU`）と共通 UI ラッパーを配置し、**設定切り替え時にアプリ全体の見た目が即座に・破綻なく切り替わる構造**を維持すること。
 - **Miuix / Material 3 直接参照の隔離**:
