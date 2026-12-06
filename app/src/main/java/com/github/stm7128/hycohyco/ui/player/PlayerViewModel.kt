@@ -41,7 +41,7 @@ class PlayerViewModel(
     internal val libraryRepository: LibraryRepository,
     internal val playerPreferencesDataSource: PlayerPreferencesDataSource? = null,
     private val offlinePlaybackResolver: OfflinePlaybackResolver? = null,
-    private val offlineDownloadManager: OfflineDownloadManager? = null,
+    internal val offlineDownloadManager: OfflineDownloadManager? = null,
     internal val interactionRepository: InteractionRepository? = null,
     internal val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository? = null,

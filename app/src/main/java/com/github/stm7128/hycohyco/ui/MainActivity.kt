@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                                         showShortsBottomTab = showShortsBottomTab,
                                         openedUserId = openedUserId,
                                         onCloseUserPage = mainViewModel::closeUserPage,
+                                        onOpenUserPage = mainViewModel::openUserPage,
                                         openedMylistId = openedMylistId,
                                         onCloseMylist = mainViewModel::closeMylist,
                                         onOpenMylist = mainViewModel::openMylist,

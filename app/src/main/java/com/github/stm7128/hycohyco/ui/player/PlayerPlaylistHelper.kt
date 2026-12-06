@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 
 /**
@@ -34,5 +35,33 @@ object PlayerPlaylistHelper {
     ) {
         val newId = libraryRepository.createPlaylist(title)
         addVideoToPlaylist(libraryRepository, newId, detail)
+    }
+
+    suspend fun addVideoSummaryToPlaylist(
+        libraryRepository: LibraryRepository,
+        playlistId: String,
+        video: VideoSummary
+    ) {
+        libraryRepository.addVideoToPlaylist(
+            playlistId = playlistId,
+            videoId = video.contentId,
+            title = video.title,
+            thumbnailUrl = video.thumbnailUrl,
+            durationMs = video.lengthSeconds.coerceAtLeast(0) * 1000L,
+            ownerName = video.ownerName,
+            viewCounter = video.viewCounter,
+            commentCounter = video.commentCounter,
+            likeCounter = video.likeCounter,
+            mylistCounter = video.mylistCounter
+        )
+    }
+
+    suspend fun createAndAddSummary(
+        libraryRepository: LibraryRepository,
+        title: String,
+        video: VideoSummary
+    ) {
+        val newId = libraryRepository.createPlaylist(title)
+        addVideoSummaryToPlaylist(libraryRepository, newId, video)
     }
 }

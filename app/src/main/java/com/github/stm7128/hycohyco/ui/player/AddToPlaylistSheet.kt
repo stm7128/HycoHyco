@@ -54,21 +54,22 @@ fun AddToPlaylistSheet(
     onCreateAndAdd: (String) -> Unit = {},
     onClearMessage: () -> Unit = {},
     modifier: Modifier = Modifier,
-    onDismissFinished: () -> Unit = {}
+    onDismissFinished: () -> Unit = {},
+    hasTargetVideo: Boolean = videoDetail != null
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var isCreatingNew by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
 
     HycoModalBottomSheet(
-        visible = visible && videoDetail != null,
+        visible = visible && hasTargetVideo,
         title = "動画の保存・リスト登録",
         allowPartialExpand = true,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
-        if (videoDetail == null) return@HycoModalBottomSheet
+        if (!hasTargetVideo) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()

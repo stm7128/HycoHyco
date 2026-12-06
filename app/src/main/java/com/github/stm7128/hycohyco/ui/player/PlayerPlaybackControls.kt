@@ -3,7 +3,9 @@ package com.github.stm7128.hycohyco.ui.player
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
+import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import kotlinx.coroutines.delay
@@ -21,6 +23,56 @@ fun PlayerViewModel.playNextInQueue(context: Context? = null) {
     val q = uiState.value.playbackQueue
     val idx = q.indexOf(currentId)
     if (idx in 0 until q.size - 1) playVideo(q[idx + 1], context)
+}
+
+/**
+ * 次に再生する動画として [videoId] をキューの現在動画直後へ挿入する。
+ *
+ * @return 再生中動画の次へ予約できた場合は true、未再生のため即時再生を開始した場合は false
+ */
+fun PlayerViewModel.insertPlayNext(videoId: String, context: Context? = null): Boolean {
+    val currentId = uiState.value.videoDetail?.id
+    if (currentId.isNullOrBlank()) {
+        playVideo(videoId, context)
+        return false
+    }
+    updatePlayerUiState { state ->
+        state.copy(playbackQueue = insertPlayNextInQueue(currentId, state.playbackQueue, videoId))
+    }
+    return true
+}
+
+/**
+ * 再生キューの末尾へ [videoId] を追加する。
+ *
+ * @return キューへ追加できた場合は true、未再生のため即時再生を開始した場合は false
+ */
+fun PlayerViewModel.enqueueToPlaybackQueue(videoId: String, context: Context? = null): Boolean {
+    val currentId = uiState.value.videoDetail?.id
+    if (currentId.isNullOrBlank()) {
+        playVideo(videoId, context)
+        return false
+    }
+    updatePlayerUiState { state ->
+        state.copy(playbackQueue = appendToPlaybackQueue(currentId, state.playbackQueue, videoId))
+    }
+    return true
+}
+
+/**
+ * 任意の [VideoSummary] をオフライン保存（動画＋弾幕）として予約する。
+ */
+fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
+    val manager = offlineDownloadManager ?: return false
+    manager.enqueueDownload(
+        videoId = video.contentId,
+        title = video.title,
+        durationMs = video.lengthSeconds.coerceAtLeast(0) * 1000L,
+        ownerName = video.ownerName,
+        thumbnailUrl = video.thumbnailUrl,
+        downloadType = DownloadType.VIDEO_AND_DANMAKU,
+    )
+    return true
 }
 
 private fun PlayerViewModel.persistDanmakuSettings(

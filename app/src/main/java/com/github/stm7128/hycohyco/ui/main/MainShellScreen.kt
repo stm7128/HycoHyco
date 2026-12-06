@@ -61,6 +61,7 @@ fun MainShellScreen(
     showShortsBottomTab: Boolean = true,
     openedUserId: Long? = null,
     onCloseUserPage: () -> Unit = {},
+    onOpenUserPage: (Long) -> Unit = {},
     openedMylistId: Long? = null,
     onCloseMylist: () -> Unit = {},
     onOpenMylist: (Long) -> Unit = {},
@@ -148,10 +149,19 @@ fun MainShellScreen(
         if (showShortsBottomTab) MainTab.entries else MainTab.entries.filter { it != MainTab.SHORTS }
     }
 
-    HycoOverlayHost(
+    ProvideVideoItemActionHost(
         isFullscreen = isFullscreen,
-        modifier = modifier.fillMaxSize()
-    ) { hasActiveOverlay ->
+        isInPip = isInPip,
+        onExitFullscreen = { if (isFullscreen) toggleFullscreen() },
+        playerViewModel = playerViewModel,
+        playerUiState = playerUiState,
+        onOpenUser = onOpenUserPage,
+        context = context,
+    ) {
+        HycoOverlayHost(
+            isFullscreen = isFullscreen,
+            modifier = modifier.fillMaxSize()
+        ) { hasActiveOverlay ->
         BackHandler(enabled = isFullscreen && !isInPip && !hasActiveOverlay) { toggleFullscreen() }
         BackHandler(enabled = !shortsUiState.isActiveOverlay && selectedTab == MainTab.SHORTS && !isInPip && !hasActiveOverlay) {
             onSelectTab(MainTab.HOME)
@@ -278,6 +288,7 @@ fun MainShellScreen(
                 onOpenSeries = onOpenSeries, context = context
             )
         }
+    }
     }
     }
 }
