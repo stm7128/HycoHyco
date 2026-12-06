@@ -68,7 +68,7 @@ internal fun SidePanelHeader(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HycoIconButton(onClick = onToggleLike, modifier = Modifier.size(34.dp)) {
+            HycoIconButton(onClick = onToggleLike) {
                 HycoIcon(
                     imageVector = HycoIcons.ThumbUp,
                     contentDescription = "いいね",
@@ -76,7 +76,7 @@ internal fun SidePanelHeader(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            HycoIconButton(onClick = onOpenCommentInput, modifier = Modifier.size(34.dp)) {
+            HycoIconButton(onClick = onOpenCommentInput) {
                 HycoIcon(
                     imageVector = HycoIcons.Edit,
                     contentDescription = "コメント投稿",
@@ -84,7 +84,7 @@ internal fun SidePanelHeader(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            HycoIconButton(onClick = onClosePanel, modifier = Modifier.size(34.dp)) {
+            HycoIconButton(onClick = onClosePanel) {
                 HycoIcon(
                     imageVector = HycoIcons.Close,
                     contentDescription = "パネルを閉じる",

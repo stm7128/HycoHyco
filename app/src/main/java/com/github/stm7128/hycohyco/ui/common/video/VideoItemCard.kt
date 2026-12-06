@@ -1,12 +1,12 @@
 package com.github.stm7128.hycohyco.ui.common.video
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,14 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
-import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -49,34 +46,17 @@ fun VideoItemCard(
     progressDurationText: String? = null,
     trailingAction: @Composable (() -> Unit)? = null
 ) {
-    val themeMode = LocalAppThemeMode.current
-    val isHyperOs = themeMode == AppThemeMode.HYPER_OS
-
-    val cardCornerRadius = if (isHyperOs) 18.dp else 12.dp
-    val thumbnailCornerRadius = if (isHyperOs) 14.dp else 8.dp
-    val cardBg = if (isHyperOs) HycoTheme.colors.surfaceContainer else HycoTheme.colors.surface
-    val cardBorder = if (isHyperOs) {
-        BorderStroke(0.5.dp, HycoTheme.colors.outline.copy(alpha = 0.25f))
-    } else {
-        BorderStroke(1.dp, HycoTheme.colors.outline.copy(alpha = 0.55f))
-    }
-
+    val thumbnailCornerRadius = 10.dp
     val titleColor = HycoTheme.colors.onSurface
     val subtitleColor = HycoTheme.colors.onSurfaceVariant
 
-    HycoSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(cardCornerRadius))
-            .hycoBounceClick(onClick = onClick),
-        shape = RoundedCornerShape(cardCornerRadius),
-        color = cardBg,
-        border = cardBorder,
+    HycoCard(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        contentPadding = PaddingValues(10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -92,7 +72,7 @@ fun VideoItemCard(
                 )
 
                 if (video.lengthSeconds > 0) {
-                    val badgeShape = if (isHyperOs) RoundedCornerShape(percent = 50) else RoundedCornerShape(4.dp)
+                    val badgeShape = RoundedCornerShape(6.dp)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)

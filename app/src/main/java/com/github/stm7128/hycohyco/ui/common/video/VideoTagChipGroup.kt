@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,10 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import java.net.URLEncoder
@@ -182,8 +181,7 @@ private fun VideoTagChip(
     onNicodicClick: () -> Unit
 ) {
     val colors = HycoTheme.colors
-    val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
-    val shape = RoundedCornerShape(if (isHyperOs) 10.dp else 16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val bgColor = if (tag.isLocked) colors.primary.copy(alpha = 0.11f) else colors.surfaceContainer
     val borderColor = if (tag.isLocked) {
         colors.primary.copy(alpha = 0.45f)
@@ -196,11 +194,12 @@ private fun VideoTagChip(
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
+            .heightIn(min = 36.dp)
             .clip(shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (tag.isLocked) {
@@ -226,10 +225,10 @@ private fun VideoTagChip(
                 Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFFB7282E))
                         .clickable(onClick = onNicodicClick)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     HycoText(
@@ -251,19 +250,19 @@ private fun AddTagChip(
     onClick: () -> Unit
 ) {
     val colors = HycoTheme.colors
-    val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
-    val shape = RoundedCornerShape(if (isHyperOs) 10.dp else 16.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     HycoSurface(
         shape = shape,
         color = Color.Transparent,
         border = BorderStroke(1.dp, colors.primary.copy(alpha = if (enabled) 0.65f else 0.3f)),
         modifier = Modifier
+            .heightIn(min = 36.dp)
             .clip(shape)
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HycoIcon(

@@ -27,13 +27,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.HomeMode
 import com.github.stm7128.hycohyco.domain.model.RankingGenre
 import com.github.stm7128.hycohyco.domain.model.RankingTerm
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
@@ -86,7 +84,6 @@ fun HomeScreen(
             .padding(top = contentPadding.calculateTopPadding())
     ) {
         // 1. ホームモード切替 (おすすめ / ランキング / フォロー新着 / ショート)
-        val tabHorizontalPadding = if (LocalAppThemeMode.current == AppThemeMode.MATERIAL_YOU) 0.dp else 16.dp
         HycoTabRow(
             tabs = HomeMode.entries.map { it.title },
             selectedTabIndex = HomeMode.entries.indexOf(homeMode).coerceAtLeast(0),
@@ -94,7 +91,8 @@ fun HomeScreen(
                 HomeMode.entries.getOrNull(index)?.let { viewModel.selectHomeMode(it) }
             },
             scrollable = true,
-            modifier = Modifier.padding(horizontal = tabHorizontalPadding, vertical = 6.dp)
+            edgePadding = 16.dp,
+            modifier = Modifier.padding(vertical = 6.dp)
         )
 
         when (homeMode) {

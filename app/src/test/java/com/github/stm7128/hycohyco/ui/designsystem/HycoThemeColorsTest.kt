@@ -21,7 +21,6 @@ class HycoThemeColorsTest {
         val scheme = createHycoColorScheme(
             isHyperOs = true,
             isDark = true,
-            isAmoledBlack = true,
             m3ColorScheme = darkColorScheme()
         )
         assertEquals(Color.Black, scheme.background)
@@ -38,7 +37,6 @@ class HycoThemeColorsTest {
         val scheme = createHycoColorScheme(
             isHyperOs = true,
             isDark = false,
-            isAmoledBlack = false,
             m3ColorScheme = lightColorScheme()
         )
         assertEquals(Color(0xFFF7F7F7), scheme.background)
@@ -54,7 +52,6 @@ class HycoThemeColorsTest {
         val hycoDark = createHycoColorScheme(
             isHyperOs = true,
             isDark = true,
-            isAmoledBlack = true,
             m3ColorScheme = baseDark
         )
         val bridged = createEffectiveM3Scheme(
@@ -67,6 +64,22 @@ class HycoThemeColorsTest {
         assertEquals(hycoDark.background, bridged.background)
         assertEquals(hycoDark.surface, bridged.surface)
         assertEquals(hycoDark.surfaceContainer, bridged.surfaceContainer)
+        assertEquals(hycoDark.primary, bridged.surfaceTint)
+        assertEquals(hycoDark.background, bridged.surfaceContainerLowest)
+
+        val hycoLight = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = false,
+            m3ColorScheme = lightColorScheme()
+        )
+        val bridgedLight = createEffectiveM3Scheme(
+            isHyperOs = true,
+            isDark = false,
+            m3ColorScheme = lightColorScheme(),
+            hycoColorScheme = hycoLight
+        )
+        assertEquals(Color(0xFF004999), bridgedLight.onPrimaryContainer)
+        assertNotEquals(hycoLight.primary, bridgedLight.onPrimaryContainer)
     }
 
     @Test
@@ -81,7 +94,6 @@ class HycoThemeColorsTest {
         val materialYouScheme = createHycoColorScheme(
             isHyperOs = false,
             isDark = true,
-            isAmoledBlack = false,
             m3ColorScheme = customM3Dark
         )
         assertEquals(Color(0xFFD0BCFF), materialYouScheme.primary)
@@ -90,7 +102,6 @@ class HycoThemeColorsTest {
         val hyperOsDarkScheme = createHycoColorScheme(
             isHyperOs = true,
             isDark = true,
-            isAmoledBlack = true,
             m3ColorScheme = customM3Dark
         )
         assertEquals(Color.White, hyperOsDarkScheme.onPrimary)

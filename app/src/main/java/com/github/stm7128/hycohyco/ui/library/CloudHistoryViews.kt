@@ -32,11 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
@@ -91,10 +89,10 @@ fun CloudWatchHistoryView(
                     color = HycoTheme.colors.onBackgroundVariant
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                    HycoIconButton(onClick = onRefresh) {
                         HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                     }
-                    HycoIconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
+                    HycoIconButton(onClick = { showClearDialog = true }) {
                         HycoIcon(HycoIcons.DeleteOutline, contentDescription = "全消去", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -173,7 +171,6 @@ fun CloudLikeHistoryView(
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
-    val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
 
     CloudHistoryStateScaffold(
@@ -194,7 +191,7 @@ fun CloudLikeHistoryView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HycoText("いいね！履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                HycoIconButton(onClick = onRefresh) {
                     HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                 }
             }
@@ -222,7 +219,7 @@ fun CloudLikeHistoryView(
                                 video = item.video.copy(startTime = item.likedAt.ifBlank { item.video.startTime }),
                                 onClick = { onPlayVideo(item.video.contentId, null) },
                                 trailingAction = {
-                                    HycoIconButton(onClick = { unlikeTarget = item }, modifier = Modifier.size(34.dp)) {
+                                    HycoIconButton(onClick = { unlikeTarget = item }) {
                                         HycoIcon(HycoIcons.Favorite, contentDescription = "いいね！解除", tint = ownerAccent, modifier = Modifier.size(18.dp))
                                     }
                                 }
@@ -231,7 +228,7 @@ fun CloudLikeHistoryView(
                             if (!item.thanksMessage.isNullOrBlank()) {
                                 HycoSurface(
                                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    shape = RoundedCornerShape(if (isHyperOs) 14.dp else 10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = ownerAccent.copy(alpha = 0.08f),
                                     border = BorderStroke(0.5.dp, ownerAccent.copy(alpha = 0.25f))
                                 ) {

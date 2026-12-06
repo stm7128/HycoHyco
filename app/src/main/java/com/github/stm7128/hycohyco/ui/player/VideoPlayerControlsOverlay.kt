@@ -115,7 +115,7 @@ fun VideoPlayerControlsOverlay(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isFullscreen) {
-                        HycoIconButton(onClick = onOpenOverviewPanel, modifier = Modifier.size(44.dp)) {
+                        HycoIconButton(onClick = onOpenOverviewPanel) {
                             HycoIcon(
                                 imageVector = HycoIcons.Info,
                                 contentDescription = "動画概要",
@@ -124,7 +124,7 @@ fun VideoPlayerControlsOverlay(
                             )
                         }
                     }
-                    HycoIconButton(onClick = onToggleAutoplay, modifier = Modifier.size(44.dp)) {
+                    HycoIconButton(onClick = onToggleAutoplay) {
                         HycoIcon(
                             imageVector = HycoIcons.Autorenew,
                             contentDescription = if (isAutoplayEnabled) "自動再生 ON" else "自動再生 OFF",
@@ -132,13 +132,13 @@ fun VideoPlayerControlsOverlay(
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    HycoIconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+                    HycoIconButton(onClick = onOpenSettings) {
                         HycoIcon(HycoIcons.Settings, contentDescription = "再生設定", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
-                    HycoIconButton(onClick = onEnterPip, modifier = Modifier.size(44.dp)) {
+                    HycoIconButton(onClick = onEnterPip) {
                         HycoIcon(HycoIcons.PictureInPictureAlt, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
-                    HycoIconButton(onClick = onToggleDanmaku, modifier = Modifier.size(44.dp)) {
+                    HycoIconButton(onClick = onToggleDanmaku) {
                         HycoIcon(
                             imageVector = if (isDanmakuEnabled) HycoIcons.Comment else HycoIcons.CommentsDisabled,
                             contentDescription = "コメント切替",

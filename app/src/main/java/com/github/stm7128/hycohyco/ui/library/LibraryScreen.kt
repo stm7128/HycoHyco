@@ -101,7 +101,8 @@ fun LibraryScreen(
                     LibrarySubTab.entries.getOrNull(index)?.let { viewModel.selectSubTab(it) }
                 },
                 scrollable = false,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                edgePadding = 16.dp,
+                modifier = Modifier.padding(vertical = 6.dp)
             )
 
             when (uiState.selectedSubTab) {

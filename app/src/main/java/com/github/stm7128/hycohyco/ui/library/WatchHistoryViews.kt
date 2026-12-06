@@ -65,7 +65,7 @@ fun HistoryListView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = { showClearDialog = true }, modifier = Modifier.size(32.dp)) {
+                HycoIconButton(onClick = { showClearDialog = true }) {
                     HycoIcon(
                         imageVector = HycoIcons.DeleteOutline,
                         contentDescription = "全消去",

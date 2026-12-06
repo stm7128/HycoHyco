@@ -1,11 +1,16 @@
 package com.github.stm7128.hycohyco.ui.designsystem
 
+import android.app.Activity
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -45,11 +50,32 @@ fun HycoDarkThemeScope(
             context = context
         )
     }
-    val darkHycoColors = remember(isHyperOs, settings.isAmoledBlack, darkM3Base) {
+    val parentIsDark = LocalIsDarkTheme.current
+    val view = LocalView.current
+
+    if (enabled && !view.isInEditMode) {
+        SideEffect {
+            (view.context as? Activity)?.window?.let { window ->
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
+            }
+        }
+        DisposableEffect(view, parentIsDark) {
+            onDispose {
+                (view.context as? Activity)?.window?.let { window ->
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !parentIsDark
+                    controller.isAppearanceLightNavigationBars = !parentIsDark
+                }
+            }
+        }
+    }
+
+    val darkHycoColors = remember(isHyperOs, darkM3Base) {
         createHycoColorScheme(
             isHyperOs = isHyperOs,
             isDark = true,
-            isAmoledBlack = settings.isAmoledBlack,
             m3ColorScheme = darkM3Base
         )
     }
@@ -68,7 +94,7 @@ fun HycoDarkThemeScope(
     val targetContentColor = if (enabled) darkHycoColors.onBackground else LocalContentColor.current
     val targetMiuixContentColor = if (enabled) darkHycoColors.onBackground else MiuixLocalContentColor.current
 
-    val targetIsDark = if (enabled) true else LocalIsDarkTheme.current
+    val targetIsDark = if (enabled) true else parentIsDark
 
     CompositionLocalProvider(
         LocalHycoColors provides targetHycoColors,

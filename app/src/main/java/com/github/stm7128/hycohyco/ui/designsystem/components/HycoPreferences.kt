@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -19,8 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -41,9 +44,14 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 @Composable
 fun Modifier.hycoPreferenceSegmentSurface(): Modifier {
     if (LocalAppThemeMode.current != AppThemeMode.MATERIAL_YOU) return this
+    val segmentBg = if (LocalInOverlaySheet.current) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
     return this
         .clip(RoundedCornerShape(4.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .background(segmentBg)
 }
 
 /**
@@ -79,7 +87,7 @@ fun HycoPreferenceSection(
                 AppThemeMode.MATERIAL_YOU -> {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = HycoTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -111,6 +119,7 @@ fun HycoPreferenceSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
+                        .clipToBounds()
                 ) { measurables, constraints ->
                     val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
                     val placeables = measurables.map { it.measure(relaxed) }.filter { it.height > 0 }
@@ -180,16 +189,18 @@ fun HycoSwitchPreference(
                 title = title,
                 summary = summary,
                 enabled = enabled,
-                onClick = if (enabled) {
-                    { onCheckedChange(!checked) }
-                } else {
-                    null
-                },
+                onClick = null,
+                interactiveModifier = Modifier.toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange
+                ),
                 modifier = modifier,
                 trailing = {
                     HycoSwitch(
                         checked = checked,
-                        onCheckedChange = onCheckedChange,
+                        onCheckedChange = null,
                         enabled = enabled
                     )
                 }
@@ -233,6 +244,7 @@ fun HycoArrowPreference(
         }
 
         AppThemeMode.MATERIAL_YOU -> {
+            val iconAlpha = if (enabled) 1f else 0.38f
             HycoPreferenceRow(
                 title = title,
                 summary = summary,
@@ -243,7 +255,7 @@ fun HycoArrowPreference(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = HycoTheme.colors.onSurfaceVariant,
+                        tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = iconAlpha),
                         modifier = Modifier.size(20.dp)
                     )
                 }

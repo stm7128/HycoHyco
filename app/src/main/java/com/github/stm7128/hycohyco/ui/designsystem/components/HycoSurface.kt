@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface as MaterialSurface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -22,10 +23,15 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 private fun resolveSurfaceContentColor(backgroundColor: Color, explicitContentColor: Color): Color {
     if (explicitContentColor != Color.Unspecified) return explicitContentColor
     val colors = HycoTheme.colors
+    if (LocalAppThemeMode.current == AppThemeMode.MATERIAL_YOU) {
+        val m3Content = MaterialTheme.colorScheme.contentColorFor(backgroundColor)
+        if (m3Content != Color.Unspecified) return m3Content
+    }
     return when (backgroundColor) {
         colors.background -> colors.onBackground
         colors.surface, colors.surfaceContainer -> colors.onSurface
         colors.primary -> colors.onPrimary
+        colors.error -> Color.White
         else -> LocalContentColor.current
     }
 }

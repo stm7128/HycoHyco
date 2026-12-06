@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +14,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -62,8 +65,9 @@ fun ThemeSetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 40.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -84,31 +88,33 @@ fun ThemeSetupScreen(
                 HycoText(
                     text = "アプリのデザインスタイルを選択してください。\n後から設定画面でいつでも切り替えられます。",
                     style = HycoTheme.typography.bodyMedium,
-                    color = HycoTheme.colors.onSurfaceVariant,
+                    color = HycoTheme.colors.onBackgroundVariant,
                     textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // HyperOS 選択カード
-                ThemeOptionCard(
-                    title = "HyperOS スタイル",
-                    subtitle = "Xiaomi HyperOS 風のスクワークル角丸と\nすりガラス質感のモダンなデザイン",
-                    icon = HycoIcons.PhoneAndroid,
-                    isSelected = themeSettings.themeMode == AppThemeMode.HYPER_OS,
-                    onClick = { onSelectThemeMode(AppThemeMode.HYPER_OS) }
-                )
+                Column(modifier = Modifier.selectableGroup()) {
+                    // HyperOS 選択カード
+                    ThemeOptionCard(
+                        title = "HyperOS スタイル",
+                        subtitle = "Xiaomi HyperOS 風のスクワークル角丸と\nすりガラス質感のモダンなデザイン",
+                        icon = HycoIcons.PhoneAndroid,
+                        isSelected = themeSettings.themeMode == AppThemeMode.HYPER_OS,
+                        onClick = { onSelectThemeMode(AppThemeMode.HYPER_OS) }
+                    )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // Material You 選択カード
-                ThemeOptionCard(
-                    title = "Material You スタイル",
-                    subtitle = "壁紙と連動する Dynamic Color と\nGoogle Pixel ライクなフラットデザイン",
-                    icon = HycoIcons.ColorLens,
-                    isSelected = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU,
-                    onClick = { onSelectThemeMode(AppThemeMode.MATERIAL_YOU) }
-                )
+                    // Material You 選択カード
+                    ThemeOptionCard(
+                        title = "Material You スタイル",
+                        subtitle = "壁紙と連動する Dynamic Color と\nGoogle Pixel ライクなフラットデザイン",
+                        icon = HycoIcons.ColorLens,
+                        isSelected = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU,
+                        onClick = { onSelectThemeMode(AppThemeMode.MATERIAL_YOU) }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -150,14 +156,20 @@ private fun ThemeOptionCard(
         HycoTheme.colors.outline
     }
 
+    val cardShape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(cardShape)
             .border(
                 border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
-                shape = RoundedCornerShape(20.dp)
+                shape = cardShape
             )
-            .clickable(onClick = onClick)
+            .selectable(
+                selected = isSelected,
+                onClick = onClick,
+                role = Role.RadioButton
+            )
             .padding(20.dp)
     ) {
         Row(
@@ -209,8 +221,7 @@ private fun ThemeOptionCard(
 @Composable
 private fun LiveThemePreview(themeMode: AppThemeMode) {
     HycoCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = if (themeMode == AppThemeMode.HYPER_OS) 20.dp else 12.dp
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HycoText(

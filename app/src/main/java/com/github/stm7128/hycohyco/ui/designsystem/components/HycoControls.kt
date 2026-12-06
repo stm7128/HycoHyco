@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch as MaterialSwitch
@@ -23,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
@@ -35,14 +35,14 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
  * デュアル・デザインシステム対応共通スイッチ
  *
  * @param checked オン/オフ状態
- * @param onCheckedChange 状態変更時のコールバック
+ * @param onCheckedChange 状態変更時のコールバック（[HycoSwitchPreference] など行全体が `toggleable` の場合は null 可）
  * @param modifier 修飾子
  * @param enabled 有効/無効状態
  */
 @Composable
 fun HycoSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
@@ -52,7 +52,7 @@ fun HycoSwitch(
         AppThemeMode.HYPER_OS -> {
             MiuixSwitch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = onCheckedChange ?: {},
                 modifier = modifier,
                 enabled = enabled
             )
@@ -64,12 +64,16 @@ fun HycoSwitch(
                 onCheckedChange = onCheckedChange,
                 modifier = modifier,
                 enabled = enabled,
-                thumbContent = {
-                    MaterialIcon(
-                        imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
+                thumbContent = if (checked) {
+                    {
+                        MaterialIcon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                        )
+                    }
+                } else {
+                    null
                 }
             )
         }
@@ -94,6 +98,7 @@ internal fun HycoPreferenceRow(
     summary: String? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    interactiveModifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null
 ) {
     val themeMode = LocalAppThemeMode.current
@@ -115,7 +120,7 @@ internal fun HycoPreferenceRow(
                 if (onClick != null) {
                     Modifier.clickable(enabled = enabled, onClick = onClick)
                 } else {
-                    Modifier
+                    interactiveModifier
                 }
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -127,14 +132,14 @@ internal fun HycoPreferenceRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = HycoTheme.typography.bodyLarge,
                 color = titleColor
             )
             if (summary != null) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = HycoTheme.typography.bodyMedium,
                     color = summaryColor
                 )
             }

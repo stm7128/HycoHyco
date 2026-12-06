@@ -132,7 +132,7 @@ fun HycoDropdownPreference(
                             if (showValue) {
                                 Text(
                                     text = selectedLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = HycoTheme.typography.bodyMedium,
                                     color = colors.onSurfaceVariant.copy(alpha = contentAlpha),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

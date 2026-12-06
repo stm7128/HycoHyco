@@ -89,8 +89,8 @@ fun AddToPlaylistSheet(
                         HycoIcon(HycoIcons.CloudDone, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         HycoText(text = playlistMessage, fontSize = 13.sp, color = HycoTheme.colors.onSurface, modifier = Modifier.weight(1f))
-                        HycoIconButton(onClick = onClearMessage, modifier = Modifier.size(24.dp)) {
-                            HycoIcon(HycoIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        HycoIconButton(onClick = onClearMessage) {
+                            HycoIcon(HycoIcons.Close, contentDescription = "メッセージを閉じる", modifier = Modifier.size(18.dp))
                         }
                     }
                 }

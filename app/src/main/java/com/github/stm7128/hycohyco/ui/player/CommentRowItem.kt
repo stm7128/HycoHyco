@@ -116,15 +116,12 @@ fun CommentRowItem(
         // 2. 右側: 自コメント削除ボタン (自分の場合) & ニコる笑顔ボタン
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (comment.isMyComment) {
-                HycoIconButton(
-                    onClick = onDeleteClick,
-                    modifier = Modifier.size(28.dp)
-                ) {
+                HycoIconButton(onClick = onDeleteClick) {
                     HycoIcon(
                         imageVector = HycoIcons.DeleteOutline,
                         contentDescription = "コメントを削除",
                         tint = HycoTheme.colors.error.copy(alpha = 0.7f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))

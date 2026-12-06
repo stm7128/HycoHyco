@@ -15,10 +15,12 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -79,7 +81,8 @@ data class HycoNavIcon(
 fun HycoTopBar(
     title: String,
     modifier: Modifier = Modifier,
-    navigationIcon: (@Composable () -> Unit)? = null
+    navigationIcon: (@Composable () -> Unit)? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val themeMode = LocalAppThemeMode.current
     val blurState = LocalHycoChromeBlur.current
@@ -112,8 +115,15 @@ fun HycoTopBar(
 
         AppThemeMode.MATERIAL_YOU -> {
             MaterialTopAppBar(
-                title = { Text(text = title) },
+                title = {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = { navigationIcon?.invoke() },
+                scrollBehavior = scrollBehavior,
                 modifier = modifier
             )
         }
@@ -195,10 +205,16 @@ fun RowScope.HycoBottomBarItem(
                 icon = {
                     Icon(
                         imageVector = icon.materialIcon,
-                        contentDescription = label
+                        contentDescription = null
                     )
                 },
-                label = { Text(text = label) },
+                label = {
+                    Text(
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 modifier = modifier
             )
         }

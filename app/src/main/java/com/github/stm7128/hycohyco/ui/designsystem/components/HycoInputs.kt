@@ -4,13 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -98,13 +103,13 @@ fun HycoTextField(
                 onValueChange = onValueChange,
                 modifier = modifier.fillMaxWidth(),
                 label = label?.let { labelText -> { Text(labelText) } },
-                placeholder = { Text(placeholder) },
+                placeholder = placeholder.takeIf { it.isNotEmpty() }?.let { ph -> { Text(ph) } },
                 leadingIcon = leadingIcon,
                 trailingIcon = trailingIcon,
                 singleLine = singleLine,
                 maxLines = maxLines,
                 isError = isError,
-                shape = RoundedCornerShape(20.dp),
+                shape = OutlinedTextFieldDefaults.shape,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions
             )
@@ -124,7 +129,8 @@ fun HycoFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val themeMode = LocalAppThemeMode.current
 
@@ -137,22 +143,16 @@ fun HycoFilterChip(
                 inSheet -> MiuixTheme.colorScheme.secondaryContainer
                 else -> MiuixTheme.colorScheme.surfaceContainer
             }
-            val bgColor = if (selected) {
-                HycoTheme.colors.primary
-            } else {
-                unselectedBg
-            }
-            val textColor = if (selected) {
-                Color.White
-            } else {
-                MiuixTheme.colorScheme.onSurface
-            }
+            val baseBg = if (selected) HycoTheme.colors.primary else unselectedBg
+            val bgColor = if (enabled) baseBg else baseBg.copy(alpha = 0.38f)
+            val baseText = if (selected) Color.White else MiuixTheme.colorScheme.onSurface
+            val textColor = if (enabled) baseText else baseText.copy(alpha = 0.38f)
 
             Box(
                 modifier = modifier
                     .clip(RoundedCornerShape(18.dp))
                     .background(bgColor)
-                    .hycoBounceClick(onClick = onClick)
+                    .then(if (enabled) Modifier.hycoBounceClick(onClick = onClick) else Modifier)
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -169,7 +169,19 @@ fun HycoFilterChip(
             FilterChip(
                 selected = selected,
                 onClick = onClick,
+                enabled = enabled,
                 label = { Text(label) },
+                leadingIcon = if (selected) {
+                    {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    }
+                } else {
+                    null
+                },
                 modifier = modifier,
                 colors = FilterChipDefaults.filterChipColors()
             )

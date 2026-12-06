@@ -1,10 +1,10 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,13 +23,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
-import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBounceClick
 import com.github.stm7128.hycohyco.ui.player.formatDuration
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
@@ -47,22 +45,14 @@ internal fun NicoruHistoryCard(
     onPlayAtCommentTime: () -> Unit,
     onDeleteClick: (() -> Unit)?
 ) {
-    val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
-    val cardRadius = if (isHyperOs) 18.dp else 12.dp
-    val cardBg = HycoTheme.colors.surfaceContainer
-    val cardBorder = BorderStroke(
-        width = if (isHyperOs) 0.5.dp else 1.dp,
-        color = HycoTheme.colors.outline.copy(alpha = if (isHyperOs) 0.25f else 0.55f)
-    )
     val gold = HycoTheme.colors.nicoruAccent
 
-    HycoSurface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(cardRadius)).hycoBounceClick(onClick = onPlayAtCommentTime),
-        shape = RoundedCornerShape(cardRadius),
-        color = cardBg,
-        border = cardBorder
+    HycoCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onPlayAtCommentTime,
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (isPassive && (item.isVideoOwnerNicoru || item.isFeatured)) {
                 Row(
                     modifier = Modifier.padding(bottom = 6.dp),
@@ -105,8 +95,8 @@ internal fun NicoruHistoryCard(
                     }
                 }
                 if (onDeleteClick != null) {
-                    HycoIconButton(onClick = onDeleteClick, modifier = Modifier.size(30.dp)) {
-                        HycoIcon(HycoIcons.DeleteOutline, contentDescription = "履歴から削除", tint = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.size(17.dp))
+                    HycoIconButton(onClick = onDeleteClick) {
+                        HycoIcon(HycoIcons.DeleteOutline, contentDescription = "履歴から削除", tint = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
                 }
             }

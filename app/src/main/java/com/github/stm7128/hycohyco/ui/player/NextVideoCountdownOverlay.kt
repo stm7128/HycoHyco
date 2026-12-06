@@ -98,7 +98,7 @@ fun NextVideoCountdownOverlay(
                         )
                     }
 
-                    HycoIconButton(onClick = onCancel, modifier = Modifier.size(28.dp)) {
+                    HycoIconButton(onClick = onCancel) {
                         HycoIcon(
                             imageVector = HycoIcons.Close,
                             contentDescription = "キャンセル",

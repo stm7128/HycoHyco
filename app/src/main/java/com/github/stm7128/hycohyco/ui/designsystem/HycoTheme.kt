@@ -109,8 +109,8 @@ fun HycoTheme(
             context = context
         )
     }
-    val hycoColorScheme = remember(isHyperOs, isDark, themeSettings.isAmoledBlack, baseM3Scheme) {
-        createHycoColorScheme(isHyperOs, isDark, themeSettings.isAmoledBlack, baseM3Scheme)
+    val hycoColorScheme = remember(isHyperOs, isDark, baseM3Scheme) {
+        createHycoColorScheme(isHyperOs, isDark, baseM3Scheme)
     }
     val effectiveM3Scheme = remember(isHyperOs, isDark, baseM3Scheme, hycoColorScheme) {
         createEffectiveM3Scheme(isHyperOs, isDark, baseM3Scheme, hycoColorScheme)
@@ -192,8 +192,15 @@ internal fun resolveM3BaseScheme(
     return if (isDark && isAmoledBlack) {
         raw.copy(
             background = Color.Black,
-            surface = Color(0xFF121212),
-            surfaceContainer = Color(0xFF161616)
+            surface = Color(0xFF0A0A0A),
+            surfaceDim = Color.Black,
+            surfaceBright = Color(0xFF282828),
+            surfaceVariant = Color(0xFF1F1F1F),
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF0D0D0D),
+            surfaceContainer = Color(0xFF141414),
+            surfaceContainerHigh = Color(0xFF1E1E1E),
+            surfaceContainerHighest = Color(0xFF282828),
         )
     } else {
         raw
@@ -203,7 +210,6 @@ internal fun resolveM3BaseScheme(
 internal fun createHycoColorScheme(
     isHyperOs: Boolean,
     isDark: Boolean,
-    isAmoledBlack: Boolean,
     m3ColorScheme: ColorScheme
 ): HycoColorScheme {
     val nicoruAccent = if (isDark) Color(0xFFFFCA28) else Color(0xFF9A5700)
@@ -258,14 +264,17 @@ internal fun createEffectiveM3Scheme(
 ): ColorScheme {
     if (!isHyperOs) return m3ColorScheme
     val elevatedSurf = if (isDark) Color(0xFF2E2E2E) else Color(0xFFE8E8E8)
+    val highestSurf = if (isDark) Color(0xFF383838) else Color(0xFFE0E0E0)
+    val outlineVariantColor = if (isDark) Color(0xFF2F2F2F) else Color(0xFFE8E8E8)
     return m3ColorScheme.copy(
         primary = hycoColorScheme.primary,
         onPrimary = Color.White,
-        primaryContainer = hycoColorScheme.primary.copy(alpha = 0.2f),
-        onPrimaryContainer = if (isDark) Color.White else hycoColorScheme.primary,
+        primaryContainer = if (isDark) hycoColorScheme.primary.copy(alpha = 0.28f) else Color(0xFFDCEEFF),
+        onPrimaryContainer = if (isDark) Color.White else Color(0xFF004999),
+        inversePrimary = if (isDark) Color(0xFF004999) else Color(0xFF82C2FF),
         secondary = hycoColorScheme.primary,
         onSecondary = Color.White,
-        secondaryContainer = hycoColorScheme.primary.copy(alpha = 0.16f),
+        secondaryContainer = if (isDark) hycoColorScheme.primary.copy(alpha = 0.20f) else Color(0xFFE6F2FF),
         onSecondaryContainer = hycoColorScheme.onSurface,
         tertiary = hycoColorScheme.onSurfaceVariant,
         onTertiary = hycoColorScheme.surface,
@@ -273,13 +282,24 @@ internal fun createEffectiveM3Scheme(
         onSurface = hycoColorScheme.onSurface,
         surfaceVariant = hycoColorScheme.surfaceContainer,
         onSurfaceVariant = hycoColorScheme.onSurfaceVariant,
-        surfaceContainer = hycoColorScheme.surfaceContainer,
+        surfaceTint = hycoColorScheme.primary,
+        surfaceDim = if (isDark) Color.Black else Color(0xFFEAEAEA),
+        surfaceBright = elevatedSurf,
+        surfaceContainerLowest = hycoColorScheme.background,
         surfaceContainerLow = hycoColorScheme.surface,
+        surfaceContainer = hycoColorScheme.surfaceContainer,
         surfaceContainerHigh = elevatedSurf,
-        surfaceContainerHighest = elevatedSurf,
+        surfaceContainerHighest = highestSurf,
+        inverseSurface = if (isDark) Color(0xFFEDEDED) else Color(0xFF262626),
+        inverseOnSurface = if (isDark) Color(0xFF1F1F1F) else Color.White,
         background = hycoColorScheme.background,
         onBackground = hycoColorScheme.onBackground,
         outline = hycoColorScheme.outline,
+        outlineVariant = outlineVariantColor,
         error = hycoColorScheme.error,
+        onError = Color.White,
+        errorContainer = if (isDark) Color(0xFF93000A) else Color(0xFFFFDAD6),
+        onErrorContainer = if (isDark) Color(0xFFFFDAD6) else Color(0xFF410002),
+        scrim = Color.Black,
     )
 }

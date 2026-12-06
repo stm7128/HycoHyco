@@ -82,7 +82,7 @@ fun CloudNicoruHistoryView(
                     HycoText("投稿者のみ", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
                     Spacer(modifier = Modifier.width(6.dp))
                     HycoSwitch(checked = byVideoOwner, onCheckedChange = onToggleByVideoOwner)
-                    HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                    HycoIconButton(onClick = onRefresh) {
                         HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -94,7 +94,7 @@ fun CloudNicoruHistoryView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HycoText("ニコった履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                HycoIconButton(onClick = onRefresh) {
                     HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                 }
             }

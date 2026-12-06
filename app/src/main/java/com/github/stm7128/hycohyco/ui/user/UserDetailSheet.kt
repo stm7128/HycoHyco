@@ -184,7 +184,8 @@ fun UserDetailSheet(
                     onTabSelected = { selectedTab = it },
                     scrollable = true,
                     contour = true,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    edgePadding = 16.dp,
+                    modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
 

@@ -120,10 +120,7 @@ fun HycoButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (enabled) HycoTheme.colors.outline else HycoTheme.colors.outline.copy(alpha = 0.5f)
-                    ),
+                    border = MaterialButtonDefaults.outlinedButtonBorder(enabled),
                     contentPadding = contentPadding,
                     content = content
                 )
@@ -209,7 +206,10 @@ fun HycoTextButton(
                 onClick = onClick,
                 modifier = modifier,
                 enabled = enabled,
-                colors = MaterialButtonDefaults.textButtonColors(contentColor = contentColor),
+                colors = MaterialButtonDefaults.textButtonColors(
+                    contentColor = contentColor,
+                    disabledContentColor = contentColor.copy(alpha = 0.38f)
+                ),
                 contentPadding = contentPadding,
                 content = content
             )

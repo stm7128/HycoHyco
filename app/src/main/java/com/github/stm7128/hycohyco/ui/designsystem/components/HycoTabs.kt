@@ -2,9 +2,12 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,7 +88,8 @@ fun HycoTabRow(
     onTabSelected: (Int) -> Unit,
     scrollable: Boolean = false,
     modifier: Modifier = Modifier,
-    contour: Boolean = false
+    contour: Boolean = false,
+    edgePadding: Dp = 0.dp
 ) {
     if (tabs.isEmpty()) return
     val safeSelectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex)
@@ -121,7 +125,11 @@ fun HycoTabRow(
             }
 
             SurfaceContentColorBridge {
-                BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+                BoxWithConstraints(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .then(if (edgePadding > 0.dp) Modifier.padding(horizontal = edgePadding) else Modifier)
+                ) {
                     val spacing = if (contour) 5.dp else 9.dp
                     val defaultMin: Dp = if (contour) {
                         MiuixTabRowDefaults.TabRowWithContourMinWidth
@@ -188,17 +196,32 @@ fun HycoTabRow(
                         )
                     }
                 }
-                if (scrollable) {
-                    PrimaryScrollableTabRow(
+                val effectiveEdgePadding = if (edgePadding > 0.dp) edgePadding else 16.dp
+                when {
+                    scrollable && contour -> SecondaryScrollableTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,
                         contentColor = HycoTheme.colors.primary,
-                        edgePadding = 16.dp,
+                        edgePadding = effectiveEdgePadding,
                         tabs = tabItems
                     )
-                } else {
-                    PrimaryTabRow(
+                    scrollable -> PrimaryScrollableTabRow(
+                        selectedTabIndex = safeSelectedIndex,
+                        modifier = modifier.fillMaxWidth(),
+                        containerColor = HycoTheme.colors.surface,
+                        contentColor = HycoTheme.colors.primary,
+                        edgePadding = effectiveEdgePadding,
+                        tabs = tabItems
+                    )
+                    contour -> SecondaryTabRow(
+                        selectedTabIndex = safeSelectedIndex,
+                        modifier = modifier.fillMaxWidth(),
+                        containerColor = HycoTheme.colors.surface,
+                        contentColor = HycoTheme.colors.primary,
+                        tabs = tabItems
+                    )
+                    else -> PrimaryTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,
