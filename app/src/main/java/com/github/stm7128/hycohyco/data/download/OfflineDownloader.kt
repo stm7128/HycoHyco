@@ -266,7 +266,7 @@ class OfflineDownloader(
         }.build()
         okHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: $url")
-            return resp.body?.bytes() ?: ByteArray(0)
+            return resp.body.bytes()
         }
     }
 

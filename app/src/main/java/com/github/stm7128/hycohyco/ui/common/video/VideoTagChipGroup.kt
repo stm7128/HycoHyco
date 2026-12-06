@@ -79,7 +79,10 @@ fun VideoTagChipGroup(
             onOpenNicodic(resolvedUrl)
         } else {
             onBeforeOpenExternalUri()
-            runCatching { uriHandler.openUri(resolvedUrl) }
+            try {
+                uriHandler.openUri(resolvedUrl)
+            } catch (_: Exception) {
+            }
         }
     }
 

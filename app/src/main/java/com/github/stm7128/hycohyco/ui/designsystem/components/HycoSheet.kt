@@ -12,7 +12,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -118,7 +119,14 @@ fun HycoModalBottomSheet(
                 onDismissFinished = onDismissFinished
             )
             if (visible) {
-                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !allowPartialExpand)
+                val sheetState = rememberBottomSheetState(
+                    initialValue = SheetValue.Hidden,
+                    enabledValues = if (allowPartialExpand) {
+                        setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+                    } else {
+                        setOf(SheetValue.Hidden, SheetValue.Expanded)
+                    }
+                )
                 ModalBottomSheet(
                     onDismissRequest = onDismissRequest,
                     sheetState = sheetState,

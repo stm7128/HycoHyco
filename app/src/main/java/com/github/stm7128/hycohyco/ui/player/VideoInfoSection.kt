@@ -75,7 +75,10 @@ fun VideoInfoSection(
             val h = if (detail.isPortraitVideo) 16 else 9
             PipHelper.enterPip(act, w, h)
         }
-        runCatching { uriHandler.openUri(url) }
+        try {
+            uriHandler.openUri(url)
+        } catch (_: Exception) {
+        }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {

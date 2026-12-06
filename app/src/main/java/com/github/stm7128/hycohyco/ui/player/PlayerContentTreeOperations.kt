@@ -85,6 +85,9 @@ internal object PlayerContentTreeOperations {
             val h = if (detail?.isPortraitVideo == true) 16 else 9
             PipHelper.enterPip(act, w, h)
         }
-        runCatching { uriHandler.openUri(url) }
+        try {
+            uriHandler.openUri(url)
+        } catch (_: Exception) {
+        }
     }
 }

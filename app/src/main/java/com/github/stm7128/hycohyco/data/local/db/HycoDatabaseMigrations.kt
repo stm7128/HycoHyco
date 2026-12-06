@@ -80,7 +80,10 @@ object HycoDatabaseMigrations {
                 "mylist_counter INTEGER NOT NULL DEFAULT 0"
             )
             playlistCols.forEach { col ->
-                runCatching { db.execSQL("ALTER TABLE $TABLE_PLAYLIST_ITEMS ADD COLUMN $col") }
+                try {
+                    db.execSQL("ALTER TABLE $TABLE_PLAYLIST_ITEMS ADD COLUMN $col")
+                } catch (_: Exception) {
+                }
             }
         }
         if (oldVersion < 4) {
@@ -91,15 +94,19 @@ object HycoDatabaseMigrations {
                 "mylist_counter INTEGER NOT NULL DEFAULT 0"
             )
             historyCols.forEach { col ->
-                runCatching { db.execSQL("ALTER TABLE $TABLE_WATCH_HISTORY ADD COLUMN $col") }
+                try {
+                    db.execSQL("ALTER TABLE $TABLE_WATCH_HISTORY ADD COLUMN $col")
+                } catch (_: Exception) {
+                }
             }
         }
         if (oldVersion < 5) {
-            runCatching {
+            try {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS idx_watch_history_last_watched_at " +
                         "ON $TABLE_WATCH_HISTORY(last_watched_at DESC)"
                 )
+            } catch (_: Exception) {
             }
         }
     }

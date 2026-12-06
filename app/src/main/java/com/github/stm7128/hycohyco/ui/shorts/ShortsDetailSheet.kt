@@ -81,7 +81,12 @@ fun ShortsDetailSheet(
                     onDismiss()
                     onOpenOwnerProfile(uid, "")
                 },
-                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
+                onOpenUrl = { url ->
+                    try {
+                        uriHandler.openUri(url)
+                    } catch (_: Exception) {
+                    }
+                }
             ),
             linkColor = linkColor
         )

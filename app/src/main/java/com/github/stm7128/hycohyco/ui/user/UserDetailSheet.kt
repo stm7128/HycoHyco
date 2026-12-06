@@ -146,7 +146,12 @@ fun UserDetailSheet(
                     selectedTab = UserDetailTab.FOLLOWERS.ordinal
                 },
                 onUserClick = { newId -> userStack = userStack + newId },
-                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
+                onOpenUrl = { url ->
+                    try {
+                        uriHandler.openUri(url)
+                    } catch (_: Exception) {
+                    }
+                }
             )
 
             // ドリルダウン表示中でない場合のみタブバーを表示

@@ -71,21 +71,19 @@ internal fun UserDetailState.toggleFollow() {
     coroutineScope.launch {
         try {
             val result = if (wasFollowed) repo.unfollowUser(userId) else repo.followUser(userId)
-            result.fold(
-                onSuccess = {
-                    val nextFollowed = !wasFollowed
-                    isFollowed = nextFollowed
-                    val delta = if (wasFollowed) -1L else 1L
-                    profile = profile?.let {
-                        it.copy(followerCount = (it.followerCount + delta).coerceAtLeast(0L))
-                    }
-                    onFollowChanged?.invoke(userId, nextFollowed)
-                },
-                onFailure = { error ->
-                    followFeedbackMessage = error.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "フォロー操作に失敗しました"
+            if (result.isSuccess) {
+                val nextFollowed = !wasFollowed
+                isFollowed = nextFollowed
+                val delta = if (wasFollowed) -1L else 1L
+                profile = profile?.let {
+                    it.copy(followerCount = (it.followerCount + delta).coerceAtLeast(0L))
                 }
-            )
+                onFollowChanged?.invoke(userId, nextFollowed)
+            } else {
+                val error = result.exceptionOrNull()
+                followFeedbackMessage = error?.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "フォロー操作に失敗しました"
+            }
         } finally {
             isFollowSubmitting = false
         }

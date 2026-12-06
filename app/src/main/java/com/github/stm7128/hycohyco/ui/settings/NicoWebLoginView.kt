@@ -91,7 +91,10 @@ fun NicoWebLoginView(
                     destroy()
                 }
                 webViewInstance = null
-                runCatching { CookieManager.getInstance().removeAllCookies(null) }
+                try {
+                    CookieManager.getInstance().removeAllCookies(null)
+                } catch (_: Exception) {
+                }
                 return true
             }
         }
@@ -115,7 +118,10 @@ fun NicoWebLoginView(
                 destroy()
             }
             webViewInstance = null
-            runCatching { CookieManager.getInstance().removeAllCookies(null) }
+            try {
+                CookieManager.getInstance().removeAllCookies(null)
+            } catch (_: Exception) {
+            }
         }
     }
 

@@ -3,9 +3,9 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -187,7 +187,7 @@ fun HycoTabRow(
                     }
                 }
                 if (scrollable) {
-                    ScrollableTabRow(
+                    PrimaryScrollableTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,
@@ -196,7 +196,7 @@ fun HycoTabRow(
                         tabs = tabItems
                     )
                 } else {
-                    TabRow(
+                    PrimaryTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
                         containerColor = HycoTheme.colors.surface,

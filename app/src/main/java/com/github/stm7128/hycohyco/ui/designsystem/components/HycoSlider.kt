@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider as MaterialSlider
 import androidx.compose.material3.SliderDefaults as MaterialSliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,13 +75,15 @@ fun HycoSlider(
         }
 
         AppThemeMode.MATERIAL_YOU -> {
+            val sliderState = remember(steps, valueRange) {
+                SliderState(value = value, steps = steps, trackRange = valueRange)
+            }
+            sliderState.value = value
             MaterialSlider(
-                value = value,
+                state = sliderState,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = enabled,
-                valueRange = valueRange,
-                steps = steps,
                 colors = MaterialSliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,
