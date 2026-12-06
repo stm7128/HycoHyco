@@ -50,18 +50,20 @@ fun CommentRowItem(
 ) {
     val primaryColor = HycoTheme.colors.primary
 
+    val nicoruAccent = HycoTheme.colors.nicoruAccent
+
     // ニコる件数に応じた公式準拠 5段階ヒートマップ背景色
     val backgroundColor = when {
         isCurrentPlaying -> primaryColor.copy(alpha = 0.16f)
-        comment.nicoruCount >= 30 -> Color(0xFFFFB300).copy(alpha = 0.38f)
-        comment.nicoruCount >= 10 -> Color(0xFFFFB300).copy(alpha = 0.24f)
-        comment.nicoruCount >= 5  -> Color(0xFFFFB300).copy(alpha = 0.14f)
-        comment.nicoruCount >= 1  -> Color(0xFFFFB300).copy(alpha = 0.07f)
+        comment.nicoruCount >= 30 -> nicoruAccent.copy(alpha = 0.30f)
+        comment.nicoruCount >= 10 -> nicoruAccent.copy(alpha = 0.20f)
+        comment.nicoruCount >= 5  -> nicoruAccent.copy(alpha = 0.12f)
+        comment.nicoruCount >= 1  -> nicoruAccent.copy(alpha = 0.06f)
         else -> Color.Transparent
     }
 
     val isNicorued = comment.nicoruId != null
-    val nicoruColor = if (isNicorued) Color(0xFFFFD700) else secondaryColor.copy(alpha = 0.7f)
+    val nicoruColor = if (isNicorued) nicoruAccent else secondaryColor.copy(alpha = 0.7f)
 
     Row(
         modifier = modifier
@@ -82,7 +84,7 @@ fun CommentRowItem(
                 if (comment.isMyComment) {
                     HycoText(
                         text = "自分",
-                        color = Color(0xFFFFB300),
+                        color = nicoruAccent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(end = 6.dp)

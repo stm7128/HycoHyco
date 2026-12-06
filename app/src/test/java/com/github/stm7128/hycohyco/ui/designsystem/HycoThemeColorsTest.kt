@@ -26,9 +26,10 @@ class HycoThemeColorsTest {
         )
         assertEquals(Color.Black, scheme.background)
         assertEquals(Color(0xFF242424), scheme.surface)
-        assertEquals(Color(0xFF242424), scheme.surfaceContainer)
+        assertEquals(Color(0xFF2E2E30), scheme.surfaceContainer)
         assertEquals(Color(0xFF404040), scheme.outline)
         assertNotEquals(scheme.background, scheme.surface)
+        assertNotEquals(scheme.surface, scheme.surfaceContainer)
         assertEquals(HyperOsPrimaryBlue, scheme.primary)
     }
 
@@ -42,8 +43,9 @@ class HycoThemeColorsTest {
         )
         assertEquals(Color(0xFFF7F7F7), scheme.background)
         assertEquals(Color.White, scheme.surface)
-        assertEquals(Color.White, scheme.surfaceContainer)
+        assertEquals(Color(0xFFF2F2F7), scheme.surfaceContainer)
         assertEquals(Color(0xFFD9D9D9), scheme.outline)
+        assertNotEquals(scheme.surface, scheme.surfaceContainer)
     }
 
     @Test

@@ -34,12 +34,9 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 @Composable
 internal fun hycoMiuixSliderColors(): MiuixSliderColors {
     val primary = HycoTheme.colors.primary
-    val trackBg = HycoTheme.colors.surfaceContainer
     return MiuixSliderDefaults.sliderColors(
         foregroundColor = primary,
         disabledForegroundColor = primary.copy(alpha = 0.38f),
-        backgroundColor = trackBg,
-        disabledBackgroundColor = trackBg.copy(alpha = 0.6f),
         thumbColor = Color.White,
         disabledThumbColor = Color.White.copy(alpha = 0.6f)
     )

@@ -69,7 +69,7 @@ fun CloudNicoruHistoryView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HycoIcon(HycoIcons.SentimentSatisfiedAlt, contentDescription = null, tint = Color(0xFFFFB300), modifier = Modifier.size(16.dp))
+                    HycoIcon(HycoIcons.SentimentSatisfiedAlt, contentDescription = null, tint = HycoTheme.colors.nicoruAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     HycoText(
                         text = if (totalReceiveCount != null) "合計 ${totalReceiveCount}回" else "ニコられた履歴",

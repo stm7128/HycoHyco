@@ -37,9 +37,10 @@ fun PastLogActiveBanner(
     onResetToLatest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val warningAccent = HycoTheme.colors.warningAccent
     HycoSurface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFFFF9800).copy(alpha = 0.14f),
+        color = warningAccent.copy(alpha = 0.14f),
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 6.dp)
@@ -55,13 +56,13 @@ fun PastLogActiveBanner(
                 HycoIcon(
                     imageVector = HycoIcons.History,
                     contentDescription = null,
-                    tint = Color(0xFFFF9800),
+                    tint = warningAccent,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 HycoText(
                     text = "$dateLabel 時点の過去ログを表示中",
-                    color = Color(0xFFFF9800),
+                    color = warningAccent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )

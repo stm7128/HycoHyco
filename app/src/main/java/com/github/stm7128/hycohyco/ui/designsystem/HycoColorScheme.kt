@@ -40,6 +40,12 @@ data class HycoColorScheme(
     val overVideoContent: Color = Color.White,
     /** 動画上オーバーレイ用補助前景色（常に半透明白） */
     val overVideoMutedContent: Color = Color(0xB3FFFFFF),
+    /** ニコる機能用セマンティック強調色（ライト/ダーク適応） */
+    val nicoruAccent: Color = Color(0xFF9A5700),
+    /** 過去ログ等の注意・履歴アクセント色（ライト/ダーク適応） */
+    val warningAccent: Color = Color(0xFFB34700),
+    /** 投稿者バッジ・いいねお礼用のアクセント色（ライト/ダーク適応） */
+    val ownerAccent: Color = Color(0xFFC2185B),
 )
 
 /**

@@ -176,6 +176,8 @@ fun HycoTabRow(
                         Tab(
                             selected = safeSelectedIndex == index,
                             onClick = { onTabSelected(index) },
+                            selectedContentColor = HycoTheme.colors.primary,
+                            unselectedContentColor = HycoTheme.colors.onSurfaceVariant,
                             text = {
                                 Text(
                                     text = title,

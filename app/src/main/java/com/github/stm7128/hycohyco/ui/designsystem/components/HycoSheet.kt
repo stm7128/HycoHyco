@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
@@ -149,15 +150,26 @@ fun HycoModalBottomSheet(
 
                 LaunchedEffect(visible) {
                     if (visible) {
+                        val wasMounted = showModalSheet
                         showModalSheet = true
+                        // hide() 実行中の再表示キャンセル時は既存シートを再展開する
+                        if (wasMounted && sheetState.targetValue == SheetValue.Hidden) {
+                            sheetState.show()
+                        }
                     } else if (showModalSheet) {
                         try {
-                            if (sheetState.isVisible) {
+                            if (sheetState.isVisible || sheetState.targetValue != SheetValue.Hidden) {
                                 sheetState.hide()
                             }
-                        } finally {
                             showModalSheet = false
                             onDismissFinished()
+                        } catch (e: CancellationException) {
+                            // visible=true へのキャンセル復帰時はアンマウント・終了通知を抑止する
+                            if (!visible) {
+                                showModalSheet = false
+                                onDismissFinished()
+                            }
+                            throw e
                         }
                     }
                 }

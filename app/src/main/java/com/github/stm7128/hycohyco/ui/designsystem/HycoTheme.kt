@@ -206,6 +206,10 @@ internal fun createHycoColorScheme(
     isAmoledBlack: Boolean,
     m3ColorScheme: ColorScheme
 ): HycoColorScheme {
+    val nicoruAccent = if (isDark) Color(0xFFFFCA28) else Color(0xFF9A5700)
+    val warningAccent = if (isDark) Color(0xFFFFAB40) else Color(0xFFB34700)
+    val ownerAccent = if (isDark) Color(0xFFFF6090) else Color(0xFFC2185B)
+
     if (!isHyperOs) {
         return HycoColorScheme(
             primary = m3ColorScheme.primary,
@@ -219,11 +223,14 @@ internal fun createHycoColorScheme(
             surfaceContainer = m3ColorScheme.surfaceContainer,
             outline = m3ColorScheme.outline,
             error = m3ColorScheme.error,
+            nicoruAccent = nicoruAccent,
+            warningAccent = warningAccent,
+            ownerAccent = ownerAccent,
         )
     }
     val bg = if (isDark) Color.Black else Color(0xFFF7F7F7)
     val surf = if (isDark) Color(0xFF242424) else Color.White
-    val surfCont = if (isDark) Color(0xFF242424) else Color.White
+    val surfCont = if (isDark) Color(0xFF2E2E30) else Color(0xFFF2F2F7)
     val onSurfVar = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)
     return HycoColorScheme(
         primary = HyperOsPrimaryBlue,
@@ -237,6 +244,9 @@ internal fun createHycoColorScheme(
         surfaceContainer = surfCont,
         outline = if (isDark) Color(0xFF404040) else Color(0xFFD9D9D9),
         error = Color(0xFFFF3B30),
+        nicoruAccent = nicoruAccent,
+        warningAccent = warningAccent,
+        ownerAccent = ownerAccent,
     )
 }
 

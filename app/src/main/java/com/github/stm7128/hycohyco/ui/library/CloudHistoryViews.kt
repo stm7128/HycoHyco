@@ -216,13 +216,14 @@ fun CloudLikeHistoryView(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(items, key = { it.video.contentId }) { item ->
+                        val ownerAccent = HycoTheme.colors.ownerAccent
                         Column(modifier = Modifier.fillMaxWidth()) {
                             VideoItemCard(
                                 video = item.video.copy(startTime = item.likedAt.ifBlank { item.video.startTime }),
                                 onClick = { onPlayVideo(item.video.contentId, null) },
                                 trailingAction = {
                                     HycoIconButton(onClick = { unlikeTarget = item }, modifier = Modifier.size(34.dp)) {
-                                        HycoIcon(HycoIcons.Favorite, contentDescription = "いいね！解除", tint = Color(0xFFE91E63), modifier = Modifier.size(18.dp))
+                                        HycoIcon(HycoIcons.Favorite, contentDescription = "いいね！解除", tint = ownerAccent, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             )
@@ -231,17 +232,17 @@ fun CloudLikeHistoryView(
                                 HycoSurface(
                                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                     shape = RoundedCornerShape(if (isHyperOs) 14.dp else 10.dp),
-                                    color = Color(0xFFE91E63).copy(alpha = 0.08f),
-                                    border = BorderStroke(0.5.dp, Color(0xFFE91E63).copy(alpha = 0.25f))
+                                    color = ownerAccent.copy(alpha = 0.08f),
+                                    border = BorderStroke(0.5.dp, ownerAccent.copy(alpha = 0.25f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.Top
                                     ) {
-                                        HycoIcon(HycoIcons.Favorite, contentDescription = null, tint = Color(0xFFE91E63), modifier = Modifier.size(14.dp).padding(top = 2.dp))
+                                        HycoIcon(HycoIcons.Favorite, contentDescription = null, tint = ownerAccent, modifier = Modifier.size(14.dp).padding(top = 2.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Column {
-                                            HycoText("投稿者のお礼メッセージ", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE91E63))
+                                            HycoText("投稿者のお礼メッセージ", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ownerAccent)
                                             HycoText(item.thanksMessage, fontSize = 12.sp, color = HycoTheme.colors.onSurface, lineHeight = 16.sp)
                                         }
                                     }

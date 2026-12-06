@@ -173,8 +173,7 @@ fun DownloadItemCard(
                             .weight(1f)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp)),
-                        color = HycoTheme.colors.primary,
-                        trackColor = HycoTheme.colors.surfaceContainer
+                        color = HycoTheme.colors.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     HycoText(

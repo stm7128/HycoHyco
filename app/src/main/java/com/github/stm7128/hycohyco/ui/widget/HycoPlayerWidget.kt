@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -139,6 +140,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                 Image(
                                     provider = ImageProvider(android.R.drawable.ic_media_rew),
                                     contentDescription = "10秒戻る",
+                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
                                     modifier = GlanceModifier.size(20.dp)
                                 )
                             }
@@ -165,6 +167,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                 Image(
                                     provider = ImageProvider(playPauseIconRes),
                                     contentDescription = if (isPlaying) "一時停止" else "再生",
+                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
                                     modifier = GlanceModifier.size(22.dp)
                                 )
                             }
@@ -185,6 +188,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                 Image(
                                     provider = ImageProvider(android.R.drawable.ic_media_ff),
                                     contentDescription = "10秒進む",
+                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
                                     modifier = GlanceModifier.size(20.dp)
                                 )
                             }

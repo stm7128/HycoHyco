@@ -87,10 +87,11 @@ fun CommentListHeader(
 
         // 2. 右側: 過去ログボタン & 自動スクロールトグル & 弾幕・NG設定トグル
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val pastLogAccent = HycoTheme.colors.warningAccent
             // 過去ログ日時選択ボタン
             HycoSurface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (isPastLogActive) Color(0xFFFF9800).copy(alpha = 0.16f) else Color.Transparent,
+                color = if (isPastLogActive) pastLogAccent.copy(alpha = 0.16f) else Color.Transparent,
                 modifier = Modifier.clickable { onOpenPastLogPicker() }
             ) {
                 Row(
@@ -100,13 +101,13 @@ fun CommentListHeader(
                     HycoIcon(
                         imageVector = HycoIcons.History,
                         contentDescription = "過去ログを表示",
-                        tint = if (isPastLogActive) Color(0xFFFF9800) else secondaryColor.copy(alpha = 0.7f),
+                        tint = if (isPastLogActive) pastLogAccent else secondaryColor.copy(alpha = 0.7f),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     HycoText(
                         text = "過去ログ",
-                        color = if (isPastLogActive) Color(0xFFFF9800) else secondaryColor.copy(alpha = 0.7f),
+                        color = if (isPastLogActive) pastLogAccent else secondaryColor.copy(alpha = 0.7f),
                         fontSize = 11.sp,
                         fontWeight = if (isPastLogActive) FontWeight.Bold else FontWeight.Normal
                     )

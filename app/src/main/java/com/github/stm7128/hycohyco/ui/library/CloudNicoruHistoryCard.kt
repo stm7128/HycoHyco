@@ -54,7 +54,7 @@ internal fun NicoruHistoryCard(
         width = if (isHyperOs) 0.5.dp else 1.dp,
         color = HycoTheme.colors.outline.copy(alpha = if (isHyperOs) 0.25f else 0.55f)
     )
-    val gold = Color(0xFFFFB300)
+    val gold = HycoTheme.colors.nicoruAccent
 
     HycoSurface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(cardRadius)).hycoBounceClick(onClick = onPlayAtCommentTime),
@@ -71,7 +71,7 @@ internal fun NicoruHistoryCard(
                 ) {
                     if (item.isVideoOwnerNicoru) {
                         val ownerLabel = if (item.video.ownerName.isNotBlank()) "投稿者 ${item.video.ownerName} さんがニコる" else "動画投稿者がニコる"
-                        StatusPill(text = ownerLabel, color = Color(0xFFE91E63))
+                        StatusPill(text = ownerLabel, color = HycoTheme.colors.ownerAccent)
                     }
                     if (item.isFeatured) {
                         StatusPill(text = "注目コメント!", color = gold)

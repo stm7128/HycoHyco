@@ -160,8 +160,7 @@ fun NicoWebLoginView(
             HycoLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = HycoTheme.colors.primary,
-                trackColor = HycoTheme.colors.surfaceContainer
+                color = HycoTheme.colors.primary
             )
         }
 
