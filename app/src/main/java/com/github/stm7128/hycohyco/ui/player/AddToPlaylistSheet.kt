@@ -182,40 +182,50 @@ fun AddToPlaylistSheet(
                     }
                 }
             } else {
-                // 端末ローカルプレイリスト
-                if (isCreatingNew) {
-                    HycoCard(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            HycoText(text = "新しいプレイリスト", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurface)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HycoTextField(value = newTitle, onValueChange = { newTitle = it }, placeholder = "プレイリスト名を入力...", modifier = Modifier.fillMaxWidth())
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                HycoButton(text = "キャンセル", onClick = { isCreatingNew = false })
-                                Spacer(modifier = Modifier.width(8.dp))
-                                HycoButton(
-                                    text = "作成して追加",
-                                    onClick = {
-                                        if (newTitle.isNotBlank()) {
-                                            onCreateAndAdd(newTitle.trim())
-                                            isCreatingNew = false
-                                            newTitle = ""
-                                        }
+                // 端末ローカルプレイリスト（新規作成フォームもスクロール追従させるため単一 LazyColumn へ統合）
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "local_create_section") {
+                        if (isCreatingNew) {
+                            HycoCard(modifier = Modifier.fillMaxWidth()) {
+                                Column {
+                                    HycoText(text = "新しいプレイリスト", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurface)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    HycoTextField(value = newTitle, onValueChange = { newTitle = it }, placeholder = "プレイリスト名を入力...", modifier = Modifier.fillMaxWidth())
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        HycoButton(text = "キャンセル", onClick = { isCreatingNew = false })
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        HycoButton(
+                                            text = "作成して追加",
+                                            onClick = {
+                                                if (newTitle.isNotBlank()) {
+                                                    onCreateAndAdd(newTitle.trim())
+                                                    isCreatingNew = false
+                                                    newTitle = ""
+                                                }
+                                            }
+                                        )
                                     }
-                                )
+                                }
                             }
+                        } else {
+                            HycoButton(text = "＋ 新しいプレイリストを作成", onClick = { isCreatingNew = true }, modifier = Modifier.fillMaxWidth())
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                } else {
-                    HycoButton(text = "＋ 新しいプレイリストを作成", onClick = { isCreatingNew = true }, modifier = Modifier.fillMaxWidth())
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
 
-                if (playlists.isEmpty()) {
-                    HycoText(text = "まだプレイリストがありません。「新しいプレイリストを作成」から作成してください。", fontSize = 13.sp, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (playlists.isEmpty()) {
+                        item(key = "local_empty") {
+                            HycoText(
+                                text = "まだプレイリストがありません。「新しいプレイリストを作成」から作成してください。",
+                                fontSize = 13.sp,
+                                color = HycoTheme.colors.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                    } else {
                         items(playlists, key = { it.id }) { playlist ->
                             HycoCard(
                                 modifier = Modifier.fillMaxWidth(),

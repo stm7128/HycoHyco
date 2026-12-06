@@ -30,7 +30,7 @@ fun PlayerSettingsPlaybackOptionsSection(
     modifier: Modifier = Modifier
 ) {
     val gestureIndex = PlayerGestureMode.entries.indexOf(gestureMode).coerceAtLeast(0)
-    val seekIndex = DOUBLE_TAP_SEEK_OPTIONS.indexOf(doubleTapSeekSeconds).coerceAtLeast(1)
+    val seekIndex = DOUBLE_TAP_SEEK_OPTIONS.indexOf(doubleTapSeekSeconds).takeIf { it >= 0 } ?: 1
 
     HycoPreferenceSection(
         title = "再生・操作オプション",

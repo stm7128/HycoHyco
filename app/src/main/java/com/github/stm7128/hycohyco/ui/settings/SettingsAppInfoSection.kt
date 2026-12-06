@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
@@ -41,7 +43,7 @@ fun SettingsAppInfoSection(
     ) {
         HycoInfoPreference(
             title = "アプリ名",
-            summary = "HycoHyco (ハイコハイコ)"
+            summary = "${stringResource(R.string.app_name)} (ハイコハイコ)"
         )
         HycoInfoPreference(
             title = "バージョン",

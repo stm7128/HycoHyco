@@ -95,12 +95,16 @@ fun CommentInputSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 16.dp)
         ) {
-
-            // リアルタイムプレビュー
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                // リアルタイムプレビュー
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -225,10 +229,11 @@ fun CommentInputSheet(
                     }
                 }
             }
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // コメント入力 & 送信ボタン
+            // コメント入力 & 送信ボタン（下部固定フッター）
             CommentInputBar(
                 text = text,
                 isSubmitting = isSubmitting,

@@ -2,7 +2,7 @@ package com.github.stm7128.hycohyco.ui.common.video
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,21 +120,19 @@ fun VideoSortBottomSheet(
     options: List<VideoSortOrder>,
     isWatchLater: Boolean,
     onDismiss: () -> Unit,
-    onSortSelected: (VideoSortOrder) -> Unit
+    onSortSelected: (VideoSortOrder) -> Unit,
+    onDismissFinished: () -> Unit = {}
 ) {
     HycoModalBottomSheet(
         visible = visible,
         title = "並び替え",
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth()
-            ) {
                 items(options, key = { it.name }) { order ->
                     val isSelected = order == selectedSort
                     Row(
@@ -166,6 +164,5 @@ fun VideoSortBottomSheet(
                     }
                 }
             }
-        }
     }
 }

@@ -144,7 +144,6 @@ internal fun ContentTreeSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 240.dp)
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             if (target.videoTitle.isNotBlank()) {
@@ -187,13 +186,16 @@ internal fun ContentTreeSheet(
 
             when {
                 activeState.isLoading && activeState.items.isEmpty() -> {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         HycoProgressIndicator(modifier = Modifier.size(32.dp))
                     }
                 }
                 activeState.errorMessage != null && activeState.items.isEmpty() -> {
                     Column(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -202,7 +204,10 @@ internal fun ContentTreeSheet(
                     }
                 }
                 activeState.items.isEmpty() -> {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         HycoText(
                             text = if (isParentsTab) "親作品の登録はありません" else "子作品の登録はありません",
                             fontSize = 13.sp,
@@ -213,8 +218,8 @@ internal fun ContentTreeSheet(
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(activeState.items, key = { "${it.id}_${it.globalId}" }) { item ->

@@ -2,7 +2,7 @@ package com.github.stm7128.hycohyco.ui.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,12 +104,10 @@ fun SearchSortBottomSheet(
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
                 items(SearchSort.entries, key = { it.name }) { s ->
                     val isSelected = s == selectedSort
                     Row(
@@ -137,6 +135,5 @@ fun SearchSortBottomSheet(
                     }
                 }
             }
-        }
     }
 }

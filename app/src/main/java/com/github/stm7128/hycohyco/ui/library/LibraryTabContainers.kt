@@ -1,21 +1,18 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
@@ -32,6 +29,7 @@ internal fun HistoryContainer(
     bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
+        val tabHorizontalPadding = if (LocalAppThemeMode.current == AppThemeMode.MATERIAL_YOU) 0.dp else 16.dp
         HycoTabRow(
             tabs = HistorySubTab.entries.map { it.title },
             selectedTabIndex = HistorySubTab.entries.indexOf(uiState.selectedHistorySubTab).coerceAtLeast(0),
@@ -40,7 +38,7 @@ internal fun HistoryContainer(
             },
             scrollable = true,
             contour = true,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = tabHorizontalPadding, vertical = 4.dp)
         )
 
         if (uiState.selectedHistorySubTab == HistorySubTab.LOCAL) {
@@ -134,7 +132,7 @@ internal fun MylistContainer(
             onTabSelected = { index ->
                 MylistSubTab.entries.getOrNull(index)?.let(onSelectMylistSubTab)
             },
-            scrollable = true,
+            scrollable = false,
             contour = true,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )

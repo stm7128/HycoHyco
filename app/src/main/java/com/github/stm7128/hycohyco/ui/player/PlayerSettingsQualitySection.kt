@@ -40,13 +40,15 @@ fun PlayerSettingsQualitySection(
         )
 
         if (availableQualities.isNotEmpty()) {
-            val qualityIndex = availableQualities
-                .indexOfFirst { it.id == selectedQualityId }
-                .coerceAtLeast(0)
+            val matchedIndex = availableQualities.indexOfFirst { it.id == selectedQualityId }
+            val isAutoQuality = selectedQualityId == null || matchedIndex < 0
+            val qualityIndex = matchedIndex.coerceAtLeast(0)
             HycoDropdownPreference(
                 title = "画質",
+                summary = if (isAutoQuality) "自動選択" else null,
                 items = availableQualities.map { it.label },
                 selectedIndex = qualityIndex,
+                showValue = !isAutoQuality,
                 onSelectedIndexChange = { index ->
                     availableQualities.getOrNull(index)?.let { onQualitySelected(it.id) }
                 }
