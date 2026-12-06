@@ -74,6 +74,10 @@ class HycoMediaNotificationProvider(
         return delegate.handleCustomCommand(session, action, extras)
     }
 
+    override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo {
+        return delegate.notificationChannelInfo
+    }
+
     /**
      * Android 8.0 以降向けにバックグラウンド再生用の通知チャネルを登録する
      */
