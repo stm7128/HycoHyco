@@ -149,19 +149,19 @@ fun MainShellScreen(
         if (showShortsBottomTab) MainTab.entries else MainTab.entries.filter { it != MainTab.SHORTS }
     }
 
-    ProvideVideoItemActionHost(
+    HycoOverlayHost(
         isFullscreen = isFullscreen,
-        isInPip = isInPip,
-        onExitFullscreen = { if (isFullscreen) toggleFullscreen() },
-        playerViewModel = playerViewModel,
-        playerUiState = playerUiState,
-        onOpenUser = onOpenUserPage,
-        context = context,
-    ) {
-        HycoOverlayHost(
+        modifier = modifier.fillMaxSize()
+    ) { hasActiveOverlay ->
+        ProvideVideoItemActionHost(
             isFullscreen = isFullscreen,
-            modifier = modifier.fillMaxSize()
-        ) { hasActiveOverlay ->
+            isInPip = isInPip,
+            onExitFullscreen = { if (isFullscreen) toggleFullscreen() },
+            playerViewModel = playerViewModel,
+            playerUiState = playerUiState,
+            onOpenUser = onOpenUserPage,
+            context = context,
+        ) {
         BackHandler(enabled = isFullscreen && !isInPip && !hasActiveOverlay) { toggleFullscreen() }
         BackHandler(enabled = !shortsUiState.isActiveOverlay && selectedTab == MainTab.SHORTS && !isInPip && !hasActiveOverlay) {
             onSelectTab(MainTab.HOME)
