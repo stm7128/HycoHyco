@@ -13,6 +13,7 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
+import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
@@ -26,7 +27,7 @@ import io.ktor.client.statement.bodyAsText
 class NicoUserApiClient(
     private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient
 ) {
-    /** 指定した投稿者の公開動画一覧を取得する */
+    /** 指定した投稿者の公開動画一覧と総数を取得する */
     suspend fun fetchUserVideos(
         userId: Long,
         page: Int = 1,
@@ -34,7 +35,7 @@ class NicoUserApiClient(
         sortKey: String = "registeredAt",
         sortOrder: String = "desc",
         selectContentType: String? = null
-    ): Result<List<VideoSummary>> = suspendRunCatching {
+    ): Result<UserVideoPage> = suspendRunCatching {
         val response = httpClient.get("https://nvapi.nicovideo.jp/v3/users/$userId/videos") {
             applyNicoHeaders()
             parameter("pageSize", pageSize)
@@ -47,17 +48,19 @@ class NicoUserApiClient(
         }
         response.ensureSuccess("fetchUserVideos")
         val dto: UserVideosRootDto = decodeResponse(response.bodyAsText())
-        dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
+        val videos = dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
+        val total = dto.data?.totalCount?.coerceAtLeast(0) ?: videos.size
+        UserVideoPage(videos = videos, totalCount = maxOf(total, videos.size))
     }
 
-    /** 指定した投稿者のニコニコショート一覧を取得する */
+    /** 指定した投稿者のニコニコショート一覧と総数を取得する */
     suspend fun fetchUserShorts(
         userId: Long,
         page: Int = 1,
         pageSize: Int = 25,
         sortKey: String = "registeredAt",
         sortOrder: String = "desc"
-    ): Result<List<VideoSummary>> = fetchUserVideos(
+    ): Result<UserVideoPage> = fetchUserVideos(
         userId = userId,
         page = page,
         pageSize = pageSize,
@@ -84,6 +87,7 @@ class NicoUserApiClient(
             nickname = user.nickname,
             iconUrl = user.icons?.large?.ifBlank { user.icons.small }.orEmpty(),
             description = user.description,
+            followeeCount = user.followeeCount,
             followerCount = user.followerCount
         )
     }

@@ -25,9 +25,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.common.HycoFollowButton
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
-import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
@@ -46,6 +47,12 @@ fun UserHeaderSection(
     fallbackName: String,
     followeesCount: Int,
     followersCount: Int,
+    isFollowed: Boolean = false,
+    isFollowSubmitting: Boolean = false,
+    isSelfUser: Boolean = false,
+    followFeedbackMessage: String? = null,
+    onToggleFollow: () -> Unit = {},
+    onDismissFollowFeedback: () -> Unit = {},
     onClose: () -> Unit,
     onPlayVideo: (String) -> Unit,
     onFolloweesClick: () -> Unit,
@@ -99,33 +106,6 @@ fun UserHeaderSection(
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val displayFollowerCount = if ((profile?.followerCount ?: 0L) > 0L) {
-                            profile?.followerCount
-                        } else if (followersCount > 0) {
-                            followersCount.toLong()
-                        } else null
-
-                        if (displayFollowerCount != null) {
-                            HycoText(
-                                text = "フォロワー: ${displayFollowerCount}人 ›",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.primary,
-                                modifier = Modifier.clickable { onFollowersClick() }
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                        }
-                        HycoText(
-                            text = "フォロー中: ${followeesCount}人 ›",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.primary,
-                            modifier = Modifier.clickable { onFolloweesClick() }
-                        )
-                    }
                 }
             }
 
@@ -141,6 +121,63 @@ fun UserHeaderSection(
                     HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val displayFollowerCount = profile?.followerCount
+                    ?: followersCount.takeIf { it > 0 }?.toLong()
+                val displayFolloweeCount = profile?.followeeCount
+                    ?: followeesCount.toLong()
+
+                if (displayFollowerCount != null) {
+                    HycoText(
+                        text = "フォロワー: ${displayFollowerCount}人 ›",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        modifier = Modifier.clickable { onFollowersClick() }
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                HycoText(
+                    text = "フォロー中: ${displayFolloweeCount}人 ›",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primary,
+                    modifier = Modifier.clickable { onFolloweesClick() }
+                )
+            }
+
+            if (!isSelfUser && userId > 0L) {
+                Spacer(modifier = Modifier.width(8.dp))
+                HycoFollowButton(
+                    isFollowed = isFollowed,
+                    isSubmitting = isFollowSubmitting,
+                    onClick = onToggleFollow
+                )
+            }
+        }
+
+        if (!followFeedbackMessage.isNullOrBlank()) {
+            HycoText(
+                text = followFeedbackMessage,
+                fontSize = 12.sp,
+                color = colors.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDismissFollowFeedback() }
+                    .padding(top = 4.dp)
+            )
         }
 
         if (profile?.description?.isNotBlank() == true) {

@@ -533,14 +533,14 @@ sequenceDiagram
   - **注意点**: レスポンスは `data.user` 配下に格納される場合と、`data` 直下にフラットに展開される場合の両方があるため、デコード時に `data.user` 優先のフォールバックを持たせる。
 - **投稿者プロフィール (`NicoUserApiClient.fetchOwnerProfile`)**:
   - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}`
-  - **取得可能データ**: `nickname`, `icons.large` / `icons.small`, `description` / `strippedDescription`, `followerCount`
+  - **取得可能データ**: `nickname`, `icons.large` / `icons.small`, `description` / `strippedDescription`, `followeeCount`, `followerCount`, `relationships.sessionUser.isFollowing`, `relationships.isMe`
 
 ### 8.2 投稿者の投稿動画・ショート一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v3/users/{userId}/videos?pageSize={pageSize}&page={page}&sortKey={sortKey}&sortOrder={sortOrder}`
 - **コンテンツ種別フィルタ**:
   - `selectContentType` 未指定、または `selectContentType=long`: 通常動画のみを返却（ショート動画は含まれない）。
   - `selectContentType=short`: 投稿者のショート動画一覧のみを返却（`ss...` ID、`contentType="short"`、`thumbnail.shortUrl` 付き）。※ `selectContentType=shorts` は HTTP 400。
-- **レスポンス**: `data.items[].essential` に動画情報・種別・統計情報 (`count`) が完全に入った状態で返却される。
+- **レスポンス**: `data.totalCount` に指定コンテンツ種別の投稿総数が返却され、`data.items[].essential` に動画情報・種別・統計情報 (`count`) が完全に入った状態で返却される。
 
 ### 8.3 ユーザーシリーズ一覧 & シリーズ詳細・動画一覧
 - **ユーザーのシリーズ一覧 (`NicoUserApiClient.fetchUserSeries`)**:

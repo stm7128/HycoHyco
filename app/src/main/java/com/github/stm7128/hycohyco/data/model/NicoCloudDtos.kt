@@ -142,6 +142,7 @@ data class UserDetailPayloadDto(
     val nickname: String = "",
     val description: String = "",
     val icons: UsersMeIconsDto? = null,
+    val followeeCount: Long = 0L,
     val followerCount: Long = 0L
 )
 

@@ -5,6 +5,7 @@
 
 ## Interface
 - `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
+- `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` - `userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で OS 共有・URL コピー・生 ID コピーを提供する共通シート。
 - `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。

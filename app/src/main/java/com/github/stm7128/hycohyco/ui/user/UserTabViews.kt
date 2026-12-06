@@ -51,7 +51,8 @@ fun UserVideosTab(
     onLoadMore: () -> Unit = {},
     emptyMessage: String = "投稿動画がありません",
     onVideoClick: (String) -> Unit = {},
-    onVideoItemClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null
+    onVideoItemClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
+    totalCount: Int? = null
 ) {
     if (videos.isEmpty() && !isLoadingMore) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -83,7 +84,7 @@ fun UserVideosTab(
                 selectedSort = selectedSort,
                 onSortSelected = { selectedSort = it },
                 sortOptions = VideoSortOrder.USER_VIDEO_SORT_ORDERS,
-                totalCount = videos.size
+                totalCount = totalCount ?: videos.size
             )
 
             LazyColumn(

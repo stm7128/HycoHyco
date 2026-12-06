@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
@@ -48,14 +50,21 @@ fun UserDetailSheet(
     onVideoClick: (String) -> Unit,
     onShortClick: (videoId: String, queue: List<VideoSummary>) -> Unit = { id, _ -> onVideoClick(id) },
     onDismissFinished: () -> Unit = {},
-    cloudLibraryRepository: CloudLibraryRepository = koinInject()
+    cloudLibraryRepository: CloudLibraryRepository = koinInject(),
+    interactionRepository: InteractionRepository = koinInject(),
+    authRepository: AuthRepository = koinInject()
 ) {
     val uriHandler = LocalUriHandler.current
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
     val currentUserId = userStack.lastOrNull() ?: userId
 
-    val state = rememberUserDetailState(userId = currentUserId, repo = cloudLibraryRepository)
+    val state = rememberUserDetailState(
+        userId = currentUserId,
+        repo = cloudLibraryRepository,
+        interactionRepository = interactionRepository,
+        authRepository = authRepository
+    )
     var selectedTab by remember(currentUserId) { mutableIntStateOf(0) }
     var showMylistShareSheet by remember { mutableStateOf(false) }
     var showSeriesShareSheet by remember { mutableStateOf(false) }
@@ -104,6 +113,12 @@ fun UserDetailSheet(
                 fallbackName = if (currentUserId == userId) initialNickname else "",
                 followeesCount = state.followees.size,
                 followersCount = state.followers.size,
+                isFollowed = state.isFollowed,
+                isFollowSubmitting = state.isFollowSubmitting,
+                isSelfUser = state.isSelfUser,
+                followFeedbackMessage = state.followFeedbackMessage,
+                onToggleFollow = { state.toggleFollow() },
+                onDismissFollowFeedback = { state.dismissFollowFeedback() },
                 onClose = {
                     if (canPopStack) {
                         userStack = userStack.dropLast(1)
@@ -131,14 +146,26 @@ fun UserDetailSheet(
 
             // ドリルダウン表示中でない場合のみタブバーを表示
             if (state.selectedSeries == null && state.selectedMylist == null) {
-                val followerCountStr = state.profile?.followerCount?.takeIf { it > 0 }?.toString()
+                val videosCountStr = if (state.videosTotalCount > 0 || !state.isLoading) {
+                    state.videosTotalCount.toString()
+                } else {
+                    "${state.videos.size}${if (state.hasMoreVideos) "+" else ""}"
+                }
+                val shortsCountStr = if (state.shortsTotalCount > 0 || !state.isLoading) {
+                    state.shortsTotalCount.toString()
+                } else {
+                    "${state.shorts.size}${if (state.hasMoreShorts) "+" else ""}"
+                }
+                val followeeCountStr = state.profile?.followeeCount?.toString()
+                    ?: "${state.followees.size}${if (state.hasMoreFollowees) "+" else ""}"
+                val followerCountStr = state.profile?.followerCount?.toString()
                     ?: "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
                 val tabs = listOf(
-                    "動画 (${state.videos.size}${if (state.hasMoreVideos) "+" else ""})",
-                    "ショート (${state.shorts.size}${if (state.hasMoreShorts) "+" else ""})",
+                    "動画 ($videosCountStr)",
+                    "ショート ($shortsCountStr)",
                     "シリーズ (${state.seriesList.size})",
                     "マイリスト (${state.mylists.size})",
-                    "フォロー中 (${state.followees.size}${if (state.hasMoreFollowees) "+" else ""})",
+                    "フォロー中 ($followeeCountStr)",
                     "フォロワー ($followerCountStr)"
                 )
                 HycoTabRow(
@@ -182,7 +209,8 @@ fun UserDetailSheet(
                             isLoadingMore = state.isLoadingMoreVideos,
                             hasMore = state.hasMoreVideos,
                             onLoadMore = { state.loadMoreVideos() },
-                            onVideoItemClick = openSelectedItem
+                            onVideoItemClick = openSelectedItem,
+                            totalCount = state.videosTotalCount
                         )
                         UserDetailTab.SHORTS -> UserVideosTab(
                             videos = state.shorts,
@@ -193,7 +221,8 @@ fun UserDetailSheet(
                             onVideoItemClick = { video, sortedQueue ->
                                 onDismissRequest()
                                 onShortClick(video.contentId, sortedQueue)
-                            }
+                            },
+                            totalCount = state.shortsTotalCount
                         )
                         UserDetailTab.SERIES -> UserSeriesTab(
                             seriesList = state.seriesList,

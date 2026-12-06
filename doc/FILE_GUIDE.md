@@ -196,6 +196,7 @@
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
 | `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
+| `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索・ランキング・履歴・プレイリスト共通の動画カード（進捗バー・4大指標対応） |
 | `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
@@ -388,7 +389,8 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `ui/user/UserDetailState.kt` | 投稿者/ユーザー詳細シートの状態・タブ別ページネーションホルダー |
+| `ui/user/UserDetailState.kt` | 投稿者/ユーザー詳細シートの状態・総数・フォロー状態・タブ別ページネーションホルダー |
+| `ui/user/UserDetailOperations.kt` | ユーザー詳細シートのフォロー操作・エラー通知消去・タブ共通ページング補助関数 |
 | `ui/user/UserDetailSheet.kt` | ユーザー詳細ボトムシート（投稿動画/シリーズ/マイリスト/フォロー中/フォロワー） |
 | `ui/user/UserHeaderSection.kt` | ユーザーアイコン・ニックネーム・説明・フォロー・URL 共有ヘッダー |
 | `ui/user/UserTabViews.kt` | ユーザー投稿動画（ソート対応）・公開マイリスト・シリーズ一覧タブ |

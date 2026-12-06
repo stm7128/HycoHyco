@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
+import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import kotlinx.coroutines.flow.first
@@ -87,7 +88,7 @@ class CloudLibraryRepositoryImpl(
         page: Int,
         sortKey: String,
         sortOrder: String
-    ): Result<List<VideoSummary>> {
+    ): Result<UserVideoPage> {
         return userApiClient.fetchUserVideos(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
     }
 
@@ -96,7 +97,7 @@ class CloudLibraryRepositoryImpl(
         page: Int,
         sortKey: String,
         sortOrder: String
-    ): Result<List<VideoSummary>> {
+    ): Result<UserVideoPage> {
         return userApiClient.fetchUserShorts(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
     }
 

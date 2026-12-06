@@ -8,6 +8,7 @@ import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
+import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 
 /**
@@ -61,24 +62,24 @@ interface CloudLibraryRepository {
     suspend fun getFollowFeed(): Result<List<VideoSummary>>
 
     /**
-     * 指定された投稿者の公開動画一覧を取得する (デフォルト: 投稿日時が新しい順)
+     * 指定された投稿者の公開動画一覧と総数を取得する (デフォルト: 投稿日時が新しい順)
      */
     suspend fun getOwnerVideos(
         userId: Long,
         page: Int = 1,
         sortKey: String = "registeredAt",
         sortOrder: String = "desc"
-    ): Result<List<VideoSummary>>
+    ): Result<UserVideoPage>
 
     /**
-     * 指定された投稿者のニコニコショート一覧を取得する (デフォルト: 投稿日時が新しい順)
+     * 指定された投稿者のニコニコショート一覧と総数を取得する (デフォルト: 投稿日時が新しい順)
      */
     suspend fun getOwnerShorts(
         userId: Long,
         page: Int = 1,
         sortKey: String = "registeredAt",
         sortOrder: String = "desc"
-    ): Result<List<VideoSummary>>
+    ): Result<UserVideoPage>
 
     /**
      * 投稿者のプロフィールを取得する

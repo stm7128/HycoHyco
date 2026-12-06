@@ -67,7 +67,19 @@ data class OwnerProfile(
     val nickname: String,
     val iconUrl: String = "",
     val description: String = "",
+    val followeeCount: Long = 0L,
     val followerCount: Long = 0L
+)
+
+/**
+ * 投稿者動画・ショート一覧の 1 ページ分の結果
+ *
+ * @property videos 当該ページの動画一覧
+ * @property totalCount API (`data.totalCount`) が返す投稿総数
+ */
+data class UserVideoPage(
+    val videos: List<VideoSummary> = emptyList(),
+    val totalCount: Int = 0
 )
 
 /**
