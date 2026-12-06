@@ -90,9 +90,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.github.stm7128.hycohyco.widget.ACTION_TOGGLE_PLAY_PAUSE" />
-                <action android:name="com.github.stm7128.hycohyco.widget.ACTION_SEEK_BACKWARD" />
-                <action android:name="com.github.stm7128.hycohyco.widget.ACTION_SEEK_FORWARD" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

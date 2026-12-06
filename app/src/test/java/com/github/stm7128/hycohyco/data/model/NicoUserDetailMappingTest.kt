@@ -1,8 +1,10 @@
 package com.github.stm7128.hycohyco.data.model
 
 import com.github.stm7128.hycohyco.data.api.NicoApiConstants
+import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -64,5 +66,44 @@ class NicoUserDetailMappingTest {
         assertEquals(142, dto.data?.totalCount)
         assertEquals(1, dto.data?.items?.size)
         assertEquals("sm9", dto.data?.items?.firstOrNull()?.essential?.id)
+
+        val page = NicoUserApiClient.buildUserVideoPage(dto)
+        assertEquals(142, page.totalCount)
+        assertEquals(1, page.videos.size)
+    }
+
+    @Test
+    fun `totalCount欠損時はnullが保持され0件レスポンスの0と区別できる`() {
+        val missingTotalRaw = """
+            {
+              "meta": { "status": 200 },
+              "data": {
+                "items": [
+                  {
+                    "essential": {
+                      "id": "sm10",
+                      "title": "総数欠損動画",
+                      "registeredAt": "2025-01-01T00:00:00+09:00",
+                      "duration": 120
+                    }
+                  },
+                  {
+                    "essential": null
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val missingDto = NicoApiConstants.sharedJsonParser.decodeFromString<UserVideosRootDto>(missingTotalRaw)
+        assertNull(missingDto.data?.totalCount)
+        val missingPage = NicoUserApiClient.buildUserVideoPage(missingDto)
+        assertNull(missingPage.totalCount)
+        assertEquals(1, missingPage.videos.size)
+
+        val zeroRaw = """{ "meta": { "status": 200 }, "data": { "totalCount": 0, "items": [] } }"""
+        val zeroDto = NicoApiConstants.sharedJsonParser.decodeFromString<UserVideosRootDto>(zeroRaw)
+        val zeroPage = NicoUserApiClient.buildUserVideoPage(zeroDto)
+        assertEquals(0, zeroPage.totalCount)
+        assertEquals(0, zeroPage.videos.size)
     }
 }

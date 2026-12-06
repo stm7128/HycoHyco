@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（258 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（286 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -23,11 +23,11 @@
 | `settings.gradle.kts` | プロジェクト名および `:app` モジュール・リポジトリ設定 |
 | `gradle.properties` | Gradle JVM ヒープ・並列実行・Build Cache・Configuration Cache・Kotlin インクリメンタルビルド設定 |
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
-| `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=36` / `minSdk=26` / `targetSdk=36`、R8 縮小設定、Release 署名設定、IR 並列コンパイル `-Xbackend-threads=4`、META-INF 除外） |
+| `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=36` / `minSdk=26` / `targetSdk=36`、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
-| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:assembleDebug`・単体テスト検証） |
+| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:assembleDebug` 検証） |
 | `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の署名付き Release APK 自動ビルド & GitHub Releases 公開） |
 
 ---
@@ -133,6 +133,7 @@
 | `CommentCommandParser.kt` | ニコニココメントコマンド（位置・サイズ・色・フォント・184 等）のパーサー |
 | `CommentItem.kt` | コメント位置・サイズ・フォント・色および個別コメントモデル `CommentItem` |
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
+| `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
 | `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）およびカスタマイズ設定 |
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
 | `DownloadType.kt` | 保存種別 Enum（動画＋弾幕 / 音声＋弾幕） |
@@ -182,6 +183,7 @@
 | `danmaku/DanmakuCanvas.kt` | 事前確保 `Paint`/`Typeface` による 120fps ゼロアロケーション弾幕 Canvas レンダラー（黒文字白縁取り対応） |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
+| `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |
 | `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知・ウィジェット連携を行う Foreground Service |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
@@ -214,9 +216,9 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（動画上 HUD トークン `overVideo*` 含む）・`HycoTheme` アクセサ |
-| `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色を適用するスコープラッパー |
-| `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
+| `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（`onPrimary`・動画上 HUD トークン `overVideo*` 含む）・`HycoTheme` アクセサ |
+| `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色と `LocalIsDarkTheme` を適用するスコープラッパー |
+| `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替し `LocalIsDarkTheme` を提供するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
 | `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
 | `components/HycoBlur.kt` | API 33+ ライブブラー公開 API・`resolveChromeBlurMode` 状態解決・API 26〜32 半透明フォールバック／遮蔽時不透明制御 |
 | `components/HycoBlurApi33.kt` | `@RequiresApi(33)` で隔離された `miuix-blur`（`LayerBackdrop` / `textureBlur` / `BlurColors`）呼び出し実体 |
@@ -224,7 +226,8 @@
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
 | `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |
 | `components/HycoControls.kt` | 共通スイッチ `HycoSwitch` および `internal` M3 設定行ヘルパー `HycoPreferenceRow` |
-| `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`, `HycoDatePickerDialog`） |
+| `components/HycoDatePickerDialog.kt` | 過去ログ日付選択用 M3 `DatePicker` / `DatePickerDialog` 隔離ラッパー |
+| `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`、`LocalInOverlaySheet` 提供） |
 | `components/HycoDivider.kt` | デュアルテーマ共通区切り線（`HycoHorizontalDivider`, `HycoVerticalDivider`） |
 | `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
 | `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
@@ -237,13 +240,18 @@
 | `components/HycoPullToRefresh.kt` | `MiuixPullToRefresh` と M3 `PullToRefreshBox` を統合した Pull-to-Refresh コンテナ |
 | `components/HycoScaffold.kt` | 共通 Scaffold ラッパー（`popupHost = {}` でルート `HycoOverlayHost` へ委譲） |
 | `components/HycoSheet.kt` | 常駐 `visible` 契約・IME/ナビゲーションバー対応の共通モーダルボトムシート `HycoModalBottomSheet`（`allowPartialExpand` 対応） |
+| `components/HycoSheetHeader.kt` | 可変高さシート向けの共通ドラッグハンドル＆タイトルバー行部品（`TwoStageSheetHeader`, `SheetTitleBarRow`） |
+| `components/HycoSheetHeightMath.kt` | 自由高さシートの高さ境界・フリー停止／フリックスナップ・回転比率再計算・Dim 算出純粋関数群 |
 | `components/HycoSurface.kt` | デュアルテーマ共通サーフェス（`HycoSurface` クリック／非クリック版、前景色・`LocalContentColor` 同期） |
-| `components/HycoTwoStageSheet.kt` | HyperOS 向け 2 段階スナップ（動画が見える中間高さ 64% ⇔ 全展開 94%）ボトムシート実装 |
+| `components/HycoTwoStageSheet.kt` | HyperOS 向け「動画が見える初期中間高さ（縦 60% / 横 64%）・調整幅 38%〜94%」自由高さ調整ボトムシート UI |
+| `components/HycoTwoStageSheetState.kt` | 自由高さシートの同期ドラッグ・単一アニメーション・ネストスクロール連携を管理する `TwoStageSheetController` |
 | `components/HycoSlider.kt` | デュアルテーマ共通スライダー `HycoSlider` および `SliderPreference` 対応 `HycoSliderPreference` |
 | `components/HycoTabs.kt` | 等幅／可変長横スクロールピル対応の共通タブバー `HycoTabRow` |
 | `components/HycoText.kt` | デュアルテーマ共通テキスト描画（`HycoText` `String` / `AnnotatedString` 版） |
 | `components/PastCommentDatePickerUtils.kt` | 過去ログ日付ピッカー用の JST 境界・年範囲計算純粋ロジック（JVM テスト対象） |
-| `icons/HycoIcons.kt` | 全画面共通のセマンティックアイコンレジストリ `HycoIcons`（内部マップ `HycoMiuixIconMap` / `HycoMaterialIconMap`） |
+| `icons/HycoIcons.kt` | 全画面共通のセマンティックアイコンレジストリ `HycoIcons` |
+| `icons/HycoMaterialIconMap.kt` | Material You 向け `Icons.Rounded.*` マッピング定義 |
+| `icons/HycoMiuixIconMap.kt` | HyperOS 向け `MiuixIcons.*` マッピング定義 |
 
 ### 6.3 ホーム画面 (`ui/home/`)
 

@@ -90,4 +90,48 @@ class HycoSheetHeightMathTest {
         assertTrue(shouldDismissSheetOnRelease(dismissOffsetPx = 20f, velocityY = 1300f, dismissThresholdPx = 96f))
         assertFalse(shouldDismissSheetOnRelease(dismissOffsetPx = 40f, velocityY = 200f, dismissThresholdPx = 96f))
     }
+
+    @Test
+    fun `横画面時は初期中間高さ64パーセント・調整範囲42から94パーセントで算出される`() {
+        val landscapeBounds = resolveSheetHeightBounds(maxHeightPx = 450f, maxWidthPx = 900f)
+        assertEquals(450f * 0.42f, landscapeBounds.minHeightPx, 0.1f)
+        assertEquals(450f * 0.64f, landscapeBounds.partialHeightPx, 0.1f)
+        assertEquals(450f * 0.94f, landscapeBounds.expandedHeightPx, 0.1f)
+    }
+
+    @Test
+    fun `画面回転時は直前の高さ比率を引き継ぎつつ新境界へクランプされる`() {
+        val landscapeBounds = resolveSheetHeightBounds(maxHeightPx = 500f, maxWidthPx = 1000f)
+        // 縦 1000px の 80% (800px) -> 横 500px では 400px (80%)
+        val rescaled = rescaleSheetHeightOnBoundsChange(
+            currentHeightPx = 800f,
+            previousMaxHeightPx = 1000f,
+            newMaxHeightPx = 500f,
+            bounds = landscapeBounds
+        )
+        assertEquals(400f, rescaled, 0.1f)
+
+        // maxHeight 不変時は比率再計算せずクランプのみ行う
+        val unchanged = rescaleSheetHeightOnBoundsChange(
+            currentHeightPx = 735f,
+            previousMaxHeightPx = 1000f,
+            newMaxHeightPx = 1000f,
+            bounds = portraitBounds
+        )
+        assertEquals(735f, unchanged, 0.1f)
+    }
+
+    @Test
+    fun `短尺シートの実高さが上限未満なら追加膨張を抑止し閉じドラッグ時はDimが減衰する`() {
+        assertFalse(hasReachedIntrinsicMaxHeight(sheetHeightPx = 600f, renderedSheetHeightPx = 0f))
+        assertFalse(hasReachedIntrinsicMaxHeight(sheetHeightPx = 600f, renderedSheetHeightPx = 600f))
+        assertTrue(hasReachedIntrinsicMaxHeight(sheetHeightPx = 600f, renderedSheetHeightPx = 320f))
+
+        val halfDismissedDim = resolvePartialSheetDimAlpha(
+            currentHeightPx = portraitBounds.minHeightPx,
+            dismissOffsetPx = portraitBounds.minHeightPx * 0.5f,
+            bounds = portraitBounds
+        )
+        assertEquals(BASE_PARTIAL_DIM_ALPHA * 0.5f, halfDismissedDim, 0.001f)
+    }
 }

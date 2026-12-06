@@ -66,4 +66,31 @@ class HycoThemeColorsTest {
         assertEquals(hycoDark.surface, bridged.surface)
         assertEquals(hycoDark.surfaceContainer, bridged.surfaceContainer)
     }
+
+    @Test
+    fun `MaterialYouダークのonPrimaryはM3カラースキームから引き継がれHyperOSは常に白になる`() {
+        val customM3Dark = darkColorScheme(
+            primary = Color(0xFFD0BCFF),
+            onPrimary = Color(0xFF381E72),
+            background = Color(0xFF141218),
+            surface = Color(0xFF141218),
+            surfaceContainer = Color(0xFF211F26)
+        )
+        val materialYouScheme = createHycoColorScheme(
+            isHyperOs = false,
+            isDark = true,
+            isAmoledBlack = false,
+            m3ColorScheme = customM3Dark
+        )
+        assertEquals(Color(0xFFD0BCFF), materialYouScheme.primary)
+        assertEquals(Color(0xFF381E72), materialYouScheme.onPrimary)
+
+        val hyperOsDarkScheme = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = true,
+            isAmoledBlack = true,
+            m3ColorScheme = customM3Dark
+        )
+        assertEquals(Color.White, hyperOsDarkScheme.onPrimary)
+    }
 }

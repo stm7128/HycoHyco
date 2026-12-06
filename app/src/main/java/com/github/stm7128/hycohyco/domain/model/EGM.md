@@ -8,12 +8,13 @@ Pure Kotlin domain models, enums, and stateless domain helpers representing vide
 - `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - Parses Nico comment command strings into position, size, ARGB color, font, translucency, and 184 flags.
 - `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]` - Comment item entity and display/thread enums.
 - `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - Comment NG rule configuration and filtering engine.
+- `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
 - `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - Danmaku area mode enum (`fromName`) and display configuration.
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - Offline download status, media/danmaku type, and item metadata with size/duration formatters.
 - `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - Home tab mode enum (`fromName`) and personalized recommendation feed models.
 - `[InteractionModels.kt:LikeResult]` - Like action state and optional owner thanks message.
 - `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - Local watch history, playlist, and search history entities.
-- `[NicoAccountModels.kt:UserSession]`, `[NicoAccountModels.kt:NicoUserProfile]`, `[NicoAccountModels.kt:AuthStepResult]`, `[NicoAccountModels.kt:OwnerProfile]`, `[NicoAccountModels.kt:CloudMylist]`, `[NicoAccountModels.kt:UserSeries]` - Account session, auth step sealed hierarchy, owner profile, cloud mylist, and series models.
+- `[NicoAccountModels.kt:UserSession]`, `[NicoAccountModels.kt:NicoUserProfile]`, `[NicoAccountModels.kt:AuthStepResult]`, `[NicoAccountModels.kt:OwnerProfile]`, `[NicoAccountModels.kt:UserVideoPage]`, `[NicoAccountModels.kt:UserSearchPage]`, `[NicoAccountModels.kt:CloudMylist]`, `[NicoAccountModels.kt:UserSeries]` - アカウントセッション、二段階認証結果、投稿者プロフィール、投稿者動画/ショートページ（`totalCount: Int? = null` により欠損と 0 件を区別）、ユーザー検索ページ、公式マイリスト・シリーズモデル。
 - `[PlayerGestureMode.kt:PlayerGestureMode]`, `[QualityPreference.kt:QualityPreference]` - Player slide gesture mode and video quality preference enums (`fromName`).
 - `[SearchFilter.kt:SearchTarget]`, `[SearchFilter.kt:SearchSort]`, `[SearchFilter.kt:RankingGenre]`, `[SearchFilter.kt:RankingTerm]` - Snapshot search v2 targets/sorts and ranking genre/term enums.
 - `[ThemeSettings.kt:AppThemeMode]`, `[ThemeSettings.kt:DarkThemeConfig]`, `[ThemeSettings.kt:ThemeSettings]` - Dual theme mode (HyperOS / Material You), dark theme, and launch setup settings.
@@ -34,4 +35,4 @@ Pure Kotlin domain models, enums, and stateless domain helpers representing vide
 - None
 
 ## Verification
-- Run: `./gradlew :app:assembleDebug`
+- Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
