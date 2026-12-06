@@ -4,12 +4,12 @@
 アプリ唯一の `top.yukonga.miuix.kmp`（`0.9.4`）および隔離対象 Material 3 API 許可境界（Anti-Corruption Layer）。統合セマンティックカラートークン（`HycoColorScheme`）、ライブテーマ切替ルート `HycoTheme`、および全画面用局所ダークスコープ `HycoDarkThemeScope` を提供する。
 
 ## Interface
-- `[HycoColorScheme.kt:HycoColorScheme]` - セマンティックカラーデータクラス（`primary`, `background`, `onBackground`, `onBackgroundVariant`, `surface`, `onSurface`, `onSurfaceVariant`, `surfaceContainer`, `outline`, `error`, `overVideoScrim`, `overVideoContent`, `overVideoMutedContent`）。
+- `[HycoColorScheme.kt:HycoColorScheme]` - セマンティックカラーデータクラス（`primary`, `background`, `onBackground`, `onBackgroundVariant`, `surface`, `onSurface`, `onSurfaceVariant`, `surfaceContainer`, `outline`, `error`, `overVideoScrim`, `overVideoContent`, `overVideoMutedContent`, `nicoruAccent`, `warningAccent`, `ownerAccent`）。
 - `[HycoColorScheme.kt:LocalHycoColors]` / `[HycoColorScheme.kt:HycoTheme]` - アクティブな `HycoTheme.colors`・`HycoTheme.typography` アクセサ。
-- `[HycoTypography.kt:HycoTypography]` / `[HycoTypography.kt:LocalHycoTypography]` / `[HycoTypography.kt:mapHycoRoleToMiuixSlot]` - HyperOS (`MiuixTheme.textStyles`) と Material You (`MaterialTheme.typography`) を橋渡しする統合タイポグラフィトークン。
+- `[HycoTypography.kt:HycoTypography]` / `[HycoTypography.kt:LocalHycoTypography]` / `[HycoTypography.kt:mapHycoRoleToMiuixSlot]` - HyperOS (`MiuixTheme.textStyles`) と Material You (`MaterialTheme.typography`) を橋渡しする 11 ロール統合タイポグラフィトークン。
 - `[HycoTheme.kt:LocalAppThemeMode]` / `[HycoTheme.kt:LocalThemeSettings]` - `AppThemeMode`（既定 `HYPER_OS`）および `ThemeSettings` を提供する `staticCompositionLocalOf`。
-- `[HycoTheme.kt:HycoTheme]` - `MiuixTheme` と `MaterialTheme` を単一ツリーでホストするルートラッパー（プライマリ青 `0xFF007AFF` 統一・Activity ウィンドウバー制御）。
-- `[HycoDarkThemeScope.kt:HycoDarkThemeScope]` - `LocalThemeSettings` を引き継いで `enabled` 時のみダーク配色を局所上書きする単一ツリースコープ（Activity Window `SideEffect` なし）。
+- `[HycoTheme.kt:HycoTheme]` / `[HycoTheme.kt:ApplyHycoMaterialTheme]` / `[HycoTheme.kt:rememberInitialSplashBackgroundColor]` / `[HycoThemeSchemes.kt]` - `MiuixTheme` と `MaterialExpressiveTheme`（HyperOS 時 `MaterialTheme`）を単一ツリーでホストするルートラッパー（全 M3 `ColorScheme` / AMOLED 5階層 / Glance 用 `createHycoWidgetColorProviders()` を分離管理）。
+- `[HycoDarkThemeScope.kt:HycoDarkThemeScope]` - `LocalThemeSettings` を引き継いで `enabled` 時のみダーク配色を局所上書きし、システムバー外観（`isAppearanceLightStatusBars / NavigationBars`）を一時同期・復帰する単一ツリースコープ。
 - `./components/EGM.md` - デュアルテーマ共通 UI コンポーネント／基本プリミティブ／単一ウィンドウオーバーレイホスト群（`HycoOverlayHost`, `HycoScaffold`, `HycoModalBottomSheet`, `HycoAlertDialog`, `HycoDatePickerDialog`, `HycoTabRow`, `HycoProgress`, `HycoSlider`, `HycoButton`, `HycoCard`, `HycoInputs`, `HycoText`, `HycoIcon`, `HycoIconButton`, `HycoDivider`, `HycoSurface`）。
 - `./icons/HycoIcons.kt` - アプリ全域向け統合アイコンレジストリ（`MiuixIcons` 収録分 + 内包フォールバック定義）。
 

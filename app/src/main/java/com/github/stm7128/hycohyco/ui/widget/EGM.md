@@ -4,7 +4,7 @@
 Android home-screen Glance AppWidget package displaying active playback metadata and dispatching play/pause and 10-second seek controls to `NicoPlaybackManager`.
 
 ## Interface
-- `[HycoPlayerWidget.kt:HycoPlayerWidget]` - `GlanceAppWidget` rendering media metadata and control buttons backed by `PreferencesGlanceStateDefinition`.
+- `[HycoPlayerWidget.kt:HycoPlayerWidget]` - `GlanceAppWidget`（`SizeMode.Responsive`・`appWidgetBackground`・`ColorFilter.tint`・48dp タッチターゲット・`< API 31` 用 `createHycoWidgetColorProviders()`・`onCompositionError` フォールバック対応） rendering media metadata and control buttons backed by `PreferencesGlanceStateDefinition`.
 - `[HycoPlayerWidgetKeys.kt:HycoPlayerWidgetKeys]` - Shared DataStore preference keys (`KEY_IS_PLAYING`, `KEY_HAS_MEDIA`, `KEY_TITLE`, `KEY_ARTIST`, `KEY_VIDEO_ID`) and broadcast action constants (`ACTION_TOGGLE_PLAY_PAUSE`, `ACTION_SEEK_BACKWARD`, `ACTION_SEEK_FORWARD`).
 - `[HycoPlayerWidgetReceiver.kt:HycoPlayerWidgetReceiver]` - `GlanceAppWidgetReceiver` handling widget broadcast actions and forwarding commands to `NicoPlaybackManager`.
 - `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` - Singleton updater pushing playback state changes to all placed `HycoPlayerWidget` instances.

@@ -6,9 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.RemoteViews
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +38,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.material3.ColorProviders
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
@@ -49,17 +45,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.ui.MainActivity
-
-/**
- * API 31 未満端末向けウィジェット M3 カラースキーム。
- */
-private object HycoWidgetColorScheme {
-    private val accessibleBrandBlue = Color(0xFF0066CC)
-    val colors = ColorProviders(
-        light = lightColorScheme(primary = accessibleBrandBlue, onPrimary = Color.White),
-        dark = darkColorScheme(primary = accessibleBrandBlue, onPrimary = Color.White),
-    )
-}
+import com.github.stm7128.hycohyco.ui.designsystem.createHycoWidgetColorProviders
 
 /**
  * ホーム画面から再生中の動画情報確認および再生/一時停止・10秒スキップ操作を行う Glance ウィジェット
@@ -86,7 +72,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                 colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     GlanceTheme.colors
                 } else {
-                    HycoWidgetColorScheme.colors
+                    createHycoWidgetColorProviders()
                 }
             ) {
                 Box(
