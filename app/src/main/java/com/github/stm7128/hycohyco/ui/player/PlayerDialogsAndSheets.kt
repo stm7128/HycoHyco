@@ -15,6 +15,7 @@ fun PlayerDialogsAndSheets(
     uiState: PlayerUiState,
     selectedOwnerInfo: Pair<Long, String>?,
     onDismissOwnerSheet: () -> Unit,
+    onOwnerFollowChanged: (Long, Boolean) -> Unit = { _, _ -> },
     onCloseSettings: () -> Unit,
     onSpeedSelected: (Float) -> Unit,
     onRepeatToggle: (Boolean) -> Unit,
@@ -110,6 +111,7 @@ fun PlayerDialogsAndSheets(
                 onDismissOwnerSheet()
                 onOpenShort(videoId, queue)
             },
+            onFollowChanged = onOwnerFollowChanged,
             onDismissFinished = onDismissFinished
         )
     }

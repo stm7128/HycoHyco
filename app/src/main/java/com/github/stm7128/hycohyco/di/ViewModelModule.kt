@@ -30,6 +30,7 @@ val viewModelModule = module {
             offlinePlaybackResolver = get(),
             offlineDownloadManager = get(),
             interactionRepository = get(),
+            authRepository = getOrNull(),
             cloudLibraryRepository = getOrNull(),
             sleepTimerManager = getOrNull(),
         )

@@ -25,11 +25,7 @@ private fun resolveSurfaceContentColor(backgroundColor: Color, explicitContentCo
     return when (backgroundColor) {
         colors.background -> colors.onBackground
         colors.surface, colors.surfaceContainer -> colors.onSurface
-        colors.primary -> if (LocalAppThemeMode.current == AppThemeMode.MATERIAL_YOU) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            Color.White
-        }
+        colors.primary -> colors.onPrimary
         else -> LocalContentColor.current
     }
 }

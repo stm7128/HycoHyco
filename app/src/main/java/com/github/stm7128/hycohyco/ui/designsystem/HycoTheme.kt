@@ -209,6 +209,7 @@ internal fun createHycoColorScheme(
     if (!isHyperOs) {
         return HycoColorScheme(
             primary = m3ColorScheme.primary,
+            onPrimary = m3ColorScheme.onPrimary,
             background = m3ColorScheme.background,
             onBackground = m3ColorScheme.onBackground,
             onBackgroundVariant = m3ColorScheme.onSurfaceVariant,
@@ -226,6 +227,7 @@ internal fun createHycoColorScheme(
     val onSurfVar = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)
     return HycoColorScheme(
         primary = HyperOsPrimaryBlue,
+        onPrimary = Color.White,
         background = bg,
         onBackground = if (isDark) Color(0xFFEBEBEB) else Color(0xFF1A1A1A),
         onBackgroundVariant = onSurfVar,

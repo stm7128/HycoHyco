@@ -50,6 +50,7 @@ fun UserHeaderSection(
     isFollowed: Boolean = false,
     isFollowSubmitting: Boolean = false,
     isSelfUser: Boolean = false,
+    isLoading: Boolean = false,
     followFeedbackMessage: String? = null,
     onToggleFollow: () -> Unit = {},
     onDismissFollowFeedback: () -> Unit = {},
@@ -62,7 +63,7 @@ fun UserHeaderSection(
     modifier: Modifier = Modifier
 ) {
     val colors = HycoTheme.colors
-    var isDescExpanded by remember { mutableStateOf(false) }
+    var isDescExpanded by remember(userId) { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -135,9 +136,9 @@ fun UserHeaderSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val displayFollowerCount = profile?.followerCount
-                    ?: followersCount.takeIf { it > 0 }?.toLong()
+                    ?: if (!isLoading) followersCount.toLong() else null
                 val displayFolloweeCount = profile?.followeeCount
-                    ?: followeesCount.toLong()
+                    ?: if (!isLoading) followeesCount.toLong() else null
 
                 if (displayFollowerCount != null) {
                     HycoText(
@@ -149,16 +150,18 @@ fun UserHeaderSection(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                 }
-                HycoText(
-                    text = "フォロー中: ${displayFolloweeCount}人 ›",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    modifier = Modifier.clickable { onFolloweesClick() }
-                )
+                if (displayFolloweeCount != null) {
+                    HycoText(
+                        text = "フォロー中: ${displayFolloweeCount}人 ›",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        modifier = Modifier.clickable { onFolloweesClick() }
+                    )
+                }
             }
 
-            if (!isSelfUser && userId > 0L) {
+            if (!isLoading && !isSelfUser && userId > 0L) {
                 Spacer(modifier = Modifier.width(8.dp))
                 HycoFollowButton(
                     isFollowed = isFollowed,

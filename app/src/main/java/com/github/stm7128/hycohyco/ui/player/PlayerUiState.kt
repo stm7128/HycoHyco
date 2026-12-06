@@ -113,6 +113,9 @@ data class PlayerUiState(
     /** 投稿者をフォロー中かどうか */
     val isOwnerFollowed: Boolean = false,
 
+    /** 視聴中動画の投稿者がログイン中ユーザー自身かどうか */
+    val isSelfOwner: Boolean = false,
+
     /** フォロー通信中フラグ */
     val isFollowSubmitting: Boolean = false,
 

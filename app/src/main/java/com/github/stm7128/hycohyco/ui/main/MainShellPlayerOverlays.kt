@@ -97,6 +97,7 @@ internal fun MainShellPlayerOverlays(
             onDownloadVideo = { type -> playerViewModel.downloadCurrentVideo(type) },
             onToggleLike = { playerViewModel.toggleLike() },
             onToggleFollow = { playerViewModel.toggleFollowOwner() },
+            onOwnerFollowChanged = { id, followed -> playerViewModel.updateOwnerFollowState(id, followed) },
             onDismissLikeThanks = { playerViewModel.dismissLikeThanksMessage() },
             onOpenCommentInput = { playerViewModel.toggleCommentInputSheet(true) },
             onCloseCommentInput = { playerViewModel.toggleCommentInputSheet(false) },

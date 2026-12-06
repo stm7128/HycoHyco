@@ -65,6 +65,7 @@ fun PlayerSheetContent(
     onDownloadVideo: (DownloadType) -> Unit = {},
     onToggleLike: () -> Unit = {},
     onToggleFollow: () -> Unit = {},
+    onOwnerFollowChanged: (Long, Boolean) -> Unit = { _, _ -> },
     onDismissLikeThanks: () -> Unit = {},
     onOpenCommentInput: () -> Unit = {},
     onCloseCommentInput: () -> Unit = {},
@@ -258,6 +259,7 @@ fun PlayerSheetContent(
 
         PlayerDialogsAndSheets(
             uiState = uiState, selectedOwnerInfo = selectedOwnerInfo, onDismissOwnerSheet = { selectedOwnerInfo = null },
+            onOwnerFollowChanged = onOwnerFollowChanged,
             onCloseSettings = onCloseSettings, onSpeedSelected = onSpeedSelected, onRepeatToggle = onRepeatToggle,
             onQualitySelected = onQualitySelected, onGestureModeSelected = onGestureModeSelected, onDownloadVideo = onDownloadVideo,
             onCloseAddToPlaylist = onCloseAddToPlaylist,

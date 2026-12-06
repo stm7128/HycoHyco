@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 data class HycoColorScheme(
     /** プライマリ・アクセントカラー */
     val primary: Color,
+    /** プライマリカラー上の前景色（文字・アイコン用） */
+    val onPrimary: Color = Color.White,
     /** 画面全体の背景色 */
     val background: Color,
     /** 背景上の主要テキスト色（ダーク時: 白/高輝度、ライト時: 黒） */

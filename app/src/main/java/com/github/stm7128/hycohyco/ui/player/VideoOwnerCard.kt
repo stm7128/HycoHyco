@@ -41,7 +41,8 @@ fun VideoOwnerCard(
     onOwnerClick: (Long, String) -> Unit,
     textColor: Color,
     secondaryColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelfUser: Boolean = false
 ) {
     HycoCard(
         modifier = modifier.fillMaxWidth(),
@@ -106,8 +107,8 @@ fun VideoOwnerCard(
                 }
             }
 
-            // 右側フォローボタン（ownerId が存在する場合のみ表示）
-            if (detail.ownerId > 0L) {
+            // 右側フォローボタン（自投稿以外 かつ ownerId が存在する場合のみ表示）
+            if (detail.ownerId > 0L && !isSelfUser) {
                 Spacer(modifier = Modifier.width(8.dp))
                 HycoFollowButton(
                     isFollowed = isFollowed,

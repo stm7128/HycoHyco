@@ -116,7 +116,7 @@ data class UserVideosRootDto(
 
 @Serializable
 data class UserVideosDataDto(
-    val totalCount: Int = 0,
+    val totalCount: Int? = null,
     val items: List<UserVideoItemWrapperDto> = emptyList()
 )
 

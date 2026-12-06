@@ -46,6 +46,7 @@ fun VideoInfoSection(
     likeCount: Long = detail.likeCount,
     isFollowed: Boolean = false,
     isFollowSubmitting: Boolean = false,
+    isSelfOwner: Boolean = false,
     onToggleLike: () -> Unit = {},
     onToggleFollow: () -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
@@ -127,7 +128,8 @@ fun VideoInfoSection(
             onOwnerClick = onOwnerClick,
             textColor = textColor,
             secondaryColor = secondaryColor,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            isSelfUser = isSelfOwner
         )
 
         Spacer(modifier = Modifier.height(16.dp))

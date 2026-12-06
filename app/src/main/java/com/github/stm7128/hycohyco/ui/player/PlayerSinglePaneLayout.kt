@@ -71,6 +71,7 @@ fun PlayerSinglePaneLayout(
                 likeCount = uiState.likeCount,
                 isFollowed = uiState.isOwnerFollowed,
                 isFollowSubmitting = uiState.isFollowSubmitting,
+                isSelfOwner = uiState.isSelfOwner,
                 onToggleLike = onToggleLike,
                 onToggleFollow = onToggleFollow,
                 onPlayVideo = onPlayVideo,

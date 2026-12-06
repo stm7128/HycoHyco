@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ fun UserDetailSheet(
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
     onShortClick: (videoId: String, queue: List<VideoSummary>) -> Unit = { id, _ -> onVideoClick(id) },
+    onFollowChanged: (userId: Long, isFollowed: Boolean) -> Unit = { _, _ -> },
     onDismissFinished: () -> Unit = {},
     cloudLibraryRepository: CloudLibraryRepository = koinInject(),
     interactionRepository: InteractionRepository = koinInject(),
@@ -66,6 +68,7 @@ fun UserDetailSheet(
         interactionRepository = interactionRepository,
         authRepository = authRepository
     )
+    SideEffect { state.onFollowChanged = onFollowChanged }
     var selectedTab by remember(currentUserId) { mutableIntStateOf(0) }
     var showMylistShareSheet by remember { mutableStateOf(false) }
     var showSeriesShareSheet by remember { mutableStateOf(false) }
@@ -117,6 +120,7 @@ fun UserDetailSheet(
                 isFollowed = state.isFollowed,
                 isFollowSubmitting = state.isFollowSubmitting,
                 isSelfUser = state.isSelfUser,
+                isLoading = state.isLoading,
                 followFeedbackMessage = state.followFeedbackMessage,
                 onToggleFollow = { state.toggleFollow() },
                 onDismissFollowFeedback = { state.dismissFollowFeedback() },
@@ -147,20 +151,20 @@ fun UserDetailSheet(
 
             // ドリルダウン表示中でない場合のみタブバーを表示
             if (state.selectedSeries == null && state.selectedMylist == null) {
-                val videosCountStr = if (state.videosTotalCount > 0 || !state.isLoading) {
-                    state.videosTotalCount.toString()
-                } else {
-                    "${state.videos.size}${if (state.hasMoreVideos) "+" else ""}"
+                val videosCountStr = when {
+                    state.videosTotalCount != null -> state.videosTotalCount.toString()
+                    state.isLoading && state.videos.isEmpty() -> "-"
+                    else -> "${state.videos.size}${if (state.hasMoreVideos) "+" else ""}"
                 }
-                val shortsCountStr = if (state.shortsTotalCount > 0 || !state.isLoading) {
-                    state.shortsTotalCount.toString()
-                } else {
-                    "${state.shorts.size}${if (state.hasMoreShorts) "+" else ""}"
+                val shortsCountStr = when {
+                    state.shortsTotalCount != null -> state.shortsTotalCount.toString()
+                    state.isLoading && state.shorts.isEmpty() -> "-"
+                    else -> "${state.shorts.size}${if (state.hasMoreShorts) "+" else ""}"
                 }
                 val followeeCountStr = state.profile?.followeeCount?.toString()
-                    ?: "${state.followees.size}${if (state.hasMoreFollowees) "+" else ""}"
+                    ?: if (state.isLoading && state.followees.isEmpty()) "-" else "${state.followees.size}${if (state.hasMoreFollowees) "+" else ""}"
                 val followerCountStr = state.profile?.followerCount?.toString()
-                    ?: "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
+                    ?: if (state.isLoading && state.followers.isEmpty()) "-" else "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
                 val tabs = listOf(
                     "動画 ($videosCountStr)",
                     "ショート ($shortsCountStr)",

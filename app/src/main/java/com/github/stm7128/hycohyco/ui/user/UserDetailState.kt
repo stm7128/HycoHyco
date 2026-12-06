@@ -16,9 +16,7 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private const val USER_VIDEO_PAGE_SIZE = 25
@@ -29,16 +27,17 @@ private const val USER_RELATION_PAGE_SIZE = 100
  */
 class UserDetailState(
     val userId: Long,
-    private val repo: CloudLibraryRepository,
+    internal val repo: CloudLibraryRepository,
     internal val coroutineScope: CoroutineScope,
     internal val interactionRepository: InteractionRepository? = null,
-    private val authRepository: AuthRepository? = null
+    internal val authRepository: AuthRepository? = null
 ) {
     var profile by mutableStateOf<OwnerProfile?>(null)
     var videos by mutableStateOf<List<VideoSummary>>(emptyList())
     var shorts by mutableStateOf<List<VideoSummary>>(emptyList())
-    var videosTotalCount by mutableIntStateOf(0)
-    var shortsTotalCount by mutableIntStateOf(0)
+    var videosTotalCount by mutableStateOf<Int?>(null)
+    var shortsTotalCount by mutableStateOf<Int?>(null)
+    var onFollowChanged: ((Long, Boolean) -> Unit)? = null
     var isFollowed by mutableStateOf(false)
     var isFollowSubmitting by mutableStateOf(false)
     var isSelfUser by mutableStateOf(false)
@@ -71,62 +70,33 @@ class UserDetailState(
     var followersPage by mutableIntStateOf(1)
     var hasMoreFollowers by mutableStateOf(true)
     var isLoadingMoreFollowers by mutableStateOf(false)
-    private var detailJob: kotlinx.coroutines.Job? = null
+    private var detailJob: Job? = null
+    private var initialLoadJob: Job? = null
     private var isFolloweesLoaded = false
     private var isFollowersLoaded = false
 
     fun loadInitial() {
         if (userId <= 0L) return
-        coroutineScope.launch {
+        initialLoadJob?.cancel()
+        initialLoadJob = coroutineScope.launch {
             isLoading = true
             videosPage = 1
             shortsPage = 1
             followeesPage = 1
             followersPage = 1
-            videosTotalCount = 0
-            shortsTotalCount = 0
+            videosTotalCount = null
+            shortsTotalCount = null
             isFollowed = false
             followFeedbackMessage = null
             hasMoreVideos = true
             hasMoreShorts = true
             isFolloweesLoaded = false
             isFollowersLoaded = false
-
-            coroutineScope {
-                val myUserIdDeferred = async { runCatching { authRepository?.userSession?.first()?.userId ?: 0L }.getOrDefault(0L) }
-                val profileDeferred = async { repo.getOwnerProfile(userId) }
-                val videosDeferred = async { repo.getOwnerVideos(userId, page = 1) }
-                val shortsDeferred = async { repo.getOwnerShorts(userId, page = 1) }
-                val seriesDeferred = async { repo.getOwnerSeries(userId) }
-                val mylistsDeferred = async { repo.getOwnerPublicMylists(userId) }
-                val followDeferred = async { interactionRepository?.isUserFollowed(userId) }
-
-                val myUserId = myUserIdDeferred.await()
-                isSelfUser = myUserId > 0L && myUserId == userId
-                if (!isSelfUser) {
-                    followDeferred.await()?.onSuccess { isFollowed = it }
-                }
-                profileDeferred.await().onSuccess { profile = it }
-                videosDeferred.await().fold(
-                    onSuccess = { page ->
-                        videos = page.videos
-                        videosTotalCount = page.totalCount
-                        hasMoreVideos = page.videos.isNotEmpty() && page.videos.size < page.totalCount
-                    },
-                    onFailure = { hasMoreVideos = false }
-                )
-                shortsDeferred.await().fold(
-                    onSuccess = { page ->
-                        shorts = page.videos
-                        shortsTotalCount = page.totalCount
-                        hasMoreShorts = page.videos.isNotEmpty() && page.videos.size < page.totalCount
-                    },
-                    onFailure = { hasMoreShorts = false }
-                )
-                seriesDeferred.await().onSuccess { seriesList = it }
-                mylistsDeferred.await().onSuccess { mylists = it }
+            try {
+                executeInitialUserDetailLoad()
+            } finally {
+                isLoading = false
             }
-            isLoading = false
         }
     }
 
@@ -181,14 +151,15 @@ class UserDetailState(
         keySelector = { it.contentId },
         fetchPage = { page ->
             repo.getOwnerVideos(userId, page = page).map { result ->
-                videosTotalCount = maxOf(videosTotalCount, result.totalCount)
+                videosTotalCount = mergeUserVideoTotalCount(videosTotalCount, result.totalCount)
                 result.videos
             }
         },
+        hasRemainingByTotal = { hasRemainingByTotalCount(videos.size, videosTotalCount) },
         onAppended = { merged, nextPage ->
             videos = merged
             videosPage = nextPage
-            if (videosTotalCount > 0 && merged.size >= videosTotalCount) hasMoreVideos = false
+            if (!hasRemainingByTotalCount(merged.size, videosTotalCount)) hasMoreVideos = false
         }
     )
 
@@ -204,14 +175,15 @@ class UserDetailState(
         keySelector = { it.contentId },
         fetchPage = { page ->
             repo.getOwnerShorts(userId, page = page).map { result ->
-                shortsTotalCount = maxOf(shortsTotalCount, result.totalCount)
+                shortsTotalCount = mergeUserVideoTotalCount(shortsTotalCount, result.totalCount)
                 result.videos
             }
         },
+        hasRemainingByTotal = { hasRemainingByTotalCount(shorts.size, shortsTotalCount) },
         onAppended = { merged, nextPage ->
             shorts = merged
             shortsPage = nextPage
-            if (shortsTotalCount > 0 && merged.size >= shortsTotalCount) hasMoreShorts = false
+            if (!hasRemainingByTotalCount(merged.size, shortsTotalCount)) hasMoreShorts = false
         }
     )
 

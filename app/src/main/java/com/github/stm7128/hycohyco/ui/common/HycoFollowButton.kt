@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,22 +33,28 @@ fun HycoFollowButton(
     modifier: Modifier = Modifier
 ) {
     val buttonBackground = if (isFollowed) {
-        HycoTheme.colors.surfaceContainer
+        HycoTheme.colors.background
     } else {
         HycoTheme.colors.primary
     }
     val contentColor = if (isFollowed) {
         HycoTheme.colors.onSurface
     } else {
-        HycoTheme.colors.overVideoContent
+        HycoTheme.colors.onPrimary
+    }
+    val border = if (isFollowed) {
+        BorderStroke(1.dp, HycoTheme.colors.outline.copy(alpha = 0.7f))
+    } else {
+        null
     }
 
     HycoSurface(
-        onClick = onClick,
-        enabled = !isSubmitting,
+        onClick = { if (!isSubmitting) onClick() },
+        enabled = true,
         shape = RoundedCornerShape(20.dp),
         color = buttonBackground,
         contentColor = contentColor,
+        border = border,
         shadowElevation = if (isFollowed) 0.dp else 1.dp,
         modifier = modifier
             .animateContentSize()
@@ -88,6 +95,7 @@ fun HycoFollowButton(
 
             HycoText(
                 text = if (isFollowed) "フォロー中" else "フォロー",
+                color = contentColor,
                 fontSize = 13.sp,
                 fontWeight = if (isFollowed) FontWeight.Medium else FontWeight.Bold
             )

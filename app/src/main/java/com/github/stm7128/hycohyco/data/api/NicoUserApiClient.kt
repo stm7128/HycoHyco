@@ -48,9 +48,7 @@ class NicoUserApiClient(
         }
         response.ensureSuccess("fetchUserVideos")
         val dto: UserVideosRootDto = decodeResponse(response.bodyAsText())
-        val videos = dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
-        val total = dto.data?.totalCount?.coerceAtLeast(0) ?: videos.size
-        UserVideoPage(videos = videos, totalCount = maxOf(total, videos.size))
+        buildUserVideoPage(dto)
     }
 
     /** 指定した投稿者のニコニコショート一覧と総数を取得する */
@@ -72,6 +70,12 @@ class NicoUserApiClient(
     companion object {
         private const val CONTENT_TYPE_SHORT = "short"
         internal const val USER_SEARCH_MAX_LIMIT = 25
+
+        internal fun buildUserVideoPage(dto: UserVideosRootDto): UserVideoPage {
+            val videos = dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
+            val total = dto.data?.totalCount?.let { count -> maxOf(count.coerceAtLeast(0), videos.size) }
+            return UserVideoPage(videos = videos, totalCount = total)
+        }
     }
 
     /** 投稿者の詳細プロフィールを取得する */

@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
@@ -42,6 +43,7 @@ class PlayerViewModel(
     private val offlinePlaybackResolver: OfflinePlaybackResolver? = null,
     private val offlineDownloadManager: OfflineDownloadManager? = null,
     internal val interactionRepository: InteractionRepository? = null,
+    internal val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository? = null,
     val sleepTimerManager: com.github.stm7128.hycohyco.player.SleepTimerManager? = null,
 ) : ViewModel() {
@@ -120,7 +122,7 @@ class PlayerViewModel(
                     displayMode = PlayerDisplayMode.EXPANDED, isLoading = true, isCommentLoading = true,
                     errorMessage = null, videoDetail = null, comments = emptyList(), danmakuRenderItems = emptyList(),
                     recommendVideos = emptyList(), isRecommendLoading = true, isOfflineMode = false,
-                    isLiked = false, likeCount = 0L, isOwnerFollowed = false,
+                    isLiked = false, likeCount = 0L, isOwnerFollowed = false, isSelfOwner = false,
                     nextVideoCountdownSeconds = null, pastLogDateLabel = null,
                     contentTree = null, isContentTreeLoading = true, contentTreeError = null
                 )

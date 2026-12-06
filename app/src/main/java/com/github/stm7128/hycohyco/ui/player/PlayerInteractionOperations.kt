@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,13 +103,25 @@ fun PlayerViewModel.toggleFollowOwner() {
     }
 }
 
-/** 投稿者のフォロー状態を非同期で確認・UIへ同期する */
+/** 投稿者のフォロー状態と自投稿判定を非同期で確認・UIへ同期する */
 fun PlayerViewModel.syncOwnerFollowStatus(ownerId: Long) {
     if (ownerId <= 0L) return
     viewModelScope.launch {
-        interactionRepository?.isUserFollowed(ownerId)?.onSuccess { isFollowed ->
-            updatePlayerUiState { it.copy(isOwnerFollowed = isFollowed) }
+        val myUserId = authRepository?.userSession?.firstOrNull()?.userId ?: 0L
+        val isSelf = myUserId > 0L && myUserId == ownerId
+        updatePlayerUiState { it.copy(isSelfOwner = isSelf) }
+        if (!isSelf) {
+            interactionRepository?.isUserFollowed(ownerId)?.onSuccess { isFollowed ->
+                updatePlayerUiState { it.copy(isOwnerFollowed = isFollowed) }
+            }
         }
+    }
+}
+
+/** ユーザー詳細シート等でのフォロー変更を視聴画面へ即時反映する */
+fun PlayerViewModel.updateOwnerFollowState(ownerId: Long, isFollowed: Boolean) {
+    if (uiState.value.videoDetail?.ownerId == ownerId) {
+        updatePlayerUiState { it.copy(isOwnerFollowed = isFollowed) }
     }
 }
 
