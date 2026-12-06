@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -13,17 +12,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
@@ -69,27 +63,30 @@ fun HycoModalBottomSheet(
     TrackOverlayPresence(visible = visible)
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            if (allowPartialExpand && title == null) {
+            val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
+                {
+                    MiuixIconButton(onClick = onDismissRequest) {
+                        MiuixIcon(
+                            imageVector = MiuixIcons.Close,
+                            contentDescription = "閉じる",
+                            tint = MiuixTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+            } else null
+
+            if (allowPartialExpand) {
                 HyperOsTwoStageBottomSheet(
                     visible = visible,
                     onDismissRequest = onDismissRequest,
                     onDismissFinished = onDismissFinished,
                     modifier = modifier,
+                    title = title,
+                    startAction = resolvedStartAction,
+                    endAction = endAction,
                     content = content
                 )
             } else {
-                val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
-                    {
-                        MiuixIconButton(onClick = onDismissRequest) {
-                            MiuixIcon(
-                                imageVector = MiuixIcons.Close,
-                                contentDescription = "閉じる",
-                                tint = MiuixTheme.colorScheme.onBackground
-                            )
-                        }
-                    }
-                } else null
-
                 OverlayBottomSheet(
                     show = visible,
                     modifier = modifier,
@@ -142,15 +139,10 @@ fun HycoModalBottomSheet(
                                 .navigationBarsPadding()
                         ) {
                             if (title != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 2.dp)
-                                ) {
-                                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                                        if (startAction != null) {
-                                            startAction()
-                                        } else if (showCloseButton) {
+                                SheetTitleBarRow(
+                                    title = title,
+                                    startAction = startAction ?: if (showCloseButton) {
+                                        {
                                             MaterialIconButton(onClick = onDismissRequest) {
                                                 MaterialIcon(
                                                     imageVector = Icons.Default.Close,
@@ -158,21 +150,12 @@ fun HycoModalBottomSheet(
                                                 )
                                             }
                                         }
-                                    }
-                                    MaterialText(
-                                        text = title,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .padding(horizontal = 48.dp)
-                                    )
-                                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                        endAction?.invoke()
-                                    }
-                                }
+                                    } else null,
+                                    endAction = endAction,
+                                    isMiuix = false,
+                                    textColor = HycoTheme.colors.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                )
                             }
                             SurfaceContentColorBridge(content)
                         }

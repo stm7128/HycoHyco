@@ -1,25 +1,14 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+
+private val DOUBLE_TAP_SEEK_OPTIONS = listOf(5, 10, 15, 30, 60)
+private val DOUBLE_TAP_SEEK_LABELS = DOUBLE_TAP_SEEK_OPTIONS.map { "${it}秒" }
 
 /**
  * 再生設定シート内の再生オプション（リピート・自動再生・ジェスチャー・スキップ・SNS共有）セクション
@@ -40,173 +29,59 @@ fun PlayerSettingsPlaybackOptionsSection(
     onUseNicovideoGayChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        // 1. 1曲リピート再生
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                HycoText(
-                    text = "1曲リピート再生",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoText(
-                    text = "動画終了時に自動で最初から再生します",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onSurfaceVariant
-                )
+    val gestureIndex = PlayerGestureMode.entries.indexOf(gestureMode).coerceAtLeast(0)
+    val seekIndex = DOUBLE_TAP_SEEK_OPTIONS.indexOf(doubleTapSeekSeconds).coerceAtLeast(1)
+
+    HycoPreferenceSection(
+        title = "再生・操作オプション",
+        modifier = modifier
+    ) {
+        HycoSwitchPreference(
+            title = "1曲リピート再生",
+            summary = "動画終了時に自動で最初から再生します",
+            checked = isRepeatEnabled,
+            onCheckedChange = onRepeatToggle
+        )
+
+        HycoSwitchPreference(
+            title = "次の動画を自動再生",
+            summary = "動画終了時に次のシリーズ動画を連続再生します",
+            checked = isAutoplayEnabled,
+            onCheckedChange = onAutoplayToggle
+        )
+
+        HycoSwitchPreference(
+            title = "前回の続きから再生",
+            summary = "動画を開いたときに前回の再生位置から自動で再開します",
+            checked = isResumePlaybackEnabled,
+            onCheckedChange = onResumePlaybackToggle
+        )
+
+        HycoDropdownPreference(
+            title = "スライド操作（音量・輝度）",
+            summary = gestureMode.description,
+            items = PlayerGestureMode.entries.map { it.label },
+            selectedIndex = gestureIndex,
+            onSelectedIndexChange = { index ->
+                PlayerGestureMode.entries.getOrNull(index)?.let(onGestureModeSelected)
             }
-            HycoSwitch(
-                checked = isRepeatEnabled,
-                onCheckedChange = onRepeatToggle
-            )
-        }
+        )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 2. 次の動画の自動再生
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                HycoText(
-                    text = "次の動画を自動再生",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoText(
-                    text = "動画終了時に次のシリーズ動画を連続再生します",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onSurfaceVariant
-                )
+        HycoDropdownPreference(
+            title = "ダブルタップのスキップ秒数",
+            summary = "画面左右ダブルタップでスキップする秒数",
+            items = DOUBLE_TAP_SEEK_LABELS,
+            selectedIndex = seekIndex,
+            onSelectedIndexChange = { index ->
+                DOUBLE_TAP_SEEK_OPTIONS.getOrNull(index)?.let(onDoubleTapSeekSecondsChange)
             }
-            HycoSwitch(
-                checked = isAutoplayEnabled,
-                onCheckedChange = onAutoplayToggle
-            )
-        }
+        )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 2.5 前回の続きから再生
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                HycoText(
-                    text = "前回の続きから再生",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoText(
-                    text = "動画を開いたときに前回の再生位置から自動で再開します",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            HycoSwitch(
-                checked = isResumePlaybackEnabled,
-                onCheckedChange = onResumePlaybackToggle
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // 3. スライド操作（音量・輝度）設定
-        Column {
-            HycoText(
-                text = "スライド操作（音量・輝度）",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = HycoTheme.colors.onSurface
-            )
-            HycoText(
-                text = gestureMode.description,
-                fontSize = 12.sp,
-                color = HycoTheme.colors.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PlayerGestureMode.entries.forEach { mode ->
-                    HycoFilterChip(
-                        selected = gestureMode == mode,
-                        onClick = { onGestureModeSelected(mode) },
-                        label = mode.label
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // 4. 左右ダブルタップのスキップ秒数
-        Column {
-            HycoText(
-                text = "ダブルタップのスキップ秒数",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = HycoTheme.colors.onSurface
-            )
-            HycoText(
-                text = "画面左右ダブルタップでスキップする秒数（現在: ${doubleTapSeekSeconds}秒）",
-                fontSize = 12.sp,
-                color = HycoTheme.colors.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(5, 10, 15, 30, 60).forEach { sec ->
-                    HycoFilterChip(
-                        selected = doubleTapSeekSeconds == sec,
-                        onClick = { onDoubleTapSeekSecondsChange(sec) },
-                        label = "${sec}秒"
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // 5. SNS共有設定 (nicovideo.gay)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                HycoText(
-                    text = "共有URLを nicovideo.gay に置換",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoText(
-                    text = "X (Twitter) や Discord でサムネイル付き埋め込みが表示されるリンクで共有",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            HycoSwitch(
-                checked = useNicovideoGay,
-                onCheckedChange = onUseNicovideoGayChange
-            )
-        }
+        HycoSwitchPreference(
+            title = "共有URLを nicovideo.gay に置換",
+            summary = "X (Twitter) や Discord でサムネイル付き埋め込みが表示されるリンクで共有",
+            checked = useNicovideoGay,
+            onCheckedChange = onUseNicovideoGayChange
+        )
     }
 }

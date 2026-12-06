@@ -137,13 +137,14 @@ internal fun ContentTreeSheet(
     HycoModalBottomSheet(
         visible = visible,
         title = "コンテンツツリー",
+        allowPartialExpand = true,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished ?: {}
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 320.dp, max = 560.dp)
+                .heightIn(min = 240.dp)
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             if (target.videoTitle.isNotBlank()) {

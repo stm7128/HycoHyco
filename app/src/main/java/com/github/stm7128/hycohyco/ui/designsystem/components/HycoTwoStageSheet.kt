@@ -8,24 +8,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -37,14 +31,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
@@ -55,17 +50,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 import kotlin.math.roundToInt
 
-private const val PORTRAIT_PARTIAL_HEIGHT_FRACTION = 0.64f
-private const val LANDSCAPE_PARTIAL_HEIGHT_FRACTION = 0.78f
-private const val EXPANDED_HEIGHT_FRACTION = 0.94f
-private const val TWO_STAGE_DIM_ALPHA = 0.42f
-private const val SNAP_VELOCITY_THRESHOLD = 550f
-
 /**
- * HyperOS モードで「動画が見える中間高さ」と「全展開」の 2 段階停止を提供するボトムシート。
+ * HyperOS モードで「動画が見える初期中間高さ」から「最小〜全展開」まで自由調整できるボトムシート。
  *
  * `MiuixPopupUtils.DialogLayout` 上へ描画することで [HycoOverlayHost] 最前面の単一ウィンドウ統合を維持しつつ、
- * リストのネストスクロールとハンドルドラッグで 2 段階スナップおよびスワイプ閉じを制御する。
+ * ヘッダー（ハンドル＋任意タイトル行）ドラッグとネストスクロールで自由高さ調整およびスワイプ閉じを制御する。
  */
 @Composable
 internal fun HyperOsTwoStageBottomSheet(
@@ -73,11 +62,14 @@ internal fun HyperOsTwoStageBottomSheet(
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    startAction: (@Composable () -> Unit)? = null,
+    endAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val dialogVisibleState = remember { mutableStateOf(visible) }
     dialogVisibleState.value = visible
-    val dimAlphaState = remember { mutableFloatStateOf(TWO_STAGE_DIM_ALPHA) }
+    val dimAlphaState = remember { mutableFloatStateOf(BASE_PARTIAL_DIM_ALPHA) }
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -95,66 +87,77 @@ internal fun HyperOsTwoStageBottomSheet(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
             val maxHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-            val partialFraction = if (maxHeight > maxWidth) {
-                PORTRAIT_PARTIAL_HEIGHT_FRACTION
-            } else {
-                LANDSCAPE_PARTIAL_HEIGHT_FRACTION
+            val maxWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+            val bounds = remember(maxHeightPx, maxWidthPx) {
+                resolveSheetHeightBounds(maxHeightPx = maxHeightPx, maxWidthPx = maxWidthPx)
             }
-            val partialHeightPx = maxHeightPx * partialFraction
-            val expandedHeightPx = maxHeightPx * EXPANDED_HEIGHT_FRACTION
             val dismissThresholdPx = with(density) { 96.dp.toPx() }
+            val edgeSnapTolerancePx = with(density) { 16.dp.toPx() }
             val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
 
-            val sheetHeightPx = remember { Animatable(partialHeightPx) }
+            val sheetHeightPx = remember { Animatable(bounds.partialHeightPx) }
             val dismissOffsetPx = remember { Animatable(0f) }
+            var renderedSheetHeightPx by remember { mutableFloatStateOf(bounds.partialHeightPx) }
 
             LaunchedEffect(visible) {
                 if (visible) {
                     dismissOffsetPx.snapTo(0f)
-                    sheetHeightPx.snapTo(partialHeightPx)
-                    dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA
+                    sheetHeightPx.snapTo(bounds.partialHeightPx)
+                    dimAlphaState.floatValue = BASE_PARTIAL_DIM_ALPHA
                 }
             }
 
-            LaunchedEffect(maxHeightPx) {
+            LaunchedEffect(bounds) {
                 if (visible) {
-                    sheetHeightPx.snapTo(sheetHeightPx.value.coerceIn(partialHeightPx, expandedHeightPx))
+                    val clamped = sheetHeightPx.value.coerceIn(bounds.minHeightPx, bounds.expandedHeightPx)
+                    sheetHeightPx.snapTo(clamped)
+                    dimAlphaState.floatValue = resolvePartialSheetDimAlpha(clamped, dismissOffsetPx.value, bounds)
                 }
             }
 
             fun applyDragDelta(deltaY: Float): Float {
                 var remaining = deltaY
                 var consumed = 0f
+                val effectiveCurHeight = if (renderedSheetHeightPx > 1f) {
+                    sheetHeightPx.value.coerceAtMost(renderedSheetHeightPx.coerceAtLeast(bounds.minHeightPx))
+                } else {
+                    sheetHeightPx.value
+                }
                 if (remaining < 0f && dismissOffsetPx.value > 0f) {
                     val backUp = (-remaining).coerceAtMost(dismissOffsetPx.value)
+                    val nextDismiss = (dismissOffsetPx.value - backUp).coerceAtLeast(0f)
                     coroutineScope.launch {
-                        val next = (dismissOffsetPx.value - backUp).coerceAtLeast(0f)
-                        dismissOffsetPx.snapTo(next)
-                        dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA * (1f - (next / partialHeightPx).coerceIn(0f, 1f))
+                        dismissOffsetPx.snapTo(nextDismiss)
+                        dimAlphaState.floatValue = resolvePartialSheetDimAlpha(sheetHeightPx.value, nextDismiss, bounds)
                     }
                     remaining += backUp
                     consumed -= backUp
                 }
-                if (remaining < 0f && sheetHeightPx.value < expandedHeightPx) {
-                    val grow = (-remaining).coerceAtMost(expandedHeightPx - sheetHeightPx.value)
+                if (remaining < 0f && sheetHeightPx.value < bounds.expandedHeightPx) {
+                    val grow = (-remaining).coerceAtMost(bounds.expandedHeightPx - sheetHeightPx.value)
+                    val nextHeight = (sheetHeightPx.value + grow).coerceIn(bounds.minHeightPx, bounds.expandedHeightPx)
                     coroutineScope.launch {
-                        sheetHeightPx.snapTo((sheetHeightPx.value + grow).coerceIn(partialHeightPx, expandedHeightPx))
+                        sheetHeightPx.snapTo(nextHeight)
+                        dimAlphaState.floatValue = resolvePartialSheetDimAlpha(nextHeight, dismissOffsetPx.value, bounds)
                     }
                     consumed -= grow
                 } else if (remaining > 0f) {
-                    if (sheetHeightPx.value > partialHeightPx) {
-                        val shrink = remaining.coerceAtMost(sheetHeightPx.value - partialHeightPx)
+                    val curHeight = if (effectiveCurHeight < sheetHeightPx.value) effectiveCurHeight else sheetHeightPx.value
+                    if (curHeight > bounds.minHeightPx) {
+                        val shrink = remaining.coerceAtMost(curHeight - bounds.minHeightPx)
+                        val nextHeight = (curHeight - shrink).coerceIn(bounds.minHeightPx, bounds.expandedHeightPx)
                         coroutineScope.launch {
-                            sheetHeightPx.snapTo((sheetHeightPx.value - shrink).coerceIn(partialHeightPx, expandedHeightPx))
+                            sheetHeightPx.snapTo(nextHeight)
+                            dimAlphaState.floatValue = resolvePartialSheetDimAlpha(nextHeight, dismissOffsetPx.value, bounds)
                         }
                         remaining -= shrink
                         consumed += shrink
                     }
                     if (remaining > 0f) {
+                        val nextDismiss = (dismissOffsetPx.value + remaining).coerceAtLeast(0f)
                         coroutineScope.launch {
-                            val nextDismiss = (dismissOffsetPx.value + remaining).coerceAtLeast(0f)
                             dismissOffsetPx.snapTo(nextDismiss)
-                            dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA * (1f - (nextDismiss / partialHeightPx).coerceIn(0f, 1f))
+                            dimAlphaState.floatValue = resolvePartialSheetDimAlpha(sheetHeightPx.value, nextDismiss, bounds)
                         }
                         consumed += remaining
                     }
@@ -165,31 +168,31 @@ internal fun HyperOsTwoStageBottomSheet(
             fun settleSheet(velocityY: Float) {
                 coroutineScope.launch {
                     val curDismiss = dismissOffsetPx.value
-                    val curHeight = sheetHeightPx.value
                     if (curDismiss > 0f) {
-                        if (curDismiss > dismissThresholdPx || velocityY > 1200f) {
+                        if (shouldDismissSheetOnRelease(curDismiss, velocityY, dismissThresholdPx)) {
                             latestOnDismissRequest()
                         } else {
-                            dimAlphaState.floatValue = TWO_STAGE_DIM_ALPHA
+                            dimAlphaState.floatValue = resolvePartialSheetDimAlpha(sheetHeightPx.value, 0f, bounds)
                             dismissOffsetPx.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                         }
                         return@launch
                     }
-                    val targetHeight = when {
-                        velocityY < -SNAP_VELOCITY_THRESHOLD -> expandedHeightPx
-                        velocityY > SNAP_VELOCITY_THRESHOLD -> partialHeightPx
-                        curHeight >= (partialHeightPx + expandedHeightPx) * 0.5f -> expandedHeightPx
-                        else -> partialHeightPx
-                    }
+                    val targetHeight = resolveSheetTargetHeight(
+                        currentHeightPx = sheetHeightPx.value,
+                        velocityY = velocityY,
+                        bounds = bounds,
+                        edgeSnapTolerancePx = edgeSnapTolerancePx
+                    )
                     sheetHeightPx.animateTo(targetHeight, spring(stiffness = Spring.StiffnessMediumLow))
+                    dimAlphaState.floatValue = resolvePartialSheetDimAlpha(targetHeight, 0f, bounds)
                 }
             }
 
-            val nestedScrollConnection = remember(partialHeightPx, expandedHeightPx, dismissThresholdPx) {
+            val nestedScrollConnection = remember(bounds, dismissThresholdPx, edgeSnapTolerancePx) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
-                        return if ((available.y < 0f && sheetHeightPx.value < expandedHeightPx) ||
+                        return if ((available.y < 0f && sheetHeightPx.value < bounds.expandedHeightPx) ||
                             (available.y > 0f && dismissOffsetPx.value > 0f)
                         ) {
                             Offset(0f, applyDragDelta(available.y))
@@ -198,23 +201,15 @@ internal fun HyperOsTwoStageBottomSheet(
                         }
                     }
 
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset {
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
-                        return if (available.y > 0f) {
-                            Offset(0f, applyDragDelta(available.y))
-                        } else {
-                            Offset.Zero
-                        }
+                        return if (available.y > 0f) Offset(0f, applyDragDelta(available.y)) else Offset.Zero
                     }
 
                     override suspend fun onPreFling(available: Velocity): Velocity {
-                        if (dismissOffsetPx.value > 0f ||
-                            (sheetHeightPx.value > partialHeightPx + 1f && sheetHeightPx.value < expandedHeightPx - 1f)
-                        ) {
+                        val draggingHeight = sheetHeightPx.value > bounds.minHeightPx + 1f &&
+                            sheetHeightPx.value < bounds.expandedHeightPx - 1f
+                        if (dismissOffsetPx.value > 0f || draggingHeight) {
                             settleSheet(available.y)
                             return available
                         }
@@ -223,7 +218,7 @@ internal fun HyperOsTwoStageBottomSheet(
 
                     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                         if (dismissOffsetPx.value > 0f ||
-                            (sheetHeightPx.value > partialHeightPx + 1f && sheetHeightPx.value < expandedHeightPx - 1f)
+                            (sheetHeightPx.value > bounds.minHeightPx + 1f && sheetHeightPx.value < bounds.expandedHeightPx - 1f)
                         ) {
                             settleSheet(available.y)
                         }
@@ -246,9 +241,10 @@ internal fun HyperOsTwoStageBottomSheet(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .heightIn(max = currentCapDp)
+                    .onSizeChanged { renderedSheetHeightPx = it.height.toFloat() }
                     .offset { IntOffset(0, dismissOffsetPx.value.roundToInt().coerceAtLeast(0)) }
                     .nestedScroll(nestedScrollConnection)
-                    .pointerInput(Unit) { detectTapGestures { /* シート内タップが背景へ透過しないよう消費 */ } },
+                    .pointerInput(Unit) { detectTapGestures { /* シート内タップを消費 */ } },
                 shape = RoundedCornerShape(
                     topStart = MiuixBottomSheetDefaults.cornerRadius,
                     topEnd = MiuixBottomSheetDefaults.cornerRadius
@@ -257,35 +253,21 @@ internal fun HyperOsTwoStageBottomSheet(
                 contentColor = MiuixTheme.colorScheme.onBackground
             ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(24.dp)
-                            .draggable(
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta -> applyDragDelta(delta) },
-                                onDragStopped = { velocity -> settleSheet(velocity) }
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                coroutineScope.launch {
-                                    val mid = (partialHeightPx + expandedHeightPx) * 0.5f
-                                    val target = if (sheetHeightPx.value >= mid) partialHeightPx else expandedHeightPx
-                                    sheetHeightPx.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(36.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(MiuixBottomSheetDefaults.dragHandleColor())
-                        )
-                    }
+                    TwoStageSheetHeader(
+                        title = title,
+                        startAction = startAction,
+                        endAction = endAction,
+                        onDragDelta = { delta -> applyDragDelta(delta) },
+                        onDragStopped = { velocity -> settleSheet(velocity) },
+                        onHandleTap = {
+                            coroutineScope.launch {
+                                val mid = (bounds.partialHeightPx + bounds.expandedHeightPx) * 0.5f
+                                val target = if (sheetHeightPx.value >= mid) bounds.partialHeightPx else bounds.expandedHeightPx
+                                sheetHeightPx.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
+                                dimAlphaState.floatValue = resolvePartialSheetDimAlpha(target, 0f, bounds)
+                            }
+                        }
+                    )
                     BackHandler(enabled = visible) { onDismissRequest() }
                     CompositionLocalProvider(LocalInOverlaySheet provides true) {
                         SurfaceContentColorBridge(content)

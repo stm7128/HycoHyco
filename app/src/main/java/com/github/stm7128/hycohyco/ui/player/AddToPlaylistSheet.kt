@@ -63,6 +63,7 @@ fun AddToPlaylistSheet(
     HycoModalBottomSheet(
         visible = visible && videoDetail != null,
         title = "動画の保存・リスト登録",
+        allowPartialExpand = true,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -114,7 +115,7 @@ fun AddToPlaylistSheet(
             if (selectedTab == 0) {
                 // 公式クラウド（あとで見る & マイリスト）
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // 1. あとで見るクイック追加カード
@@ -214,7 +215,7 @@ fun AddToPlaylistSheet(
                 if (playlists.isEmpty()) {
                     HycoText(text = "まだプレイリストがありません。「新しいプレイリストを作成」から作成してください。", fontSize = 13.sp, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().height(200.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(playlists, key = { it.id }) { playlist ->
                             HycoCard(
                                 modifier = Modifier.fillMaxWidth(),

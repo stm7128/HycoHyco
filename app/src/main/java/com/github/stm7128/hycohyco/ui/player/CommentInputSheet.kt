@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +36,6 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -86,6 +86,8 @@ fun CommentInputSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = "コメントを投稿",
+        allowPartialExpand = true,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -93,29 +95,10 @@ fun CommentInputSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .padding(bottom = 24.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "コメントを投稿",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoIconButton(onClick = onDismissRequest) {
-                    HycoIcon(
-                        imageVector = HycoIcons.Close,
-                        contentDescription = "閉じる",
-                        tint = HycoTheme.colors.onSurfaceVariant
-                    )
-                }
-            }
 
             // リアルタイムプレビュー
             Box(

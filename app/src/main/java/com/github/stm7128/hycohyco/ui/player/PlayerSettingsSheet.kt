@@ -1,33 +1,22 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoQualityOption
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.player.SleepTimerMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
-
-private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 
 /**
- * 動画再生設定ボトムシート（画質・再生速度・リピート再生）
+ * 動画再生設定ボトムシート（画質・再生速度・タイマー・再生動作・オフライン保存）
  */
 @Composable
 fun PlayerSettingsSheet(
@@ -52,9 +41,9 @@ fun PlayerSettingsSheet(
     onDoubleTapSeekSecondsChange: (Int) -> Unit = {},
     useNicovideoGay: Boolean = false,
     onUseNicovideoGayChange: (Boolean) -> Unit = {},
-    currentTimerMode: com.github.stm7128.hycohyco.player.SleepTimerMode = com.github.stm7128.hycohyco.player.SleepTimerMode.OFF,
+    currentTimerMode: SleepTimerMode = SleepTimerMode.OFF,
     remainingTimerSeconds: Int? = null,
-    onTimerModeSelected: (com.github.stm7128.hycohyco.player.SleepTimerMode) -> Unit = {},
+    onTimerModeSelected: (SleepTimerMode) -> Unit = {},
     isCoexistAudio: Boolean = false,
     onCoexistAudioChange: (Boolean) -> Unit = {},
     isAutoEnterPip: Boolean = true,
@@ -64,6 +53,7 @@ fun PlayerSettingsSheet(
     HycoModalBottomSheet(
         visible = visible,
         title = "再生設定",
+        allowPartialExpand = true,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -72,36 +62,20 @@ fun PlayerSettingsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp)
-                .padding(bottom = 28.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. 再生速度切替
-            HycoText(
-                text = "再生速度",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = HycoTheme.colors.onSurface
+            // 1. 再生速度・画質
+            PlayerSettingsQualitySection(
+                currentSpeed = currentSpeed,
+                onSpeedSelected = onSpeedSelected,
+                availableQualities = availableQualities,
+                selectedQualityId = selectedQualityId,
+                onQualitySelected = onQualitySelected
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PLAYBACK_SPEEDS.forEach { speed ->
-                    val isSelected = (currentSpeed - speed).let { kotlin.math.abs(it) < 0.05f }
-                    HycoFilterChip(
-                        selected = isSelected,
-                        onClick = { onSpeedSelected(speed) },
-                        label = if (speed == 1.0f) "標準 (1.0x)" else "${speed}x"
-                    )
-                }
-            }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 2. スリープタイマー & 音声共存モード & 自動PiP
+            // 2. タイマー・バックグラウンド設定
             PlayerSettingsTimerSection(
                 currentTimerMode = currentTimerMode,
                 remainingSeconds = remainingTimerSeconds,
@@ -112,9 +86,7 @@ fun PlayerSettingsSheet(
                 onAutoEnterPipChange = onAutoEnterPipChange
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 3. 再生オプション (リピート・自動再生・ジェスチャー・スキップ・SNS共有)
+            // 3. 再生・操作オプション
             PlayerSettingsPlaybackOptionsSection(
                 isRepeatEnabled = isRepeatEnabled,
                 onRepeatToggle = onRepeatToggle,
@@ -130,19 +102,10 @@ fun PlayerSettingsSheet(
                 onUseNicovideoGayChange = onUseNicovideoGayChange
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
-
             // 4. オフライン保存（動画・音声・120fps弾幕）
             PlayerSettingsDownloadSection(
                 onDownloadSelected = onDownloadSelected,
                 onDismissRequest = onDismissRequest
-            )
-
-            // 5. 画質選択 (利用可能な場合)
-            PlayerSettingsQualitySection(
-                availableQualities = availableQualities,
-                selectedQualityId = selectedQualityId,
-                onQualitySelected = onQualitySelected
             )
         }
     }
