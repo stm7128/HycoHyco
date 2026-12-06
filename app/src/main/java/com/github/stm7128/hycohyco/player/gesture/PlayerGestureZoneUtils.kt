@@ -13,6 +13,20 @@ private const val CENTER_ZONE_START_RATIO = 0.30f
 private const val CENTER_ZONE_END_RATIO = 0.70f
 
 /**
+ * 縦方向ドラッグの開始 Y 座標が OS ステータスバー／ナビバー引き出し帯を避けた安全領域内か判定する。
+ */
+internal fun isInsidePlayerGestureSafeZone(
+    startY: Float,
+    totalHeight: Float,
+    topDeadZonePx: Float,
+    bottomDeadZonePx: Float
+): Boolean {
+    if (totalHeight <= 0f) return false
+    val upperLimit = (totalHeight - bottomDeadZonePx).coerceAtLeast(topDeadZonePx)
+    return startY >= topDeadZonePx && startY <= upperLimit
+}
+
+/**
  * ドラッグ開始位置が画面中央エリア（幅 30%〜70%）かどうかを判定する。
  * 中央エリアは縦⇔全画面の縦スワイプ専用とし、左右端の輝度・音量ドラッグと分離する。
  */
@@ -20,6 +34,15 @@ internal fun isCenterGestureZone(startX: Float, totalWidth: Float): Boolean {
     if (totalWidth <= 0f) return false
     return startX in (totalWidth * CENTER_ZONE_START_RATIO)..(totalWidth * CENTER_ZONE_END_RATIO)
 }
+
+/**
+ * 中央縦スワイプ（全画面切替・最小化）の開始を許可するか判定する。
+ */
+internal fun isScreenSwipeAllowed(
+    startX: Float,
+    totalWidth: Float,
+    isInGestureSafeZone: Boolean
+): Boolean = isInGestureSafeZone && isCenterGestureZone(startX = startX, totalWidth = totalWidth)
 
 /**
  * 輝度・音量の上下ドラッグを許可するかを判定する。

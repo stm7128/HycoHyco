@@ -8,15 +8,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,12 +74,29 @@ fun VideoPlayerControlsOverlay(
         exit = fadeOut(),
         modifier = modifier.fillMaxSize(),
     ) {
+        val layoutDirection = LocalLayoutDirection.current
+        val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+        val topStartPadding = if (isFullscreen) maxOf(14.dp, safeInsets.calculateStartPadding(layoutDirection)) else 8.dp
+        val topEndPadding = when {
+            !isFullscreen -> 8.dp
+            isSidePanelOpen -> 12.dp
+            else -> maxOf(16.dp, safeInsets.calculateEndPadding(layoutDirection))
+        }
+        val topVerticalPadding = if (isFullscreen) maxOf(12.dp, safeInsets.calculateTopPadding()) else 4.dp
+        val bottomStartPadding = if (isFullscreen) maxOf(20.dp, safeInsets.calculateStartPadding(layoutDirection)) else 14.dp
+        val bottomEndPadding = when {
+            !isFullscreen -> 14.dp
+            isSidePanelOpen -> 16.dp
+            else -> maxOf(20.dp, safeInsets.calculateEndPadding(layoutDirection))
+        }
+        val bottomSafePadding = if (isFullscreen) maxOf(20.dp, safeInsets.calculateBottomPadding()) else 10.dp
+
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
             // 上部ツールバー: 戻る/最小化、自動再生、設定、PiP、コメントトグル
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(start = topStartPadding, end = topEndPadding, top = topVerticalPadding, bottom = 4.dp)
                     .align(Alignment.TopStart),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -134,14 +162,39 @@ fun VideoPlayerControlsOverlay(
                 )
             }
 
-            // 下部: シークバー、再生時間、全画面切り替え
+            // 下部: 時間表記（シークバー上）・シークバー・明確な間隔を空けた下部操作行
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(start = bottomStartPadding, end = bottomEndPadding, bottom = bottomSafePadding)
                     .align(Alignment.BottomCenter),
             ) {
                 val displayPos = previewPositionMs ?: currentPositionMs
+                if (isFullscreen) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HycoText(
+                            text = formatDuration(displayPos),
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        HycoText(
+                            text = " / ${formatDuration(durationMs)}",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 12.5.sp,
+                        )
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (heatmapDensity != null && heatmapDensity.isNotEmpty()) 2.dp else 4.dp
+                        )
+                    )
+                }
+
                 HycoVideoSeekBar(
                     currentPositionMs = currentPositionMs,
                     durationMs = durationMs,
@@ -152,62 +205,70 @@ fun VideoPlayerControlsOverlay(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Spacer(modifier = Modifier.height(if (isFullscreen) 14.dp else 8.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = if (isFullscreen) Arrangement.End else Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HycoText(
-                            text = formatDuration(displayPos),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        HycoText(
-                            text = " / ${formatDuration(durationMs)}",
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 12.sp,
-                        )
+                    if (!isFullscreen) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HycoText(
+                                text = formatDuration(displayPos),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            HycoText(
+                                text = " / ${formatDuration(durationMs)}",
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 12.dp else 8.dp)
                     ) {
                         if (isFullscreen) {
                             HycoSurface(
                                 onClick = onToggleSidePanel,
                                 shape = RoundedCornerShape(50),
                                 color = if (isSidePanelOpen) HycoTheme.colors.primary else Color.White.copy(alpha = 0.16f),
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     HycoIcon(
                                         imageVector = HycoIcons.ViewSidebar,
                                         contentDescription = if (isSidePanelOpen) "サイドパネルを閉じる" else "関連動画・コメントを開く",
                                         tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     HycoText(
                                         text = if (isSidePanelOpen) "閉じる" else "関連・コメ",
                                         color = Color.White,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                         }
 
-                        HycoIconButton(onClick = onToggleFullscreen, modifier = Modifier.size(36.dp)) {
+                        HycoIconButton(
+                            onClick = onToggleFullscreen,
+                            modifier = Modifier.size(if (isFullscreen) 44.dp else 40.dp)
+                        ) {
                             HycoIcon(
                                 imageVector = if (isFullscreen) HycoIcons.FullscreenExit else HycoIcons.Fullscreen,
                                 contentDescription = if (isFullscreen) "全画面解除" else "全画面表示",
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(if (isFullscreen) 26.dp else 24.dp)
                             )
                         }
                     }

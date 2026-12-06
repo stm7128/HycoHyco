@@ -246,7 +246,13 @@ fun VideoPlayerSurface(
                 nextVideo = seriesNextVideo,
                 onCancel = onCancelNextVideoCountdown,
                 onPlayNow = onPlayNextVideo,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = if (isControlsVisible) 48.dp else 12.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(
+                bottom = when {
+                    !isControlsVisible -> 18.dp
+                    isFullscreen -> 108.dp
+                    else -> 76.dp
+                }
+            )
             )
         }
     }

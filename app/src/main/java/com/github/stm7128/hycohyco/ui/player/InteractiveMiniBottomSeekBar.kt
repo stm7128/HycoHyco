@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import kotlin.math.abs
 
 /**
  * コントロール非表示時でも直接タップ・ドラッグでシークできるインタラクティブ極細シークバー
@@ -56,29 +57,47 @@ fun InteractiveMiniBottomSeekBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(22.dp)
             .pointerInput(safeDuration) {
+                val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    isDragging = true
-                    dragRatio = (down.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    var horizontalConfirmed = false
 
+                try {
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.pressed) {
-                            change.consume()
-                            dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        if (!change.pressed) {
+                            if (horizontalConfirmed) change.consume()
+                            break
+                        }
+                        val dx = change.position.x - down.position.x
+                        val dy = change.position.y - down.position.y
+                        if (!horizontalConfirmed) {
+                            // ナビバー引き出し等の縦スワイプや誤タップは奪わず、明確な横ドラッグのみシーク開始
+                            if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
+                                return@awaitEachGesture
+                            }
+                            if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.25f) {
+                                horizontalConfirmed = true
+                                isDragging = true
+                                dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                change.consume()
+                            }
                         } else {
                             change.consume()
-                            break
+                            dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
                         }
                     }
 
+                    if (horizontalConfirmed) {
+                        val targetMs = (dragRatio * safeDuration).toLong()
+                        onSeekTo(targetMs)
+                    }
+                } finally {
                     isDragging = false
-                    val targetMs = (dragRatio * safeDuration).toLong()
-                    onSeekTo(targetMs)
+                }
                 }
             },
         contentAlignment = Alignment.BottomCenter

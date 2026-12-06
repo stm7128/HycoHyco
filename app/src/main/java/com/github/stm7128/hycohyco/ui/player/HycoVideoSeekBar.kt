@@ -56,8 +56,7 @@ fun HycoVideoSeekBar(
     val displayRatio = if (isDragging) dragRatio else actualRatio
 
     val hasHeatmap = heatmapDensity != null && heatmapDensity.isNotEmpty()
-    val totalHeight = if (hasHeatmap) 36.dp else 24.dp
-    val heatmapHeight = if (hasHeatmap) 14.dp else 0.dp
+    val totalHeight = if (hasHeatmap) 40.dp else 28.dp
     val primaryColor = HycoTheme.colors.primary
 
     // 通常時 3.5dp、ドラッグ中 6.dp にアニメーション
@@ -106,10 +105,13 @@ fun HycoVideoSeekBar(
         ) {
             val width = size.width
             val fullH = size.height
+            val barH = barHeight.toPx()
+            val bottomHitCushionPx = if (hasHeatmap) 6.dp.toPx() else ((fullH - barH) * 0.5f).coerceAtLeast(0f)
+            val barTop = (fullH - barH - bottomHitCushionPx).coerceAtLeast(0f)
 
-            // 1. 弾幕盛り上がりヒートマップ波形 (上部に描画)
+            // 1. 弾幕盛り上がりヒートマップ波形 (トラック上部に描画)
             if (heatmapDensity != null && heatmapDensity.isNotEmpty()) {
-                val waveBottom = fullH - barHeight.toPx() - 2.dp.toPx()
+                val waveBottom = (barTop - 2.dp.toPx()).coerceAtLeast(0f)
                 DanmakuHeatmapHelper.run {
                     drawHeatmapWave(
                         density = heatmapDensity,
@@ -121,9 +123,7 @@ fun HycoVideoSeekBar(
                 }
             }
 
-            // 2. シークバーゲージ (下端に配置)
-            val barH = barHeight.toPx()
-            val barTop = fullH - barH
+            // 2. シークバーゲージ (下部ボタンから余白を空けた位置に配置)
             val corner = CornerRadius(barH / 2f, barH / 2f)
 
             // 背景トラック

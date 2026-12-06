@@ -9,7 +9,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +72,11 @@ fun PlayerGestureBox(
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val activity = remember { context as? Activity }
+    val systemEdgeInsets = WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.mandatorySystemGestures)
+    val latestSystemTopPx by rememberUpdatedState(systemEdgeInsets.getTop(density).toFloat())
+    val latestSystemBottomPx by rememberUpdatedState(systemEdgeInsets.getBottom(density).toFloat())
 
     fun releaseLongPress2x() {
         if (isLongPress2xActive) {
@@ -151,16 +161,37 @@ fun PlayerGestureBox(
                             isScreenSwipeAllowed = false
                             return@detectVerticalDragGestures
                         }
-                        val isAboveSeekBar = offset.y < size.height * 0.78f
+                        val minTopDeadZonePx = with(density) {
+                            if (isFullscreen) 48.dp.toPx() else 28.dp.toPx()
+                        }
+                        val topDeadZonePx = maxOf(minTopDeadZonePx, latestSystemTopPx)
+                        val minBottomDeadZonePx = with(density) {
+                            if (isFullscreen) 44.dp.toPx() else 28.dp.toPx()
+                        }
+                        val bottomDeadZonePx = maxOf(
+                            minBottomDeadZonePx,
+                            latestSystemBottomPx,
+                            size.height * 0.22f
+                        )
+                        val isInGestureSafeZone = isInsidePlayerGestureSafeZone(
+                            startY = offset.y,
+                            totalHeight = size.height.toFloat(),
+                            topDeadZonePx = topDeadZonePx,
+                            bottomDeadZonePx = bottomDeadZonePx
+                        )
                         val widthPx = size.width.toFloat()
                         isDragAllowed = isBrightnessVolumeDragAllowed(
                             gestureMode = gestureMode,
                             isFullscreen = isFullscreen,
                             startX = offset.x,
                             totalWidth = widthPx,
-                            isAboveSeekBar = isAboveSeekBar
+                            isAboveSeekBar = isInGestureSafeZone
                         )
-                        isScreenSwipeAllowed = isAboveSeekBar && !isDragAllowed
+                        isScreenSwipeAllowed = isScreenSwipeAllowed(
+                            startX = offset.x,
+                            totalWidth = widthPx,
+                            isInGestureSafeZone = isInGestureSafeZone
+                        ) && !isDragAllowed
 
                         if (!isDragAllowed) return@detectVerticalDragGestures
 

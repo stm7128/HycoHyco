@@ -94,4 +94,38 @@ class PlayerGestureZoneTest {
             )
         )
     }
+
+    @Test
+    fun `上端と下端のシステムエッジデッドゾーンからのスワイプは無効化され中央のみ画面切替スワイプを許可する`() {
+        assertFalse(
+            isInsidePlayerGestureSafeZone(
+                startY = 20f,
+                totalHeight = 1000f,
+                topDeadZonePx = 120f,
+                bottomDeadZonePx = 220f
+            )
+        )
+        assertFalse(
+            isInsidePlayerGestureSafeZone(
+                startY = 820f,
+                totalHeight = 1000f,
+                topDeadZonePx = 120f,
+                bottomDeadZonePx = 220f
+            )
+        )
+        assertTrue(
+            isInsidePlayerGestureSafeZone(
+                startY = 400f,
+                totalHeight = 1000f,
+                topDeadZonePx = 120f,
+                bottomDeadZonePx = 220f
+            )
+        )
+
+        // 中央安全領域のみ画面スワイプを許可し、左右端やエッジ外では許可しない
+        assertTrue(isScreenSwipeAllowed(startX = 500f, totalWidth = 1000f, isInGestureSafeZone = true))
+        assertFalse(isScreenSwipeAllowed(startX = 120f, totalWidth = 1000f, isInGestureSafeZone = true))
+        assertFalse(isScreenSwipeAllowed(startX = 880f, totalWidth = 1000f, isInGestureSafeZone = true))
+        assertFalse(isScreenSwipeAllowed(startX = 500f, totalWidth = 1000f, isInGestureSafeZone = false))
+    }
 }
