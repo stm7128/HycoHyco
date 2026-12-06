@@ -196,17 +196,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // ショート動画表示中は通常プレイヤーの PiP を抑制
         val isShortsActive = shortsViewModel.uiState.value.isActiveOverlay
-        if (isShortsActive) return
-
-        // ホーム画面へ戻った際、動画再生中かつ展開モード・自動PiP有効なら自動で PiP 小窓モードへ遷移
         val pState = playerViewModel.uiState.value
-        if (playbackManager.exoPlayer.isPlaying &&
-            pState.isAutoEnterPip &&
-            pState.displayMode == com.github.stm7128.hycohyco.ui.player.PlayerDisplayMode.EXPANDED
+        if (PipHelper.shouldAutoEnterPip(
+                isShortsActive = isShortsActive,
+                isPlaying = playbackManager.exoPlayer.isPlaying,
+                isAutoEnterPip = pState.isAutoEnterPip,
+                displayMode = pState.displayMode,
+            )
         ) {
-            PipHelper.enterPip(this)
+            val (w, h) = PipHelper.resolvePipAspectRatio(
+                isPortraitVideo = pState.videoDetail?.isPortraitVideo == true
+            )
+            PipHelper.enterPip(this, aspectRatioWidth = w, aspectRatioHeight = h)
         }
     }
 

@@ -14,6 +14,26 @@ object PipHelper {
     private val ASPECT_RATIO_16_9 = Rational(16, 9)
 
     /**
+     * バックグラウンド遷移時（`onUserLeaveHint`）に自動 PiP へ入るべきかを判定する純粋関数。
+     */
+    internal fun shouldAutoEnterPip(
+        isShortsActive: Boolean,
+        isPlaying: Boolean,
+        isAutoEnterPip: Boolean,
+        displayMode: PlayerDisplayMode,
+    ): Boolean {
+        if (isShortsActive || !isPlaying || !isAutoEnterPip) return false
+        return displayMode == PlayerDisplayMode.EXPANDED ||
+            displayMode == PlayerDisplayMode.MINI
+    }
+
+    /**
+     * 動画の向きに応じた PiP アスペクト比（幅・高さ）を解決する。
+     */
+    internal fun resolvePipAspectRatio(isPortraitVideo: Boolean): Pair<Int, Int> =
+        if (isPortraitVideo) 9 to 16 else 16 to 9
+
+    /**
      * PiP モードへの遷移を試行する
      *
      * @param activity 遷移元 Activity

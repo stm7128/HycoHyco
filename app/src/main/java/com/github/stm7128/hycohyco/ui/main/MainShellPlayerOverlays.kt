@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.ui.main
 import android.app.Activity
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -51,8 +53,12 @@ internal fun MainShellPlayerOverlays(
     AnimatedVisibility(
         visible = (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isInPip) &&
             (playerUiState.isLoading || playerUiState.videoDetail != null || playerUiState.errorMessage != null),
-        enter = slideInVertically { it } + fadeIn(),
-        exit = slideOutVertically { it } + fadeOut(),
+        enter = if (isInPip) EnterTransition.None else slideInVertically { it } + fadeIn(),
+        exit = if (playerUiState.displayMode != PlayerDisplayMode.EXPANDED) {
+            ExitTransition.None
+        } else {
+            slideOutVertically { it } + fadeOut()
+        },
         modifier = Modifier.fillMaxSize(),
     ) {
         PlayerSheetContent(
@@ -140,7 +146,7 @@ internal fun MainShellPlayerOverlays(
             onExpand = { playerViewModel.expandPlayer() },
             onTogglePlayPause = { playerViewModel.togglePlayPause() },
             onClose = { playerViewModel.closePlayer() },
-            isSurfaceActive = playerUiState.displayMode == PlayerDisplayMode.MINI
+            isSurfaceActive = !isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI
         )
     }
 }
