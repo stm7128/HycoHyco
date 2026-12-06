@@ -130,13 +130,13 @@ fun SearchScreen(
             }
         }
 
-        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立し、左端配置）
+        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立し、ラベルなしで右寄せ配置）
         if (target != SearchTarget.USER) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SearchSortSelectorButton(
