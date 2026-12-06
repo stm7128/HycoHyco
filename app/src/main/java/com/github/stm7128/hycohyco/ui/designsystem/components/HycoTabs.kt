@@ -26,7 +26,7 @@ import top.yukonga.miuix.kmp.basic.TabRowDefaults as MiuixTabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val TAB_ITEM_HORIZONTAL_PADDING = 44.dp
+private val TAB_ITEM_HORIZONTAL_PADDING = 32.dp
 private val MAX_SCROLLABLE_TAB_WIDTH = 240.dp
 
 /**
@@ -40,8 +40,8 @@ internal data class HycoTabWidthSpec(
 /**
  * コンテナ幅・タブ数・計測最大ラベル幅から各タブの幅制限を算出する純粋関数。
  *
- * - `scrollable == true`: 短いタブは `defaultMinWidthDp` へ抑えつつ、長い日本語見出しは `maxWidthDp` まで省略せず広げる。
- * - `scrollable == false`: 原則 `equalWidth` 均等幅としつつ、狭幅画面や大フォント時は `maxWidthDp` を広げて途切れを防ぐ。
+ * Miuix `TabRow` は内部で `((availableWidth / tabCount).coerceIn(minWidth, maxWidth))` を全タブに適用するため、
+ * `measuredMaxTabWidthDp` が等分幅を上回る場合は `minWidthDp` 自体を引き上げて文字途切れを防ぐ。
  */
 internal fun resolveHycoTabWidthSpec(
     containerWidthDp: Float,
@@ -57,16 +57,17 @@ internal fun resolveHycoTabWidthSpec(
     val availableWidth = (containerWidthDp - itemSpacingDp * (tabCount - 1).coerceAtLeast(0))
         .coerceAtLeast(safeMin)
     val equalWidth = (availableWidth / tabCount).coerceAtLeast(safeMin)
-    val cappedMeasured = measuredMaxTabWidthDp.coerceIn(safeMin, maxScrollableTabWidthDp.coerceAtLeast(safeMin))
+    val requiredTabWidth = measuredMaxTabWidthDp.coerceIn(safeMin, maxScrollableTabWidthDp.coerceAtLeast(safeMin))
     return if (scrollable) {
         HycoTabWidthSpec(
-            minWidthDp = safeMin,
-            maxWidthDp = maxOf(cappedMeasured, equalWidth)
+            minWidthDp = requiredTabWidth,
+            maxWidthDp = maxOf(requiredTabWidth, equalWidth)
         )
     } else {
+        val uniformWidth = maxOf(equalWidth, requiredTabWidth)
         HycoTabWidthSpec(
-            minWidthDp = equalWidth,
-            maxWidthDp = maxOf(equalWidth, cappedMeasured)
+            minWidthDp = uniformWidth,
+            maxWidthDp = uniformWidth
         )
     }
 }
@@ -94,7 +95,7 @@ fun HycoTabRow(
             val listState = rememberLazyListState()
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
-            val measureStyle = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.Bold)
+            val measureStyle = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold)
             val widestTabWidth = remember(tabs, measureStyle, density) {
                 val maxPx = tabs.maxOfOrNull { label ->
                     textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width

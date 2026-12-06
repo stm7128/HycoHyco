@@ -10,21 +10,21 @@ import org.junit.Test
 class HycoTabsWidthTest {
 
     @Test
-    fun `スクロール可能タブは短いタブを最小幅に保ちつつ最長日本語見出しの全幅をmaxWidthへ確保する`() {
+    fun `スクロール可能タブは最長日本語見出しの全幅をminWidthへ引き上げMiuix均等幅での途切れを防ぐ`() {
         val spec = resolveHycoTabWidthSpec(
             containerWidthDp = 379f,
             tabCount = 4,
             itemSpacingDp = 9f,
             defaultMinWidthDp = 76f,
-            measuredMaxTabWidthDp = 148f,
+            measuredMaxTabWidthDp = 128f,
             scrollable = true
         )
-        assertEquals(76f, spec.minWidthDp, 0.1f)
-        assertEquals(148f, spec.maxWidthDp, 0.1f)
+        assertEquals(128f, spec.minWidthDp, 0.1f)
+        assertEquals(128f, spec.maxWidthDp, 0.1f)
     }
 
     @Test
-    fun `等幅タブは全見出しが収まるなら均等幅に統一し狭幅画面では計測幅まで広げて途切れを防ぐ`() {
+    fun `等幅タブは全見出しが収まるなら均等幅に統一し狭幅画面ではminWidthを計測幅まで広げる`() {
         val wideSpec = resolveHycoTabWidthSpec(
             containerWidthDp = 400f,
             tabCount = 2,
@@ -44,7 +44,8 @@ class HycoTabsWidthTest {
             measuredMaxTabWidthDp = 160f,
             scrollable = false
         )
-        assertTrue(narrowSpec.maxWidthDp >= 160f)
+        assertTrue(narrowSpec.minWidthDp >= 160f)
+        assertEquals(160f, narrowSpec.minWidthDp, 0.1f)
         assertEquals(160f, narrowSpec.maxWidthDp, 0.1f)
     }
 }
