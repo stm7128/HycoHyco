@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,15 +19,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import org.koin.androidx.compose.koinViewModel
@@ -114,7 +116,7 @@ fun SearchScreen(
             onOpenSeries = onOpenSeries
         )
 
-        // フィルタチップ (キーワード/タグ & ソート順セレクター)
+        // フィルタチップ (キーワード / タグ / ショート / ユーザー)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -130,9 +132,23 @@ fun SearchScreen(
                     label = if (t == SearchTarget.SHORTS && isShortsTagSearch) "ショート(タグ)" else t.displayName
                 )
             }
+        }
 
-            if (target != SearchTarget.USER) {
-                Spacer(modifier = Modifier.width(4.dp))
+        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立配置）
+        if (target != SearchTarget.USER) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HycoText(
+                    text = "並び替え",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = HycoTheme.colors.onSurfaceVariant
+                )
                 SearchSortSelectorButton(
                     selectedSort = sort,
                     onSortSelected = { viewModel.onSortChange(it) }

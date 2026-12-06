@@ -26,8 +26,50 @@ import top.yukonga.miuix.kmp.basic.TabRowDefaults as MiuixTabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val TAB_ITEM_HORIZONTAL_PADDING = 28.dp
-private val MAX_SCROLLABLE_TAB_WIDTH = 220.dp
+private val TAB_ITEM_HORIZONTAL_PADDING = 44.dp
+private val MAX_SCROLLABLE_TAB_WIDTH = 240.dp
+
+/**
+ * HyperOS `MiuixTabRow` / `MiuixTabRowWithContour` の各タブに与える最小幅・最大幅（dp）。
+ */
+internal data class HycoTabWidthSpec(
+    val minWidthDp: Float,
+    val maxWidthDp: Float
+)
+
+/**
+ * コンテナ幅・タブ数・計測最大ラベル幅から各タブの幅制限を算出する純粋関数。
+ *
+ * - `scrollable == true`: 短いタブは `defaultMinWidthDp` へ抑えつつ、長い日本語見出しは `maxWidthDp` まで省略せず広げる。
+ * - `scrollable == false`: 原則 `equalWidth` 均等幅としつつ、狭幅画面や大フォント時は `maxWidthDp` を広げて途切れを防ぐ。
+ */
+internal fun resolveHycoTabWidthSpec(
+    containerWidthDp: Float,
+    tabCount: Int,
+    itemSpacingDp: Float,
+    defaultMinWidthDp: Float,
+    measuredMaxTabWidthDp: Float,
+    scrollable: Boolean,
+    maxScrollableTabWidthDp: Float = 240f
+): HycoTabWidthSpec {
+    val safeMin = defaultMinWidthDp.coerceAtLeast(1f)
+    if (tabCount <= 0) return HycoTabWidthSpec(minWidthDp = safeMin, maxWidthDp = safeMin)
+    val availableWidth = (containerWidthDp - itemSpacingDp * (tabCount - 1).coerceAtLeast(0))
+        .coerceAtLeast(safeMin)
+    val equalWidth = (availableWidth / tabCount).coerceAtLeast(safeMin)
+    val cappedMeasured = measuredMaxTabWidthDp.coerceIn(safeMin, maxScrollableTabWidthDp.coerceAtLeast(safeMin))
+    return if (scrollable) {
+        HycoTabWidthSpec(
+            minWidthDp = safeMin,
+            maxWidthDp = maxOf(cappedMeasured, equalWidth)
+        )
+    } else {
+        HycoTabWidthSpec(
+            minWidthDp = equalWidth,
+            maxWidthDp = maxOf(equalWidth, cappedMeasured)
+        )
+    }
+}
 
 /**
  * デュアル・デザインシステム対応のタブ行ラッパー。
@@ -50,18 +92,14 @@ fun HycoTabRow(
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
             val listState = rememberLazyListState()
-            val widestTabWidth = if (scrollable) {
-                val textMeasurer = rememberTextMeasurer()
-                val density = LocalDensity.current
-                val measureStyle = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold)
-                remember(tabs, measureStyle, density) {
-                    val maxPx = tabs.maxOfOrNull { label ->
-                        textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width
-                    } ?: 0
-                    with(density) { maxPx.toDp() } + TAB_ITEM_HORIZONTAL_PADDING
-                }
-            } else {
-                0.dp
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val measureStyle = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.Bold)
+            val widestTabWidth = remember(tabs, measureStyle, density) {
+                val maxPx = tabs.maxOfOrNull { label ->
+                    textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width
+                } ?: 0
+                with(density) { maxPx.toDp() } + TAB_ITEM_HORIZONTAL_PADDING
             }
 
             LaunchedEffect(safeSelectedIndex, tabs.size) {
@@ -89,18 +127,17 @@ fun HycoTabRow(
                     } else {
                         MiuixTabRowDefaults.TabRowMinWidth
                     }
-                    val equalWidth = ((maxWidth - spacing * (tabs.size - 1)) / tabs.size)
-                        .coerceAtLeast(defaultMin)
-                    val tabMinWidth = if (scrollable) {
-                        widestTabWidth.coerceIn(defaultMin, MAX_SCROLLABLE_TAB_WIDTH)
-                    } else {
-                        equalWidth
-                    }
-                    val tabMaxWidth = if (scrollable) {
-                        maxOf(tabMinWidth, equalWidth)
-                    } else {
-                        equalWidth
-                    }
+                    val widthSpec = resolveHycoTabWidthSpec(
+                        containerWidthDp = maxWidth.value,
+                        tabCount = tabs.size,
+                        itemSpacingDp = spacing.value,
+                        defaultMinWidthDp = defaultMin.value,
+                        measuredMaxTabWidthDp = widestTabWidth.value,
+                        scrollable = scrollable,
+                        maxScrollableTabWidthDp = MAX_SCROLLABLE_TAB_WIDTH.value
+                    )
+                    val tabMinWidth = widthSpec.minWidthDp.dp
+                    val tabMaxWidth = widthSpec.maxWidthDp.dp
 
                     if (contour) {
                         MiuixTabRowWithContour(
