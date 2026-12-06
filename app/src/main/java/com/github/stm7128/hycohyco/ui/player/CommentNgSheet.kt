@@ -19,10 +19,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
-import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * コメント長押し時に表示する NG 登録ボトムシート
@@ -39,37 +36,18 @@ fun CommentNgSheet(
 ) {
     HycoModalBottomSheet(
         visible = visible && comment != null,
+        title = "コメントの NG 登録",
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        allowPartialExpand = true,
         modifier = modifier
     ) {
         if (comment == null) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .padding(bottom = 28.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "コメントの NG 登録",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoIconButton(onClick = onDismiss) {
-                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             // 対象コメントプレビューカード
             HycoCard(modifier = Modifier.fillMaxWidth()) {
                 Column {

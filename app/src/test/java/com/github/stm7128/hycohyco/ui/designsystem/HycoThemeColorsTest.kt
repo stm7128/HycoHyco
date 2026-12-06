@@ -1,0 +1,69 @@
+package com.github.stm7128.hycohyco.ui.designsystem
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+/**
+ * HyperOS / Material You カラースキーム生成 (`createHycoColorScheme`, `createEffectiveM3Scheme`) の単体テスト。
+ *
+ * 注意: Miuix `0.9.4` アーティファクトは JVM class version 65 (JDK 21) でビルドされているため、
+ * JDK 17 上の JVM 単体テストでは Miuix ランタイム (`createMiuixDarkColors` 等) を直接ロードせず、
+ * 純粋 Kotlin/Compose ロール変換のみを検証する。
+ */
+class HycoThemeColorsTest {
+
+    @Test
+    fun `HycoColorSchemeのHyperOSダークは黒背景と242424サーフェスを提供する`() {
+        val scheme = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = true,
+            isAmoledBlack = true,
+            m3ColorScheme = darkColorScheme()
+        )
+        assertEquals(Color.Black, scheme.background)
+        assertEquals(Color(0xFF242424), scheme.surface)
+        assertEquals(Color(0xFF242424), scheme.surfaceContainer)
+        assertEquals(Color(0xFF404040), scheme.outline)
+        assertNotEquals(scheme.background, scheme.surface)
+        assertEquals(HyperOsPrimaryBlue, scheme.primary)
+    }
+
+    @Test
+    fun `HycoColorSchemeのHyperOSライトはF7F7F7背景と白サーフェスを提供する`() {
+        val scheme = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = false,
+            isAmoledBlack = false,
+            m3ColorScheme = lightColorScheme()
+        )
+        assertEquals(Color(0xFFF7F7F7), scheme.background)
+        assertEquals(Color.White, scheme.surface)
+        assertEquals(Color.White, scheme.surfaceContainer)
+        assertEquals(Color(0xFFD9D9D9), scheme.outline)
+    }
+
+    @Test
+    fun `HyperOSのM3ブリッジ配色はプライマリとサーフェス階調を一貫して引き継ぐ`() {
+        val baseDark = darkColorScheme()
+        val hycoDark = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = true,
+            isAmoledBlack = true,
+            m3ColorScheme = baseDark
+        )
+        val bridged = createEffectiveM3Scheme(
+            isHyperOs = true,
+            isDark = true,
+            m3ColorScheme = baseDark,
+            hycoColorScheme = hycoDark
+        )
+        assertEquals(hycoDark.primary, bridged.primary)
+        assertEquals(hycoDark.background, bridged.background)
+        assertEquals(hycoDark.surface, bridged.surface)
+        assertEquals(hycoDark.surfaceContainer, bridged.surfaceContainer)
+    }
+}

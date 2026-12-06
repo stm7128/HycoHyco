@@ -152,13 +152,13 @@ internal fun createMiuixLightColors(): MiuixColors {
         disabledPrimary = disabledBlue,
         disabledPrimaryButton = disabledBlue,
         disabledPrimarySlider = disabledBlue,
-        primaryContainer = HyperOsPrimaryBlue.copy(alpha = 0.14f),
-        onPrimaryContainer = HyperOsPrimaryBlue,
     )
 }
 
 internal fun createMiuixDarkColors(): MiuixColors {
     val disabledBlue = HyperOsPrimaryBlue.copy(alpha = 0.38f)
+    // Miuix 0.9.4 純正ダーク階調 (surface=#000000, background=#242424, surfaceContainer=#242424) を維持するため
+    // surface / background / surfaceContainer は上書きせずデフォルトを使用する
     return miuixDarkColorScheme(
         primary = HyperOsPrimaryBlue,
         onPrimary = Color.White,
@@ -167,11 +167,6 @@ internal fun createMiuixDarkColors(): MiuixColors {
         disabledPrimary = disabledBlue,
         disabledPrimaryButton = disabledBlue,
         disabledPrimarySlider = disabledBlue,
-        primaryContainer = HyperOsPrimaryBlue.copy(alpha = 0.2f),
-        onPrimaryContainer = Color.White,
-        background = Color.Black,
-        surface = Color.Black,
-        surfaceContainer = Color(0xFF1C1C1E),
     )
 }
 
@@ -220,8 +215,8 @@ internal fun createHycoColorScheme(
         )
     }
     val bg = if (isDark) Color.Black else Color(0xFFF7F7F7)
-    val surf = if (isDark) Color(0xFF141414) else Color.White
-    val surfCont = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF0F0F0)
+    val surf = if (isDark) Color(0xFF242424) else Color.White
+    val surfCont = if (isDark) Color(0xFF242424) else Color.White
     val onSurfVar = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575)
     return HycoColorScheme(
         primary = HyperOsPrimaryBlue,
@@ -232,7 +227,7 @@ internal fun createHycoColorScheme(
         onSurface = if (isDark) Color(0xFFF2F2F2) else Color(0xFF202020),
         onSurfaceVariant = onSurfVar,
         surfaceContainer = surfCont,
-        outline = if (isDark) Color(0xFF333333) else Color(0xFFE0E0E0),
+        outline = if (isDark) Color(0xFF404040) else Color(0xFFD9D9D9),
         error = Color(0xFFFF3B30),
     )
 }

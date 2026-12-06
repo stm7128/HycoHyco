@@ -136,6 +136,7 @@ internal fun ContentTreeSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = "コンテンツツリー",
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished ?: {}
     ) {
@@ -143,14 +144,8 @@ internal fun ContentTreeSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 320.dp, max = 560.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            HycoText(
-                text = "コンテンツツリー",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface
-            )
             if (target.videoTitle.isNotBlank()) {
                 HycoText(
                     text = target.videoTitle,
@@ -166,7 +161,8 @@ internal fun ContentTreeSheet(
             HycoTabRow(
                 tabs = listOf("親作品 (${parentsState.total})", "子作品 (${childrenState.total})"),
                 selectedTabIndex = selectedTab,
-                onTabSelected = { selectedTab = it }
+                onTabSelected = { selectedTab = it },
+                contour = true
             )
 
             Spacer(modifier = Modifier.height(10.dp))

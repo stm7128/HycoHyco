@@ -37,6 +37,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
@@ -83,21 +84,15 @@ fun HomeScreen(
             .padding(top = contentPadding.calculateTopPadding())
     ) {
         // 1. ホームモード切替 (おすすめ / ランキング / フォロー新着 / ショート)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HomeMode.entries.forEach { mode ->
-                HycoFilterChip(
-                    selected = homeMode == mode,
-                    onClick = { viewModel.selectHomeMode(mode) },
-                    label = mode.title
-                )
-            }
-        }
+        HycoTabRow(
+            tabs = HomeMode.entries.map { it.title },
+            selectedTabIndex = HomeMode.entries.indexOf(homeMode).coerceAtLeast(0),
+            onTabSelected = { index ->
+                HomeMode.entries.getOrNull(index)?.let { viewModel.selectHomeMode(it) }
+            },
+            scrollable = true,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        )
 
         when (homeMode) {
             HomeMode.RECOMMEND -> HomeRecommendFeedView(

@@ -26,6 +26,7 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
 internal val LocalOverlayCount = staticCompositionLocalOf<MutableIntState?> { null }
+internal val LocalInOverlaySheet = staticCompositionLocalOf { false }
 
 /**
  * Activity 単一ウィンドウ上で全シート・ダイアログをルート描画するオーバーレイホスト。

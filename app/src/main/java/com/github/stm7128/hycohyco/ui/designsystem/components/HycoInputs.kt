@@ -1,24 +1,15 @@
 package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,22 +17,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * デュアル・デザインシステム対応共通テキスト入力フィールド
  *
- * HyperOS: Xiaomi 純正風の枠線なし・角丸フラット塗りつぶし入力バー
- * Material You: Material 3 のアウトライン入力バー
+ * HyperOS: Miuix `0.9.4` 純正の `TextField`（角丸フラット背景・ラベルアニメーション・フォーカス枠線）
+ * Material You: Material 3 の `OutlinedTextField`
  */
 @Composable
 fun HycoTextField(
@@ -60,74 +53,45 @@ fun HycoTextField(
     isError: Boolean = false
 ) {
     val themeMode = LocalAppThemeMode.current
-    val primaryColor = HycoTheme.colors.primary
 
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
-            val bg = MiuixTheme.colorScheme.surfaceContainer
-            val textColor = MiuixTheme.colorScheme.onSurface
-            val placeholderColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            val errorBorderModifier = if (isError) {
-                Modifier.border(1.dp, HycoTheme.colors.error, RoundedCornerShape(22.dp))
+            val inSheet = LocalInOverlaySheet.current
+            val resolvedBg = if (inSheet) {
+                MiuixTheme.colorScheme.secondaryContainer
             } else {
-                Modifier
+                MiuixTheme.colorScheme.surfaceContainer
+            }
+            val resolvedLabel = label?.takeIf { it.isNotBlank() } ?: placeholder
+            val useAsPlaceholder = label.isNullOrBlank()
+            val fieldColors = MiuixTextFieldDefaults.textFieldColors(
+                backgroundColor = resolvedBg,
+                labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                borderColor = if (isError) HycoTheme.colors.error else MiuixTheme.colorScheme.primary
+            )
+            val paddedLeading: (@Composable () -> Unit)? = leadingIcon?.let { icon ->
+                { Box(modifier = Modifier.padding(start = 12.dp, end = 6.dp)) { icon() } }
+            }
+            val paddedTrailing: (@Composable () -> Unit)? = trailingIcon?.let { icon ->
+                { Box(modifier = Modifier.padding(end = 8.dp)) { icon() } }
             }
 
-            Column(modifier = modifier.fillMaxWidth()) {
-                if (!label.isNullOrEmpty()) {
-                    MiuixText(
-                        text = label,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isError) HycoTheme.colors.error else placeholderColor,
-                        modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(bg)
-                        .then(errorBorderModifier)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (leadingIcon != null) {
-                        leadingIcon()
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (value.isEmpty() && placeholder.isNotEmpty()) {
-                            MiuixText(
-                                text = placeholder,
-                                color = placeholderColor,
-                                fontSize = 15.sp
-                            )
-                        }
-                        BasicTextField(
-                            value = value,
-                            onValueChange = onValueChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = singleLine,
-                            maxLines = maxLines,
-                            visualTransformation = visualTransformation,
-                            textStyle = LocalTextStyle.current.copy(
-                                color = textColor,
-                                fontSize = 15.sp
-                            ),
-                            cursorBrush = SolidColor(primaryColor),
-                            keyboardOptions = keyboardOptions,
-                            keyboardActions = keyboardActions
-                        )
-                    }
-
-                    if (trailingIcon != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        trailingIcon()
-                    }
-                }
-            }
+            MiuixTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = modifier.fillMaxWidth(),
+                insideMargin = DpSize(16.dp, 12.dp),
+                colors = fieldColors,
+                label = resolvedLabel,
+                useLabelAsPlaceholder = useAsPlaceholder,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                leadingIcon = paddedLeading,
+                trailingIcon = paddedTrailing,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                visualTransformation = visualTransformation
+            )
         }
 
         AppThemeMode.MATERIAL_YOU -> {
@@ -169,10 +133,16 @@ fun HycoFilterChip(
 
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
+            val inSheet = LocalInOverlaySheet.current
+            val unselectedBg = if (inSheet && MiuixTheme.colorScheme.surface == Color.Black) {
+                MiuixTheme.colorScheme.surfaceContainerHighest
+            } else {
+                MiuixTheme.colorScheme.surfaceContainer
+            }
             val bgColor = if (selected) {
                 HycoTheme.colors.primary
             } else {
-                MiuixTheme.colorScheme.surfaceContainer
+                unselectedBg
             }
             val textColor = if (selected) {
                 Color.White

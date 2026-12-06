@@ -61,7 +61,6 @@ fun HycoAlertDialog(
                 modifier = modifier,
                 title = title,
                 summary = if (bodyContent == null) message else null,
-                backgroundColor = HycoTheme.colors.surface,
                 onDismissRequest = onDismissRequest,
                 onDismissFinished = onDismissFinished,
                 renderInRootScaffold = true
@@ -142,7 +141,6 @@ fun HycoCustomDialog(
             OverlayDialog(
                 show = visible,
                 modifier = modifier,
-                backgroundColor = HycoTheme.colors.surfaceContainer,
                 onDismissRequest = onDismissRequest,
                 onDismissFinished = onDismissFinished,
                 renderInRootScaffold = true
@@ -201,7 +199,6 @@ fun HycoDatePickerDialog(
         AppThemeMode.HYPER_OS -> {
             OverlayDialog(
                 show = visible,
-                backgroundColor = HycoTheme.colors.surface,
                 outsideMargin = DpSize(12.dp, 16.dp),
                 insideMargin = DpSize(8.dp, 12.dp),
                 defaultWindowInsetsPadding = false,

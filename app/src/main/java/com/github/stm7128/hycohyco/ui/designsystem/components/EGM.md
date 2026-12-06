@@ -4,23 +4,23 @@
 HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対応する純粋 UI コンポーネント／オーバーレイ統合ホスト群。ドメインモデル（`ThemeSettings` 以外）・通信エンジンへの依存を持たない。
 
 ## Interface
-- `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡。
+- `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡（およびシート内階層判定用 `LocalInOverlaySheet`）。
 - `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲し、`isChromeOccluded` に連動して API 33+ ブラー用 `LayerBackdrop` を供給）。
 - `[HycoBlur.kt:HycoChromeBlurMode]`, `[HycoBlur.kt:resolveChromeBlurMode]`, `[HycoBlurApi33.kt:HycoBlurApi33]` - `@RequiresApi(33)` 隔離ヘルパー経由の `miuix-blur` 制御・API 26〜32 半透明フォールバック・遮蔽時不透明制御。
-- `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（IME/ナビゲーションバー対応、`allowPartialExpand` で 2 段階停止切替）。
-- `[HycoTwoStageSheet.kt:HyperOsTwoStageBottomSheet]` - HyperOS モード時に `MiuixPopupUtils.DialogLayout` 上へ「動画が見える中間高さ (64%) ⇔ 全展開 (94%) ⇔ スワイプ閉じ」の 2 段階スナップシートを描画する `internal` 実装。
+- `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（Miuix `BottomSheetDefaults` 準拠配色、`title` / `startAction` / `endAction` / 既定閉じるボタン、IME/ナビゲーションバー対応、`LocalInOverlaySheet` 提供、`allowPartialExpand` で 2 段階停止切替）。
+- `[HycoTwoStageSheet.kt:HyperOsTwoStageBottomSheet]` - HyperOS モード時に `MiuixPopupUtils.DialogLayout` 上へ `BottomSheetDefaults` の背景・角丸 `28.dp`・ハンドル色で「動画が見える中間高さ (64%) ⇔ 全展開 (94%) ⇔ スワイプ閉じ」の 2 段階スナップシートを描画する `internal` 実装。
 - `[HycoDialog.kt:HycoAlertDialog]`, `[HycoDialog.kt:HycoCustomDialog]`, `[HycoDialog.kt:HycoDatePickerDialog]` - 常駐 `visible` 契約のアラート／カスタム／過去ログ日付ピッカーダイアログ（M3 `DatePicker` 隔離）。
 - `[PastCommentDatePickerUtils.kt]` - 過去ログ日付ピッカーの JST 境界・年範囲・選択可否判定の純粋 Kotlin ユーティリティ。
-- `[HycoTabs.kt:HycoTabRow]` - 等幅／横スクロール両対応のタブバーラッパー（HyperOS `scrollable = true` 時は可変長ピルの `LazyRow` で文字切れを防止）。
+- `[HycoTabs.kt:HycoTabRow]` - HyperOS 時は `scrollable` の有無を問わず純正 Miuix `TabRow` / `TabRowWithContour`（`contour = true`）＋`LazyListState` を用い、`TextMeasurer` で日本語見出し文字幅から最小タブ幅を算出して省略を防止。
 - `[HycoProgress.kt:HycoProgressIndicator]`, `[HycoProgress.kt:HycoLinearProgressIndicator]` - 不定・確定両対応の進捗インジケータ（動画上トークン色上書き対応）。
 - `[HycoSlider.kt:HycoSlider]`, `[HycoSlider.kt:HycoSliderPreference]` - デュアルテーマ共通スライダーおよび `SliderPreference` 対応設定行ラッパー。
 - `[HycoPreferences.kt:HycoPreferenceSection]`, `[HycoPreferences.kt:HycoPreferenceDivider]`, `[HycoPreferences.kt:HycoSwitchPreference]`, `[HycoPreferences.kt:HycoArrowPreference]`, `[HycoPreferences.kt:HycoInfoPreference]`, `[HycoPreferences.kt:hycoPreferenceSegmentSurface]` - HyperOS 時は `miuix-preference`（`SwitchPreference` / `ArrowPreference` / `BasicComponent` / `SmallTitle`）準拠の単一カードグループ、Material You 時は外側 `20.dp`／内側 `4.dp`／項目間 `2.dp` ギャップの M3 Expressive セグメントカードリスト。
 - `[HycoDropdownPreference.kt:HycoDropdownPreference]` - HyperOS 時 `OverlayDropdownPreference(renderInRootScaffold = true)` ＋ `TrackOverlayPresence`、Material You 時 trailing 値アンカー付き `DropdownMenu`（`RoundedCornerShape(16.dp)`）を用いる単一選択設定行と純粋インデックス解決ヘルパー。
 - `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。
-- `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード。
+- `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード（`LocalInOverlaySheet` 時 HyperOS ダークでは `surfaceContainerHighest` `#2D2D2D` へ自動持ち上げ）。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／強調表示対応ボタン群。
 - `[HycoControls.kt:HycoSwitch]` - 共通トグルスイッチ（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
-- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - `label`/`maxLines`/`visualTransformation`/`isError` 対応テキスト入力およびフィルターチップ。
+- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - HyperOS 時 Miuix 純正 `TextField`（シート内 `secondaryContainer` / 画面上 `surfaceContainer`）・シート内 `surfaceContainerHighest` 対応フィルターチップ。
 - `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
 - `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。
 - `[HycoText.kt:HycoText]` - `String` / `AnnotatedString` 両対応のデュアルテーマ共通テキスト。

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,8 +49,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults as MiuixBottomSheetDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 import kotlin.math.roundToInt
 
@@ -230,15 +232,12 @@ internal fun HyperOsTwoStageBottomSheet(
                 }
             }
 
-            // シート背景タップで閉じる
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismissRequest
-                    )
+                modifier = Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest
+                )
             )
 
             val currentCapDp = with(density) { sheetHeightPx.value.coerceAtLeast(1f).toDp() }
@@ -250,16 +249,14 @@ internal fun HyperOsTwoStageBottomSheet(
                     .offset { IntOffset(0, dismissOffsetPx.value.roundToInt().coerceAtLeast(0)) }
                     .nestedScroll(nestedScrollConnection)
                     .pointerInput(Unit) { detectTapGestures { /* シート内タップが背景へ透過しないよう消費 */ } },
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = HycoTheme.colors.surface,
-                contentColor = HycoTheme.colors.onSurface
+                shape = RoundedCornerShape(
+                    topStart = MiuixBottomSheetDefaults.cornerRadius,
+                    topEnd = MiuixBottomSheetDefaults.cornerRadius
+                ),
+                color = MiuixBottomSheetDefaults.backgroundColor(),
+                contentColor = MiuixTheme.colorScheme.onBackground
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                ) {
-                    // 上部ドラッグハンドル（タップで 64% ⇔ 94% 切替、ドラッグで 2 段階追従）
+                Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -286,12 +283,13 @@ internal fun HyperOsTwoStageBottomSheet(
                                 .width(36.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.35f))
+                                .background(MiuixBottomSheetDefaults.dragHandleColor())
                         )
                     }
-
                     BackHandler(enabled = visible) { onDismissRequest() }
-                    SurfaceContentColorBridge(content)
+                    CompositionLocalProvider(LocalInOverlaySheet provides true) {
+                        SurfaceContentColorBridge(content)
+                    }
                 }
             }
         }

@@ -62,35 +62,18 @@ fun AddToPlaylistSheet(
 
     HycoModalBottomSheet(
         visible = visible && videoDetail != null,
+        title = "動画の保存・リスト登録",
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        allowPartialExpand = true,
         modifier = modifier
     ) {
         if (videoDetail == null) return@HycoModalBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .padding(bottom = 28.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "動画の保存・リスト登録",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoIconButton(onClick = onDismiss) {
-                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる", tint = HycoTheme.colors.onSurface)
-                }
-            }
-
             // メッセージ表示 (追加成功時等)
             if (playlistMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -122,7 +105,8 @@ fun AddToPlaylistSheet(
                 ),
                 selectedTabIndex = selectedTab,
                 onTabSelected = { selectedTab = it },
-                scrollable = false
+                scrollable = false,
+                contour = true
             )
 
             Spacer(modifier = Modifier.height(14.dp))

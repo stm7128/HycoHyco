@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -94,21 +94,15 @@ fun LibraryScreen(
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LibrarySubTab.entries.forEach { tab ->
-                    HycoFilterChip(
-                        selected = uiState.selectedSubTab == tab,
-                        onClick = { viewModel.selectSubTab(tab) },
-                        label = tab.title
-                    )
-                }
-            }
+            HycoTabRow(
+                tabs = LibrarySubTab.entries.map { it.title },
+                selectedTabIndex = LibrarySubTab.entries.indexOf(uiState.selectedSubTab).coerceAtLeast(0),
+                onTabSelected = { index ->
+                    LibrarySubTab.entries.getOrNull(index)?.let { viewModel.selectSubTab(it) }
+                },
+                scrollable = false,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
 
             when (uiState.selectedSubTab) {
                 LibrarySubTab.HISTORY -> HistoryContainer(

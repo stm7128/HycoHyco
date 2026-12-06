@@ -100,6 +100,7 @@ fun SearchSortBottomSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = "検索結果の並び替え",
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished
     ) {
@@ -108,14 +109,6 @@ fun SearchSortBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
         ) {
-            HycoText(
-                text = "検索結果の並び替え",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
-
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
                 items(SearchSort.entries, key = { it.name }) { s ->
                     val isSelected = s == selectedSort

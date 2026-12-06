@@ -27,9 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
@@ -92,6 +92,7 @@ fun HycoUrlShareSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = headerTitle,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -99,35 +100,15 @@ fun HycoUrlShareSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .padding(bottom = 28.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = headerTitle,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onBackground
-                )
-                HycoIconButton(onClick = onDismissRequest) {
-                    HycoIcon(HycoIcons.Close, contentDescription = "閉じる")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             // 対象情報カード
-            HycoSurface(
-                shape = RoundedCornerShape(12.dp),
-                color = HycoTheme.colors.surfaceContainer.copy(alpha = 0.7f),
+            HycoCard(
+                cornerRadius = 12.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column {
                     HycoText(
                         text = title,
                         fontSize = 15.sp,

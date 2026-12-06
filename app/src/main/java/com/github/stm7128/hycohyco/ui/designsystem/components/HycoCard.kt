@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -22,7 +23,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import androidx.compose.material3.Card as MaterialCard
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * デュアル・デザインシステム対応共通カードコンポーネント
@@ -52,9 +55,21 @@ fun HycoCard(
     ) {
         when (themeMode) {
             AppThemeMode.HYPER_OS -> {
+                val inSheet = LocalInOverlaySheet.current
+                val cardColors = if (inSheet) {
+                    val container = if (MiuixTheme.colorScheme.surface == Color.Black) {
+                        MiuixTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MiuixTheme.colorScheme.surface
+                    }
+                    MiuixCardDefaults.defaultColors(color = container)
+                } else {
+                    MiuixCardDefaults.defaultColors()
+                }
                 MiuixCard(
                     modifier = modifier.fillMaxWidth(),
                     cornerRadius = if (cornerRadius == 16.dp) 18.dp else cornerRadius,
+                    colors = cardColors,
                     onClick = onClick
                 ) {
                     Box(

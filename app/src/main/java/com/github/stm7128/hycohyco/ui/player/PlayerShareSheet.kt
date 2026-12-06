@@ -29,9 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
@@ -77,6 +76,7 @@ fun PlayerShareSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = "動画の共有",
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -84,26 +84,9 @@ fun PlayerShareSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .padding(bottom = 28.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "動画の共有",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoIconButton(onClick = onDismissRequest) {
-                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
-                }
-            }
-
             // 動画情報プレビュー
             HycoText(
                 text = detail.title,

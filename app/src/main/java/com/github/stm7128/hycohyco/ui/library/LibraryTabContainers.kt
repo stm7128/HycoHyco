@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
@@ -32,21 +32,16 @@ internal fun HistoryContainer(
     bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HistorySubTab.entries.forEach { subTab ->
-                HycoFilterChip(
-                    selected = uiState.selectedHistorySubTab == subTab,
-                    onClick = { onSelectHistorySubTab(subTab) },
-                    label = subTab.title
-                )
-            }
-        }
+        HycoTabRow(
+            tabs = HistorySubTab.entries.map { it.title },
+            selectedTabIndex = HistorySubTab.entries.indexOf(uiState.selectedHistorySubTab).coerceAtLeast(0),
+            onTabSelected = { index ->
+                HistorySubTab.entries.getOrNull(index)?.let(onSelectHistorySubTab)
+            },
+            scrollable = true,
+            contour = true,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
 
         if (uiState.selectedHistorySubTab == HistorySubTab.LOCAL) {
             HistoryListView(
@@ -133,21 +128,16 @@ internal fun MylistContainer(
     bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MylistSubTab.entries.forEach { subTab ->
-                HycoFilterChip(
-                    selected = uiState.selectedMylistSubTab == subTab,
-                    onClick = { onSelectMylistSubTab(subTab) },
-                    label = subTab.title
-                )
-            }
-        }
+        HycoTabRow(
+            tabs = MylistSubTab.entries.map { it.title },
+            selectedTabIndex = MylistSubTab.entries.indexOf(uiState.selectedMylistSubTab).coerceAtLeast(0),
+            onTabSelected = { index ->
+                MylistSubTab.entries.getOrNull(index)?.let(onSelectMylistSubTab)
+            },
+            scrollable = true,
+            contour = true,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
 
         if (uiState.selectedMylistSubTab == MylistSubTab.LOCAL) {
             PlaylistListView(

@@ -22,10 +22,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoQualityOption
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
-import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 
@@ -66,37 +63,18 @@ fun PlayerSettingsSheet(
 ) {
     HycoModalBottomSheet(
         visible = visible,
+        title = "再生設定",
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        allowPartialExpand = true,
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 32.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
+                .padding(bottom = 28.dp)
         ) {
-            // ヘッダー
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "再生設定",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoIconButton(onClick = onDismissRequest) {
-                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             // 1. 再生速度切替
             HycoText(
                 text = "再生速度",

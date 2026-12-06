@@ -124,6 +124,7 @@ fun VideoSortBottomSheet(
 ) {
     HycoModalBottomSheet(
         visible = visible,
+        title = "並び替え",
         onDismissRequest = onDismiss
     ) {
         Column(
@@ -131,14 +132,6 @@ fun VideoSortBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
         ) {
-            HycoText(
-                text = "並び替え",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = HycoTheme.colors.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
-
             LazyColumn(
                 modifier = Modifier.fillMaxWidth()
             ) {

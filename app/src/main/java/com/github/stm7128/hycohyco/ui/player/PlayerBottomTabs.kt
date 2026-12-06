@@ -1,12 +1,8 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 
 /**
  * 視聴画面下部の「コメント」／「関連動画」タブ切り替えバー
@@ -24,20 +20,19 @@ fun PlayerBottomTabs(
     onTabSelected: (PlayerBottomTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        HycoFilterChip(
-            selected = selectedTab == PlayerBottomTab.COMMENTS,
-            onClick = { onTabSelected(PlayerBottomTab.COMMENTS) },
-            label = if (commentCount > 0) "コメント ($commentCount)" else "コメント"
-        )
-
-        HycoFilterChip(
-            selected = selectedTab == PlayerBottomTab.RECOMMENDS,
-            onClick = { onTabSelected(PlayerBottomTab.RECOMMENDS) },
-            label = if (recommendCount > 0) "関連動画 ($recommendCount)" else "関連動画"
-        )
-    }
+    val tabs = listOf(
+        if (commentCount > 0) "コメント ($commentCount)" else "コメント",
+        if (recommendCount > 0) "関連動画 ($recommendCount)" else "関連動画"
+    )
+    val selectedIndex = if (selectedTab == PlayerBottomTab.COMMENTS) 0 else 1
+    HycoTabRow(
+        tabs = tabs,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = { index ->
+            onTabSelected(if (index == 0) PlayerBottomTab.COMMENTS else PlayerBottomTab.RECOMMENDS)
+        },
+        scrollable = false,
+        contour = true,
+        modifier = modifier
+    )
 }

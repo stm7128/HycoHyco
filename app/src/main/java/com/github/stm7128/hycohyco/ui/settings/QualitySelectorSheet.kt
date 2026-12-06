@@ -18,9 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -41,6 +40,7 @@ fun QualitySelectorSheet(
 
     HycoModalBottomSheet(
         visible = visible,
+        title = title,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         modifier = modifier
@@ -49,27 +49,9 @@ fun QualitySelectorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 32.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
+                .padding(bottom = 28.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-                HycoIconButton(onClick = onDismissRequest) {
-                    HycoIcon(imageVector = HycoIcons.Close, contentDescription = "閉じる")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             QualityPreference.entries.forEach { quality ->
                 val isSelected = quality == currentQuality
                 Row(
