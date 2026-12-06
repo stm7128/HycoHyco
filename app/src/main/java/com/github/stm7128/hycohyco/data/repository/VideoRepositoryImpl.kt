@@ -186,7 +186,13 @@ class VideoRepositoryImpl(
     }
 
     override suspend fun getRecommendVideos(videoId: String): Result<List<VideoSummary>> =
-        recommendApiClient.fetchRecommendVideos(videoId)
+        suspendRunCatching {
+            val sessionCookie = getUserSessionCookie()
+            recommendApiClient.fetchRecommendVideos(
+                videoId = videoId,
+                userSessionCookie = sessionCookie
+            ).getOrThrow()
+        }
 
     override suspend fun getVideoSummaries(videoIds: List<String>): Result<List<VideoSummary>> = suspendRunCatching {
         val snapshotList = searchApiClient.fetchVideoSummariesByContentIds(videoIds)

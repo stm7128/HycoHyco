@@ -626,7 +626,7 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
 
 ### 8.9 関連動画 & ホームおすすめ (レコメンド) 取得 API
 - **関連動画 URL**: `GET https://nvapi.nicovideo.jp/v1/recommend?recipeId=video_watch_recommendation&videoId={videoId}&site=nicovideo`
-  - ヘッダー: `applyNicoHeaders(null)` + `Referer: https://www.nicovideo.jp/watch/{videoId}`
+  - ヘッダー: `applyNicoHeaders(userSessionCookie)` + `Referer: https://www.nicovideo.jp/watch/{videoId}`（ログイン時は `user_session` Cookie を付与し、未ログイン・無効セッション時はゲスト相当の応答へフォールバック）
 - **ホームおすすめ動画 URL**: `GET https://nvapi.nicovideo.jp/v1/recommend?recipeId=video_recommendation_recommend&recipeVersion=1&site=nicovideo&limit=50`
   - ヘッダー: `applyNicoHeaders(userSessionCookie)` + `Referer: https://www.nicovideo.jp/recommendations`
   - ※ `video_recommendation_recommend` は最大 50 件取得でき、ゲスト時は人気推薦、ログイン Cookie (`user_session`) 付与時は視聴履歴ベースのパーソナライズ推薦と `reason.tag`（おすすめ理由タグ）が返却されます（`X-Frontend-Id: 6`, `X-Frontend-Version: 0` 必須）。

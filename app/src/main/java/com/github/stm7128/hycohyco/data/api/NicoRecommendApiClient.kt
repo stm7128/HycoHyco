@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -27,14 +28,14 @@ class NicoRecommendApiClient(
 
     /**
      * 指定された動画 ID に関連するレコメンド動画一覧を取得する
+     * ログイン時は user_session を送信し、未ログイン・期限切れ時はゲスト相当の応答となる
      */
-    suspend fun fetchRecommendVideos(videoId: String): Result<List<VideoSummary>> = suspendRunCatching {
+    suspend fun fetchRecommendVideos(
+        videoId: String,
+        userSessionCookie: String = ""
+    ): Result<List<VideoSummary>> = suspendRunCatching {
         val response = httpClient.get(BASE_URL) {
-            parameter("recipeId", WATCH_RECIPE_ID)
-            parameter("videoId", videoId)
-            parameter("site", SITE)
-            applyNicoHeaders(null)
-            header("Referer", "https://www.nicovideo.jp/watch/$videoId")
+            configureWatchRecommendRequest(this, videoId = videoId, userSessionCookie = userSessionCookie)
         }
         response.ensureSuccess("fetchRecommendVideos")
 
@@ -47,6 +48,20 @@ class NicoRecommendApiClient(
             } else {
                 null
             }
+        }
+    }
+
+    internal fun configureWatchRecommendRequest(
+        builder: HttpRequestBuilder,
+        videoId: String,
+        userSessionCookie: String = ""
+    ) {
+        builder.apply {
+            parameter("recipeId", WATCH_RECIPE_ID)
+            parameter("videoId", videoId)
+            parameter("site", SITE)
+            applyNicoHeaders(userSessionCookie)
+            header("Referer", "https://www.nicovideo.jp/watch/$videoId")
         }
     }
 

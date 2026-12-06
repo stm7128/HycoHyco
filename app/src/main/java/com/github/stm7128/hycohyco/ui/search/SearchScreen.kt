@@ -19,19 +19,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import org.koin.androidx.compose.koinViewModel
@@ -134,21 +130,15 @@ fun SearchScreen(
             }
         }
 
-        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立配置）
+        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立し、左端配置）
         if (target != SearchTarget.USER) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HycoText(
-                    text = "並び替え",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HycoTheme.colors.onSurfaceVariant
-                )
                 SearchSortSelectorButton(
                     selectedSort = sort,
                     onSortSelected = { viewModel.onSortChange(it) }

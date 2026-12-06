@@ -11,7 +11,7 @@
 - `[NicoCommentApiClient.kt:NicoCommentApiClient]`: `fetchThreads()` で nvcomment `/v1/threads` からコメントスレッドを取得する。
 - `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す。
 - `[NicoVideoApiClient.kt:NicoVideoApiClient]`: `fetchVideoEssential()` で `nvapi.nicovideo.jp/v1/videos` から最新動画の指標を補完取得する。
-- `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos()` および `fetchHomeRecommendFeed()` を提供する。
+- `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos(videoId, userSessionCookie)` および `fetchHomeRecommendFeed()` を提供する。
 - `[NicoShortsApiClient.kt:NicoShortsApiClient]`: `fetchRecommendedShorts()`, `fetchShortsPlaylist()`, `searchShorts()` を提供する。
 - `[NicoCloudApiClient.kt:NicoCloudApiClient]`: あとで見る・マイリスト一覧/詳細取得およびアイテム追加/削除（`fetchMylists`, `fetchMylistVideos`, `fetchMylistDetail`, `addMylistItem`, `deleteMylistItem`）・フォロー新着フィード (`fetchFollowFeed`) を提供する。
 - `[NicoCloudHistoryApiClient.kt:NicoCloudHistoryApiClient]`: クラウド視聴履歴・いいね履歴・ニコる送受信履歴の取得および削除を提供する。
