@@ -4,7 +4,7 @@
 Media3 foreground `MediaSessionService` and custom `MediaNotification.Provider` enabling background playback, notification controls, HyperOS Super Island metadata injection, and home-screen widget synchronization.
 
 ## Interface
-- `[HycoMediaNotificationProvider.kt:HycoMediaNotificationProvider]` - `@OptIn(UnstableApi::class)` `MediaNotification.Provider` delegating to `DefaultMediaNotificationProvider`, defining `CHANNEL_ID` (`"hyco_playback_channel"`) and `NOTIFICATION_ID` (`1001`), and implementing `createNotification(...)` and `handleCustomCommand(...)`.
+- `[HycoMediaNotificationProvider.kt:HycoMediaNotificationProvider]` - `@OptIn(UnstableApi::class)` `MediaNotification.Provider` delegating to `DefaultMediaNotificationProvider`, defining `CHANNEL_ID` (`"hyco_playback_channel"`) and `NOTIFICATION_ID` (`1001`), and implementing `createNotification(...)`, `handleCustomCommand(...)`, and `getNotificationChannelInfo()` (Media3 1.11.1+ 準拠).
 - `[HycoPlaybackService.kt:HycoPlaybackService]` - `MediaSessionService` subclass overriding `onCreate()`, `onGetSession(controllerInfo)`, `onTaskRemoved(rootIntent)`, and `onDestroy()`.
 
 ## Invariants
