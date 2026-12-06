@@ -10,12 +10,14 @@ Main application shell orchestrating bottom-tab navigation, the top bar, standar
 - `[MainShellOverlayHelpers.kt]` - `launchSearchTagFromShell`・`launchShortOpenFromShell`・`sanitizeSelectedTab` を提供する `internal` ヘルパー。
 - `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）および `HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`（`onOpenShortFromUser` 連続キュー配線付き） / `MylistDetailSheet` / `SeriesDetailSheet` 統合ホスト（PiP 時は即時閉じ抑止）。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
+- `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]`, `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` - `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・汎用 `AddToPlaylistSheet`・`HycoUrlShareSheet` および再生キュー／あとで見る／オフライン保存／投稿者遷移を単一ルートで統括するホスト。
 
 ## Invariants
 - `[MainShellScreen.kt:MainShellScreen]` enforces mutually exclusive playback between the standard player and Shorts: entering `MainTab.SHORTS` or opening a Short calls `playerViewModel.closePlayer()`, while playing a standard video closes Shorts overlays/playback and navigates away from `MainTab.SHORTS` to `MainTab.HOME`.
 - `[MainShellScreen.kt:MainShellScreen]` hides `HycoScaffold` when `isInPip || isFullscreen`, hides `MainShellTopBar` on `MainTab.SHORTS`, and clears `isFullscreen` whenever `playerUiState.displayMode != PlayerDisplayMode.EXPANDED`.
 - `[MainShellScreen.kt:MainShellScreen]` excludes `MainTab.SHORTS` from `visibleTabs` and redirects `MainTab.SHORTS` to `MainTab.HOME` when `showShortsBottomTab` is `false`.
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` enables `PlayerPredictiveBackHandler` only when `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED`.
+- `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
 
 ## Side Effects
 - `[MainShellScreen.kt:MainShellScreen]` mutates the host `Activity` `requestedOrientation` (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` vs `SCREEN_ORIENTATION_UNSPECIFIED`) and hides/shows system bars via `WindowCompat.getInsetsController`.

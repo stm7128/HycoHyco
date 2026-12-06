@@ -200,14 +200,17 @@
 | `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
-| `ui/common/video/VideoItemCard.kt` | 動画一覧・検索・ランキング・履歴・プレイリスト共通の動画カード（進捗バー・4大指標対応） |
+| `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |
+| `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
+| `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
 | `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
 | `ui/common/video/VideoTagChipGroup.kt` | 動画・ショート共通の折り返しタグチップ一覧（ロック鍵・大百科「百」バッジ・追加ボタン） |
 | `ui/common/video/VideoTagDialogs.kt` | タグ長押しメニュー・大百科要約プレビュー・タグ追加/削除ダイアログ |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
-| `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションを統括 |
+| `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションおよび動画アクションホスト連携を統括 |
+| `ui/main/MainShellVideoActionHost.kt` | `HycoOverlayHost` 内側で `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・`AddToPlaylistSheet`・`HycoUrlShareSheet` を統括する単一ルートホスト |
 | `ui/main/MainShellOverlayHelpers.kt` | `MainShellScreen` のタグ検索ジャンプ・ショート連携・`MainTab` サニタイズ補助関数群 |
 | `ui/main/MainShellPlayerOverlays.kt` | 展開プレイヤーシートとドラッグ移動可能ミニプレイヤーのオーバーレイホスト |
 | `ui/main/MainShellAuxiliaryOverlays.kt` | ショート全画面オーバーレイと単体ユーザー/マイリスト/シリーズ詳細シートのホスト |
@@ -222,9 +225,9 @@
 | `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
 | `components/HycoBlur.kt` | API 33+ ライブブラー公開 API・`resolveChromeBlurMode` 状態解決・API 26〜32 半透明フォールバック／遮蔽時不透明制御 |
 | `components/HycoBlurApi33.kt` | `@RequiresApi(33)` で隔離された `miuix-blur`（`LayerBackdrop` / `textureBlur` / `BlurColors`）呼び出し実体 |
-| `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンス `Modifier.hycoBounceClick` |
+| `components/HycoBounceModifier.kt` | タップ押下時の物理スプリングバウンスおよび長押し（Haptic 付き）対応 `Modifier.hycoBounceClick` |
 | `components/HycoButtons.kt` | デュアルテーマ共通ボタン・アウトラインボタン・テキストボタン（`HycoButton`, `HycoTextButton`） |
-| `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`contentPadding` 指定対応） |
+| `components/HycoCard.kt` | HyperOS（スクワークル）と Material You（M3 カード）を自動切替するカード（`onLongClick`・`contentPadding` 指定対応） |
 | `components/HycoControls.kt` | 共通スイッチ `HycoSwitch` および `internal` M3 設定行ヘルパー `HycoPreferenceRow` |
 | `components/HycoDatePickerDialog.kt` | 過去ログ日付選択用 M3 `DatePicker` / `DatePickerDialog` 隔離ラッパー |
 | `components/HycoDialog.kt` | 常駐 `visible` 契約の共通ダイアログ群（`HycoAlertDialog`, `HycoCustomDialog`、`LocalInOverlaySheet` 提供） |
@@ -305,7 +308,8 @@
 | :--- | :--- |
 | `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
 | `PlayerViewModel.kt` | 動画読み込み・Media3 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
-| `PlayerPlaybackControls.kt` | 再生キュー操作・ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF 拡張関数群 |
+| `PlayerPlaybackControls.kt` | 再生キュー操作（`insertPlayNext`/`enqueueToPlaybackQueue`/`enqueueOfflineDownload` 含む）・ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF 拡張関数群 |
+| `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの「次に再生」挿入（`insertPlayNextInQueue`）・末尾追加（`appendToPlaybackQueue`）純粋関数群 |
 | `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー・コメント投稿/削除操作拡張 |
 | `PlayerNicoruOperations.kt` | コメントへのニコる送信/解除操作拡張 |
 | `PlayerPastLogOperations.kt` | 指定日時の過去ログコメント取得・最新コメント復帰操作拡張 |

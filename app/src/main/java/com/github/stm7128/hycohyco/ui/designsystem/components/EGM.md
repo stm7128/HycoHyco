@@ -16,8 +16,8 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoSlider.kt:HycoSlider]`, `[HycoSlider.kt:HycoSliderPreference]` - デュアルテーマ共通スライダー（M3 側は `SliderState` オーバーロードを使用）および `SliderPreference` 対応設定行ラッパー。
 - `[HycoPreferences.kt:HycoPreferenceSection]`, `[HycoPreferences.kt:HycoPreferenceDivider]`, `[HycoPreferences.kt:HycoSwitchPreference]`, `[HycoPreferences.kt:HycoArrowPreference]`, `[HycoPreferences.kt:HycoInfoPreference]`, `[HycoPreferences.kt:hycoPreferenceSegmentSurface]` - HyperOS 時は `miuix-preference`（`SwitchPreference` / `ArrowPreference` / `BasicComponent` / `SmallTitle`）準拠の単一カードグループ、Material You 時は外側 `20.dp`／内側 `4.dp`／項目間 `2.dp` ギャップの M3 Expressive セグメントカードリスト。
 - `[HycoDropdownPreference.kt:HycoDropdownPreference]` - HyperOS 時 `OverlayDropdownPreference(renderInRootScaffold = true)`、Material You 時 trailing 値アンカー付き `DropdownMenu`（`RoundedCornerShape(16.dp)`）を用い、双方で `TrackOverlayPresence` により戻る操作競合を抑止する単一選択設定行と純粋インデックス解決ヘルパー。
-- `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション `Modifier` 拡張。
-- `[HycoCard.kt:HycoCard]` - `contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード（`LocalInOverlaySheet` かつ `LocalIsDarkTheme` 時 HyperOS では `surfaceContainerHighest`、Material You シート内では `surfaceContainerHigh` へ持ち上げ）。
+- `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション＋長押し（`onLongClick`・Haptic フィードバック付き）対応 `Modifier` 拡張。
+- `[HycoCard.kt:HycoCard]` - `onLongClick`（Haptic フィードバック付き・M3 二重クリック抑止）・`contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード（`LocalInOverlaySheet` かつ `LocalIsDarkTheme` 時 HyperOS では `surfaceContainerHighest`、Material You シート内では `surfaceContainerHigh` へ持ち上げ）。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／強調表示対応ボタン群。
 - `[HycoControls.kt:HycoSwitch]` - 共通トグルスイッチ（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
 - `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - HyperOS 時 Miuix 純正 `TextField`（シート内 `secondaryContainer` / 画面上 `surfaceContainer`）・シート内 `LocalIsDarkTheme` 連動のライト/ダーク別フィルターチップ。

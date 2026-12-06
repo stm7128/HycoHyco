@@ -25,6 +25,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 
 ## Invariants
 - 履歴全削除・いいね解除・ニコる解除の確認ダイアログ（`[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudNicoruHistoryViews.kt]`）は `HycoAlertDialog`／`HycoAnimatedOverlaySlot` で常駐管理し、`[MylistDetailSheet.kt:MylistDetailSheet]` は `LaunchedEffect(mylistId, visible)` により表示時のみ再読込する。
+- `[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudLibraryViews.kt]`・`[CloudMylistDetailView.kt]`・`[PlaylistDetailView.kt]` の各動画カードにおける個別削除・いいね解除操作は `VideoItemCard(contextActions = ...)`（および「あとで見る」一覧の `hideWatchLaterAction = true`）経由で右上 `⋮`／長押し共通アクションシートへ統合する。
 - `[LibraryViewModel.kt:LibraryViewModel.selectSubTab]` / `[LibraryCloudHistoryOperations.kt:selectHistorySubTab]` / `[LibraryCloudMylistOperations.kt:selectMylistSubTab]` - Cancel active `cloudHistoryJob` or `cloudMylistJob` before switching tabs to prevent stale responses from mutating the active view, and reset `activePlaylist` / `activeCloudMylist`.
 - `[LibraryScreen.kt:LibraryScreen]` - Registers `BackHandler(enabled = !isPlayerExpanded)` only when `activePlaylist != null` or `activeCloudMylist != null` so back presses do not hijack the expanded player.
 - `[LibraryTabContainers.kt:HistoryContainer]` / `[LibraryTabContainers.kt:MylistContainer]` - Render `LoginPromptBox` instead of cloud content when `!uiState.isUserLoggedIn`, while keeping `LOCAL` tabs accessible offline.

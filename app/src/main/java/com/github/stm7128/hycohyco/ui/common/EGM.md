@@ -6,12 +6,12 @@
 ## Interface
 - `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
 - `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
-- `[HycoUrlShareSheet.kt:HycoShareUtils]` - `userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
+- `[HycoUrlShareSheet.kt:HycoShareUtils]` - `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で OS 共有・URL コピー・生 ID コピーを提供する共通シート。
 - `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。
 
 ## Invariants
-- `[HycoUrlShareSheet.kt:HycoShareUtils]` は `userUrl`・`mylistUrl`・`seriesUrl` に対し常に正規 URL `https://www.nicovideo.jp/...` を生成する。
+- `[HycoUrlShareSheet.kt:HycoShareUtils]` は `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl` に対し常に正規 URL `https://www.nicovideo.jp/...` を生成する。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` は共有 `LruCache`（`imageMemoryCache`）を `Runtime.getRuntime().maxMemory()` の `1/8` 基準で 16MB〜64MB に制限し、キャッシュ済みの場合は `Crossfade` をスキップする。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` は常駐 `visible` 契約に従い、`HycoModalBottomSheet` 経由で `HycoOverlayHost` へ描画する。
 

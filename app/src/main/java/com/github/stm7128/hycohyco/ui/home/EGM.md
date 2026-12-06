@@ -10,7 +10,7 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` - Recommended videos feed with horizontal recommended tag chips and per-item reason tag badges.
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Logged-in follow timeline feed (or login prompt when unauthenticated).
 - `[HomeFollowFeedView.kt:HomeRefreshButton]` - `internal` shared header refresh button displaying a spinner during loading.
-- `[HomeShortsFeedView.kt:HomeShortsFeedView]` - 2-column 9:16 vertical grid feed for recommended Nico Shorts.
+- `[HomeShortsFeedView.kt:HomeShortsFeedView]` - 2-column 9:16 vertical grid feed for recommended Nico Shorts（`HomeShortGridCard` に長押し＋右上丸ケバブボタン `⋮` を搭載し、再生数バッジを左上に配置）.
 - Subdirectories: None.
 
 ## Invariants
