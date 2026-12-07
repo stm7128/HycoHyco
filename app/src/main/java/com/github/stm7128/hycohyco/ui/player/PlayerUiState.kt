@@ -38,6 +38,7 @@ enum class PlayerDisplayMode {
  * プレイヤー画面の全体 UI 状態
  */
 data class PlayerUiState(
+    val isLoggedIn: Boolean = false,
     /** 現在の表示モード */
     val displayMode: PlayerDisplayMode = PlayerDisplayMode.HIDDEN,
 

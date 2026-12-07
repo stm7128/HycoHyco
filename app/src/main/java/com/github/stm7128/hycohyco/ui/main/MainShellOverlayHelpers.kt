@@ -52,11 +52,7 @@ internal fun launchPlayStandardOrShort(
     if (videoId.startsWith("ss", ignoreCase = true) && !forceOffline && posMs == null) {
         openShort(videoId, emptyList())
     } else {
-        shortsViewModel.closeOverlay()
-        if (selectedTab == MainTab.SHORTS) {
-            shortsViewModel.stopShortsPlayback()
-            onSelectTab(MainTab.HOME)
-        }
+        releaseShortsForStandardPlayback(shortsViewModel, selectedTab, onSelectTab)
         playerViewModel.playVideo(
             videoId = videoId,
             context = context,
@@ -85,4 +81,15 @@ internal fun launchSearchTagFromShell(
     }
     onSelectTab(MainTab.SEARCH)
     searchViewModel.searchTag(tag = tag, isShorts = isShorts)
+}
+
+/** 通常プレイヤーが共有の再生エンジンを使う前にショートの所有を解放する。 */
+internal fun releaseShortsForStandardPlayback(
+    shortsViewModel: ShortsViewModel,
+    selectedTab: MainTab,
+    onSelectTab: (MainTab) -> Unit
+) {
+    shortsViewModel.closeOverlay()
+    shortsViewModel.stopShortsPlayback()
+    if (selectedTab == MainTab.SHORTS) onSelectTab(MainTab.HOME)
 }

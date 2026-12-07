@@ -27,7 +27,7 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     }
     val rawComments = result.getOrDefault(emptyList())
     val renderItems = withContext(Dispatchers.Default) {
-        DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(rawComments, uiState.value.ngConfig))
+        DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(rawComments, uiState.value.ngConfig), isPortraitMode = videoId.startsWith("ss", true))
     }
     updatePlayerUiState {
         it.copy(

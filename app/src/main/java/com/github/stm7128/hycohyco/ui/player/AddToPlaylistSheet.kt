@@ -55,9 +55,10 @@ fun AddToPlaylistSheet(
     onClearMessage: () -> Unit = {},
     modifier: Modifier = Modifier,
     onDismissFinished: () -> Unit = {},
+    isLoggedIn: Boolean,
     hasTargetVideo: Boolean = videoDetail != null
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(isLoggedIn) { mutableIntStateOf(if (isLoggedIn) 0 else 1) }
     var isCreatingNew by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
 
@@ -100,7 +101,7 @@ fun AddToPlaylistSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             // タブ切り替え: 公式クラウド / 端末ローカル
-            HycoTabRow(
+            if (isLoggedIn) HycoTabRow(
                 tabs = listOf(
                     "公式クラウド (${userMylists.size + 1})",
                     "端末ローカル (${playlists.size})"
@@ -113,7 +114,7 @@ fun AddToPlaylistSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            if (selectedTab == 0) {
+            if (isLoggedIn && selectedTab == 0) {
                 // 公式クラウド（あとで見る & マイリスト）
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),

@@ -46,3 +46,22 @@ internal fun appendToPlaybackQueue(
         listOf(currentVideoId) + filtered + targetVideoId
     }
 }
+
+internal fun decideQueueAction(
+    currentId: String?,
+    currentQueue: List<String>,
+    videoId: String,
+    playNext: Boolean
+): Pair<QueueActionResult, List<String>> {
+    if (videoId.isBlank() || videoId.startsWith("ss", ignoreCase = true)) {
+        return QueueActionResult.INVALID to currentQueue
+    }
+    if (currentId.isNullOrBlank()) return QueueActionResult.START_NOW to listOf(videoId)
+    val updated = if (playNext) {
+        insertPlayNextInQueue(currentId, currentQueue, videoId)
+    } else {
+        appendToPlaybackQueue(currentId, currentQueue, videoId)
+    }
+    return if (updated == currentQueue) QueueActionResult.UNCHANGED to currentQueue
+    else QueueActionResult.ADDED to updated
+}

@@ -58,6 +58,7 @@ fun PlayerDialogsAndSheets(
         gestureMode = uiState.gestureMode,
         onGestureModeSelected = onGestureModeSelected,
         onDownloadSelected = onDownloadVideo,
+        canDownload = uiState.videoDetail?.isShort == false,
         isAutoplayEnabled = uiState.isAutoplayEnabled,
         onAutoplayToggle = onAutoplayToggle,
         isResumePlaybackEnabled = uiState.isResumePlaybackEnabled,
@@ -82,6 +83,7 @@ fun PlayerDialogsAndSheets(
         AddToPlaylistSheet(
             visible = visible,
             videoDetail = detail,
+            isLoggedIn = uiState.isLoggedIn,
             playlists = uiState.availablePlaylists,
             userMylists = uiState.userMylists,
             playlistMessage = uiState.playlistMessage,

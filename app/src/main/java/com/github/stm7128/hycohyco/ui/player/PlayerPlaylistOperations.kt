@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /**
  * プレイヤー画面におけるプレイリスト・マイリスト・あとで見る操作
@@ -16,6 +17,7 @@ fun PlayerViewModel.toggleAddToPlaylistSheet(visible: Boolean) {
 
 fun PlayerViewModel.loadUserMylists() {
     viewModelScope.launch {
+        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
         val repo = cloudLibraryRepository ?: return@launch
         repo.getMylists().onSuccess { mylists ->
             updatePlayerUiState { it.copy(userMylists = mylists) }
@@ -26,6 +28,7 @@ fun PlayerViewModel.loadUserMylists() {
 fun PlayerViewModel.addCurrentVideoToWatchLater() {
     val detail = uiState.value.videoDetail ?: return
     viewModelScope.launch {
+        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }
@@ -45,6 +48,7 @@ fun PlayerViewModel.addCurrentVideoToWatchLater() {
 fun PlayerViewModel.addCurrentVideoToMylist(mylistId: Long) {
     val detail = uiState.value.videoDetail ?: return
     viewModelScope.launch {
+        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }
@@ -86,6 +90,7 @@ fun PlayerViewModel.addVideoToWatchLater(
     onResult: ((String) -> Unit)? = null,
 ) {
     viewModelScope.launch {
+        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
         val repo = cloudLibraryRepository
         if (repo == null) {
             val msg = "機能が利用できません"
@@ -110,6 +115,7 @@ fun PlayerViewModel.addVideoToWatchLater(
 
 fun PlayerViewModel.addVideoToMylist(mylistId: Long, videoId: String) {
     viewModelScope.launch {
+        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }

@@ -238,7 +238,7 @@ internal fun ShortsBottomSeekBar(
 }
 
 internal fun formatCompactNumber(value: Long): String = when {
-    value >= 100_000_000L -> String.format("%.1f億", value / 100_000_000f)
-    value >= 10_000L -> String.format("%.1f万", value / 10_000f)
+    value >= 100_000_000L -> String.format(java.util.Locale.ROOT, "%.1f億", value / 100_000_000f)
+    value >= 10_000L -> String.format(java.util.Locale.ROOT, "%.1f万", value / 10_000f)
     else -> value.toString()
 }

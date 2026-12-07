@@ -129,13 +129,9 @@ fun MainShellScreen(
         )
     }
 
-    val openBaseVideoFromShorts: (String) -> Unit = { baseVideoId ->
-        shortsViewModel.closeOverlay()
-        if (selectedTab == MainTab.SHORTS) {
-            shortsViewModel.stopShortsPlayback()
-            onSelectTab(MainTab.HOME)
-        }
-        playerViewModel.playVideo(videoId = baseVideoId, context = context)
+    val playInStandardPlayer: (String) -> Unit = { videoId ->
+        releaseShortsForStandardPlayback(shortsViewModel, selectedTab, onSelectTab)
+        playerViewModel.playVideo(videoId, context)
     }
 
     val searchVideoTag: (String) -> Unit = { tag ->
@@ -159,6 +155,7 @@ fun MainShellScreen(
             onExitFullscreen = { if (isFullscreen) toggleFullscreen() },
             playerViewModel = playerViewModel,
             playerUiState = playerUiState,
+            onStartStandardPlayback = playInStandardPlayer,
             onOpenUser = onOpenUserPage,
             context = context,
         ) {
@@ -212,7 +209,7 @@ fun MainShellScreen(
                             viewModel = shortsViewModel,
                             isOverlayMode = false,
                             onClose = { onSelectTab(MainTab.HOME) },
-                            onOpenBaseVideo = openBaseVideoFromShorts,
+                            onOpenBaseVideo = playInStandardPlayer,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(bottom = innerPadding.calculateBottomPadding()),
@@ -236,10 +233,10 @@ fun MainShellScreen(
                             onPlayVideoAtPosition = { id, posMs -> playStandardOrShort(id, posMs, false) },
                             onPlayDownloadedVideo = { id -> playStandardOrShort(id, null, true) },
                             onPlayPlaylist = { videoIds, startIndex ->
-                                shortsViewModel.closeOverlay()
-                                playerViewModel.setPlaybackQueue(videoIds)
-                                if (videoIds.isNotEmpty() && startIndex in videoIds.indices) {
-                                    playerViewModel.playVideo(videoIds[startIndex], context)
+                                val startId = videoIds.getOrNull(startIndex)
+                                if (!startId.isNullOrBlank()) {
+                                    playerViewModel.setPlaybackQueue(videoIds.filter(String::isNotBlank))
+                                    playInStandardPlayer(startId)
                                 }
                             },
                             contentPadding = innerPadding
@@ -267,7 +264,7 @@ fun MainShellScreen(
         MainShellAuxiliaryOverlays(
             shortsViewModel = shortsViewModel, shortsUiState = shortsUiState,
             isInPip = isInPip, hasActiveOverlay = hasActiveOverlay,
-            onOpenBaseVideoFromShorts = openBaseVideoFromShorts, onSearchShortTag = searchShortTag,
+            onOpenBaseVideoFromShorts = playInStandardPlayer, onSearchShortTag = searchShortTag,
             openedUserId = openedUserId, onCloseUserPage = onCloseUserPage,
             onPlayVideoFromUser = { id -> playStandardOrShort(id, null, false) },
             onOpenShortFromUser = openShort,

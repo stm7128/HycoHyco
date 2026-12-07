@@ -185,14 +185,19 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
     val itemThumb = uiState.value.items.firstOrNull { it.contentId == detail.id }?.shortThumbnailUrl
         ?.ifBlank { detail.thumbnailUrl }
         ?: detail.thumbnailUrl
-    manager.enqueueDownload(
+    val accepted = manager.enqueueDownload(
         videoId = detail.id,
         title = detail.title,
         durationMs = detail.durationSeconds * 1000L,
         ownerName = detail.ownerName,
         thumbnailUrl = itemThumb,
-        downloadType = downloadType
+        downloadType = downloadType,
+        allowShort = true
     )
+    if (!accepted) {
+        updateUiState { it.copy(feedbackMessage = "保存を予約できませんでした") }
+        return
+    }
     updateUiState {
         it.copy(
             feedbackMessage = if (downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU) {

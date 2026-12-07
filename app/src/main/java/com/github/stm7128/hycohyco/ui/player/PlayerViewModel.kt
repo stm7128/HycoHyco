@@ -84,11 +84,14 @@ class PlayerViewModel(
             .onEach { config ->
                 val raw = _uiState.value.comments
                 val renderItems = withContext(Dispatchers.Default) {
-                    DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(raw, config))
+                    DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(raw, config), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
                 }
                 _uiState.update { it.copy(ngConfig = config, danmakuRenderItems = renderItems) }
             }.launchIn(viewModelScope)
 
+        authRepository?.userSession?.onEach { session ->
+            _uiState.update { it.copy(isLoggedIn = session.isLoggedIn) }
+        }?.launchIn(viewModelScope)
         libraryRepository.getPlaylists()
             .onEach { playlists -> _uiState.update { it.copy(availablePlaylists = playlists) } }
             .launchIn(viewModelScope)
@@ -195,7 +198,7 @@ class PlayerViewModel(
 
     /** オフライン保存を予約・開始する */
     fun downloadCurrentVideo(downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU) {
-        val d = _uiState.value.videoDetail ?: return
+        val d = _uiState.value.videoDetail?.takeUnless { it.isShort } ?: return
         offlineDownloadManager?.enqueueDownload(
             videoId = d.id,
             title = d.title,

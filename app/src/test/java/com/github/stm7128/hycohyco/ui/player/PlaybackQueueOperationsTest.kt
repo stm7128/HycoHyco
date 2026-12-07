@@ -56,4 +56,21 @@ class PlaybackQueueOperationsTest {
             appendToPlaybackQueue("sm1", listOf("sm1", "sm2", "sm3"), "sm2")
         )
     }
+
+    @Test
+    fun currentLoadingIdKeepsMixedPlaylistOrder() {
+        val mixed = listOf("sm1", "ss2", "sm3")
+        val (result, queue) = decideQueueAction("ss2", mixed, "sm4", true)
+        assertEquals(QueueActionResult.ADDED, result)
+        assertEquals(listOf("sm1", "ss2", "sm4", "sm3"), queue)
+    }
+
+    @Test
+    fun invalidAndDuplicateActionsDoNotMutateQueue() {
+        val queue = listOf("sm1", "sm2")
+        assertEquals(QueueActionResult.INVALID to queue, decideQueueAction("sm1", queue, "", false))
+        assertEquals(QueueActionResult.UNCHANGED to queue, decideQueueAction("sm1", queue, "sm1", true))
+        assertEquals(QueueActionResult.UNCHANGED to queue, decideQueueAction("sm1", queue, "sm2", true))
+        assertEquals(QueueActionResult.START_NOW to listOf("sm3"), decideQueueAction(null, queue, "sm3", false))
+    }
 }

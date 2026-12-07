@@ -32,8 +32,8 @@ import com.github.stm7128.hycohyco.ui.player.addVideoToWatchLater
 import com.github.stm7128.hycohyco.ui.player.clearPlaylistMessage
 import com.github.stm7128.hycohyco.ui.player.createPlaylistAndAddVideoSummary
 import com.github.stm7128.hycohyco.ui.player.enqueueOfflineDownload
-import com.github.stm7128.hycohyco.ui.player.enqueueToPlaybackQueue
-import com.github.stm7128.hycohyco.ui.player.insertPlayNext
+import com.github.stm7128.hycohyco.ui.player.QueueActionResult
+import com.github.stm7128.hycohyco.ui.player.queueVideo
 import com.github.stm7128.hycohyco.ui.player.loadUserMylists
 import org.koin.compose.koinInject
 
@@ -48,6 +48,7 @@ internal fun ProvideVideoItemActionHost(
     onExitFullscreen: () -> Unit,
     playerViewModel: PlayerViewModel,
     playerUiState: PlayerUiState,
+    onStartStandardPlayback: (String) -> Unit,
     onOpenUser: (Long) -> Unit,
     context: Context,
     authRepository: AuthRepository = koinInject(),
@@ -68,6 +69,7 @@ internal fun ProvideVideoItemActionHost(
             onExitFullscreen = onExitFullscreen,
             playerViewModel = playerViewModel,
             playerUiState = playerUiState,
+            onStartStandardPlayback = onStartStandardPlayback,
             onOpenUser = onOpenUser,
             context = context,
             authRepository = authRepository,
@@ -87,6 +89,7 @@ internal fun MainShellVideoActionHost(
     onExitFullscreen: () -> Unit,
     playerViewModel: PlayerViewModel,
     playerUiState: PlayerUiState,
+    onStartStandardPlayback: (String) -> Unit,
     onOpenUser: (Long) -> Unit,
     context: Context,
     authRepository: AuthRepository = koinInject(),
@@ -106,15 +109,18 @@ internal fun MainShellVideoActionHost(
     val handleStandardAction: (VideoItemStandardAction, VideoSummary) -> Unit = { action, video ->
         onDismissRequest()
         when (action) {
-            VideoItemStandardAction.PLAY_NEXT -> {
-                val queued = playerViewModel.insertPlayNext(video.contentId, context)
-                val msg = if (queued) "「${video.title}」を次に再生します" else "再生を開始しました"
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            }
-            VideoItemStandardAction.ADD_TO_QUEUE -> {
-                val queued = playerViewModel.enqueueToPlaybackQueue(video.contentId, context)
-                val msg = if (queued) "再生キューに追加しました" else "再生を開始しました"
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            VideoItemStandardAction.PLAY_NEXT, VideoItemStandardAction.ADD_TO_QUEUE -> {
+                val playNext = action == VideoItemStandardAction.PLAY_NEXT
+                val message = when (playerViewModel.queueVideo(video.contentId, playNext)) {
+                    QueueActionResult.ADDED -> if (playNext) "次に再生する動画に設定しました" else "再生キューに追加しました"
+                    QueueActionResult.START_NOW -> {
+                        onStartStandardPlayback(video.contentId)
+                        "動画を読み込んでいます"
+                    }
+                    QueueActionResult.UNCHANGED -> "すでに再生中かキューに登録済みです"
+                    QueueActionResult.INVALID -> "この動画は再生キューに追加できません"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
             VideoItemStandardAction.ADD_TO_WATCH_LATER -> {
                 playerViewModel.addVideoToWatchLater(video.contentId) { msg ->
@@ -123,7 +129,7 @@ internal fun MainShellVideoActionHost(
             }
             VideoItemStandardAction.ADD_TO_PLAYLIST -> {
                 playerViewModel.clearPlaylistMessage()
-                playerViewModel.loadUserMylists()
+                if (session.isLoggedIn) playerViewModel.loadUserMylists()
                 playlistTargetVideo = video
             }
             VideoItemStandardAction.DOWNLOAD_OFFLINE -> {
@@ -171,6 +177,7 @@ internal fun MainShellVideoActionHost(
                 visible = visible,
                 videoDetail = null,
                 hasTargetVideo = true,
+                isLoggedIn = session.isLoggedIn,
                 playlists = playerUiState.availablePlaylists,
                 userMylists = playerUiState.userMylists,
                 playlistMessage = playerUiState.playlistMessage,

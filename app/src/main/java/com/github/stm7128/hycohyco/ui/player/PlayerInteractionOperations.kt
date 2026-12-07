@@ -168,7 +168,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
     updatePlayerUiState {
         it.copy(
             comments = optimisticList,
-            danmakuRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(optimisticList, ngConfig)),
+            danmakuRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(optimisticList, ngConfig), isPortraitMode = activeVideoId?.startsWith("ss", true) == true),
             isCommentSubmitting = true,
             isCommentInputSheetVisible = false
         )
@@ -194,7 +194,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
             }.sortedBy { it.vposMs }
 
             val newRenderItems = withContext(Dispatchers.Default) {
-                DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(finalComments, ngConfig))
+                DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(finalComments, ngConfig), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
             }
             updatePlayerUiState {
                 it.copy(comments = finalComments, danmakuRenderItems = newRenderItems, isCommentSubmitting = false)
@@ -209,7 +209,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
 private fun PlayerViewModel.rollbackComment(tempId: String, errorMsg: String) {
     val restored = uiState.value.comments.filterNot { it.id == tempId }
     val ngConfig = uiState.value.ngConfig
-    val restoredRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(restored, ngConfig))
+    val restoredRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(restored, ngConfig), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
     updatePlayerUiState {
         it.copy(
             comments = restored,
@@ -232,7 +232,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
     val currentComments = uiState.value.comments
     val filteredComments = currentComments.filterNot { it.id == comment.id }
     val ngConfig = uiState.value.ngConfig
-    val newRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(filteredComments, ngConfig))
+    val newRenderItems = DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(filteredComments, ngConfig), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
 
     updatePlayerUiState {
         it.copy(comments = filteredComments, danmakuRenderItems = newRenderItems)

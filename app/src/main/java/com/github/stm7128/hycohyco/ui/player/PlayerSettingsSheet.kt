@@ -33,6 +33,7 @@ fun PlayerSettingsSheet(
     gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
     onGestureModeSelected: (PlayerGestureMode) -> Unit = {},
     onDownloadSelected: (DownloadType) -> Unit = {},
+    canDownload: Boolean = true,
     isAutoplayEnabled: Boolean = true,
     onAutoplayToggle: (Boolean) -> Unit = {},
     isResumePlaybackEnabled: Boolean = true,
@@ -103,7 +104,7 @@ fun PlayerSettingsSheet(
             )
 
             // 4. オフライン保存（動画・音声・120fps弾幕）
-            PlayerSettingsDownloadSection(
+            if (canDownload) PlayerSettingsDownloadSection(
                 onDownloadSelected = onDownloadSelected,
                 onDismissRequest = onDismissRequest
             )

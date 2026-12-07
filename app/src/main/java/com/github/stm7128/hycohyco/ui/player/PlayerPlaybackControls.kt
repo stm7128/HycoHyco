@@ -25,46 +25,27 @@ fun PlayerViewModel.playNextInQueue(context: Context? = null) {
     if (idx in 0 until q.size - 1) playVideo(q[idx + 1], context)
 }
 
-/**
- * 次に再生する動画として [videoId] をキューの現在動画直後へ挿入する。
- *
- * @return 再生中動画の次へ予約できた場合は true、未再生のため即時再生を開始した場合は false
- */
-fun PlayerViewModel.insertPlayNext(videoId: String, context: Context? = null): Boolean {
-    val currentId = uiState.value.videoDetail?.id
-    if (currentId.isNullOrBlank()) {
-        playVideo(videoId, context)
-        return false
-    }
-    updatePlayerUiState { state ->
-        state.copy(playbackQueue = insertPlayNextInQueue(currentId, state.playbackQueue, videoId))
-    }
-    return true
-}
+internal enum class QueueActionResult { ADDED, START_NOW, UNCHANGED, INVALID }
 
-/**
- * 再生キューの末尾へ [videoId] を追加する。
- *
- * @return キューへ追加できた場合は true、未再生のため即時再生を開始した場合は false
- */
-fun PlayerViewModel.enqueueToPlaybackQueue(videoId: String, context: Context? = null): Boolean {
-    val currentId = uiState.value.videoDetail?.id
-    if (currentId.isNullOrBlank()) {
-        playVideo(videoId, context)
-        return false
+/** キューへの追加と再生の開始要求を区別し、再生エンジンの引き渡しは呼び出し元に任せる。 */
+internal fun PlayerViewModel.queueVideo(videoId: String, playNext: Boolean): QueueActionResult {
+    val state = uiState.value
+    val currentId = activeVideoId.takeIf { state.isLoading || state.errorMessage == null }
+        ?: state.videoDetail?.id.takeIf { state.errorMessage == null }
+    val result = decideQueueAction(currentId, state.playbackQueue, videoId, playNext)
+    if (result.first == QueueActionResult.ADDED || result.first == QueueActionResult.START_NOW) {
+        setPlaybackQueue(result.second)
     }
-    updatePlayerUiState { state ->
-        state.copy(playbackQueue = appendToPlaybackQueue(currentId, state.playbackQueue, videoId))
-    }
-    return true
+    return result.first
 }
 
 /**
  * 任意の [VideoSummary] をオフライン保存（動画＋弾幕）として予約する。
  */
 fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
+    if (video.isShort) return false
     val manager = offlineDownloadManager ?: return false
-    manager.enqueueDownload(
+    return manager.enqueueDownload(
         videoId = video.contentId,
         title = video.title,
         durationMs = video.lengthSeconds.coerceAtLeast(0) * 1000L,
@@ -72,7 +53,6 @@ fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
         thumbnailUrl = video.thumbnailUrl,
         downloadType = DownloadType.VIDEO_AND_DANMAKU,
     )
-    return true
 }
 
 private fun PlayerViewModel.persistDanmakuSettings(

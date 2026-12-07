@@ -41,7 +41,8 @@ object PlayerOfflinePlaybackHelper {
         ngConfig: CommentNgConfig
     ) = withContext(Dispatchers.Default) {
         DanmakuLayoutEngine.buildRenderItems(
-            CommentNgFilter.filter(offline.comments, ngConfig)
+            CommentNgFilter.filter(offline.comments, ngConfig),
+            isPortraitMode = offline.videoId.startsWith("ss", true)
         )
     }
 

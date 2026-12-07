@@ -2,6 +2,10 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import org.koin.compose.koinInject
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.player.AddToPlaylistSheet
 import com.github.stm7128.hycohyco.ui.player.CommentInputSheet
@@ -68,9 +72,11 @@ internal fun ShortsDialogsAndSheets(
         onDismissRequest = { viewModel.toggleCommentInput(false) }
     )
 
+    val session = koinInject<AuthRepository>().userSession.collectAsStateWithLifecycle(UserSession())
     AddToPlaylistSheet(
         visible = uiState.isPlaylistSheetVisible,
         videoDetail = uiState.activeDetail,
+        isLoggedIn = session.value.isLoggedIn,
         playlists = uiState.localPlaylists,
         userMylists = uiState.userMylists,
         onDismiss = { viewModel.togglePlaylistSheet(false) },

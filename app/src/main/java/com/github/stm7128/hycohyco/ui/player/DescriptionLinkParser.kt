@@ -31,7 +31,6 @@ object DescriptionLinkParser {
     private val BR_REGEX = Pattern.compile("""<br\s*/?>""", Pattern.CASE_INSENSITIVE)
     private val TAG_REGEX = Pattern.compile("""<(/?)(\w+)([^>]*)>""", Pattern.CASE_INSENSITIVE)
     private val COLOR_ATTR_REGEX = Pattern.compile("""color=["']?([^"'\s>]+)["']?""", Pattern.CASE_INSENSITIVE)
-    private val HREF_ATTR_REGEX = Pattern.compile("""href=["']?([^"'\s>]+)["']?", Pattern.CASE_INSENSITIVE""")
 
     // インラインリンク検出用正規表現
     private val VIDEO_ID_REGEX = Pattern.compile("""\b(?:sm|so|nm|ss)\d+\b""", Pattern.CASE_INSENSITIVE)
@@ -165,6 +164,12 @@ object DescriptionLinkParser {
         handlers: DescriptionLinkHandlers,
         linkStyles: TextLinkStyles
     ) {
+        val internalSeriesStarts = mutableSetOf<Int>()
+        val urlRanges = buildList {
+            val urls = URL_REGEX.matcher(text)
+            while (urls.find()) add(urls.start() until urls.end())
+        }
+
         // 1. 動画ID (sm1234 等)
         val videoMatcher = VIDEO_ID_REGEX.matcher(text)
         while (videoMatcher.find()) {
@@ -218,11 +223,20 @@ object DescriptionLinkParser {
             addLink(link, mylistMatcher.start(), mylistMatcher.end())
         }
 
+        val seriesMatcher = SERIES_LINK_REGEX.matcher(text)
+        while (seriesMatcher.find()) {
+            if (urlRanges.any { seriesMatcher.start() in it && seriesMatcher.start() != it.first }) continue
+            val id = seriesMatcher.group(1)?.toLongOrNull()?.takeIf { it > 0 } ?: continue
+            val link = LinkAnnotation.Clickable("series:$id", linkStyles) { handlers.onSeriesClick(id) }
+            addLink(link, seriesMatcher.start(), seriesMatcher.end())
+            internalSeriesStarts.add(seriesMatcher.start())
+        }
+
         // 5. 一般 URL
         val urlMatcher = URL_REGEX.matcher(text)
         while (urlMatcher.find()) {
             val rawUrl = urlMatcher.group()
-            if (!rawUrl.contains("/watch/") && !rawUrl.contains("/user/") && !rawUrl.contains("/mylist/")) {
+            if (urlMatcher.start() !in internalSeriesStarts && !rawUrl.contains("/watch/") && !rawUrl.contains("/user/") && !rawUrl.contains("/mylist/")) {
                 val link = LinkAnnotation.Clickable(
                     tag = "url:$rawUrl",
                     styles = linkStyles,
