@@ -65,8 +65,8 @@
       <sub><b>ユーザー詳細シート</b><br />動画・ショート・シリーズ・並び替え</sub>
     </td>
     <td align="center">
-      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You / Dynamic Color)" /><br />
-      <sub><b>設定（Material You）</b><br />Dynamic Color × AMOLED Pure Black</sub>
+      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You / M3 Expressive)" /><br />
+      <sub><b>設定（Material You）</b><br />M3 Expressive × セグメントカード</sub>
     </td>
   </tr>
 </table>
