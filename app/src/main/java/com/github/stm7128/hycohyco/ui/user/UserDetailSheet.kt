@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -25,6 +26,7 @@ import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoExpressiveLoadingIndicator
@@ -57,6 +59,7 @@ fun UserDetailSheet(
     interactionRepository: InteractionRepository = koinInject(),
     authRepository: AuthRepository = koinInject()
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
@@ -146,12 +149,7 @@ fun UserDetailSheet(
                     selectedTab = UserDetailTab.FOLLOWERS.ordinal
                 },
                 onUserClick = { newId -> userStack = userStack + newId },
-                onOpenUrl = { url ->
-                    try {
-                        uriHandler.openUri(url)
-                    } catch (_: Exception) {
-                    }
-                }
+                onOpenUrl = { url -> openExternalWebLink(context, uriHandler, url) }
             )
 
             // ドリルダウン表示中でない場合のみタブバーを表示

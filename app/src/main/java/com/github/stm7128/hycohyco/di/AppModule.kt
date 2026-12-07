@@ -24,9 +24,12 @@ import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.download.OfflineDownloader
 import io.ktor.client.HttpClient
 import okhttp3.OkHttpClient
+import com.github.stm7128.hycohyco.data.local.AndroidKeystoreSessionCipher
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.AuthStoreMigration
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.SessionCipher
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
@@ -50,11 +53,24 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
 private const val PREFERENCES_NAME = "hycohyco_preferences"
+private const val AUTH_PREFERENCES_NAME = "hycohyco_auth"
+
+private val authSessionCipher: SessionCipher by lazy { AndroidKeystoreSessionCipher() }
 
 /**
- * Context に紐づく DataStore デリゲート
+ * Context に紐づく一般設定用 DataStore デリゲート
  */
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = PREFERENCES_NAME)
+
+/**
+ * Context に紐づく暗号化認証セッション専用 DataStore デリゲート（バックアップ除外対象）
+ */
+private val Context.authDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = AUTH_PREFERENCES_NAME,
+    produceMigrations = { context ->
+        listOf(AuthStoreMigration(context.dataStore, authSessionCipher))
+    }
+)
 
 /**
  * アプリ全体の基本 DI モジュール
@@ -78,8 +94,15 @@ val appModule = module {
         PlayerPreferencesDataSource(dataStore = get())
     }
 
+    single<SessionCipher> {
+        authSessionCipher
+    }
+
     single {
-        AuthPreferencesDataSource(dataStore = get())
+        AuthPreferencesDataSource(
+            dataStore = androidContext().authDataStore,
+            cipher = get()
+        )
     }
 
     // ローカル SQLite DB

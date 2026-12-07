@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreePage
 import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,14 +81,12 @@ internal object PlayerContentTreeOperations {
         detail: VideoDetail?,
         url: String
     ) {
-        (context as? Activity)?.let { act ->
-            val w = if (detail?.isPortraitVideo == true) 9 else 16
-            val h = if (detail?.isPortraitVideo == true) 16 else 9
-            PipHelper.enterPip(act, w, h)
-        }
-        try {
-            uriHandler.openUri(url)
-        } catch (_: Exception) {
+        openExternalWebLink(context, uriHandler, url) {
+            (context as? Activity)?.let { act ->
+                val w = if (detail?.isPortraitVideo == true) 9 else 16
+                val h = if (detail?.isPortraitVideo == true) 16 else 9
+                PipHelper.enterPip(act, w, h)
+            }
         }
     }
 }

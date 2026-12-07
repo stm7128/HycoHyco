@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -70,14 +71,12 @@ fun VideoInfoSection(
     val uriHandler = LocalUriHandler.current
 
     val openUrlWithPip: (String) -> Unit = { url ->
-        (context as? Activity)?.let { act ->
-            val w = if (detail.isPortraitVideo) 9 else 16
-            val h = if (detail.isPortraitVideo) 16 else 9
-            PipHelper.enterPip(act, w, h)
-        }
-        try {
-            uriHandler.openUri(url)
-        } catch (_: Exception) {
+        openExternalWebLink(context, uriHandler, url) {
+            (context as? Activity)?.let { act ->
+                val w = if (detail.isPortraitVideo) 9 else 16
+                val h = if (detail.isPortraitVideo) 16 else 9
+                PipHelper.enterPip(act, w, h)
+            }
         }
     }
 
