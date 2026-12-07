@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.common.video
 
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,12 +59,12 @@ fun VideoTagChipGroup(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenNicodic: ((String) -> Unit)? = null,
-    onBeforeOpenExternalUri: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (tags.isEmpty() && !isEditable) return
 
     val colors = HycoTheme.colors
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var selectedTagForMenu by remember { mutableStateOf<VideoTag?>(null) }
     var isAddDialogVisible by remember { mutableStateOf(false) }
@@ -77,11 +79,7 @@ fun VideoTagChipGroup(
         if (onOpenNicodic != null) {
             onOpenNicodic(resolvedUrl)
         } else {
-            onBeforeOpenExternalUri()
-            try {
-                uriHandler.openUri(resolvedUrl)
-            } catch (_: Exception) {
-            }
+            openExternalWebLink(context, uriHandler, resolvedUrl)
         }
     }
 

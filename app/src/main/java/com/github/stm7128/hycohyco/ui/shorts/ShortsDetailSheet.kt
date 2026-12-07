@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ fun ShortsDetailSheet(
     onDismissFinished: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val linkColor = colors.primary
 
@@ -81,12 +84,7 @@ fun ShortsDetailSheet(
                     onDismiss()
                     onOpenOwnerProfile(uid, "")
                 },
-                onOpenUrl = { url ->
-                    try {
-                        uriHandler.openUri(url)
-                    } catch (_: Exception) {
-                    }
-                }
+                onOpenUrl = { url -> openExternalWebLink(context, uriHandler, url) }
             ),
             linkColor = linkColor
         )
@@ -254,8 +252,7 @@ fun ShortsDetailSheet(
                     onTagClick(tag)
                 },
                 onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag,
-                onBeforeOpenExternalUri = {}
+                onDeleteTag = onDeleteTag
             )
 
             HycoHorizontalDivider(color = colors.outline.copy(alpha = 0.35f))

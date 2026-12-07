@@ -73,8 +73,9 @@ class HycoPlaybackService : MediaSessionService() {
         updateWidget()
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
+        return mediaSession.takeIf { controllerInfo.isTrusted || controllerInfo.uid == android.os.Process.myUid() }
     }
 
     @OptIn(UnstableApi::class)

@@ -42,9 +42,7 @@ class DownloadRepositoryImpl(
         }.flowOn(ioDispatcher)
     }
 
-    override fun insertOrUpdate(item: DownloadedVideoItem) {
-        downloadDao.insertOrUpdate(item)
-    }
+    override fun reserveDownload(item: DownloadedVideoItem): Boolean = downloadDao.reserve(item)
 
     override fun updateProgress(videoId: String, progressPercent: Int) {
         downloadDao.updateProgress(videoId, progressPercent)

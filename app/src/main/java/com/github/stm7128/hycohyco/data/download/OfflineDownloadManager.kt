@@ -31,8 +31,10 @@ class OfflineDownloadManager(
         durationMs: Long,
         ownerName: String = "",
         thumbnailUrl: String = "",
-        downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU
-    ) {
+        downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU,
+        allowShort: Boolean = false
+    ): Boolean {
+        if (videoId.isBlank() || (!allowShort && videoId.startsWith("ss", ignoreCase = true))) return false
         val item = DownloadedVideoItem(
             videoId = videoId,
             title = title,
@@ -43,15 +45,14 @@ class OfflineDownloadManager(
             status = DownloadStatus.QUEUED,
             progressPercent = 0
         )
-        downloadRepository.insertOrUpdate(item)
-
-        // フォアグラウンドサービス起動
-        OfflineDownloadService.startDownload(
-            context = context,
-            videoId = videoId,
-            title = title,
-            downloadType = downloadType
-        )
+        if (!downloadRepository.reserveDownload(item)) return false
+        return try {
+            OfflineDownloadService.startDownload(context, videoId, title, downloadType)
+            true
+        } catch (_: RuntimeException) {
+            downloadRepository.updateStatus(videoId, DownloadStatus.FAILED, errorMessage = "保存サービスを開始できませんでした")
+            false
+        }
     }
 
     /**

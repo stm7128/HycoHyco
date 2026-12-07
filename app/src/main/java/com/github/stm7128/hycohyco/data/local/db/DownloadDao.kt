@@ -22,7 +22,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         changeNotifier.tryEmit(Unit)
     }
 
-    fun insertOrUpdate(item: DownloadedVideoItem) {
+    fun reserve(item: DownloadedVideoItem): Boolean {
         val values = ContentValues().apply {
             put(COL_VIDEO_ID, item.videoId)
             put(COL_TITLE, item.title)
@@ -41,10 +41,18 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_COMPLETED_AT, item.completedAt)
             put(COL_ERROR_MESSAGE, item.errorMessage)
         }
-        dbHelper.writableDatabase.insertWithOnConflict(
-            TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE
-        )
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            val status = getDownload(item.videoId)?.status
+            if (status != null && status != DownloadStatus.FAILED) return false
+            if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1L) return false
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         notifyChanged()
+        return true
     }
 
     fun updateProgress(videoId: String, progressPercent: Int) {

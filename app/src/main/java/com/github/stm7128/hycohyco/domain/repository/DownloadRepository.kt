@@ -28,7 +28,7 @@ interface DownloadRepository {
     /**
      * ダウンロード情報を新規追加または更新
      */
-    fun insertOrUpdate(item: DownloadedVideoItem)
+    fun reserveDownload(item: DownloadedVideoItem): Boolean
 
     /**
      * 進捗パーセントを更新 (0〜100)

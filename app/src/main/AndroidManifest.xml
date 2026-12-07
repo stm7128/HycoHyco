@@ -35,7 +35,7 @@
             </intent-filter>
 
             <!-- 1. ニコニコ動画 / ユーザー / マイリスト / シリーズ Deep Link (nicovideo.jp, sp.nicovideo.jp) -->
-            <intent-filter>
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -52,7 +52,7 @@
             </intent-filter>
 
             <!-- 2. 短縮 URL Deep Link (nico.ms) -->
-            <intent-filter>
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -72,7 +72,8 @@
         <service
             android:name=".player.service.HycoPlaybackService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
