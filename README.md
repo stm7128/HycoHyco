@@ -7,7 +7,7 @@
       <img alt="Latest Release" src="https://img.shields.io/github/v/release/stm7128/HycoHyco?label=Download%20APK&color=007AFF&logo=github" />
     </a>
     <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84?logo=android&logoColor=white" />
-    <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white" />
+    <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" />
     <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Native-4285F4?logo=jetpackcompose&logoColor=white" />
     <img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" />
   </p>
@@ -122,12 +122,16 @@
   - `/shorts/ssXXXX` の縦型 `VerticalPager` 連続再生、縦型最適化弾幕、投稿者ページのショート一覧タブ（リスト表示）＆連続キュー再生
   - 動画概要欄での **親作品・子作品（コンテンツツリー）** プレビュー＆タブ付きページング一覧
   - タグ一覧表示、ロックアイコン・大百科「百」バッジ、タグ検索ジャンプ、タグ追加・削除
-- **探索・ライブラリ・完全オフライン保存・バックアップ**
-  - おすすめタブ・ランキング（期間切替）・フォロー新着タイムライン・検索（無限スクロール・履歴・ピン留め）・Pull-to-Refresh・各種 Deep Link（動画 / ショート / ユーザー / マイリスト / シリーズ）
+- **探索・操作メニュー・ライブラリ・完全オフライン保存・バックアップ**
+  - **動画カード統一操作メニュー**: 全一覧の動画カードで長押しおよび右上の `⋮` メニューから「次に再生」「キューに追加」「プレイリスト追加」「オフライン保存」「共有」などを共通シートで操作可能
+  - おすすめタブ・ランキング（期間切替）・フォロー新着タイムライン・検索（動画 / タグ / ユーザー無限スクロール・履歴・ピン留め）・Pull-to-Refresh・各種 Deep Link（動画 / ショート / ユーザー / マイリスト / シリーズ）
   - 動画（映像+音声）・音声のみ・弾幕コメント一式のローカル HLS 結合オフライン保存＆圏外再生
   - ログイン不要の無制限ローカルプレイリスト＆ローカル視聴履歴
-  - ログイン時の公式マイリスト・あとで見る・フォロー新着・各種クラウド履歴（視聴・いいね！・ニコられた・ニコった）対応
+  - ログイン時の公式マイリスト・あとで見る・フォロー新着・投稿者フォロー・各種クラウド履歴（視聴・いいね！・ニコられた・ニコった）対応
   - 設定・プレイリスト・視聴履歴・検索履歴・NG ルールの **JSON 一括エクスポート / インポート**
+- **セキュリティ & プライバシー保護**
+  - ログイン認証セッション（`user_session` 等）を **Android Keystore（AES-256-GCM）** で暗号化して専用 DataStore へ分離保存し、クラウドバックアップおよび端末間転送の対象から除外
+  - 認証用 WebView のログ出力抑止・終了時キャッシュ/Cookie 破棄・許可スキーム制限、および外部リンク/Cookie 検証・MediaSession 接続制限を実装
 
 ---
 
@@ -135,13 +139,13 @@
 
 | カテゴリ | 採用技術 |
 | :--- | :--- |
-| ビルドツール | AGP `9.1.1`（Built-in Kotlin） / Gradle `9.3.1` |
-| 言語 / UI | Kotlin `2.4.20` / Jetpack Compose `1.12.0` (BOM `2024.10.01` + 整合制約) |
-| デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.5.0-alpha22` |
-| メディア再生 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) `1.5.0` |
-| 通信 / シリアライズ | Ktor Client `3.0.1` + `kotlinx.serialization` `1.7.3` |
-| DI / ローカル保存 | Koin `4.0.0` / Jetpack DataStore / SQLite |
-| ウィジェット | Jetpack Compose Glance `1.1.1` |
+| ビルドツール | AGP `9.5.3`（Built-in Kotlin） / Gradle `9.9.3` |
+| 言語 / UI | Kotlin `2.5.0` / Jetpack Compose（BOM `2026.12.00`） |
+| デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.5.0`（Expressive） |
+| メディア再生 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) `1.11.1` |
+| 通信 / シリアライズ | Ktor Client `3.6.2` + `kotlinx.serialization` `1.13.0` |
+| DI / ローカル保存 | Koin `4.2.2` / Jetpack DataStore `1.3.0` / SQLite |
+| ウィジェット | Jetpack Compose Glance `1.2.0` |
 
 ---
 
@@ -175,7 +179,7 @@
   ```bash
   ./gradlew assembleRelease
   ```
-- GitHub Actions で自動リリースする場合は、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` を登録し、`v*` タグ（例: `v1.1.1`）を Push すると [.github/workflows/release.yml](.github/workflows/release.yml) が起動します。
+- GitHub Actions で自動リリースする場合は、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` を登録し、`v*` タグ（例: `v1.3.0`）を Push すると [.github/workflows/release.yml](.github/workflows/release.yml) が起動します。
 
 > **開発ガイドライン**: 1 ソースファイル 300 行以内・Clean Architecture（`data/`・`domain/`・`player/`・`ui/`）で設計されています。詳細は [AGENTS.md](AGENTS.md) および [doc/00_overview.md](doc/00_overview.md) を参照してください。
 
