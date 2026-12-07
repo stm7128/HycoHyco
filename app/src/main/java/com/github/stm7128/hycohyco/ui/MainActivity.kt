@@ -34,6 +34,8 @@ import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
 import com.github.stm7128.hycohyco.ui.main.MainShellScreen
+import com.github.stm7128.hycohyco.ui.player.LocalPipSourceRectReporter
+import com.github.stm7128.hycohyco.ui.player.PipAutoEnterCoordinator
 import com.github.stm7128.hycohyco.ui.player.PipHelper
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
@@ -64,6 +66,9 @@ class MainActivity : ComponentActivity() {
     private var isInPipMode by mutableStateOf(false)
     private var isPipDismissed = false
     private var wasInPipMode = false
+    private val pipAutoEnterCoordinator by lazy(LazyThreadSafetyMode.NONE) {
+        PipAutoEnterCoordinator(this, playerViewModel, shortsViewModel, playbackManager)
+    }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
@@ -81,6 +86,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         checkNotificationPermission()
         handleIncomingIntent(intent)
+        pipAutoEnterCoordinator.attach()
 
         setContent {
             val uiState by mainViewModel.uiState.collectAsState()
@@ -91,7 +97,10 @@ class MainActivity : ComponentActivity() {
             val openedMylistId by mainViewModel.openedMylistId.collectAsState()
             val openedSeriesId by mainViewModel.openedSeriesId.collectAsState()
 
-            CompositionLocalProvider(LocalIsInPipMode provides isInPipMode) {
+            CompositionLocalProvider(
+                LocalIsInPipMode provides isInPipMode,
+                LocalPipSourceRectReporter provides pipAutoEnterCoordinator::reportSourceRect,
+            ) {
                 when (val state = uiState) {
                     is ThemeUiState.Loading -> {
                         // チラつき防止用の初期ローディング画面
@@ -196,6 +205,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // API 31+ は PipAutoEnterCoordinator の setAutoEnterEnabled(true) に委譲し二重発火を防ぐ
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
         val isShortsActive = shortsViewModel.uiState.value.isActiveOverlay
         val pState = playerViewModel.uiState.value
         if (PipHelper.shouldAutoEnterPip(
@@ -229,6 +240,8 @@ class MainActivity : ComponentActivity() {
                 (isFinishing || lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED)
             ) {
                 handlePipDismissed()
+            } else {
+                pipAutoEnterCoordinator.invalidateAndSync()
             }
         }
     }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -86,6 +87,7 @@ fun FloatingMiniPlayer(
     // 初期位置: 画面右下 (マージン 12dp、ナビバー上 90dp)
     var offsetX by remember { mutableFloatStateOf(screenWidthPx - miniWidthPx - with(density) { 12.dp.toPx() }) }
     var offsetY by remember { mutableFloatStateOf(screenHeightPx - miniHeightPx - with(density) { 90.dp.toPx() }) }
+    var isDragging by remember { mutableStateOf(false) }
 
     // 画面回転やウィンドウサイズ変化時に位置を安全圏へクランプ (M-05)
     LaunchedEffect(screenWidthPx, screenHeightPx, miniWidthPx, miniHeightPx) {
@@ -120,7 +122,11 @@ fun FloatingMiniPlayer(
             .background(Color.Black)
             .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
+                detectDragGestures(
+                    onDragStart = { isDragging = true },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false },
+                ) { change, dragAmount ->
                     change.consume()
                     val maxOffsetX = (screenWidthPx - miniWidthPx).coerceAtLeast(0f)
                     val minOffsetY = with(density) { 32.dp.toPx() }
@@ -129,6 +135,11 @@ fun FloatingMiniPlayer(
                     offsetY = (offsetY + dragAmount.y).coerceIn(minOffsetY, maxOffsetY)
                 }
             }
+            .reportPipSourceRect(
+                source = PipSurfaceSource.MINI,
+                isActive = isSurfaceActive,
+                pauseUpdates = isDragging,
+            )
             .clickable { onExpand() }
     ) {
         val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)

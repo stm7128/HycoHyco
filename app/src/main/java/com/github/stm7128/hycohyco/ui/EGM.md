@@ -5,7 +5,7 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 
 ## Interface
 - `MainActivity.kt:LocalIsInPipMode` — `staticCompositionLocalOf { false }` exposing current Picture-in-Picture mode state to child Composables.
-- `MainActivity.kt:MainActivity` — `ComponentActivity` host configuring edge-to-edge rendering, `POST_NOTIFICATIONS` permission checks (API 33+), Deep Link / `ACTION_SEND` intent parsing via `NicoUrlParser`, first-launch vs main shell switching under `HycoTheme`, auto-PiP entry in `onUserLeaveHint`, and PiP dismissal cleanup.
+- `MainActivity.kt:MainActivity` — `ComponentActivity` host configuring edge-to-edge rendering, `POST_NOTIFICATIONS` permission checks (API 33+), Deep Link / `ACTION_SEND` intent parsing via `NicoUrlParser`, first-launch vs main shell switching under `HycoTheme`, API `< 31` `onUserLeaveHint` 経路と API 31+ `PipAutoEnterCoordinator` (`LocalPipSourceRectReporter` 供給) による自動 PiP 制御, and PiP dismissal cleanup.
 - `MainViewModel.kt:ThemeUiState` — Sealed UI state (`Loading`, `Success(settings: ThemeSettings)`).
 - `MainViewModel.kt:MainViewModel` — Shared `ViewModel` managing `uiState: StateFlow<ThemeUiState>`, `selectedTab: StateFlow<MainTab>`, `openedUserId`, `openedMylistId`, `openedSeriesId`, `gestureMode`, `showShortsBottomTab`, and asynchronous `ThemeRepository` / `PlayerPreferencesDataSource` updates.
 - `./common/EGM.md` — 共有 URL 生成・クリップボード・`HycoUrlShareSheet`・`HycoAsyncImage`、および `./common/video/EGM.md`（動画共通 UI 部品）。
@@ -23,14 +23,14 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 - `./widget/EGM.md` — Glance `HycoPlayerWidget` and playback control `BroadcastReceiver`.
 
 ## Invariants
-- `MainActivity.kt:MainActivity.onUserLeaveHint` delegates to `PipHelper.shouldAutoEnterPip(...)`, suppressing auto-PiP when `shortsViewModel.uiState.value.isActiveOverlay` is `true` and entering PiP with `PipHelper.resolvePipAspectRatio(...)` when `playbackManager.exoPlayer.isPlaying`, `pState.isAutoEnterPip` is `true`, and `pState.displayMode` is `PlayerDisplayMode.EXPANDED` or `PlayerDisplayMode.MINI`.
+- `MainActivity.kt:MainActivity` は API 31+ で `PipAutoEnterCoordinator`（`LocalPipSourceRectReporter` を供給）に OS 側の自動 PiP パラメータ同期を集約し、`onUserLeaveHint` 内の `PipHelper.enterPip` 呼び出しを `Build.VERSION.SDK_INT < Build.VERSION_CODES.S` に限定して二重発火を防止する。両経路とも `PipHelper.shouldAutoEnterPip(...)`（`shortsViewModel.uiState.value.isActiveOverlay` 時は無効、`playbackManager.exoPlayer.isPlaying`・`pState.isAutoEnterPip`・`EXPANDED`/`MINI` 時に有効）を共通使用する。
 - `MainActivity.kt:MainActivity.onStop` preserves background playback when screen is off (`!(powerManager?.isInteractive ?: true)`) and calls `handlePipDismissed()` (guarded by `isPipDismissed`) when PiP was dismissed while screen stays interactive.
 - `MainActivity.kt:MainActivity.handleIncomingIntent` enforces mutual exclusion between standard video and Shorts (`shortsViewModel.closeOverlay()` before `playerViewModel.playVideo(...)`, and `playerViewModel.closePlayer()` before `shortsViewModel.openShortById(...)`).
 - `MainViewModel.kt:MainViewModel.init` automatically resets `_selectedTab` from `MainTab.SHORTS` back to `MainTab.HOME` whenever `showShortsBottomTab` becomes `false`.
 - `MainViewModel.kt:MainViewModel.openUserPage`, `openMylist`, and `openSeries` ignore non-positive IDs (`<= 0L`).
 
 ## Side Effects
-- `MainActivity.kt:MainActivity` requests `Manifest.permission.POST_NOTIFICATIONS` on Android 13+, invokes `enableEdgeToEdge()`, stops `HycoPlaybackService` in `handlePipDismissed()` (service startup is handled by `NicoPlaybackManager` and `PlayerViewModel`), and mutates Picture-in-Picture state via `PipHelper.enterPip(this)`.
+- `MainActivity.kt:MainActivity` requests `Manifest.permission.POST_NOTIFICATIONS` on Android 13+, invokes `enableEdgeToEdge()`, stops `HycoPlaybackService` in `handlePipDismissed()` (service startup is handled by `NicoPlaybackManager` and `PlayerViewModel`), and mutates Picture-in-Picture state via `PipHelper.enterPip(this)`（API `< 31`／手動 PiP）および `PipAutoEnterCoordinator`（API 31+ `setPictureInPictureParams`）。
 - `MainViewModel.kt:MainViewModel` persists theme and gesture preferences to `ThemeRepository` and `PlayerPreferencesDataSource` in `viewModelScope`.
 
 ## Verification

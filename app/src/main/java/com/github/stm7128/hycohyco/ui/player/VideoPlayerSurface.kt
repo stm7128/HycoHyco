@@ -168,7 +168,12 @@ fun VideoPlayerSurface(
             )
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .reportPipSourceRect(PipSurfaceSource.MAIN, isActive = isSurfaceActive),
+            contentAlignment = Alignment.Center,
+        ) {
             val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)
             AndroidView(
                 factory = { playerView },

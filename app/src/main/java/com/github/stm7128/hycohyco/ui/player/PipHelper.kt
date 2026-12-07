@@ -34,6 +34,22 @@ object PipHelper {
         if (isPortraitVideo) 9 to 16 else 16 to 9
 
     /**
+     * PiP が許容する比率範囲（`0.42..2.38`）に収まる [Rational] を返す。
+     */
+    internal fun buildValidRational(
+        aspectRatioWidth: Int,
+        aspectRatioHeight: Int,
+    ): Rational {
+        if (aspectRatioWidth <= 0 || aspectRatioHeight <= 0) return ASPECT_RATIO_16_9
+        val floatRatio = aspectRatioWidth.toFloat() / aspectRatioHeight.toFloat()
+        return if (floatRatio in 0.42f..2.38f) {
+            Rational(aspectRatioWidth, aspectRatioHeight)
+        } else {
+            ASPECT_RATIO_16_9
+        }
+    }
+
+    /**
      * PiP モードへの遷移を試行する
      *
      * @param activity 遷移元 Activity
@@ -48,16 +64,7 @@ object PipHelper {
     ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (activity.isInPictureInPictureMode) return false
-            val validRatio = if (aspectRatioWidth > 0 && aspectRatioHeight > 0) {
-                val floatRatio = aspectRatioWidth.toFloat() / aspectRatioHeight.toFloat()
-                if (floatRatio in 0.42f..2.38f) {
-                    Rational(aspectRatioWidth, aspectRatioHeight)
-                } else {
-                    ASPECT_RATIO_16_9
-                }
-            } else {
-                ASPECT_RATIO_16_9
-            }
+            val validRatio = buildValidRational(aspectRatioWidth, aspectRatioHeight)
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(validRatio)
                 .build()
