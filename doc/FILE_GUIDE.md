@@ -28,7 +28,7 @@
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
 | `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` 検証） |
-| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド & GitHub Releases 公開） |
+| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md` 結合または自動ノートでの GitHub Releases 公開） |
 
 ---
 

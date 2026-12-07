@@ -73,6 +73,8 @@ jobs:
 
       - name: Prepare Release Asset
         id: prep
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag_name || github.ref_name }}"
           OUT_APK="${{ runner.temp }}/HycoHyco-${TAG}.apk"
@@ -80,7 +82,32 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release
+          CUSTOM_NOTES="doc/releases/${TAG}.md"
+          if [ -s "$CUSTOM_NOTES" ]; then
+            COMBINED_NOTES="${{ runner.temp }}/release-notes-${TAG}.md"
+            cp "$CUSTOM_NOTES" "$COMBINED_NOTES"
+            AUTO_NOTES=$(gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
+            if [ -n "$AUTO_NOTES" ]; then
+              printf '\n\n%s\n' "$AUTO_NOTES" >> "$COMBINED_NOTES"
+            fi
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+            echo "notes_path=${COMBINED_NOTES}" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release (Custom + Generated Notes)
+        if: steps.prep.outputs.has_notes == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prep.outputs.tag }}
+          name: HycoHyco ${{ steps.prep.outputs.tag }}
+          body_path: ${{ steps.prep.outputs.notes_path }}
+          files: |
+            ${{ steps.prep.outputs.apk_path }}
+
+      - name: Publish GitHub Release (Auto Generated Notes)
+        if: steps.prep.outputs.has_notes != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
