@@ -1,7 +1,7 @@
 # HycoHyco Blueprint
 
 ## System Overview
-HycoHyco (`com.github.stm7128.hycohyco`) は、`domain`・`data`・`player`・`ui`・`di`・`util` の Clean Architecture + Unidirectional Data Flow で構成される Jetpack Compose + Media3 (ExoPlayer) + Ktor 製のネイティブニコニコ動画 Android クライアント（`minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`）です。HyperOS (`miuix`) と Material You (`material3`) のデュアルデザインシステム、ゼロアロケーション 120fps 弾幕 Canvas エンジン、HLS/AES-128 オフライン再生、PiP／HyperOS スーパー島連携バックグラウンド再生、Glance ホーム画面ウィジェットを備えます。
+HycoHyco (`com.github.stm7128.hycohyco`) は、`domain`・`data`・`player`・`ui`・`di`・`util` の Clean Architecture + Unidirectional Data Flow で構成される Jetpack Compose + Media3 (ExoPlayer) + Ktor 製のネイティブニコニコ動画 Android クライアント（`minSdk = 26`, `compileSdk = 37.1`, `targetSdk = 36`）です。HyperOS (`miuix`) と Material You (`material3`) のデュアルデザインシステム、ゼロアロケーション 120fps 弾幕 Canvas エンジン、HLS/AES-128 オフライン再生、PiP／HyperOS スーパー島連携バックグラウンド再生、Glance ホーム画面ウィジェットを備えます。
 
 ## Subdirectories & System Boundaries
 - `.github` / `doc` / `gradle` — CI ワークフロー、設計・API ドキュメント（`doc/`）、および Gradle バージョンカタログ（`gradle/libs.versions.toml`）／ラッパー（`:app` ソース外）。

@@ -23,7 +23,7 @@
 | `settings.gradle.kts` | プロジェクト名および `:app` モジュール・リポジトリ設定 |
 | `gradle.properties` | Gradle JVM ヒープ・並列実行・Build Cache・Configuration Cache・Kotlin インクリメンタルビルド設定 |
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
-| `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=36` / `minSdk=26` / `targetSdk=36`、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
+| `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=37.1` / `minSdk=26` / `targetSdk=36`、`AarMetadata` 検査有効、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |

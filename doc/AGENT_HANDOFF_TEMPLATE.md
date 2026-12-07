@@ -12,11 +12,11 @@
 | 作業タイプ | 推奨モデル | 理由・運用方針 |
 | :--- | :--- | :--- |
 | **設計・要件整理・マイルストーン計画** | **上位モデル** | `ROADMAP.md` / `doc/*.md` への落とし込み、影響範囲と Non-goals の境界設定が必須 |
-| **監査レポートの精査・採否判定** | **上位モデル** | 誤検知（例: `compileSdk=36` 下での `AarMetadata` 無効化必須）や副作用を見抜く必要がある |
+| **監査レポートの精査・採否判定** | **上位モデル** | 誤検知（例: `minSdk=26` 維持時の `tools:overrideLibrary` 等）や副作用を見抜く必要がある |
 | **認証・暗号化・永続化移行**<br>（Keystore / DataStore Migration / Room） | **上位モデル** | 1箇所の前提ミスがセッション消失やクラッシュに直結する |
 | **スレッド・Service・PiP・ライフサイクル** | **上位モデル** | `Dispatchers.Main` 誤変更、IPC 連打、Lint 違反などの破壊的回帰を起こしやすい |
 | **`ui/designsystem/` オーバーレイ改修** | **上位モデル** | HyperOS (`miuix`) と Material 3 の単一ウィンドウ整合・Stage 4 隔離規約が複雑 |
-| **Gradle・SDK 依存関係・ProGuard** | **上位モデル** | ビルド前提（`compileSdk=36` 制約等）を知らずに壊すリスクが高い |
+| **Gradle・SDK 依存関係・ProGuard** | **上位モデル** | ビルド前提（`compileSdk=37.1` / `minSdk=26` 制約や `AarMetadata` 検査）を知らずに壊すリスクが高い |
 | **仕様確定済みの局所実装（1〜5ファイル）** | **コスパモデル OK** | 変更対象ファイル・実装手順・禁止事項・検証コマンドが明確なら高精度に完遂できる |
 | **単体テスト追加・定型リファクタ** | **コスパモデル OK** | テスト実行と行数チェックという機械的ゲートで品質を即検証できる |
 | **読み取り専用の調査・`doc/` / `EGM.md` 同期** | **コスパモデル / サブエージェント** | 破壊リスクがなく、メインセッションのトークン節約効果が大きい |
@@ -26,7 +26,7 @@
 1. **認証・永続化**: `AuthPreferencesDataSource` / `AuthSessionCipher` / `AuthStoreMigration` / `backup_rules.xml`
 2. **スレッド・Service・PiP**: `OfflineDownloadService` / `HycoPlaybackService` / `MainShellPlayerOverlays`
 3. **デュアルテーマのオーバーレイ層**: `ui/designsystem/` / `HycoOverlayHost` / `HycoSheet` / `HycoDialog`
-4. **Gradle・SDK 依存関係**: `app/build.gradle.kts`（特に `AarMetadata` 無効化ブロック）・`libs.versions.toml`
+4. **Gradle・SDK 依存関係**: `app/build.gradle.kts`・`AndroidManifest.xml`（`tools:overrideLibrary`）・`libs.versions.toml`
 
 ---
 
@@ -70,7 +70,7 @@
 - 関連ドキュメント更新: 【更新すべき `doc/*.md` / `EGM.md` があれば指定、なければ「なし」】
 
 ## 4. 絶対禁止事項（Non-goals / 勝手な改変禁止）
-1. **指定外ファイルを編集しない**: 特に `app/build.gradle.kts`（`AarMetadata` 無効化は `compileSdk=36` 下で必須のため削除厳禁）、`ui/designsystem/`、既存 UI コンポーネントのサイズ/余白を勝手に変えない。
+1. **指定外ファイルを編集しない**: 特に `app/build.gradle.kts`、`AndroidManifest.xml` の `<uses-sdk tools:overrideLibrary>`、`ui/designsystem/`、既存 UI コンポーネントのサイズ/余白を勝手に変えない。
 2. **既存の永続化・設定キーを破壊しない**: DataStore 名・キー名・Room スキーマ・Backup 除外設定の仕様変更は禁止。
 3. **1ファイル 300 行以内を厳守**: `.kt` ファイルが 300 行を超える場合は責務ごとに分割すること。
 4. **設計原則**: WebView 新規利用禁止（ログインフロー除く）、コメント・KDoc・ログ・コミット・報告はすべて**日本語**統一。
@@ -126,7 +126,7 @@ Get-ChildItem -Path app\src -Recurse -Filter *.kt |
 1. **ソースコード・設定ファイルを絶対に編集しない**（`git status` を汚さない）。レポートファイル出力が指示された場合のみ指定パスへ書き出すこと。
 2. **推測や一般論で指摘しない**: 必ず実コードのファイルパス・行番号・シンボル名・再現条件を根拠として提示すること。
 3. **既存制約を誤って違反扱いしない**:
-   - `app/build.gradle.kts` の `AarMetadata` 無効化は `compileSdk=36` 環境下で依存解決のため意図的に入っている。
+   - `AndroidManifest.xml` の `tools:overrideLibrary="top.yukonga.miuix.kmp.blur"` は `minSdk=26` を維持しつつ API 33+ ガード下で `miuix-blur` を使うため意図的に入っている。
    - `AGENTS.md` 末尾の追記等は意図的なローカル状態である場合がある。
 4. 修正案の採否（採用／保留／却下）は依頼元が判断するため、独断でリファクタ提案を広げないこと。
 

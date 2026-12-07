@@ -155,7 +155,7 @@
 
 ### 必要環境
 - **JDK**: Java 17 以上（`JAVA_HOME` 環境変数を設定、またはユーザーの `~/.gradle/gradle.properties` で指定）
-- **Android SDK**: `compileSdk = 36` / `minSdk = 26` / `targetSdk = 36`
+- **Android SDK**: `compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 36`
 
 ### ビルド手順
 

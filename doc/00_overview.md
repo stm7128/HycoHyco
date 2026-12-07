@@ -4,7 +4,7 @@
 
 - **アプリ名**: `HycoHyco`（ハイコハイコ）
 - **コンセプト**: **「HyperOS」と「Material You」のデザインシステムを切り替えられる、完全ネイティブ Android 向けサードパーティ製ニコニコ動画クライアント**
-- **対象プラットフォーム**: Android 8.0+ (API 26+) / `compileSdk = 36` / `targetSdk = 36`
+- **対象プラットフォーム**: Android 8.0+ (API 26+) / `compileSdk = 37.1` / `targetSdk = 36`
 - **パッケージ名**: `com.github.stm7128.hycohyco`
 
 ---
