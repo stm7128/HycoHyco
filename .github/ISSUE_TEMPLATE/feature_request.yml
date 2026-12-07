@@ -1,0 +1,41 @@
+name: ✨ 機能要望・改善提案 (Feature Request)
+description: 新機能のアイデアや UI / UX の改善案を提案します
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        機能のご要望・改善アイデアをありがとうございます。実現可否や設計検討の参考とさせていただきます。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 解決したい課題・欲しい体験
+      placeholder: "例: 再生リストから連続再生中に、〜を素早く切り替えたい"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 具体的な提案・UI イメージ
+      placeholder: "例: 設定画面の〜に項目を追加し、〜できるようにする"
+    validations:
+      required: true
+  - type: dropdown
+    id: target_theme
+    attributes:
+      label: 対象のデザインシステム
+      options:
+        - 両方 (HyperOS / Material You)
+        - HyperOS (miuix) のみ
+        - Material You (Material 3) のみ
+      default: 0
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 補足・参考情報（任意）
+      placeholder: 関連画面や参考動作などがあればご記入ください。
+    validations:
+      required: false

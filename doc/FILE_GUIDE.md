@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（299 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（300 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -28,7 +28,8 @@
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
 | `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` 検証） |
-| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md` 結合または自動ノートでの GitHub Releases 公開） |
+| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
+| `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
 
 ---
 
@@ -427,7 +428,8 @@
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
-| `ui/settings/SettingsAppInfoSection.kt` | アプリバージョン・システム情報セクション |
+| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・サポート＆フィードバック導線（不具合報告／機能要望／環境情報コピー／Issues 一覧）セクション |
+| `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キーおよび操作インテント定数 |
 | `ui/widget/HycoPlayerWidget.kt` | Jetpack Compose Glance 製ホーム画面再生コントローラーウィジェット |

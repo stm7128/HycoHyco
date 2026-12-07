@@ -19,7 +19,8 @@
     <a href="#ダウンロード--インストール">インストール方法</a> ・
     <a href="#主な機能">主な機能</a> ・
     <a href="#技術スタック">技術スタック</a> ・
-    <a href="#ビルド環境手順">自分でビルドする</a>
+    <a href="#ビルド環境手順">自分でビルドする</a> ・
+    <a href="#不具合報告機能要望">不具合報告・要望</a>
   </p>
 </div>
 
@@ -190,6 +191,22 @@
 - [doc/00_overview.md](doc/00_overview.md): プロジェクト全体構成・アーキテクチャ概要
 - [doc/FILE_GUIDE.md](doc/FILE_GUIDE.md): 全ソースファイル・モジュール解説リファレンス
 - [doc/NICO_API_REFERENCE.md](doc/NICO_API_REFERENCE.md): ニコニコ動画 API 解析リファレンス
+
+---
+
+## 不具合報告・機能要望
+
+バグ報告・表示崩れ・改善要望は GitHub Issues にて受け付けています。
+
+- **アプリ内から報告する（推奨）**:
+  - アプリの **「設定 ＞ サポート・フィードバック ＞ 不具合を報告」** を開くと、アプリバージョン・Android OS・機種名・デザインシステムが自動入力された状態で報告フォームを開けます。
+  - 環境情報だけをコピーしたい場合は「報告用の環境情報をコピー」も利用できます。
+- **ブラウザから直接作成する**:
+  - [🐛 不具合報告フォーム（Bug Report）](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml)
+  - [✨ 機能要望フォーム（Feature Request）](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml)
+  - [🔍 既存の Issue 一覧・検索](https://github.com/stm7128/HycoHyco/issues)
+
+> ※ 投稿時は `user_session` などの認証情報や個人情報を含めないようご注意ください。
 
 ---
 

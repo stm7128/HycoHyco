@@ -1,20 +1,26 @@
 package com.github.stm7128.hycohyco.ui.settings
 
-import android.content.pm.PackageManager
-import android.os.Build
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 
 /**
- * 設定画面のアプリ情報セクション
+ * 設定画面のアプリ情報およびサポート・フィードバックセクション
  */
 @Composable
 fun SettingsAppInfoSection(
@@ -22,40 +28,85 @@ fun SettingsAppInfoSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val versionName = remember(context) {
-        runCatching {
-            val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    context.packageName,
-                    PackageManager.PackageInfoFlags.of(0)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            }
-            pkgInfo.versionName
-        }.getOrNull().orEmpty().ifBlank { "1.0.0" }
+    val uriHandler = LocalUriHandler.current
+    val diagnosticInfo = remember(context, themeSettings.themeMode) {
+        IssueFeedbackHelper.collectDiagnosticInfo(
+            context = context,
+            themeMode = themeSettings.themeMode,
+        )
     }
 
-    HycoPreferenceSection(
-        title = "アプリ情報",
-        modifier = modifier
-    ) {
-        HycoInfoPreference(
-            title = "アプリ名",
-            summary = "${stringResource(R.string.app_name)} (ハイコハイコ)"
-        )
-        HycoInfoPreference(
-            title = "バージョン",
-            summary = versionName
-        )
-        HycoInfoPreference(
-            title = "デザインシステム",
-            summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
-                "HyperOS (miuix)"
-            } else {
-                "Material You (Material 3)"
-            }
-        )
+    Column(modifier = modifier) {
+        HycoPreferenceSection(
+            title = "アプリ情報"
+        ) {
+            HycoInfoPreference(
+                title = "アプリ名",
+                summary = "${stringResource(R.string.app_name)} (ハイコハイコ)"
+            )
+            HycoInfoPreference(
+                title = "バージョン",
+                summary = diagnosticInfo.appVersion
+            )
+            HycoInfoPreference(
+                title = "デザインシステム",
+                summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
+                    "HyperOS (miuix)"
+                } else {
+                    "Material You (Material 3)"
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        HycoPreferenceSection(
+            title = "サポート・フィードバック"
+        ) {
+            HycoArrowPreference(
+                title = "不具合を報告 (GitHub Issues)",
+                summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
+                onClick = {
+                    openExternalWebLink(
+                        context = context,
+                        uriHandler = uriHandler,
+                        url = IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo),
+                    )
+                }
+            )
+            HycoArrowPreference(
+                title = "機能要望・改善提案 (GitHub Issues)",
+                summary = "新機能や UI 改善のアイデアを提案するフォームを開きます",
+                onClick = {
+                    openExternalWebLink(
+                        context = context,
+                        uriHandler = uriHandler,
+                        url = IssueFeedbackHelper.FEATURE_REQUEST_URL,
+                    )
+                }
+            )
+            HycoArrowPreference(
+                title = "報告用の環境情報をコピー",
+                summary = "バージョン・OS・機種・デザイン設定のみコピーします（個人情報なし）",
+                onClick = {
+                    HycoShareUtils.copyToClipboard(
+                        context = context,
+                        label = "環境情報",
+                        text = IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo),
+                    )
+                }
+            )
+            HycoArrowPreference(
+                title = "GitHub Issues 一覧を開く",
+                summary = "既知の不具合や改善要望の一覧を確認します",
+                onClick = {
+                    openExternalWebLink(
+                        context = context,
+                        uriHandler = uriHandler,
+                        url = IssueFeedbackHelper.ISSUES_URL,
+                    )
+                }
+            )
+        }
     }
 }

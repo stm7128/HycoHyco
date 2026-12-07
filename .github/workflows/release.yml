@@ -83,13 +83,24 @@ jobs:
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
 
           CUSTOM_NOTES="doc/releases/${TAG}.md"
+          COMBINED_NOTES="${{ runner.temp }}/release-notes-${TAG}.md"
+          AUTO_NOTES=$(gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
+
           if [ -s "$CUSTOM_NOTES" ]; then
-            COMBINED_NOTES="${{ runner.temp }}/release-notes-${TAG}.md"
             cp "$CUSTOM_NOTES" "$COMBINED_NOTES"
-            AUTO_NOTES=$(gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
             if [ -n "$AUTO_NOTES" ]; then
               printf '\n\n%s\n' "$AUTO_NOTES" >> "$COMBINED_NOTES"
             fi
+            HAS_BODY=true
+          elif [ -n "$AUTO_NOTES" ]; then
+            printf '%s\n' "$AUTO_NOTES" > "$COMBINED_NOTES"
+            HAS_BODY=true
+          else
+            HAS_BODY=false
+          fi
+
+          if [ "$HAS_BODY" = "true" ]; then
+            printf '\n---\n### 🐛 不具合報告・機能要望\nアプリ内の **「設定 ＞ サポート・フィードバック ＞ 不具合を報告」** から環境情報付きで報告できるほか、[GitHub Issues](https://github.com/stm7128/HycoHyco/issues/new/choose) からも受け付けています。\n' >> "$COMBINED_NOTES"
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
             echo "notes_path=${COMBINED_NOTES}" >> "$GITHUB_OUTPUT"
           else
