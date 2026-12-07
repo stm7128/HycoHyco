@@ -111,3 +111,4 @@ app/src/main/java/com/github/stm7128/hycohyco/
 
 - [**doc/FILE_GUIDE.md**](FILE_GUIDE.md) — 全ソースファイル・モジュールごとの役割と主要クラス一覧
 - [**doc/NICO_API_REFERENCE.md**](NICO_API_REFERENCE.md) — ニコニコ動画 内部 API 仕様・ヘッダー・実装知見リファレンス
+- [**doc/AGENT_HANDOFF_TEMPLATE.md**](AGENT_HANDOFF_TEMPLATE.md) — 別エージェント引き継ぎ用プロンプトテンプレート & モデル使い分けガイド
