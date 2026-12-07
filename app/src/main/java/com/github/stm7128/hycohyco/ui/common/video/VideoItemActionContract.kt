@@ -62,8 +62,8 @@ internal fun resolveStandardVideoActions(
     if (isLoggedIn && !hideWatchLater) {
         add(VideoItemStandardAction.ADD_TO_WATCH_LATER)
     }
-    add(VideoItemStandardAction.ADD_TO_PLAYLIST)
     if (!video.isShort) {
+        add(VideoItemStandardAction.ADD_TO_PLAYLIST)
         add(VideoItemStandardAction.DOWNLOAD_OFFLINE)
     }
     val hasValidOwner = video.ownerId.toLongOrNull()?.let { it > 0L } == true

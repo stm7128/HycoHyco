@@ -135,7 +135,7 @@ internal fun MainShellPlayerOverlays(
         visible = !isInPip && !isFullscreen && playerUiState.displayMode == PlayerDisplayMode.MINI &&
             (playerUiState.isLoading || playerUiState.videoDetail != null),
         enter = fadeIn(),
-        exit = fadeOut()
+        exit = if (isInPip) ExitTransition.None else fadeOut()
     ) {
         FloatingMiniPlayer(
             exoPlayer = playerViewModel.playbackManager.exoPlayer,

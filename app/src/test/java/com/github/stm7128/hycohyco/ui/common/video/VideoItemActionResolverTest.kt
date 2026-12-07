@@ -73,10 +73,24 @@ class VideoItemActionResolverTest {
         )
         assertFalse(VideoItemStandardAction.PLAY_NEXT in actions)
         assertFalse(VideoItemStandardAction.ADD_TO_QUEUE in actions)
+        assertFalse(VideoItemStandardAction.ADD_TO_PLAYLIST in actions)
         assertFalse(VideoItemStandardAction.DOWNLOAD_OFFLINE in actions)
         assertFalse(VideoItemStandardAction.OPEN_OWNER in actions)
         assertTrue(VideoItemStandardAction.ADD_TO_WATCH_LATER in actions)
-        assertTrue(VideoItemStandardAction.ADD_TO_PLAYLIST in actions)
         assertTrue(VideoItemStandardAction.SHARE_VIDEO in actions)
+    }
+
+    @Test
+    fun `ownerIdが0以下や非数値の場合は投稿者ページ項目が除外される`() {
+        listOf("0", "-1", "abc", " ").forEach { invalidOwnerId ->
+            val actions = resolveStandardVideoActions(
+                video = sampleVideo(ownerId = invalidOwnerId),
+                isLoggedIn = true,
+            )
+            assertFalse(
+                "ownerId=$invalidOwnerId で OPEN_OWNER が除外されること",
+                VideoItemStandardAction.OPEN_OWNER in actions
+            )
+        }
     }
 }
