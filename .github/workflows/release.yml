@@ -45,6 +45,11 @@ jobs:
           sys.exit(1 if over else 0)
           PY
 
+      - name: デザインシステムの隔離を検査
+        run: |
+          python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+          python3 .github/scripts/check_designsystem_quarantine.py
+
       - name: Decode Release Keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -64,7 +69,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
       - name: Prepare Release Asset
         id: prep

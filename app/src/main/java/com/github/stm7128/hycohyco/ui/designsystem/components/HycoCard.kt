@@ -2,6 +2,11 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
@@ -110,19 +115,26 @@ fun HycoCard(
                 }
                 if (longClickWithHaptic != null) {
                     MaterialCard(
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .combinedClickable(
-                                enabled = enabled,
-                                onClick = { onClick?.invoke() },
-                                onLongClick = longClickWithHaptic
-                            ),
+                        modifier = modifier.fillMaxWidth(),
                         shape = cardShape,
                         colors = cardColors,
-                        elevation = cardElevation,
-                        content = cardContent
-                    )
+                        elevation = cardElevation
+                    ) {
+                        val latestLongClick = rememberUpdatedState(longClickWithHaptic)
+                        val interaction = if (onClick != null) {
+                            Modifier.combinedClickable(onClick = onClick, onLongClick = longClickWithHaptic)
+                        } else {
+                            Modifier.pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { latestLongClick.value() })
+                            }.semantics {
+                                this.onLongClick(action = {
+                                    latestLongClick.value()
+                                    true
+                                })
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().then(interaction).padding(contentPadding), content = content)
+                    }
                 } else if (onClick != null) {
                     MaterialCard(
                         modifier = modifier.fillMaxWidth(),

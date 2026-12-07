@@ -47,4 +47,4 @@ jobs:
           python3 .github/scripts/check_designsystem_quarantine.py
 
       - name: Run Unit Tests & Build Debug APK
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"

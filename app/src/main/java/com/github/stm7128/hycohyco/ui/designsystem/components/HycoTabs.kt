@@ -81,6 +81,7 @@ internal fun resolveHycoTabWidthSpec(
  * HyperOS モード時は `scrollable` の有無を問わず Miuix `0.9.4` 純正の [MiuixTabRow]（または [contour] が true 時は
  * [MiuixTabRowWithContour]）と `LazyListState` を使用し、日本語見出しが省略されないよう文字幅から最小タブ幅を算出する。
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HycoTabRow(
     tabs: List<String>,
@@ -179,6 +180,9 @@ fun HycoTabRow(
 
         AppThemeMode.MATERIAL_YOU -> {
             SurfaceContentColorBridge {
+                val tabContainerColor = if (LocalInOverlaySheet.current) {
+                    androidx.compose.material3.BottomSheetDefaults.ContainerColor
+                } else HycoTheme.colors.surface
                 val tabItems: @Composable () -> Unit = {
                     tabs.forEachIndexed { index, title ->
                         Tab(
@@ -201,7 +205,7 @@ fun HycoTabRow(
                     scrollable && contour -> SecondaryScrollableTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
-                        containerColor = HycoTheme.colors.surface,
+                        containerColor = tabContainerColor,
                         contentColor = HycoTheme.colors.primary,
                         edgePadding = effectiveEdgePadding,
                         tabs = tabItems
@@ -209,7 +213,7 @@ fun HycoTabRow(
                     scrollable -> PrimaryScrollableTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
-                        containerColor = HycoTheme.colors.surface,
+                        containerColor = tabContainerColor,
                         contentColor = HycoTheme.colors.primary,
                         edgePadding = effectiveEdgePadding,
                         tabs = tabItems
@@ -217,14 +221,14 @@ fun HycoTabRow(
                     contour -> SecondaryTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
-                        containerColor = HycoTheme.colors.surface,
+                        containerColor = tabContainerColor,
                         contentColor = HycoTheme.colors.primary,
                         tabs = tabItems
                     )
                     else -> PrimaryTabRow(
                         selectedTabIndex = safeSelectedIndex,
                         modifier = modifier.fillMaxWidth(),
-                        containerColor = HycoTheme.colors.surface,
+                        containerColor = tabContainerColor,
                         contentColor = HycoTheme.colors.primary,
                         tabs = tabItems
                     )

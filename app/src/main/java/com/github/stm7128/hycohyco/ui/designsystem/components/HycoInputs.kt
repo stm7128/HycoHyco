@@ -150,9 +150,9 @@ fun HycoFilterChip(
 
             Box(
                 modifier = modifier
+                    .then(if (enabled) Modifier.hycoBounceClick(onClick = onClick) else Modifier)
                     .clip(RoundedCornerShape(18.dp))
                     .background(bgColor)
-                    .then(if (enabled) Modifier.hycoBounceClick(onClick = onClick) else Modifier)
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {

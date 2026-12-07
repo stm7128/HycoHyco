@@ -39,9 +39,9 @@ data class VideoSummary(
             val minutes = (lengthSeconds % 3600) / 60
             val seconds = lengthSeconds % 60
             return if (hours > 0) {
-                String.format("%d:%02d:%02d", hours, minutes, seconds)
+                String.format(java.util.Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
             } else {
-                String.format("%02d:%02d", minutes, seconds)
+                String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds)
             }
         }
 
@@ -75,8 +75,8 @@ data class VideoSummary(
 
     private fun formatCounter(count: Int): String {
         return when {
-            count >= 100_000_000 -> String.format("%.1f億", count / 100_000_000f)
-            count >= 10_000 -> String.format("%.1f万", count / 10_000f)
+            count >= 100_000_000 -> String.format(java.util.Locale.ROOT, "%.1f億", count / 100_000_000f)
+            count >= 10_000 -> String.format(java.util.Locale.ROOT, "%.1f万", count / 10_000f)
             else -> count.toString()
         }
     }
