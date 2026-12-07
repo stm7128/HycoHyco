@@ -1,7 +1,7 @@
 # ui/settings
 
 ## Overview
-Settings feature UI managing Niconico account authentication (WebView login and cookie import), dual-theme and dark/AMOLED preferences, general player/home/sharing behavior, danmaku display settings, comment NG filters, default network video quality, JSON backup/restore, and app info.
+ニコニコアカウント認証（一時 WebView ログイン／Cookie 手動入力）、デュアルテーマ・ダーク・AMOLED 設定、プレイヤー／ホーム／共有の基本挙動、弾幕表示、NG フィルター、回線別既定画質、JSON バックアップ／復元、アプリ情報を管理する設定画面 UI。
 
 ## Interface
 - `[SettingsScreen.kt:SettingsScreen]` - `AuthRepository`・`PlayerPreferencesDataSource`・`NgPreferencesDataSource` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`・`QualitySelectorSheet`、および `HycoPreferenceSection` / `HycoArrowPreference` を配線する設定ルート画面。
@@ -17,17 +17,17 @@ Settings feature UI managing Niconico account authentication (WebView login and 
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference` によるアプリ名・`PackageManager` バージョン・アクティブデザインシステム表示セクション。
 
 ## Invariants
-- `[NicoWebLoginView.kt:NicoWebLoginView]` restricts WebView usage strictly to Niconico authentication (`https://account.nicovideo.jp/login?site=niconico`); upon extracting a valid `user_session` (neither blank nor `"deleted"`), it sets `hasExtracted = true`, destroys the `WebView`, and clears all cookies immediately (also enforced on `DisposableEffect` dispose).
-- `[SettingsThemeSection.kt:SettingsThemeSection]` displays the Dynamic Color toggle only when `themeSettings.themeMode == AppThemeMode.MATERIAL_YOU`, displays the chrome blur toggle only when `themeSettings.themeMode == AppThemeMode.HYPER_OS` (disabled below API 33), and disables the AMOLED black switch when `themeSettings.darkThemeConfig == DarkThemeConfig.LIGHT`.
-- `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` trims and deduplicates NG words and NG user IDs before saving `CommentNgConfig`.
-- `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` stages opacity slider changes in `alphaDraft` and commits `DanmakuDisplaySettings` in `onValueChangeFinished`.
+- `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用一時 WebView として `allowFileAccess = false`・`allowContentAccess = false` を設定し、`shouldOverrideUrlLoading` で `http`/`https` 以外の遷移を遮断する。空・`"deleted"` 以外の有効な `user_session` 抽出直後および `DisposableEffect` 破棄時は、`destroyLoginView()` により WebView 破棄・キャッシュ削除（`clearCache(true)`）・`clearWebLoginCookies()` を即座に実行し、トークンや URL の `Log.d` 出力を行わない。
+- `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
+- `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。
+- `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` は不透明度スライダー変更を `alphaDraft` に保持し、`onValueChangeFinished` で `DanmakuDisplaySettings` を確定保存する。
 
 ## Side Effects
-- `[SettingsScreen.kt:SettingsScreen]` writes preferences asynchronously to `PlayerPreferencesDataSource` and `NgPreferencesDataSource`, and invokes `AuthRepository.logout()`.
-- `[LoginSheet.kt:LoginSheet]` calls `AuthRepository.importSessionCookie` to verify and persist session credentials.
-- `[NicoWebLoginView.kt:NicoWebLoginView]` loads remote authentication pages in `WebView` and mutates `android.webkit.CookieManager` (enables cookies during login and invokes `removeAllCookies(null)` on extraction/dispose).
-- `[SettingsBackupSection.kt:SettingsBackupSection]` launches system SAF document pickers, reads/writes JSON files via `BackupManager.exportBackup` / `BackupManager.importBackup`, and displays `Toast` messages.
-- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` queries Android `PackageManager.getPackageInfo`.
+- `[SettingsScreen.kt:SettingsScreen]` は `PlayerPreferencesDataSource`・`NgPreferencesDataSource` へ非同期保存し、`AuthRepository.logout()` を呼び出す。
+- `[LoginSheet.kt:LoginSheet]` は `AuthRepository.importSessionCookie` を呼び出してセッション検証と暗号化保存を実行する。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` は `WebView` 上で認証ページを読み込み、`CookieManager` 有効化および抽出・破棄時の `clearWebLoginCookies()` 呼び出しを行う。
+- `[SettingsBackupSection.kt:SettingsBackupSection]` は SAF ドキュメントピッカーを起動して `BackupManager.exportBackup` / `importBackup` と `Toast` 表示を行う。
+- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` は `PackageManager.getPackageInfo` を参照する。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

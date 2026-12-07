@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（286 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（297 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -27,8 +27,8 @@
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
-| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:assembleDebug` 検証） |
-| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の署名付き Release APK 自動ビルド & GitHub Releases 公開） |
+| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` 検証） |
+| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド & GitHub Releases 公開） |
 
 ---
 
@@ -40,6 +40,7 @@
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
+| `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
 
 ---
 
@@ -89,7 +90,9 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `data/local/AuthPreferencesDataSource.kt` | `user_session` Cookie やユーザーID等のログインセッション情報を DataStore で永続化 |
+| `data/local/AuthPreferencesDataSource.kt` | `user_session` Cookie やユーザー ID 等のログインセッション情報を暗号化専用 DataStore（`hycohyco_auth`）で永続化 |
+| `data/local/AuthSessionCipher.kt` | `SessionCipher` インターフェース・`SessionJsonCodec`・Android Keystore（AES-256-GCM）暗号化実装 |
+| `data/local/AuthStoreMigration.kt` | 旧 `hycohyco_preferences` から認証 5 キーのみを暗号化専用ストアへ片道移行する `DataMigration` |
 | `data/local/NgPreferencesDataSource.kt` | コメント NG 設定（NG スコア閾値・NG ワード・正規表現・NG ユーザー ID・184 非表示）を DataStore で永続化 |
 | `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
@@ -110,7 +113,8 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `AuthRepositoryImpl.kt` | ログインセッション抽出・保存・プロフィール検証・ログアウト実装 |
+| `AuthRepositoryImpl.kt` | ログインセッション抽出・Cookie 検証・保存・プロフィール検証・ログアウト実装 |
+| `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装 |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
@@ -197,6 +201,7 @@
 | :--- | :--- |
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
 | `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
+| `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
@@ -222,6 +227,7 @@
 | `HycoColorScheme.kt` | HyperOS / Material You 共通のセマンティックカラースキーム定義 `HycoColorScheme`（`onPrimary`・動画上 HUD トークン `overVideo*` 含む）・`HycoTheme` アクセサ |
 | `HycoDarkThemeScope.kt` | 組成ツリーを破棄せず `isFullscreen` 等に応じて局所的にダーク配色と `LocalIsDarkTheme` を適用するスコープラッパー |
 | `HycoTheme.kt` | `MiuixTheme` と `MaterialTheme` をシームレスに統合・切替し `LocalIsDarkTheme` を提供するルートテーマラッパー（プライマリ青 `0xFF007AFF`） |
+| `HycoThemeSchemes.kt` | HyperOS・Material You・AMOLED 5 階層・Glance ウィジェット用の全カラースキーム生成ヘルパー群 |
 | `HycoTypography.kt` | HyperOS (`MiuixTheme.textStyles`) / Material You (`MaterialTheme.typography`) 統合タイポグラフィトークン・マッピング |
 | `components/HycoBlur.kt` | API 33+ ライブブラー公開 API・`resolveChromeBlurMode` 状態解決・API 26〜32 半透明フォールバック／遮蔽時不透明制御 |
 | `components/HycoBlurApi33.kt` | `@RequiresApi(33)` で隔離された `miuix-blur`（`LayerBackdrop` / `textureBlur` / `BlurColors`）呼び出し実体 |
@@ -236,6 +242,7 @@
 | `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
 | `components/HycoIconButton.kt` | デュアルテーマ共通アイコンボタン（`HycoIconButton`） |
 | `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
+| `components/HycoMaterialTwoStageSheet.kt` | Material You 用の二段階・自由高さ調整ボトムシート本体（`Dialog` + `MutableTransitionState` 閉鎖アニメ同期） |
 | `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
 | `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
 | `components/HycoPreferences.kt` | `miuix-preference` 準拠の設定セクション見出し・カードグループ・スイッチ/アロー/情報設定行・区切り線ラッパー群 |

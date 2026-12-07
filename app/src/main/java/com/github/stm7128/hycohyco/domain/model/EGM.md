@@ -1,38 +1,38 @@
 # domain.model
 
 ## Overview
-Pure Kotlin domain models, enums, and stateless domain helpers representing videos, comments, danmaku settings, NG rules, accounts, cloud/local libraries, downloads, search filters, sorting, and theme preferences.
+動画・コメント・弾幕設定・NG ルール・アカウント・クラウド/端末ライブラリ・オフライン保存・検索フィルタ・ソート・テーマ設定を表現する純粋 Kotlin ドメインモデル・Enum・ステートレスヘルパー群。
 
 ## Interface
-- `[CloudHistoryModels.kt:CloudHistoryPage]`, `[CloudHistoryModels.kt:CloudWatchHistoryItem]`, `[CloudHistoryModels.kt:CloudLikeHistoryItem]`, `[CloudHistoryModels.kt:NicoruHistoryItem]` - Paginated cloud watch, like, and nicoru history models with formatted date/progress properties.
-- `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - Parses Nico comment command strings into position, size, ARGB color, font, translucency, and 184 flags.
-- `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]` - Comment item entity and display/thread enums.
-- `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - Comment NG rule configuration and filtering engine.
+- `[CloudHistoryModels.kt:CloudHistoryPage]`, `[CloudHistoryModels.kt:CloudWatchHistoryItem]`, `[CloudHistoryModels.kt:CloudLikeHistoryItem]`, `[CloudHistoryModels.kt:NicoruHistoryItem]` - ページネーション対応クラウド視聴・いいね・ニコる履歴および日付/進捗フォーマット済みモデル。
+- `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - コメントコマンド文字列を位置・サイズ・ARGB 色・フォント・半透明・184 フラグへ変換するパーサー。
+- `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]` - コメントエンティティおよび表示位置／サイズ／フォント／フォーク種別 Enum。
+- `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - コメント NG ルール設定と高速フィルターエンジン。
 - `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
-- `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - Danmaku area mode enum (`fromName`) and display configuration.
-- `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - Offline download status, media/danmaku type, and item metadata with size/duration formatters.
-- `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - Home tab mode enum (`fromName`) and personalized recommendation feed models.
-- `[InteractionModels.kt:LikeResult]` - Like action state and optional owner thanks message.
-- `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - Local watch history, playlist, and search history entities.
+- `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - 弾幕表示領域モード Enum（`fromName`）とカスタマイズ設定。
+- `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット付き）。
+- `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（`fromName`）およびパーソナライズ推薦フィードモデル。
+- `[InteractionModels.kt:LikeResult]` - いいね操作結果および投稿者お礼メッセージモデル。
+- `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - 端末視聴履歴・ローカルプレイリスト・検索履歴エンティティ。
 - `[NicoAccountModels.kt:UserSession]`, `[NicoAccountModels.kt:NicoUserProfile]`, `[NicoAccountModels.kt:AuthStepResult]`, `[NicoAccountModels.kt:OwnerProfile]`, `[NicoAccountModels.kt:UserVideoPage]`, `[NicoAccountModels.kt:UserSearchPage]`, `[NicoAccountModels.kt:CloudMylist]`, `[NicoAccountModels.kt:UserSeries]` - アカウントセッション、二段階認証結果、投稿者プロフィール、投稿者動画/ショートページ（`totalCount: Int? = null` により欠損と 0 件を区別）、ユーザー検索ページ、公式マイリスト・シリーズモデル。
-- `[PlayerGestureMode.kt:PlayerGestureMode]`, `[QualityPreference.kt:QualityPreference]` - Player slide gesture mode and video quality preference enums (`fromName`).
-- `[SearchFilter.kt:SearchTarget]`, `[SearchFilter.kt:SearchSort]`, `[SearchFilter.kt:RankingGenre]`, `[SearchFilter.kt:RankingTerm]` - Snapshot search v2 targets/sorts and ranking genre/term enums.
-- `[ThemeSettings.kt:AppThemeMode]`, `[ThemeSettings.kt:DarkThemeConfig]`, `[ThemeSettings.kt:ThemeSettings]` - Dual theme mode (HyperOS / Material You), dark theme, and launch setup settings.
-- `[VideoDetail.kt:VideoDetail]`, `[VideoDetail.kt:VideoTag]`, `[VideoDetail.kt:mergeNicodicMetadataFrom]`, `[VideoDetail.kt:BaseVideoInfo]`, `[VideoDetail.kt:VideoSeriesNav]`, `[VideoDetail.kt:VideoSeriesItem]`, `[VideoDetail.kt:VideoQualityOption]`, `[VideoDetail.kt:VideoStreamSession]` - Detailed video metadata, tag/Nicodic merging, series navigation, quality options, and HLS stream session.
-- `[VideoSortOrder.kt:VideoSortOrder]`, `[VideoSortOrder.kt:applySort]`, `[VideoSummary.kt:VideoSummary]` - Official sort order definitions (`USER_VIDEO_SORT_ORDERS`, `MYLIST_SORT_ORDERS`), list sorting extension, and lightweight video summary model.
+- `[PlayerGestureMode.kt:PlayerGestureMode]`, `[QualityPreference.kt:QualityPreference]` - スライド操作モードおよびデフォルト画質 Enum（`fromName`）。
+- `[SearchFilter.kt:SearchTarget]`, `[SearchFilter.kt:SearchSort]`, `[SearchFilter.kt:RankingGenre]`, `[SearchFilter.kt:RankingTerm]` - スナップショット検索 v2 ターゲット/ソートおよびランキングジャンル/集計期間 Enum。
+- `[ThemeSettings.kt:AppThemeMode]`, `[ThemeSettings.kt:DarkThemeConfig]`, `[ThemeSettings.kt:ThemeSettings]` - デュアルテーマ（HyperOS / Material You）・ダーク設定・Dynamic Color・`isAmoledBlack`・`isBlurEnabled`・`defaultHomeMode`・初回起動フラグ。
+- `[VideoDetail.kt:VideoDetail]`, `[VideoDetail.kt:VideoTag]`, `[VideoDetail.kt:mergeNicodicMetadataFrom]`, `[VideoDetail.kt:BaseVideoInfo]`, `[VideoDetail.kt:VideoSeriesNav]`, `[VideoDetail.kt:VideoSeriesItem]`, `[VideoDetail.kt:VideoQualityOption]`, `[VideoDetail.kt:VideoStreamSession]` - 動画詳細メタデータ、タグ/大百科マージ、シリーズ導線、画質候補、HLS セッション。
+- `[VideoSortOrder.kt:VideoSortOrder]`, `[VideoSortOrder.kt:applySort]`, `[VideoSummary.kt:VideoSummary]` - 公式完全網羅ソート順（`USER_VIDEO_SORT_ORDERS`, `MYLIST_SORT_ORDERS`）、ソート拡張、および `Locale.ROOT` 統一済みフォーマットを持つ動画サマリ。
 
 ## Invariants
-- `[ThemeSettings.kt:ThemeSettings.effectiveDynamicColor]`: Evaluates `true` only when `themeMode == AppThemeMode.MATERIAL_YOU && isDynamicColor`; HyperOS mode forces Dynamic Color off.
-- `[NicoAccountModels.kt:UserSession.isLoggedIn]`: Requires both non-blank `userSessionCookie` and `userId > 0L`; `[NicoAccountModels.kt:UserSession.formattedCookieHeader]` always ensures the `"user_session="` prefix when non-blank.
-- `[CommentCommandParser.kt:CommentCommandParser.parse]`: Defaults to `NAKA`, `MEDIUM`, `0xFFFFFFFF.toInt()`, `DEFONT`, `isTranslucent = false`, `is184 = false`; `#` hex strings support 3, 6, or 8 hex digits and fall back to `0xFFFFFFFF.toInt()` on invalid formats or lengths.
-- `[CommentNgRule.kt:CommentNgFilter.isNg]`: Evaluates NG checks in order: `score < minScoreThreshold`, `hide184Comments && is184`, non-empty `userId` in `ngUserIds`, case-insensitive non-empty `ngWords` substring, and `ngRegexes` match.
-- `[VideoDetail.kt:VideoDetail.isShort]` & `[VideoSummary.kt:VideoSummary.isShort]`: Short status holds when `contentType` equals `"short"` (ignoreCase) or ID starts with `"ss"` (ignoreCase).
-- `[VideoDetail.kt:mergeNicodicMetadataFrom]`: Copies `isNicodicArticleExists = true`, `nicodicUrl`, and `nicodicSummary` from `previous` only when matched by `name` and the new tag has `isNicodicArticleExists == false`.
-- `[LibraryModels.kt:WatchHistoryItem.progressRatio]` & `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: Clamped to `0f..1f`, returning `0f` when duration `<= 0`.
-- Enum `fromName` helpers (`[DanmakuSettings.kt:DanmakuAreaMode.fromName]`, `[DownloadStatus.kt:DownloadStatus.fromName]`, `[DownloadType.kt:DownloadType.fromName]`, `[HomeMode.kt:HomeMode.fromName]`, `[PlayerGestureMode.kt:PlayerGestureMode.fromName]`, `[QualityPreference.kt:QualityPreference.fromName]`): Null or unrecognized names fall back to each enum's default entry.
+- `[ThemeSettings.kt:ThemeSettings.effectiveDynamicColor]`: `themeMode == AppThemeMode.MATERIAL_YOU && isDynamicColor` 時のみ `true` を返し、HyperOS モード時は Dynamic Color を抑止する。
+- `[NicoAccountModels.kt:UserSession.isLoggedIn]`: 空でない `userSessionCookie` と `userId > 0L` の双方を満たすときのみ `true` とし、`formattedCookieHeader` は非空時に必ず `"user_session="` 接頭辞を付与する。
+- `[CommentCommandParser.kt:CommentCommandParser.parse]`: 既定値は `NAKA`, `MEDIUM`, `0xFFFFFFFF.toInt()`, `DEFONT`, `isTranslucent = false`, `is184 = false`。`#` 16 進数表記は 3・6・8 桁のみ解釈し、不正形式時は `0xFFFFFFFF.toInt()` へフォールバックする。
+- `[CommentNgRule.kt:CommentNgFilter.isNg]`: `score < minScoreThreshold` → `hide184Comments && is184` → `ngUserIds` 一致 → `ngWords` 部分一致（大小無視）→ `ngRegexes` 一致の順に評価する。
+- `[VideoDetail.kt:VideoDetail.isShort]` および `[VideoSummary.kt:VideoSummary.isShort]`: `contentType` が `"short"`（大小無視）または ID が `"ss"` 始まり（大小無視）のときショート動画と判定する。
+- `[VideoDetail.kt:mergeNicodicMetadataFrom]`: 新タグの `isNicodicArticleExists == false` かつ名前が一致する場合に限り、旧タグの大百科フラグ・URL・要約を引き継ぐ。
+- `[LibraryModels.kt:WatchHistoryItem.progressRatio]` および `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: 動画長が `<= 0` の場合は `0f`、それ以外は `0f..1f` にクランプする。
+- Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。
 
 ## Side Effects
-- None
+- なし（純粋 Kotlin モデル・演算のみ）
 
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`

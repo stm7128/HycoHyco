@@ -134,4 +134,39 @@ class HycoSheetHeightMathTest {
         )
         assertEquals(BASE_PARTIAL_DIM_ALPHA * 0.5f, halfDismissedDim, 0.001f)
     }
+
+    @Test
+    fun `中間域下フリック・0px境界・超過閉じオフセットが安全にクランプされる`() {
+        // 中間付近 (partialHeight + tolerance 未満) から下フリックすると minHeight へスナップする
+        assertEquals(
+            portraitBounds.minHeightPx,
+            resolveSheetTargetHeight(
+                currentHeightPx = portraitBounds.partialHeightPx - 10f,
+                velocityY = 800f,
+                bounds = portraitBounds,
+                edgeSnapTolerancePx = 24f
+            ),
+            0.1f
+        )
+
+        // dismissOffsetPx が minHeightPx を超過しても Dim アルファは 0f 未満にならない
+        assertEquals(
+            0f,
+            resolvePartialSheetDimAlpha(
+                currentHeightPx = portraitBounds.minHeightPx,
+                dismissOffsetPx = portraitBounds.minHeightPx * 2f,
+                bounds = portraitBounds
+            ),
+            0.001f
+        )
+
+        // maxHeight = 0f 境界でも NaN にならず minHeight 以上へ安全にクランプされる
+        val zeroRescaled = rescaleSheetHeightOnBoundsChange(
+            currentHeightPx = 100f,
+            previousMaxHeightPx = 0f,
+            newMaxHeightPx = 1000f,
+            bounds = portraitBounds
+        )
+        assertEquals(portraitBounds.minHeightPx, zeroRescaled, 0.1f)
+    }
 }

@@ -1,27 +1,27 @@
 # ui/main
 
 ## Overview
-Main application shell orchestrating bottom-tab navigation, the top bar, standard/fullscreen/mini/PiP player overlays, Shorts overlays, and deep-link detail sheets for users, mylists, and series.
+ボトムタブナビゲーション、トップバー、通常／全画面／ミニ／PiP プレイヤーオーバーレイ、ショート連続視聴オーバーレイ、およびユーザー・マイリスト・シリーズ・共通動画アクションシートを統合統括するメインアプリケーションシェル。
 
 ## Interface
-- `[MainTab.kt:MainTab]` - Enum defining top-level tabs (`HOME`, `SHORTS`, `SEARCH`, `LIBRARY`, `SETTINGS`) with Japanese titles and `HycoNavIcon` pairs.
-- `[MainShellTopBar.kt:MainShellTopBar]` - Top app bar displaying the app icon + `"HycoHyco"` on `MainTab.HOME` and `selectedTab.title` on other tabs.
+- `[MainTab.kt:MainTab]` - 日本語見出しと `HycoNavIcon` ペアを持つトップレベルタブ列挙（`HOME`, `SHORTS`, `SEARCH`, `LIBRARY`, `SETTINGS`）。
+- `[MainShellTopBar.kt:MainShellTopBar]` - `MainTab.HOME` 時はアイコン＋`"HycoHyco"`、他タブ時は `selectedTab.title` を表示するトップバー。
 - `[MainShellScreen.kt:MainShellScreen]` - タブ画面切替・全画面／画面向き同期・`HycoOverlayHost`（`hasActiveOverlay` 伝搬による戻る操作抑止）・`HycoDarkThemeScope(enabled = isFullscreen)` 常駐配置を統括し、`isChromeOccluded` 制御と `innerPadding` の各画面 `contentPadding` 伝搬を担う最上位シェル。
-- `[MainShellOverlayHelpers.kt]` - `launchSearchTagFromShell`・`launchShortOpenFromShell`・`sanitizeSelectedTab` を提供する `internal` ヘルパー。
+- `[MainShellOverlayHelpers.kt]` - `launchPlayStandardOrShort`・`launchShortOpenFromShell`・`launchSearchTagFromShell`・`sanitizeSelectedTab`・`releaseShortsForStandardPlayback` を提供する `internal` ヘルパー。
 - `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）および `HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`（`onOpenShortFromUser` 連続キュー配線付き） / `MylistDetailSheet` / `SeriesDetailSheet` 統合ホスト（PiP 時は即時閉じ抑止）。
-- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
-- `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]`, `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` - `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・汎用 `AddToPlaylistSheet`・`HycoUrlShareSheet` および再生キュー／あとで見る／オフライン保存／投稿者遷移を単一ルートで統括するホスト。
+- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`（PiP 遷移時は `ExitTransition.None`）・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
+- `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]`, `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` - `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・汎用 `AddToPlaylistSheet`（未ログイン制御込み）・`HycoUrlShareSheet` および再生キュー（即時再生時は `releaseShortsForStandardPlayback` 経由）／あとで見る／オフライン保存／投稿者遷移を単一ルートで統括するホスト。
 
 ## Invariants
-- `[MainShellScreen.kt:MainShellScreen]` enforces mutually exclusive playback between the standard player and Shorts: entering `MainTab.SHORTS` or opening a Short calls `playerViewModel.closePlayer()`, while playing a standard video closes Shorts overlays/playback and navigates away from `MainTab.SHORTS` to `MainTab.HOME`.
-- `[MainShellScreen.kt:MainShellScreen]` hides `HycoScaffold` when `isInPip || isFullscreen`, hides `MainShellTopBar` on `MainTab.SHORTS`, and clears `isFullscreen` whenever `playerUiState.displayMode != PlayerDisplayMode.EXPANDED`.
-- `[MainShellScreen.kt:MainShellScreen]` excludes `MainTab.SHORTS` from `visibleTabs` and redirects `MainTab.SHORTS` to `MainTab.HOME` when `showShortsBottomTab` is `false`.
-- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` enables `PlayerPredictiveBackHandler` only when `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED`.
+- `[MainShellScreen.kt:MainShellScreen]` は通常プレイヤーとショートの再生排他を保証する：`MainTab.SHORTS` 進入時やショート開始時は `playerViewModel.closePlayer()` を呼び、通常動画再生（`launchPlayStandardOrShort` およびアクションメニュー即時再生）時は `releaseShortsForStandardPlayback` によりショート側オーバーレイ解除・再生停止・タブ退避を行ってから共有プレイヤーを起動する。
+- `[MainShellScreen.kt:MainShellScreen]` は `isInPip || isFullscreen` 時に `HycoScaffold` を隠し、`MainTab.SHORTS` 時に `MainShellTopBar` を隠し、`playerUiState.displayMode != PlayerDisplayMode.EXPANDED` で `isFullscreen` を解除する。
+- `[MainShellScreen.kt:MainShellScreen]` は `showShortsBottomTab == false` 時に `visibleTabs` から `MainTab.SHORTS` を除外し、`MainTab.SHORTS` 指定を `MainTab.HOME` へ補正する。
+- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED` 時のみ `PlayerPredictiveBackHandler` を有効化し、PiP 中は `FloatingMiniPlayer` を即非表示とする。
 - `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
 
 ## Side Effects
-- `[MainShellScreen.kt:MainShellScreen]` mutates the host `Activity` `requestedOrientation` (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` vs `SCREEN_ORIENTATION_UNSPECIFIED`) and hides/shows system bars via `WindowCompat.getInsetsController`.
-- `[MainShellScreen.kt:MainShellScreen]` and `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` invoke playback/search state mutations on `PlayerViewModel`, `ShortsViewModel`, and `SearchViewModel`, and call `PipHelper.enterPip(activity)`.
+- `[MainShellScreen.kt:MainShellScreen]` はホスト `Activity` の `requestedOrientation`（`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` / `UNSPECIFIED`）と `WindowCompat.getInsetsController` によるシステムバー表示状態を変更する。
+- `[MainShellScreen.kt:MainShellScreen]` および `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `PlayerViewModel`・`ShortsViewModel`・`SearchViewModel` の再生／検索状態を更新し、`PipHelper.enterPip(activity)` を呼び出す。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

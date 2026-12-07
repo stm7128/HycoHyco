@@ -4,6 +4,7 @@
 複数機能パッケージ間で共有する UI ユーティリティおよび共通モーダル／画像ローダーを提供するパッケージ。正規 `nicovideo.jp` URL 生成、OS 共有・クリップボードコピー、URL 共有シート、および `HycoAsyncImage` と動画共通部品サブパッケージ（`./video/EGM.md`）をホストする。
 
 ## Interface
+- `[ExternalWebLink.kt:isExternalWebLink]`, `[ExternalWebLink.kt:openExternalWebLink]` - 外部リンク文字列の `http`/`https` スキーム・ホスト検証、ユーザー情報除外、起動失敗時の警告ログ・Toast 通知、および起動成功時のみ実行される `afterOpen` フックを提供する共通ヘルパー。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
 - `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` - `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
@@ -11,6 +12,7 @@
 - `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。
 
 ## Invariants
+- `[ExternalWebLink.kt:openExternalWebLink]` は `isExternalWebLink` を通過した安全な `http`/`https` URL のみ `UriHandler.openUri` へ渡し、起動失敗時は `afterOpen()` を実行しない。
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` は `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl` に対し常に正規 URL `https://www.nicovideo.jp/...` を生成する。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` は共有 `LruCache`（`imageMemoryCache`）を `Runtime.getRuntime().maxMemory()` の `1/8` 基準で 16MB〜64MB に制限し、キャッシュ済みの場合は `Crossfade` をスキップする。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` は常駐 `visible` 契約に従い、`HycoModalBottomSheet` 経由で `HycoOverlayHost` へ描画する。
