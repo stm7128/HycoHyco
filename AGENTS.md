@@ -137,3 +137,8 @@ doc/
 3. **データフロー / 状態遷移**: Mermaid 図や箇条書きによる入出力・イベントの流れ
 4. **注意点・ハマりどころ**: ニコニコ特有の仕様（例: 40秒ごとのハートビート、CAの行高計算比率など）やエッジケース
 
+
+
+## Work Efficiently
+
+Every turn re-sends the whole conversation, so batch: in each turn, issue in parallel every independent search, read and edit or write you need next. Run all independent search operations at once; read all needed files (data, documents, references, source) in the same turn; read whole files within the max limit of your tool to read files, otherwise substantial ranges per read, plus the top of the file (for headers) if you may edit it; create or edit all files in one turn. In the shell, chain dependent steps with `&&` and independent checks with `;` so execution, validation, and status or diff checks happen in a single command across all affected targets; when a command fails, fix all reported errors before re-running. Never one call per turn; never repeat a search or re-read content you
