@@ -10,6 +10,10 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,19 +31,28 @@ sealed interface SearchUiState {
     /** 検索中 */
     data object Loading : SearchUiState
 
+    /** 既存の一覧を表示したまま更新や追加取得の状態を伝える。 */
+    sealed interface Results : SearchUiState {
+        val hasMore: Boolean
+        val isLoadingMore: Boolean
+        val listError: SearchListError?
+    }
+
     /** 検索結果表示 (動画) */
     data class Success(
         val videos: List<VideoSummary>,
-        val hasMore: Boolean = true,
-        val isLoadingMore: Boolean = false
-    ) : SearchUiState
+        override val hasMore: Boolean = true,
+        override val isLoadingMore: Boolean = false,
+        override val listError: SearchListError? = null
+    ) : Results
 
     /** 検索結果表示 (ユーザー) */
     data class UserSuccess(
         val users: List<OwnerProfile>,
-        val hasMore: Boolean = false,
-        val isLoadingMore: Boolean = false
-    ) : SearchUiState
+        override val hasMore: Boolean = false,
+        override val isLoadingMore: Boolean = false,
+        override val listError: SearchListError? = null
+    ) : Results
 
     /** 検索結果 0 件 */
     data object Empty : SearchUiState
@@ -48,14 +61,27 @@ sealed interface SearchUiState {
     data class Error(val message: String) : SearchUiState
 }
 
+enum class SearchListError(val message: String) {
+    REFRESH("検索結果を更新できませんでした"),
+    NEXT_PAGE("次の検索結果を読み込めませんでした")
+}
+
 /**
  * 検索画面の ViewModel
  */
-class SearchViewModel(
+class SearchViewModel internal constructor(
     private val videoRepository: VideoRepository,
     private val libraryRepository: LibraryRepository,
-    private val cloudLibraryRepository: CloudLibraryRepository
+    private val cloudLibraryRepository: CloudLibraryRepository,
+    requestScope: CoroutineScope?
 ) : ViewModel() {
+    constructor(
+        videoRepository: VideoRepository,
+        libraryRepository: LibraryRepository,
+        cloudLibraryRepository: CloudLibraryRepository
+    ) : this(videoRepository, libraryRepository, cloudLibraryRepository, null)
+
+    private val scope = requestScope ?: viewModelScope
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -81,7 +107,7 @@ class SearchViewModel(
     init {
         libraryRepository.getSearchHistory()
             .onEach { history -> _searchHistory.value = history }
-            .launchIn(viewModelScope)
+            .launchIn(scope)
     }
 
     fun onQueryChange(newQuery: String) {
@@ -104,170 +130,140 @@ class SearchViewModel(
         }
     }
 
+    private data class SearchRequest(
+        val query: String,
+        val target: SearchTarget,
+        val sort: SearchSort,
+        val isShortsTagSearch: Boolean
+    )
+
+    private var submittedRequest: SearchRequest? = null
     private var currentOffset = 0
     private var currentUserOffset = 0
     private var currentShortPage = 1
-    private var searchJob: kotlinx.coroutines.Job? = null
-    private var loadMoreJob: kotlinx.coroutines.Job? = null
+    private var searchJob: Job? = null
+    private var loadMoreJob: Job? = null
     private val pageSize = 30
 
-    /** 検索を実行する（keepExistingContent = true の場合は既存一覧を保持したまま再取得） */
-    fun search(keepExistingContent: Boolean = false) {
-        val currentQuery = _query.value.trim()
-        if (currentQuery.isBlank()) {
+    /** 入力欄の条件を確定し、先頭ページを取得する。 */
+    fun search() {
+        val query = _query.value.trim()
+        if (query.isBlank()) {
+            searchJob?.cancel()
+            loadMoreJob?.cancel()
+            submittedRequest = null
             _isRefreshing.value = false
             _uiState.value = SearchUiState.Idle
             return
         }
+        val request = SearchRequest(query, _target.value, _sort.value, _isShortsTagSearch.value)
+        submittedRequest = request
+        fetchFirstPage(request)
+    }
 
-        val canKeep = keepExistingContent &&
-            (_uiState.value is SearchUiState.Success || _uiState.value is SearchUiState.UserSuccess)
+    /** 確定済みの条件で結果を更新し、失敗時は一覧とページ位置を保持する。 */
+    fun refresh() {
+        val request = submittedRequest ?: return
+        val retained = _uiState.value as? SearchUiState.Results ?: return
+        if (_isRefreshing.value) return
+        fetchFirstPage(request, retained.withListStatus())
+    }
+
+    private fun fetchFirstPage(request: SearchRequest, retained: SearchUiState.Results? = null) {
         loadMoreJob?.cancel()
         searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            if (canKeep) {
-                _isRefreshing.value = true
-            } else {
-                _isRefreshing.value = false
-                _uiState.value = SearchUiState.Loading
-            }
-            currentOffset = 0
-            currentShortPage = 1
-            libraryRepository.recordSearch(currentQuery)
-
-            if (_target.value == SearchTarget.USER) {
-                cloudLibraryRepository.searchUsers(currentQuery, 0).onSuccess { page ->
+        _isRefreshing.value = retained != null
+        _uiState.value = retained ?: SearchUiState.Loading
+        searchJob = scope.launch {
+            val result = suspendRunCatching {
+                libraryRepository.recordSearch(request.query)
+                if (request.target == SearchTarget.USER) {
+                    val page = cloudLibraryRepository.searchUsers(request.query, 0).getOrThrow()
+                    ensureActive()
                     currentUserOffset = page.nextOffset
-                    _isRefreshing.value = false
-                    _uiState.value = if (page.users.isEmpty()) {
-                        SearchUiState.Empty
-                    } else {
-                        SearchUiState.UserSuccess(page.users, hasMore = page.hasMore)
-                    }
-                }.onFailure { error ->
-                    _isRefreshing.value = false
-                    if (!canKeep) {
-                        _uiState.value = SearchUiState.Error(error.localizedMessage ?: "ユーザー検索に失敗しました")
-                    }
-                }
-                return@launch
-            }
-
-            if (_target.value == SearchTarget.SHORTS) {
-                videoRepository.searchShorts(
-                    query = currentQuery,
-                    sort = _sort.value,
-                    page = 1,
-                    pageSize = pageSize,
-                    isTagSearch = _isShortsTagSearch.value
-                ).onSuccess { list ->
-                    currentShortPage = 1
-                    val hasMore = list.size >= pageSize
-                    _isRefreshing.value = false
-                    _uiState.value = if (list.isEmpty()) SearchUiState.Empty else SearchUiState.Success(list, hasMore = hasMore)
-                }.onFailure { error ->
-                    _isRefreshing.value = false
-                    if (!canKeep) {
-                        _uiState.value = SearchUiState.Error(error.localizedMessage ?: "ショート検索に失敗しました")
-                    }
-                }
-                return@launch
-            }
-
-            videoRepository.searchVideos(
-                query = currentQuery,
-                target = _target.value,
-                sort = _sort.value,
-                offset = 0,
-                limit = pageSize
-            ).onSuccess { list ->
-                currentOffset = list.size
-                val hasMore = list.size >= pageSize
-                _isRefreshing.value = false
-                _uiState.value = if (list.isEmpty()) SearchUiState.Empty else SearchUiState.Success(list, hasMore = hasMore)
-            }.onFailure { error ->
-                _isRefreshing.value = false
-                if (!canKeep) {
-                    _uiState.value = SearchUiState.Error(error.localizedMessage ?: "検索に失敗しました")
-                }
-            }
-        }
-    }
-
-    /** Pull-to-Refresh 用に現在の検索結果を保ったまま再検索する */
-    fun refresh() = search(keepExistingContent = true)
-
-    /** 次ページ（動画・ショートは 30 件、ユーザーは 25 件）を追加取得する */
-    fun loadNextPage() {
-        val currentQuery = _query.value.trim()
-        if (currentQuery.isBlank()) return
-        if (_target.value == SearchTarget.USER) {
-            loadNextUserPage(currentQuery)
-            return
-        }
-        val currentState = _uiState.value as? SearchUiState.Success ?: return
-        if (!currentState.hasMore || currentState.isLoadingMore) return
-
-        _uiState.value = currentState.copy(isLoadingMore = true)
-        loadMoreJob?.cancel()
-        loadMoreJob = viewModelScope.launch {
-            val nextResult = if (_target.value == SearchTarget.SHORTS) {
-                videoRepository.searchShorts(
-                    query = currentQuery,
-                    sort = _sort.value,
-                    page = currentShortPage + 1,
-                    pageSize = pageSize,
-                    isTagSearch = _isShortsTagSearch.value
-                )
-            } else {
-                videoRepository.searchVideos(
-                    query = currentQuery,
-                    target = _target.value,
-                    sort = _sort.value,
-                    offset = currentOffset,
-                    limit = pageSize
-                )
-            }
-            nextResult.onSuccess { nextList ->
-                val updatedList = (currentState.videos + nextList).distinctBy { it.contentId }
-                if (_target.value == SearchTarget.SHORTS) {
-                    currentShortPage += 1
+                    if (page.users.isEmpty()) SearchUiState.Empty else SearchUiState.UserSuccess(page.users, page.hasMore)
                 } else {
-                    currentOffset += nextList.size
+                    val videos = fetchVideos(request, offset = 0, shortPage = 1).getOrThrow()
+                    ensureActive()
+                    currentOffset = videos.size
+                    currentShortPage = 1
+                    if (videos.isEmpty()) SearchUiState.Empty else SearchUiState.Success(videos, videos.size >= pageSize)
                 }
-                val hasMore = nextList.size >= pageSize
-                _uiState.value = currentState.copy(
-                    videos = updatedList,
-                    hasMore = hasMore,
-                    isLoadingMore = false
-                )
-            }.onFailure { error ->
-                android.util.Log.e("SearchViewModel", "次ページ取得失敗", error)
-                _uiState.value = currentState.copy(isLoadingMore = false)
+            }
+            ensureActive()
+            _uiState.value = result.getOrElse { error ->
+                retained?.withListStatus(error = SearchListError.REFRESH)
+                    ?: SearchUiState.Error(error.localizedMessage ?: "検索に失敗しました")
+            }
+            _isRefreshing.value = false
+        }
+    }
+
+    /** 次ページを取得する。失敗後の再試行でも同じページ位置を使う。 */
+    fun loadNextPage() {
+        val request = submittedRequest ?: return
+        val current = _uiState.value as? SearchUiState.Results ?: return
+        if (!current.hasMore || current.isLoadingMore || _isRefreshing.value) return
+        _uiState.value = current.withListStatus(isLoadingMore = true)
+        loadMoreJob = scope.launch {
+            val result = suspendRunCatching {
+                when (current) {
+                    is SearchUiState.UserSuccess -> loadNextUserPage(request, current)
+                    is SearchUiState.Success -> loadNextVideoPage(request, current)
+                }
+            }
+            ensureActive()
+            _uiState.value = result.getOrElse {
+                current.withListStatus(error = SearchListError.NEXT_PAGE)
             }
         }
     }
 
-    /** ユーザー検索の次ページ (`offset = currentUserOffset`) を追加取得する */
-    private fun loadNextUserPage(currentQuery: String) {
-        val currentState = _uiState.value as? SearchUiState.UserSuccess ?: return
-        if (!currentState.hasMore || currentState.isLoadingMore) return
-        _uiState.value = currentState.copy(isLoadingMore = true)
-        loadMoreJob?.cancel()
-        loadMoreJob = viewModelScope.launch {
-            cloudLibraryRepository.searchUsers(currentQuery, currentUserOffset).onSuccess { page ->
-                currentUserOffset = page.nextOffset
-                _uiState.value = currentState.copy(
-                    users = (currentState.users + page.users).distinctBy { it.id },
-                    hasMore = page.hasMore,
-                    isLoadingMore = false
-                )
-            }.onFailure { error ->
-                android.util.Log.e("SearchViewModel", "ユーザー検索次ページ取得失敗", error)
-                _uiState.value = currentState.copy(isLoadingMore = false)
-            }
-        }
+    private suspend fun CoroutineScope.loadNextUserPage(
+        request: SearchRequest,
+        current: SearchUiState.UserSuccess
+    ): SearchUiState.UserSuccess {
+        val page = cloudLibraryRepository.searchUsers(request.query, currentUserOffset).getOrThrow()
+        ensureActive()
+        currentUserOffset = page.nextOffset
+        return SearchUiState.UserSuccess(
+            users = (current.users + page.users).distinctBy { it.id },
+            hasMore = page.hasMore
+        )
     }
+
+    private suspend fun CoroutineScope.loadNextVideoPage(
+        request: SearchRequest,
+        current: SearchUiState.Success
+    ): SearchUiState.Success {
+        val videos = fetchVideos(request, currentOffset, currentShortPage + 1).getOrThrow()
+        ensureActive()
+        if (request.target == SearchTarget.SHORTS) {
+            currentShortPage += 1
+        } else {
+            currentOffset += videos.size
+        }
+        return SearchUiState.Success(
+            videos = (current.videos + videos).distinctBy { it.contentId },
+            hasMore = videos.size >= pageSize
+        )
+    }
+
+    private suspend fun fetchVideos(request: SearchRequest, offset: Int, shortPage: Int): Result<List<VideoSummary>> =
+        if (request.target == SearchTarget.SHORTS) {
+            videoRepository.searchShorts(request.query, request.sort, shortPage, pageSize, request.isShortsTagSearch)
+        } else {
+            videoRepository.searchVideos(request.query, request.target, request.sort, offset, pageSize)
+        }
+
+    private fun SearchUiState.Results.withListStatus(
+        isLoadingMore: Boolean = false,
+        error: SearchListError? = null
+    ): SearchUiState.Results = when (this) {
+        is SearchUiState.Success -> copy(isLoadingMore = isLoadingMore, listError = error)
+        is SearchUiState.UserSuccess -> copy(isLoadingMore = isLoadingMore, listError = error)
+    }
+
 
     /** 特定のタグを直接指定して検索する（ショート時は tag= パラメータでショートタグ検索を実行） */
     fun searchTag(tag: String, isShorts: Boolean = false) {
@@ -281,16 +277,16 @@ class SearchViewModel(
 
     /** 検索履歴のピン留めを切り替える */
     fun togglePinSearch(keyword: String) {
-        viewModelScope.launch { libraryRepository.togglePinSearch(keyword) }
+        scope.launch { libraryRepository.togglePinSearch(keyword) }
     }
 
     /** 検索履歴を 1 件削除する */
     fun deleteSearchHistory(keyword: String) {
-        viewModelScope.launch { libraryRepository.deleteSearch(keyword) }
+        scope.launch { libraryRepository.deleteSearch(keyword) }
     }
 
     /** 検索履歴を全消去する (ピン留めは維持) */
     fun clearSearchHistory() {
-        viewModelScope.launch { libraryRepository.clearSearchHistory() }
+        scope.launch { libraryRepository.clearSearchHistory() }
     }
 }

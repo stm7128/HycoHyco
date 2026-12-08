@@ -2,8 +2,10 @@ package com.github.stm7128.hycohyco.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
+private const val VIDEO_LOAD_MORE_THRESHOLD = 3
+
 /**
  * 検索画面のコンテンツ領域（初期履歴・ローディング・空/エラー・動画/ユーザー結果＆Pull-to-Refresh）
  */
@@ -54,7 +58,10 @@ internal fun SearchResultsContent(
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
-    Box(modifier = modifier) {
+    val results = uiState as? SearchUiState.Results
+    val listError = results?.listError
+    val canLoadMore = results?.hasMore == true && !isRefreshing && listError == null
+    SearchResultsLayout(listError, onRefresh, onLoadMore, modifier) {
         when (uiState) {
             is SearchUiState.Idle -> {
                 SearchHistorySection(
@@ -111,11 +118,11 @@ internal fun SearchResultsContent(
                     derivedStateOf {
                         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                         val totalItems = listState.layoutInfo.totalItemsCount
-                        totalItems > 0 && lastVisible >= totalItems - 3
+                        totalItems > 0 && lastVisible >= totalItems - VIDEO_LOAD_MORE_THRESHOLD
                     }
                 }
-                LaunchedEffect(shouldLoadMore) {
-                    if (shouldLoadMore && uiState.hasMore && !uiState.isLoadingMore) {
+                LaunchedEffect(shouldLoadMore, uiState.videos.size) {
+                    if (shouldLoadMore && canLoadMore && !uiState.isLoadingMore) {
                         onLoadMore()
                     }
                 }
@@ -155,7 +162,7 @@ internal fun SearchResultsContent(
                                     HycoProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                                 }
                             }
-                        } else if (uiState.hasMore) {
+                        } else if (canLoadMore) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                     HycoTextButton(onClick = onLoadMore) {
@@ -178,7 +185,7 @@ internal fun SearchResultsContent(
                         users = uiState.users,
                         onUserClick = onUserClick,
                         bottomPadding = bottomPadding,
-                        hasMore = uiState.hasMore,
+                        hasMore = canLoadMore,
                         isLoadingMore = uiState.isLoadingMore,
                         onLoadMore = onLoadMore,
                         modifier = Modifier.fillMaxSize()
@@ -186,5 +193,36 @@ internal fun SearchResultsContent(
                 }
             }
         }
+    }
+}
+
+/** 一覧のスクロール位置を保ったまま、更新・追加取得の失敗と再試行を表示する。 */
+@Composable
+private fun SearchResultsLayout(
+    error: SearchListError?,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Column(modifier = modifier) {
+        if (error != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HycoText(
+                    text = error.message,
+                    modifier = Modifier.weight(1f),
+                    style = HycoTheme.typography.bodyMedium,
+                    color = HycoTheme.colors.error
+                )
+                HycoTextButton(
+                    text = "再試行",
+                    onClick = if (error == SearchListError.REFRESH) onRefresh else onLoadMore
+                )
+            }
+        }
+        Box(modifier = Modifier.weight(1f), content = content)
     }
 }

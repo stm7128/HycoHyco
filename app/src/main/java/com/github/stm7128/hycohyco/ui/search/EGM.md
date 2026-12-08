@@ -4,27 +4,27 @@
 Implements video, tag, short, and user search for HycoHyco, including local search history/popular tag discovery, URL/ID direct-jump shortcuts, 14-option sort selection, pull-to-refresh, and infinite-scroll pagination.
 
 ## Interface
-- `[SearchViewModel.kt:SearchUiState]` - Sealed UI state (`Idle`, `Loading`, `Success`, `UserSuccess(users, hasMore, isLoadingMore)`, `Empty`, `Error`).
+- `[SearchViewModel.kt:SearchUiState]` - 履歴、読込中、結果、空、初回エラーを表す。動画とユーザーの結果には、一覧を保持したまま表示する更新・次ページのエラーを含む。
 - `[SearchViewModel.kt:SearchViewModel]` - ViewModel exposing `query`, `target`, `sort`, `isShortsTagSearch`, `uiState`, `isRefreshing`, `searchHistory`, and actions `onQueryChange`, `onTargetChange`, `onSortChange`, `search`, `refresh`, `loadNextPage`, `searchTag`, `togglePinSearch`, `deleteSearchHistory`, `clearSearchHistory`.
 - `[SearchScreen.kt:SearchScreen]` - 検索バー・`DirectVideoJumpCard`・`SearchTarget` チップ行・独立した右寄せ配置の並び替えバー行（`SearchSortSelectorButton`、ラベルなし・ユーザー検索時非表示）・`SearchResultsContent`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` を統合する検索ルート画面。
 - `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Conditional direct navigation card powered by `NicoUrlParser.parse(query)` for video, short, user, mylist, and series inputs.
 - `[SearchHistorySection.kt:POPULAR_TAGS]` / `[SearchHistorySection.kt:SearchHistorySection]` - Pinned/recent search history chips and preset popular tags displayed when `SearchUiState.Idle`.
 - `[SearchSortSelector.kt:SearchSortSelectorButton]` / `[SearchSortSelector.kt:SearchSortBottomSheet]` - 並び替え選択ピルと常駐 `HycoModalBottomSheet`（`visible` 契約）による `SearchSort.entries` セレクター。
 - `[UserSearchViews.kt:UserSearchResultList]` / `[UserSearchViews.kt:UserSearchItemCard]` - `HycoCard(contentPadding = PaddingValues(12.dp))` と `HycoTheme.colors` を用いるユーザー検索結果一覧およびカード。一覧は動画検索と同様に末尾 3 件手前で `onLoadMore` を自動発火し、下部に `HycoProgressIndicator` / 「さらに読み込む」ボタンを表示する。
-- `[SearchResultsContent.kt:SearchResultsContent]` - `internal` state dispatcher and infinite-scroll `LazyColumn`.
+- `[SearchResultsContent.kt:SearchResultsContent]` - 状態に対応した画面と無限スクロールを表示する。更新・次ページの失敗は一覧の上に表示し、再試行は失敗した操作を呼び直す。
 - Subdirectories: None.
 
 ## Invariants
 - `[SearchViewModel.kt:SearchViewModel.onQueryChange]` / `[SearchViewModel.kt:SearchViewModel.onTargetChange]` - Clear `_isShortsTagSearch` to `false` on manual query edits or target tab changes; `[SearchViewModel.kt:SearchViewModel.searchTag]` sets `_isShortsTagSearch = isShorts` and switches `target` to `SearchTarget.SHORTS` or `SearchTarget.TAG_EXACT`.
-- `[SearchViewModel.kt:SearchViewModel.search]` - Blank trimmed queries reset `uiState` to `SearchUiState.Idle` and `isRefreshing` to `false` without executing network requests; valid queries cancel prior `loadMoreJob` and `searchJob` and reset `currentOffset = 0`, `currentShortPage = 1`.
-- `[SearchViewModel.kt:SearchViewModel.loadNextPage]` - For non-user targets, runs only when `uiState` is `SearchUiState.Success` with `hasMore == true`, `!isLoadingMore`, and non-blank query; deduplicates appended items via `.distinctBy { it.contentId }` and sets `hasMore = nextList.size >= pageSize` (`pageSize = 30`). For `SearchTarget.USER` it delegates to `loadNextUserPage`, which requires `SearchUiState.UserSuccess` with `hasMore == true`, calls `searchUsers(query, currentUserOffset)`, advances `currentUserOffset = page.nextOffset`, deduplicates via `.distinctBy { it.id }`, and keeps the existing list on failure.
-- `[SearchResultsContent.kt:SearchResultsContent]` - Triggers `onLoadMore` automatically when `lastVisible >= totalItems - 3`, and routes clicks on `SearchTarget.SHORTS` or `video.isShort` to `onOpenShort`.
+- `[SearchViewModel.kt:SearchViewModel.search]` - 検索語・対象・並び順・ショートのタグ検索フラグを確定し、以前の検索と追加取得をキャンセルする。空白で確定した場合は履歴に戻る。
+- `[SearchViewModel.kt:SearchViewModel.loadNextPage]` / `[SearchViewModel.kt:SearchViewModel.refresh]` - 入力欄の編集内容から独立した確定済みの条件を使う。検索要求が成功した場合だけ、動画のオフセット・ショートのページ番号・ユーザーの次のオフセットを進める。追加取得は ID の重複を除き、更新・追加取得に失敗した場合は一覧とページ位置を保つ。
+- `[SearchResultsContent.kt:SearchResultsContent]` - 末尾の手前 3 件で次ページを自動取得する。更新中または一覧にエラーがある場合は自動取得を抑止する。ショートのクリックは `onOpenShort` へ渡す。
 - `[SearchScreen.kt:SearchScreen]` - Hides `SearchSortSelectorButton` when `target == SearchTarget.USER`.
 - `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Emits no UI when `NicoUrlParser.parse(query)` returns `null`.
 
 ## Side Effects
 - `[SearchViewModel.kt:SearchViewModel]` - Observes `libraryRepository.getSearchHistory()` continuously in `viewModelScope`; mutates local search history via `libraryRepository` (`recordSearch`, `togglePinSearch`, `deleteSearch`, `clearSearchHistory`).
-- `[SearchViewModel.kt:SearchViewModel]` - Executes network requests via `videoRepository.searchVideos`, `videoRepository.searchShorts`, and `cloudLibraryRepository.searchUsers`, and logs pagination errors via `android.util.Log`.
+- `[SearchViewModel.kt:SearchViewModel]` - `videoRepository.searchVideos`、`videoRepository.searchShorts`、`cloudLibraryRepository.searchUsers` による検索結果を画面状態へ反映する。
 - `[SearchScreen.kt:SearchScreen]` - Clears keyboard focus via `LocalFocusManager.current.clearFocus()` on search actions, history selection, and popular tag clicks.
 
 ## Verification
