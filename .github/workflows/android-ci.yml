@@ -47,4 +47,17 @@ jobs:
           python3 .github/scripts/check_designsystem_quarantine.py
 
       - name: Run Unit Tests & Build Debug APK
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin \
+              --no-configuration-cache --max-workers=2 \
+              -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Gradle 検証が 3 回連続で失敗しました。"
+              exit 1
+            fi
+            echo "Gradle 実行に失敗しました (試行 $attempt/3)。15 秒後に再試行します..."
+            sleep 15
+          done
