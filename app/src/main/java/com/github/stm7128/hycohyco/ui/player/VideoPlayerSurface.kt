@@ -45,6 +45,12 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+private const val DANMAKU_RESYNC_THRESHOLD_MS = 300L
+
+/** 停止中のシーク位置をフレーム補間を待たずに弾幕へ反映する。 */
+internal fun danmakuPositionMs(playbackState: PlaybackState, animatedPositionMs: Long): Long =
+    if (playbackState.isPlaying) animatedPositionMs else playbackState.currentPositionMs
+
 /** 映像描画サーフェスとオーバーレイ操作コントロール */
 @OptIn(UnstableApi::class)
 @Composable
@@ -117,6 +123,7 @@ fun VideoPlayerSurface(
         if (playbackState.isPlaying) {
             var basePlayerPos = currentPosState
             var baseRealTime = SystemClock.uptimeMillis()
+            animPositionMs = basePlayerPos
             while (isActive) {
                 withFrameMillis {
                     val currentPos = currentPosState
@@ -125,7 +132,7 @@ fun VideoPlayerSurface(
                     val expectedPos = basePlayerPos + (realElapsedMs * speed).toLong()
 
                     // シーク等で実際の再生位置と補間位置が大きく乖離した場合 (300ms以上) はベースを同期
-                    if (kotlin.math.abs(currentPos - expectedPos) > 300L) {
+                    if (kotlin.math.abs(currentPos - expectedPos) > DANMAKU_RESYNC_THRESHOLD_MS) {
                         basePlayerPos = currentPos
                         baseRealTime = SystemClock.uptimeMillis()
                         animPositionMs = currentPos
@@ -134,8 +141,6 @@ fun VideoPlayerSurface(
                     }
                 }
             }
-        } else {
-            animPositionMs = playbackState.currentPositionMs
         }
     }
 
@@ -196,7 +201,7 @@ fun VideoPlayerSurface(
 
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                currentPositionMs = animPositionMs,
+                currentPositionMs = danmakuPositionMs(playbackState, animPositionMs),
                 settings = danmakuSettings,
                 modifier = Modifier.fillMaxSize(),
             )
