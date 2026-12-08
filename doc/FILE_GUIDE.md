@@ -24,10 +24,12 @@
 | `gradle.properties` | Gradle JVM ヒープ・並列実行・Build Cache・Configuration Cache・Kotlin インクリメンタルビルド設定 |
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
 | `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=37.1` / `minSdk=26` / `targetSdk=36`、`AarMetadata` 検査有効、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
+| `app/lint.xml` | 意図的な `OldTargetApi`（`targetSdk=36` 据置）を理由付き管理する Android Lint 設定ファイル |
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
+| `app/src/androidTest/` | 実 `AndroidKeyStore`・Android SQLite・Compose UI（`PlaybackQueueSheetTest` / `AppUpdateSheetTest`）統合テスト群 |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
-| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` 検証） |
+| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin` 検証） |
 | `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
 | `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
 

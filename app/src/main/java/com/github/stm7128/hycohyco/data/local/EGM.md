@@ -5,7 +5,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 
 ## Interface
 - `[AuthPreferencesDataSource.kt:AuthPreferencesDataSource]`: `SessionCipher` を介して暗号化専用ストア（`hycohyco_auth`）へ `userSession: Flow<UserSession>`・`saveSession()`・`clearSession()` を提供する。
-- `[AuthSessionCipher.kt:SessionCipher]`, `[AuthSessionCipher.kt:SessionJsonCodec]`, `[AuthSessionCipher.kt:AndroidKeystoreSessionCipher]`: `kotlinx.serialization` JSON コーデックと Android Keystore（AES-256-GCM・`v1.<iv>.<ct>` 形式）で認証セッションを暗号化・復号する。
+- `[AuthSessionCipher.kt:SessionCipher]`, `[AuthSessionCipher.kt:SessionJsonCodec]`, `[AuthSessionCipher.kt:AndroidKeystoreSessionCipher]`: `kotlinx.serialization` JSON コーデックと Android Keystore（AES-256-GCM・`v1.<iv>.<ct>` 形式・テスト隔離用任意 `keyAlias` 指定可）で認証セッションを暗号化・復号する。
 - `[AuthStoreMigration.kt:AuthStoreMigration]`: 旧一般設定 DataStore（`hycohyco_preferences`）から認証用 5 キー（`auth_*`）のみを暗号化専用ストアへ片道移行し、暗号化完了確定後に旧 5 キーのみ削除する `DataMigration<Preferences>`。
 - `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`: `ngConfig: Flow<CommentNgConfig>`, `saveNgConfig()`, `addNgUserId()`, `addNgWord()` を提供する。
 - `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`: `gestureMode`, `autoplayEnabled`, `doubleTapSeekSeconds`, `useNicovideoGay`, `defaultQualityWifi`, `defaultQualityCellular`, `coexistAudio`, `autoEnterPip`, `showShortsBottomTab`, `isResumePlaybackEnabled`, `danmakuSettings` の各 `Flow` および対応する `set*()` メソッドを提供する。
