@@ -16,11 +16,11 @@
   </p>
   <p>
     <a href="#スクリーンショット">スクリーンショット</a> ・
-    <a href="#ダウンロード--インストール">インストール方法</a> ・
     <a href="#主な機能">主な機能</a> ・
+    <a href="#インストール">インストール</a> ・
     <a href="#技術スタック">技術スタック</a> ・
-    <a href="#ビルド環境手順">自分でビルドする</a> ・
-    <a href="#不具合報告機能要望">不具合報告・要望</a>
+    <a href="#ビルド">ビルド</a> ・
+    <a href="#不具合報告">不具合報告</a>
   </p>
 </div>
 
@@ -28,13 +28,11 @@
 
 ## 概要
 
-**HycoHyco** は、WebView 主体の動作の重さを排し、動画視聴からコメント弾幕・検索・マイリスト・オフライン保存までを **Jetpack Compose + Media3 (ExoPlayer) + Ktor** の完全ネイティブ実装で構築した非公式ニコニコ動画クライアントです（※アカウントログイン時の 2FA / reCAPTCHA 通過のみ一時的な WebView 認証を使用し、セッション取得後に即座に破棄します）。
+**HycoHyco** は、WebView 主体の重さを排し、再生・コメント弾幕・検索・マイリスト・オフライン保存までを **Jetpack Compose + Media3 + Ktor** で構築した完全ネイティブの非公式ニコニコ動画クライアントです（※ログイン時の 2FA / reCAPTCHA 通過のみ一時的な WebView を使用し、セッション取得後に即破棄します）。
 
-**HyperOS（miuix）** と **Material You（Material 3 / Dynamic Color）** のデュアルデザインシステムを備え、設定画面からアプリ全体のデザインを即座に切り替えられます。
-
-> **名前の由来**: **HyperOS + niconico** を組み合わせた造語です（いい名前が思いつかなかったため、ストレートに名付けました）。
+> **名前の由来**: **HyperOS + niconico** を組み合わせた造語です。
 >
-> **開発スタイルについて**: 本プロジェクトは **AI エージェントを活用したバイブコーディング（AI 支援開発）** によって構築されています（要件・UX 方針の決定、実機での動作確認およびフィードバックは作者が行っています）。AI 生成コードが含まれることを明示したうえで公開していますので、その点をご理解のうえご利用・ご参照ください。
+> **開発スタイル**: 本プロジェクトは AI エージェントを活用した開発（要件・UX 設計と実機検証は作者が担当）で構築されています。AI 生成コードを含む前提でご利用・ご参照ください。
 
 ---
 
@@ -54,7 +52,7 @@
     </td>
     <td align="center">
       <img src="doc/assets/screenshots/shorts_vertical.jpg" width="210" alt="ニコニコショート縦型再生" /><br />
-      <sub><b>ニコニコショート</b><br />9:16 縦型連続再生＆弾幕</sub>
+      <sub><b>ニコニコショート</b><br />縦型連続再生＆弾幕</sub>
     </td>
   </tr>
 </table>
@@ -66,8 +64,8 @@
       <sub><b>ユーザー詳細シート</b><br />動画・ショート・シリーズ・並び替え</sub>
     </td>
     <td align="center">
-      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You / M3 Expressive)" /><br />
-      <sub><b>設定（Material You）</b><br />M3 Expressive × セグメントカード</sub>
+      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You)" /><br />
+      <sub><b>設定（Material You）</b><br />Dynamic Color × セグメントカード</sub>
     </td>
   </tr>
 </table>
@@ -81,58 +79,27 @@
 
 ---
 
-## ダウンロード & インストール
+## 主な機能
 
-ビルド環境を用意しなくても、GitHub Releases で配布している署名済み APK からそのままインストールできます。
-
-### 動作要件
-- **対応 OS**: Android 8.0（API 26）以上
-- **ライブブラー効果**: Android 13（API 33）以上で自動有効化（Android 12 以下は半透明フォールバックで動作）
-
-### インストール手順
-1. [**GitHub Releases（最新版）**](https://github.com/stm7128/HycoHyco/releases/latest) を開きます。
-2. `Assets` にある **`HycoHyco-v*.apk`** をタップして端末へダウンロードします。
-3. ダウンロードした APK ファイルを開きます。
-   - 「不明なアプリのインストール」を許可する確認が出た場合は、ブラウザまたはファイルアプリの許可を ON にして続行してください。
-4. インストール後、アプリを起動して初期テーマ（**HyperOS** / **Material You**）を選択すればすぐに利用できます。
-   - ログインなしでも動画再生・コメント表示・検索・ローカル視聴履歴／プレイリストが利用可能です。
-   - 公式マイリスト・あとで見る・フォロー新着・コメント投稿・ニコる等を使う場合は、設定画面からニコニコアカウントでログインしてください。
-
-> **アップデートのヒント**: Release 版同士であれば、新しい APK をダウンロードしてそのまま上書きインストールできます（ローカルビルドしたデバッグ版から切り替える場合のみ、事前にアンインストールが必要です）。
+- **HyperOS × Material You デュアルデザイン**
+  - **HyperOS**（`miuix` 準拠 / Android 13+ ライブブラー）と **Material You**（Dynamic Color / AMOLED Pure Black）を設定から即座に切り替え可能。タブレット・折りたたみ向けの 2 ペイン表示や Xiaomi Super Island / Glance ウィジェットにも対応。
+- **高機能ネイティブプレイヤー**
+  - 無料会員でも使える **バックグラウンド再生・自動 PiP（小窓再生）**・ドラッグ可能なミニプレイヤー・再生キュー編集。
+  - 上下スワイプでの全画面切替、全画面時の右側サイドパネル（概要 / コメント / 関連）、左右スワイプの輝度・音量調整や長押し 2.0x 倍速などのジェスチャー操作。
+- **職人 CA（コメントアート）対応弾幕 & コメント**
+  - `ue` / `shita` 固定や複数行 AA のレイアウト再現、再生追従コメント一覧、ニコるヒートマップ波形、過去ログ日時指定取得、コメント / ニコる投稿、詳細な NG フィルター。
+- **ニコニコショート & コンテンツツリー連携**
+  - `/shorts` の縦型連続再生＆縦型最適化弾幕、概要欄からの親作品・子作品（コンテンツツリー）表示、タグ一覧（大百科連携・追加/削除）。
+- **オフライン保存 & ログイン不要視聴**
+  - 動画・音声・弾幕コメント一式のローカル保存＆圏外再生に対応。
+  - ログインなしでも視聴履歴・無制限のローカルプレイリストを利用でき、ログイン時はマイリスト・あとで見る・フォロー新着・各種クラウド履歴も同期可能（認証情報は Android Keystore で暗号化保護 / 設定・履歴等の JSON バックアップ対応）。
 
 ---
 
-## 主な機能
+## インストール
 
-- **デュアルデザインシステム & 大画面対応**
-  - **HyperOS モード**（`compose-miuix-ui/miuix` 準拠：スクワークルカード、2 段階スナップシート、API 33+ クロームライブブラー＆端までスクロール、`#000000` ダーク基調）と **Material You モード**（M3 Expressive セグメントカード、Dynamic Color、AMOLED Pure Black 切替）をいつでも切り替え可能
-  - 横画面・折りたたみ・タブレット向け **2ペインレイアウト**
-  - Android 14+ 予測型「戻る」ジェスチャー（`PredictiveBackHandler`）による滑らかなプレイヤー縮小
-- **高機能ネイティブプレイヤー & システム連携**
-  - Media3 (ExoPlayer) による HLS ストリーミング再生・画質切替（Wi-Fi / モバイル通信別初期画質）・再生速度調整・スリープタイマー・音声共存再生
-  - **縦画面 ⇔ 全画面スワイプ & 全画面サイドパネル**: 画面中央の上下スワイプで縦画面と全画面をスムーズに切り替え、全画面のまま右側から **「概要 / コメ / 関連」** パネルを展開可能
-  - **バックグラウンド再生 & PiP（小窓再生）**: 無料会員でもバックグラウンド再生 / PiP 対応、ニコニコ大百科・外部リンク遷移時の自動 PiP 小窓化、Xiaomi HyperOS Super Island（Focus Notification）＆ Glance ホームウィジェット対応
-  - **マルチタスク小窓（ミニプレイヤー）**: 下スワイプ縮小／ドラッグ移動可能なフローティング再生バー
-  - **ジェスチャー操作**: 左右端上下スワイプによる輝度・音量調整、ダブルタップシーク（秒数カスタマイズ）、長押し 2.0x 倍速再生（上部コンパクトピル HUD）、画面スリープ防止（`keepScreenOn`）
-  - **前回の続きから再生（レジューム再生）** の ON/OFF 切り替え（明示的な `?from=` タイムスタンプジャンプや視聴履歴記録は独立して維持）
-- **120fps CA（コメントアート）対応 弾幕描画エンジン & コメントログ**
-  - `16:9`（ショート時は `9:16`）仮想キャンバス座標系とゼロアロケーション Compose `Canvas` による滑らかな描画
-  - 黒・暗色コメントの自動白縁取り、不透明度・サイズ・速度・表示領域カスタマイズ、ニコるヒートマップ波形、再生時間自動追従コメント一覧、過去ログ日時指定取得、コメント投稿 / 削除 / ニコる送信
-  - 高度な NG フィルター（NG スコア閾値・正規表現・NG ワード・NG ユーザー ID・184 非表示）
-- **ニコニコショート・コンテンツツリー・タグ連携**
-  - `/shorts/ssXXXX` の縦型 `VerticalPager` 連続再生、縦型最適化弾幕、投稿者ページのショート一覧タブ（リスト表示）＆連続キュー再生
-  - 動画概要欄での **親作品・子作品（コンテンツツリー）** プレビュー＆タブ付きページング一覧
-  - タグ一覧表示、ロックアイコン・大百科「百」バッジ、タグ検索ジャンプ、タグ追加・削除
-- **探索・操作メニュー・ライブラリ・完全オフライン保存・バックアップ**
-  - **動画カード統一操作メニュー**: 全一覧の動画カードで長押しおよび右上の `⋮` メニューから「次に再生」「キューに追加」「プレイリスト追加」「オフライン保存」「共有」などを共通シートで操作可能
-  - おすすめタブ・ランキング（期間切替）・フォロー新着タイムライン・検索（動画 / タグ / ユーザー無限スクロール・履歴・ピン留め）・Pull-to-Refresh・各種 Deep Link（動画 / ショート / ユーザー / マイリスト / シリーズ）
-  - 動画（映像+音声）・音声のみ・弾幕コメント一式のローカル HLS 結合オフライン保存＆圏外再生
-  - ログイン不要の無制限ローカルプレイリスト＆ローカル視聴履歴
-  - ログイン時の公式マイリスト・あとで見る・フォロー新着・投稿者フォロー・各種クラウド履歴（視聴・いいね！・ニコられた・ニコった）対応
-  - 設定・プレイリスト・視聴履歴・検索履歴・NG ルールの **JSON 一括エクスポート / インポート**
-- **セキュリティ & プライバシー保護**
-  - ログイン認証セッション（`user_session` 等）を **Android Keystore（AES-256-GCM）** で暗号化して専用 DataStore へ分離保存し、クラウドバックアップおよび端末間転送の対象から除外
-  - 認証用 WebView のログ出力抑止・終了時キャッシュ/Cookie 破棄・許可スキーム制限、および外部リンク/Cookie 検証・MediaSession 接続制限を実装
+- **対応環境**: Android 8.0（API 26）以上（ライブブラー効果は Android 13 以上）
+- [**GitHub Releases（最新版）**](https://github.com/stm7128/HycoHyco/releases/latest) から `HycoHyco-v*.apk` をダウンロードしてインストールしてください（Release 版同士は上書き更新に対応）。
 
 ---
 
@@ -140,84 +107,33 @@
 
 | カテゴリ | 採用技術 |
 | :--- | :--- |
-| ビルドツール | AGP `9.5.3`（Built-in Kotlin） / Gradle `9.9.3` |
-| 言語 / UI | Kotlin `2.5.0` / Jetpack Compose（BOM `2026.12.00`） |
-| デザインシステム | `top.yukonga.miuix.kmp:miuix-*` `0.9.4` / Material 3 `1.5.0`（Expressive） |
-| メディア再生 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) `1.11.1` |
-| 通信 / シリアライズ | Ktor Client `3.6.2` + `kotlinx.serialization` `1.13.0` |
-| DI / ローカル保存 | Koin `4.2.2` / Jetpack DataStore `1.3.0` / SQLite |
-| ウィジェット | Jetpack Compose Glance `1.2.0` |
+| 言語 / UI | Kotlin / Jetpack Compose（`miuix` & Material 3） / Glance |
+| メディア / 通信 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) / Ktor / `kotlinx.serialization` |
+| DI / 保存 / セキュリティ | Koin / Jetpack DataStore / SQLite / Android Keystore (AES-256-GCM) |
 
 ---
 
-## ビルド環境・手順
+## ビルド
 
-自分でソースコードからビルドしたい場合は以下の手順で行えます。
-
-### 必要環境
-- **JDK**: Java 17 以上（`JAVA_HOME` 環境変数を設定、またはユーザーの `~/.gradle/gradle.properties` で指定）
-- **Android SDK**: `compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 36`
-
-### ビルド手順
-
-1. リポジトリをクローンします。
-   ```bash
-   git clone https://github.com/stm7128/HycoHyco.git
-   cd HycoHyco
-   ```
-2. Android SDK のパスを設定します（環境変数 `ANDROID_HOME` を設定するか、ルート直下に `local.properties` を作成）。
-   ```properties
-   sdk.dir=/path/to/Android/Sdk
-   ```
-3. デバッグ APK をビルドします。
-   ```bash
-   ./gradlew assembleDebug
-   ```
-   生成された APK は `app/build/outputs/apk/debug/app-debug.apk` に出力されます。
-
-### 署名付き Release APK のビルド（R8 有効）
-- [keystore.properties.example](keystore.properties.example) をルート直下に `keystore.properties` としてコピーし、署名キーストア（`.jks`）とパスワードを設定したうえで実行します（いずれも `.gitignore` 対象）。
+- **必要環境**: Java 17 以上 / Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 36`）
+- `ANDROID_HOME` 環境変数またはルート直下の `local.properties`（`sdk.dir=...`）を設定し、以下でビルドします。
   ```bash
-  ./gradlew assembleRelease
+  ./gradlew assembleDebug
   ```
-- GitHub Actions で自動リリースする場合は、リポジトリの Secrets に `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` を登録し、必要に応じて `doc/releases/<タグ名>.md` を配置したうえで `v*` タグ（例: `v1.3.0`）を Push すると [.github/workflows/release.yml](.github/workflows/release.yml) が起動します。
-
-> **開発ガイドライン**: 1 ソースファイル 300 行以内・Clean Architecture（`data/`・`domain/`・`player/`・`ui/`）で設計されています。詳細は [AGENTS.md](AGENTS.md) および [doc/00_overview.md](doc/00_overview.md) を参照してください。
+- リリースビルド・開発規約・全体構成: [AGENTS.md](AGENTS.md) / [doc/00_overview.md](doc/00_overview.md) / [doc/FILE_GUIDE.md](doc/FILE_GUIDE.md) / [doc/NICO_API_REFERENCE.md](doc/NICO_API_REFERENCE.md)
 
 ---
 
-## ドキュメント
+## 不具合報告
 
-- [doc/00_overview.md](doc/00_overview.md): プロジェクト全体構成・アーキテクチャ概要
-- [doc/FILE_GUIDE.md](doc/FILE_GUIDE.md): 全ソースファイル・モジュール解説リファレンス
-- [doc/NICO_API_REFERENCE.md](doc/NICO_API_REFERENCE.md): ニコニコ動画 API 解析リファレンス
-
----
-
-## 不具合報告・機能要望
-
-バグ報告・表示崩れ・改善要望は GitHub Issues にて受け付けています。
-
-- **アプリ内から報告する（推奨）**:
-  - アプリの **「設定 ＞ サポート・フィードバック ＞ 不具合を報告」** を開くと、アプリバージョン・Android OS・機種名・デザインシステムが自動入力された状態で報告フォームを開けます。
-  - 環境情報だけをコピーしたい場合は「報告用の環境情報をコピー」も利用できます。
-- **ブラウザから直接作成する**:
-  - [🐛 不具合報告フォーム（Bug Report）](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml)
-  - [✨ 機能要望フォーム（Feature Request）](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml)
-  - [🔍 既存の Issue 一覧・検索](https://github.com/stm7128/HycoHyco/issues)
-
-> ※ 投稿時は `user_session` などの認証情報や個人情報を含めないようご注意ください。
+- **アプリ内から報告（推奨）**: 「設定 ＞ サポート・フィードバック ＞ 不具合を報告」から環境情報（OS / 機種 / バージョン等）付きで GitHub Issue を開けます。
+- **GitHub から作成**: [不具合報告](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml) / [機能要望](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml) / [Issues 一覧](https://github.com/stm7128/HycoHyco/issues)
+  ※ `user_session` 等の認証情報や個人情報は含めないようご注意ください。
 
 ---
 
-## 免責事項
+## 免責事項・ライセンス
 
-- 本ソフトウェアは **個人の趣味・技術検証として開発された非公式サードパーティ製クライアント** であり、株式会社ドワンゴおよび「ニコニコ動画」公式サービスとは一切関係ありません。
-- 外部サービスの仕様変更等により一部または全部の機能が動作しなくなる場合があります。
-- 本ソフトウェアの利用および再配布はすべて自己責任にて行ってください。
+本ソフトウェアは個人開発の非公式サードパーティ製クライアントであり、株式会社ドワンゴおよび「ニコニコ動画」公式サービスとは一切関係ありません。仕様変更等により一部または全部の機能が動作しなくなる場合があり、利用・再配布はすべて自己責任でお願いします。
 
----
-
-## ライセンス
-
-[Apache License 2.0](LICENSE)
+ライセンス: [Apache License 2.0](LICENSE)
