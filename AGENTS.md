@@ -82,7 +82,7 @@
   - UI や Compose への依存を一切持たせないこと。
 - **`domain/`**: ドメインモデル、Repository インターフェース、UseCase
   - 純粋な Kotlin コードのみとし、Android フレームワーク依存を最小限にすること。
-  - 通常動画を主軸としつつ、将来的に「生放送」へ拡張できるよう、ストリームやコメント取得の抽象化を意識すること。
+  - 通常動画・ショート動画・オフライン再生を主軸に、ストリームやコメント取得の抽象化を意識すること。
 - **`player/`**: Media3 プレイヤー制御、Foreground Service (バックグラウンド再生・PiP)、CA（コメントアート）対応弾幕エンジン、ジェスチャー制御
 - **`ui/`**: Jetpack Compose 画面、ViewModel (`StateFlow` + イベント)、デザインシステム (`designsystem/`)
 
