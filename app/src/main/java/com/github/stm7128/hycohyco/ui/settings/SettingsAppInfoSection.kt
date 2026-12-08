@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,9 @@ fun SettingsAppInfoSection(
             context = context,
             themeMode = themeSettings.themeMode,
         )
+    }
+    val isDebuggable = remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
 
     Column(modifier = modifier) {
@@ -86,6 +90,13 @@ fun SettingsAppInfoSection(
                 enabled = !updateState.isChecking,
                 onClick = { appUpdateController.checkManually(context) }
             )
+            if (isDebuggable) {
+                HycoArrowPreference(
+                    title = "[Debug] 更新シートをサンプル表示",
+                    summary = "Morphe 風タイムライン・折りたたみ表示を確認します",
+                    onClick = { appUpdateController.showDebugSampleSheet(context) }
+                )
+            }
             HycoArrowPreference(
                 title = "不具合を報告 (GitHub Issues)",
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",

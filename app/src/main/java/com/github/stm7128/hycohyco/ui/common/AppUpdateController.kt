@@ -1,10 +1,12 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.widget.Toast
 import com.github.stm7128.hycohyco.data.local.AppUpdatePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
 import com.github.stm7128.hycohyco.domain.model.AppUpdatePolicy
+import com.github.stm7128.hycohyco.domain.model.ParsedReleaseNotes
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import kotlinx.coroutines.CoroutineScope
@@ -126,5 +128,44 @@ class AppUpdateController(
                 appUpdatePreferences.setIgnoredTag(tag)
             }
         }
+    }
+
+    /** Debug ビルド限定で、埋め込み JSON 相当のサンプルデータを使った Morphe 風シートを表示する */
+    fun showDebugSampleSheet(context: Context) {
+        val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!isDebuggable) return
+        val currentVersion = resolveInstalledAppVersionName(context.applicationContext)
+        _uiState.value = _uiState.value.copy(
+            activeRelease = AppReleaseInfo(
+                tagName = "v9.9.9",
+                displayVersion = "v9.9.9",
+                htmlUrl = "https://github.com/stm7128/HycoHyco/releases",
+                downloadUrl = "https://github.com/stm7128/HycoHyco/releases/latest",
+                publishedAtIso = "2026-12-08T18:00:00Z",
+                displayDate = "2026/12/08",
+                notes = ParsedReleaseNotes(
+                    important = true,
+                    notice = "これは Debug 版専用のサンプル表示です。セキュリティ更新や重要な案内がある場合はこのように強調カードが表示されます。",
+                    features = listOf(
+                        "アプリ内アップデート確認と Morphe 風タイムラインシートを追加",
+                        "動画カード長押し＆右上 ⋮ ケバブメニューを全一覧へ展開",
+                        "再生キューへの即時追加・次に再生ショートカットに対応",
+                        "API 31+ シームレス自動 PiP 遷移パラメータ同期に対応",
+                        "設定画面に不具合報告用の環境情報プリフィル導線を追加",
+                        "6件目以降は「すべて表示」ボタンで折りたたみ展開を確認可能",
+                    ),
+                    fixes = listOf(
+                        "ミニプレイヤーから PiP へ移行する際の残像チラつきを解消",
+                        "Material You シートのバー高さ調整・閉鎖アニメーションを統一",
+                    ),
+                    improvements = listOf(
+                        "認証トークンを Android Keystore 暗号化ストアへ分離保護",
+                        "compileSdk 37.1 引き上げと AAR メタデータ検査を再有効化",
+                    ),
+                    isStructuredFromJson = true,
+                ),
+            ),
+            currentVersion = currentVersion,
+        )
     }
 }
