@@ -35,6 +35,7 @@
 8. **実機・エミュレータの勝手な自動操作・画面テストの絶対禁止（テストはユーザー主体 / エージェントの権限は `adb install` まで）**
    - エージェントが独断で `adb shell input tap` や `input keyevent` などを用いて端末画面を勝手に操作・テストすることを厳禁とします。
    - エージェントに許可されている実行範囲は、コード実装、ビルド確認（`./gradlew assembleDebug` 等）、および実機・エミュレータへのインストール（`adb install`）までです。
+   - **Instrumentation Test (`connectedDebugAndroidTest`) の実行方針**: 手元に常時起動・接続されている実機/エミュレータが存在しないため、毎回 `:app:connectedDebugAndroidTest` を実行する必要はありません。通常時は `:app:compileDebugAndroidTestKotlin` / `:app:assembleDebugAndroidTest` までのビルド確認に留め、実機上での `:app:connectedDebugAndroidTest` 実行は**必要になったとき・ユーザーから明示指示があったときだけ**行ってください。
    - 実際の動作確認・UI検証・テストはすべてユーザー本人が実機で行い、フィードバックを行います。
    - ユーザーから「○○のログを確認して」「この画面をキャプチャして」等の明示的な指示がない限り、勝手な自動操作・探索を行ってはなりません。
 

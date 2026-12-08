@@ -74,14 +74,14 @@
 2. **既存の永続化・設定キーを破壊しない**: DataStore 名・キー名・Room スキーマ・Backup 除外設定の仕様変更は禁止。
 3. **1ファイル 300 行以内を厳守**: `.kt` ファイルが 300 行を超える場合は責務ごとに分割すること。
 4. **設計原則**: WebView 新規利用禁止（ログインフロー除く）、コメント・KDoc・ログ・コミット・報告はすべて**日本語**統一。
-5. **実機操作の絶対禁止**: `adb shell input` 等で端末を勝手に操作しない（許可範囲はビルド確認まで。`adb install` も明示指示がある場合のみ）。
+5. **実機操作の絶対禁止**: `adb shell input` 等で端末を勝手に操作しない（許可範囲はビルド確認まで。`adb install` および `:app:connectedDebugAndroidTest` も明示指示がある場合のみ。常時接続端末がないため通常時は `compileDebugAndroidTestKotlin` までとする）。
 6. **スコープ外の指摘を見つけた場合**: 勝手に修正せず、完了報告の「発見事項・未解決事項」に記載して停止すること。
 
 ## 5. 必須完了ゲート（Windows PowerShell 5.1 / `&&` 使用不可）
 最終編集後、以下の全コマンドを実行し、すべて通過してから報告してください。
 
 ```powershell
-.\gradlew.bat assembleDebug testDebugUnitTest lintDebug --console=plain
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug compileDebugAndroidTestKotlin --console=plain
 if ($LASTEXITCODE -ne 0) { throw "Gradle verification failed" }
 
 python .github/scripts/check_designsystem_quarantine.py
