@@ -13,7 +13,10 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 /**
  * 視聴履歴・プレイリスト・検索履歴を管理するローカル SQLite ヘルパー
  */
-class HycoDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+class HycoDatabaseHelper(
+    context: Context,
+    databaseName: String = DATABASE_NAME,
+) : SQLiteOpenHelper(context, databaseName, null, DATABASE_VERSION) {
 
     companion object {
         const val DATABASE_NAME = "hycohyco_library.db"

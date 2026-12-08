@@ -151,6 +151,11 @@ dependencies {
 
     // Test
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // miuix が runtimeClasspath で引き上げる NavigationEvent バージョンとコンパイル時を一致させる
     constraints {

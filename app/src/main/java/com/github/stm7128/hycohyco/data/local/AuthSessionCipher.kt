@@ -79,7 +79,9 @@ internal object SessionJsonCodec {
 /**
  * Android Keystore の AES-256-GCM 鍵で認証セッションを暗号化・復号する実装。
  */
-class AndroidKeystoreSessionCipher : SessionCipher {
+class AndroidKeystoreSessionCipher(
+    private val keyAlias: String = KEY_ALIAS,
+) : SessionCipher {
     private val keyStore by lazy {
         KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
     }
@@ -105,12 +107,12 @@ class AndroidKeystoreSessionCipher : SessionCipher {
 
     @Synchronized
     private fun getOrCreateSecretKey(createIfMissing: Boolean): SecretKey {
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
         if (!createIfMissing) {
             throw KeyStoreException("認証データ用の暗号鍵が存在しません")
         }
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
