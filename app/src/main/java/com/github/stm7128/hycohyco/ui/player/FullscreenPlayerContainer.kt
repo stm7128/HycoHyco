@@ -69,6 +69,7 @@ fun FullscreenPlayerContainer(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     var isSidePanelOpen by remember { mutableStateOf(false) }
     var activeSidePanelTab by remember { mutableStateOf(FullscreenSidePanelTab.RECOMMENDS) }
@@ -147,6 +148,7 @@ fun FullscreenPlayerContainer(
                     onAddTag = onAddTag,
                     onDeleteTag = onDeleteTag,
                     onOpenContentTreeMore = onOpenContentTreeMore,
+                    onOpenQueueSheet = onOpenQueueSheet,
                     modifier = Modifier.width(sidePanelWidth)
                 )
             }

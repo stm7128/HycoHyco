@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（310 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（313 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -326,8 +326,9 @@
 | :--- | :--- |
 | `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
 | `PlayerViewModel.kt` | 動画読み込み・Media3 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
-| `PlayerPlaybackControls.kt` | 再生キュー操作（`insertPlayNext`/`enqueueToPlaybackQueue`/`enqueueOfflineDownload` 含む）・ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF 拡張関数群 |
-| `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの「次に再生」挿入（`insertPlayNextInQueue`）・末尾追加（`appendToPlaybackQueue`）純粋関数群 |
+| `PlayerPlaybackControls.kt` | ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF・オフライン保存拡張関数群 |
+| `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・オフライン＋API メタデータ補完）拡張関数群 |
+| `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの挿入・追加・並び替え・削除・前後ナビゲーション算出・サマリ合成純粋関数および `PlayerQueueActions` |
 | `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー・コメント投稿/削除操作拡張 |
 | `PlayerNicoruOperations.kt` | コメントへのニコる送信/解除操作拡張 |
 | `PlayerPastLogOperations.kt` | 指定日時の過去ログコメント取得・最新コメント復帰操作拡張 |
@@ -396,6 +397,8 @@
 | `PlayerSettingsDownloadSection.kt` | 動画＋弾幕 / 音声のみオフライン保存トリガーセクション |
 | `PlayerSettingsQualitySection.kt` | 画質一覧選択セクション |
 | `AddToPlaylistSheet.kt` | ローカルプレイリスト・公式マイリスト・あとで見るへの保存統合シート |
+| `PlaybackQueueSheet.kt` | 再生キューの一覧表示・前後/任意スキップ・1曲リピート・一括クリアを行う `allowPartialExpand = true` モーダルシート |
+| `PlaybackQueueItemRow.kt` | `PlaybackQueueSheet` 内の 1 動画行（再生中ハイライト・16:9 サムネ・上下移動・次に再生移動・削除アクション） |
 | `LikeThanksDialog.kt` | 投稿者「いいね！」お礼メッセージ表示ダイアログ |
 | `PlayerShareSheet.kt` | 動画/URL/再生位置付き共有シート（`nicovideo.gay` 置換対応） |
 

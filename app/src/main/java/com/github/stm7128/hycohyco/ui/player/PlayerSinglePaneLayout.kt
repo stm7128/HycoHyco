@@ -53,6 +53,7 @@ fun PlayerSinglePaneLayout(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         renderSurface()
@@ -90,6 +91,8 @@ fun PlayerSinglePaneLayout(
                 contentTree = uiState.contentTree,
                 isContentTreeLoading = uiState.isContentTreeLoading,
                 onOpenContentTreeMore = onOpenContentTreeMore,
+                queueCount = uiState.playbackQueue.size,
+                onOpenQueueSheet = onOpenQueueSheet,
             )
 
             detail.series?.let { seriesNav ->

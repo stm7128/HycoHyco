@@ -47,6 +47,7 @@ internal fun PlayerSheetSurfaceSlot(
     isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
     onOpenOverviewPanel: () -> Unit = {},
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
     val effectiveDurationMs = if (uiState.playbackState.durationMs > 0L) {
@@ -92,6 +93,8 @@ internal fun PlayerSheetSurfaceSlot(
         isOverviewPanelActive = isOverviewPanelActive,
         onToggleSidePanel = onToggleSidePanel,
         onOpenOverviewPanel = onOpenOverviewPanel,
+        queueCount = uiState.playbackQueue.size,
+        onOpenQueueSheet = onOpenQueueSheet,
         modifier = modifier
     )
 }

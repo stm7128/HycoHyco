@@ -94,6 +94,7 @@ fun PlayerSheetContent(
     onDeleteTag: (String) -> Unit = {},
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
+    queueActions: PlayerQueueActions = PlayerQueueActions(),
 ) {
     val isInPip = LocalIsInPipMode.current
     val backgroundColor = HycoTheme.colors.background
@@ -151,6 +152,7 @@ fun PlayerSheetContent(
             isOverviewPanelActive = isOverviewPanelActive,
             onToggleSidePanel = onToggleSidePanel,
             onOpenOverviewPanel = onOpenOverviewPanel,
+            onOpenQueueSheet = queueActions.onOpenQueueSheet,
             modifier = surfMod
         )
     }
@@ -199,6 +201,7 @@ fun PlayerSheetContent(
                 onAddTag = onAddTag,
                 onDeleteTag = onDeleteTag,
                 onOpenContentTreeMore = openContentTreeMore,
+                onOpenQueueSheet = queueActions.onOpenQueueSheet,
             )
         } else {
             Column(
@@ -251,6 +254,7 @@ fun PlayerSheetContent(
                             onAddTag = onAddTag,
                             onDeleteTag = onDeleteTag,
                             onOpenContentTreeMore = openContentTreeMore,
+                            onOpenQueueSheet = queueActions.onOpenQueueSheet,
                         )
                     }
                 }
@@ -262,27 +266,15 @@ fun PlayerSheetContent(
             onOwnerFollowChanged = onOwnerFollowChanged,
             onCloseSettings = onCloseSettings, onSpeedSelected = onSpeedSelected, onRepeatToggle = onRepeatToggle,
             onQualitySelected = onQualitySelected, onGestureModeSelected = onGestureModeSelected, onDownloadVideo = onDownloadVideo,
-            onCloseAddToPlaylist = onCloseAddToPlaylist,
-            onAddToPlaylist = onAddToPlaylist,
-            onCreateAndAddToPlaylist = onCreateAndAddToPlaylist,
-            onPlayVideo = onPlayVideo,
-            onOpenShort = onOpenShort,
-            onDismissLikeThanks = onDismissLikeThanks,
-            onCloseCommentInput = onCloseCommentInput,
-            onSubmitComment = onSubmitComment,
-            onAutoplayToggle = onAutoplayToggle,
-            onResumePlaybackToggle = onResumePlaybackToggle,
-            onDoubleTapSeekSecondsChange = onDoubleTapSeekSecondsChange,
-            onAddToWatchLater = onAddToWatchLater,
-            onAddToMylist = onAddToMylist,
-            onClearPlaylistMessage = onClearPlaylistMessage,
-            onUseNicovideoGayChange = onUseNicovideoGayChange,
-            onTimerModeSelected = onTimerModeSelected,
-            onCoexistAudioChange = onCoexistAudioChange,
-            onAutoEnterPipChange = onAutoEnterPipChange,
-            contentTreeSheetTarget = contentTreeSheetTarget,
-            onDismissContentTreeSheet = { contentTreeSheetTarget = null },
-            onOpenExternalUrl = openUrlWithPip,
+            onCloseAddToPlaylist = onCloseAddToPlaylist, onAddToPlaylist = onAddToPlaylist, onCreateAndAddToPlaylist = onCreateAndAddToPlaylist,
+            onPlayVideo = onPlayVideo, onOpenShort = onOpenShort, onDismissLikeThanks = onDismissLikeThanks,
+            onCloseCommentInput = onCloseCommentInput, onSubmitComment = onSubmitComment, onAutoplayToggle = onAutoplayToggle,
+            onResumePlaybackToggle = onResumePlaybackToggle, onDoubleTapSeekSecondsChange = onDoubleTapSeekSecondsChange,
+            onAddToWatchLater = onAddToWatchLater, onAddToMylist = onAddToMylist, onClearPlaylistMessage = onClearPlaylistMessage,
+            onUseNicovideoGayChange = onUseNicovideoGayChange, onTimerModeSelected = onTimerModeSelected,
+            onCoexistAudioChange = onCoexistAudioChange, onAutoEnterPipChange = onAutoEnterPipChange,
+            contentTreeSheetTarget = contentTreeSheetTarget, onDismissContentTreeSheet = { contentTreeSheetTarget = null },
+            onOpenExternalUrl = openUrlWithPip, queueActions = queueActions,
         )
 
         PlayerFeedbackOverlay(

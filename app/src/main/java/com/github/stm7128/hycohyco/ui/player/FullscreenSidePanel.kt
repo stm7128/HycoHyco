@@ -68,6 +68,7 @@ fun FullscreenSidePanel(
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     val safeEndInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
@@ -141,6 +142,8 @@ fun FullscreenSidePanel(
                                 contentTree = uiState.contentTree,
                                 isContentTreeLoading = uiState.isContentTreeLoading,
                                 onOpenContentTreeMore = onOpenContentTreeMore,
+                                queueCount = uiState.playbackQueue.size,
+                                onOpenQueueSheet = onOpenQueueSheet,
                             )
                             detail.series?.let { seriesNav ->
                                 Spacer(modifier = Modifier.height(14.dp))

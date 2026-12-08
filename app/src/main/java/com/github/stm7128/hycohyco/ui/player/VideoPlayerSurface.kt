@@ -83,6 +83,8 @@ fun VideoPlayerSurface(
     isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
     onOpenOverviewPanel: () -> Unit = {},
+    queueCount: Int = 0,
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val playerView = remember {
@@ -232,6 +234,8 @@ fun VideoPlayerSurface(
                 isOverviewPanelActive = isOverviewPanelActive,
                 onToggleSidePanel = onToggleSidePanel,
                 onOpenOverviewPanel = onOpenOverviewPanel,
+                queueCount = queueCount,
+                onOpenQueueSheet = onOpenQueueSheet,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー

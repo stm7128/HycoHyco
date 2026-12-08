@@ -43,6 +43,7 @@ fun PlayerDialogsAndSheets(
     contentTreeSheetTarget: ContentTreeSheetTarget? = null,
     onDismissContentTreeSheet: () -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = {},
+    queueActions: PlayerQueueActions = PlayerQueueActions(),
 ) {
     // 1. 再生・画質・速度設定シート
     PlayerSettingsSheet(
@@ -148,4 +149,10 @@ fun PlayerDialogsAndSheets(
             onDismissFinished = onDismissFinished
         )
     }
+
+    // 7. 再生キュー一覧・編集シート
+    PlaybackQueueSheet(
+        uiState = uiState,
+        queueActions = queueActions,
+    )
 }

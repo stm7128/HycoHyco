@@ -67,6 +67,8 @@ fun VideoPlayerControlsOverlay(
     isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
     onOpenOverviewPanel: () -> Unit = {},
+    queueCount: Int = 0,
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -129,6 +131,14 @@ fun VideoPlayerControlsOverlay(
                             imageVector = HycoIcons.Autorenew,
                             contentDescription = if (isAutoplayEnabled) "自動再生 ON" else "自動再生 OFF",
                             tint = if (isAutoplayEnabled) Color.White else Color.White.copy(alpha = 0.4f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    HycoIconButton(onClick = onOpenQueueSheet) {
+                        HycoIcon(
+                            imageVector = HycoIcons.QueueMusic,
+                            contentDescription = if (queueCount > 0) "再生キュー ($queueCount)" else "再生キュー",
+                            tint = if (queueCount > 0) HycoTheme.colors.primary else Color.White,
                             modifier = Modifier.size(22.dp)
                         )
                     }

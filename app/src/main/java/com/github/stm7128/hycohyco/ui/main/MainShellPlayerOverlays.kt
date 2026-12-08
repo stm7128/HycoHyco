@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.player.*
@@ -48,6 +49,21 @@ internal fun MainShellPlayerOverlays(
         state = predictiveBackState,
         onComplete = { playerViewModel.minimizePlayer() }
     )
+
+    val queueActions = remember(playerViewModel, context) {
+        PlayerQueueActions(
+            onOpenQueueSheet = { playerViewModel.toggleQueueSheet(true) },
+            onCloseQueueSheet = { playerViewModel.toggleQueueSheet(false) },
+            onPlayQueueItem = { id -> playerViewModel.playQueueVideo(id, context) },
+            onPlayPreviousInQueue = { playerViewModel.playPreviousInQueue(context) },
+            onPlayNextInQueue = { playerViewModel.playNextInQueue(context) },
+            onMoveQueueItem = { from, to -> playerViewModel.moveQueueItem(from, to) },
+            onMoveQueueItemToNext = { index -> playerViewModel.moveQueueItemToNext(index) },
+            onRemoveQueueItem = { index -> playerViewModel.removeQueueItem(index) },
+            onClearQueue = { playerViewModel.clearPlaybackQueue() },
+            onRepeatToggle = { enabled -> playerViewModel.setRepeatOne(enabled) },
+        )
+    }
 
     // 展開プレイヤー（EXPANDED モードまたは PiP モード時に表示）
     AnimatedVisibility(
@@ -127,6 +143,7 @@ internal fun MainShellPlayerOverlays(
             onTagClick = onSearchTag,
             onAddTag = { playerViewModel.addTag(it) },
             onDeleteTag = { playerViewModel.deleteTag(it) },
+            queueActions = queueActions,
         )
     }
 

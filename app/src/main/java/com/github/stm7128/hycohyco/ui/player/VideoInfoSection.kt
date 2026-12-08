@@ -66,6 +66,8 @@ fun VideoInfoSection(
     contentTree: ContentTreeRelatives? = null,
     isContentTreeLoading: Boolean = false,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
+    queueCount: Int = 0,
+    onOpenQueueSheet: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -116,6 +118,7 @@ fun VideoInfoSection(
             HycoFilterChip(selected = isLiked, onClick = onToggleLike, label = if (isLiked) "♥ $likeCount" else "♡ $likeCount")
             HycoFilterChip(selected = false, onClick = onOpenCommentInput, label = "💬 コメ")
             HycoFilterChip(selected = false, onClick = onOpenAddToPlaylist, label = "+ リスト")
+            HycoFilterChip(selected = queueCount > 0, onClick = onOpenQueueSheet, label = if (queueCount > 0) "≡ キュー ($queueCount)" else "≡ キュー")
             HycoFilterChip(selected = false, onClick = onShareVideo, label = "⤴ 共有")
         }
 
