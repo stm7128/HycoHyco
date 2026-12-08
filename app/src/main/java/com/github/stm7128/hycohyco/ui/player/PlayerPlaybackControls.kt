@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
@@ -12,32 +11,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * PlayerViewModel の再生キュー・ジェスチャー設定・弾幕・NG 設定関連の操作拡張
+ * PlayerViewModel のジェスチャー設定・弾幕・NG 設定・オフライン予約関連の操作拡張
  */
-fun PlayerViewModel.setPlaybackQueue(queue: List<String>) {
-    updatePlayerUiState { it.copy(playbackQueue = queue) }
-}
-
-fun PlayerViewModel.playNextInQueue(context: Context? = null) {
-    val currentId = uiState.value.videoDetail?.id ?: return
-    val q = uiState.value.playbackQueue
-    val idx = q.indexOf(currentId)
-    if (idx in 0 until q.size - 1) playVideo(q[idx + 1], context)
-}
-
-internal enum class QueueActionResult { ADDED, START_NOW, UNCHANGED, INVALID }
-
-/** キューへの追加と再生の開始要求を区別し、再生エンジンの引き渡しは呼び出し元に任せる。 */
-internal fun PlayerViewModel.queueVideo(videoId: String, playNext: Boolean): QueueActionResult {
-    val state = uiState.value
-    val currentId = activeVideoId.takeIf { state.isLoading || state.errorMessage == null }
-        ?: state.videoDetail?.id.takeIf { state.errorMessage == null }
-    val result = decideQueueAction(currentId, state.playbackQueue, videoId, playNext)
-    if (result.first == QueueActionResult.ADDED || result.first == QueueActionResult.START_NOW) {
-        setPlaybackQueue(result.second)
-    }
-    return result.first
-}
 
 /**
  * 任意の [VideoSummary] をオフライン保存（動画＋弾幕）として予約する。

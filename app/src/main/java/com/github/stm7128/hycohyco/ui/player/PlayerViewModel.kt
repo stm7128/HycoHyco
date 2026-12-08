@@ -55,6 +55,7 @@ class PlayerViewModel(
     internal var commentLoadJob: kotlinx.coroutines.Job? = null
     internal var auxiliaryLoadJob: kotlinx.coroutines.Job? = null
     internal var danmakuSaveJob: kotlinx.coroutines.Job? = null
+    internal var queueMetadataJob: kotlinx.coroutines.Job? = null
     @Volatile internal var activeVideoId: String? = null
 
     internal fun updatePlayerUiState(transform: (PlayerUiState) -> PlayerUiState) {
@@ -250,17 +251,15 @@ class PlayerViewModel(
 
     fun closePlayer() {
         activeVideoId = null
-        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
+        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel(); queueMetadataJob?.cancel()
         saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {
             it.copy(
-                displayMode = PlayerDisplayMode.HIDDEN,
-                videoDetail = null,
-                comments = emptyList(),
-                danmakuRenderItems = emptyList(),
-                errorMessage = null,
-                isOfflineMode = false
+                displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null,
+                comments = emptyList(), danmakuRenderItems = emptyList(),
+                errorMessage = null, isOfflineMode = false,
+                isQueueSheetVisible = false, isQueueMetadataLoading = false,
             )
         }
     }

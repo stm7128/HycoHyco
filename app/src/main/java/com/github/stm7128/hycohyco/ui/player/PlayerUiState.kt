@@ -93,6 +93,15 @@ data class PlayerUiState(
     /** 連続再生キュー (動画IDのリスト) */
     val playbackQueue: List<String> = emptyList(),
 
+    /** 再生キュー一覧・編集シートが表示中かどうか */
+    val isQueueSheetVisible: Boolean = false,
+
+    /** 再生キュー表示用の動画メタデータキャッシュ (videoId -> VideoSummary) */
+    val queueVideoSummaries: Map<String, VideoSummary> = emptyMap(),
+
+    /** 再生キュー動画メタデータ読み込み中フラグ */
+    val isQueueMetadataLoading: Boolean = false,
+
     /** スライドジェスチャー（音量・輝度）の動作モード */
     val gestureMode: PlayerGestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
 
