@@ -9,18 +9,24 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /**
@@ -32,12 +38,18 @@ class OfflineDownloadService : Service() {
     private val offlineDownloader: OfflineDownloader by inject()
 
     private val serviceJob = SupervisorJob()
-    private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
+    // キューと実行中の項目は、サービスへの操作と同じメインスレッドで管理する。
+    private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     private var currentDownloadJob: Job? = null
     private var currentVideoId: String? = null
 
-    private data class DownloadTask(val videoId: String, val title: String, val downloadType: DownloadType)
-    private val downloadChannel = Channel<DownloadTask>(Channel.UNLIMITED)
+    private data class DownloadTask(
+        val videoId: String,
+        val title: String,
+        val downloadType: DownloadType,
+        var isCancelled: Boolean = false
+    )
+    private val downloadQueue = ArrayDeque<DownloadTask>()
     private var queueWorkerJob: Job? = null
 
     private lateinit var notificationManager: NotificationManager
@@ -81,64 +93,82 @@ class OfflineDownloadService : Service() {
         super.onCreate()
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
-        startQueueWorker()
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun startQueueWorker() {
-        queueWorkerJob?.cancel()
         queueWorkerJob = serviceScope.launch {
-            for (task in downloadChannel) {
+            while (true) {
+                val task = downloadQueue.removeFirstOrNull() ?: break
+                if (task.isCancelled) {
+                    withContext(Dispatchers.IO) { recordFailedStatus(task.videoId, "ユーザーにより中止") }
+                    continue
+                }
                 currentVideoId = task.videoId
                 try {
-                    startForegroundNotification(task.title, 0)
-                    downloadRepository.updateStatus(task.videoId, DownloadStatus.DOWNLOADING, 0)
-
-                    val job = launch {
-                        val result = offlineDownloader.downloadVideo(
-                            videoId = task.videoId,
-                            downloadType = task.downloadType,
-                            onProgress = { percent ->
-                                downloadRepository.updateProgress(task.videoId, percent)
-                                notificationManager.notify(NOTIFICATION_ID, buildNotification(task.title, percent))
-                            }
-                        )
-
-                        downloadRepository.markCompleted(
-                            videoId = task.videoId,
-                            mediaPath = result.mediaFilePath,
-                            commentsPath = result.commentsFilePath,
-                            thumbnailPath = result.thumbnailFilePath,
-                            mediaSize = result.mediaSizeBytes,
-                            commentsSize = result.commentsSizeBytes
-                        )
-
-                        showCompletionNotification(task.title)
-                    }
-                    currentDownloadJob = job
-                    job.join()
-                } catch (e: CancellationException) {
-                    offlineDownloader.deleteDownloadedFiles(task.videoId)
-                    downloadRepository.updateStatus(task.videoId, DownloadStatus.FAILED, errorMessage = "中断されました")
-                } catch (e: Exception) {
-                    offlineDownloader.deleteDownloadedFiles(task.videoId)
-                    downloadRepository.updateStatus(
-                        task.videoId,
-                        DownloadStatus.FAILED,
-                        errorMessage = e.localizedMessage ?: "ダウンロードエラー"
+                    runOfflineDownloadTask(
+                        onStarted = { currentDownloadJob = it },
+                        onCancelled = { recordFailure(task, "中断されました", notify = false) },
+                        onFailure = { recordFailure(task, it.localizedMessage ?: "ダウンロードエラー", notify = true) },
+                        download = { executeDownload(task) }
                     )
-                    showErrorNotification(task.title, e.localizedMessage ?: "保存失敗")
                 } finally {
                     currentVideoId = null
                     currentDownloadJob = null
-                }
-                if (downloadChannel.isEmpty) {
-                    break
                 }
             }
             stopForegroundAndSelf()
         }
     }
+
+    private suspend fun executeDownload(task: DownloadTask) {
+        startForegroundNotification(task.title, 0)
+        withContext(Dispatchers.IO) {
+            downloadRepository.updateStatus(task.videoId, DownloadStatus.DOWNLOADING, 0)
+            val result = offlineDownloader.downloadVideo(
+                videoId = task.videoId,
+                downloadType = task.downloadType,
+                onProgress = { percent ->
+                    downloadRepository.updateProgress(task.videoId, percent)
+                    notificationManager.notify(NOTIFICATION_ID, buildNotification(task.title, percent))
+                }
+            )
+            currentCoroutineContext().ensureActive()
+            downloadRepository.markCompleted(
+                videoId = task.videoId,
+                mediaPath = result.mediaFilePath,
+                commentsPath = result.commentsFilePath,
+                thumbnailPath = result.thumbnailFilePath,
+                mediaSize = result.mediaSizeBytes,
+                commentsSize = result.commentsSizeBytes
+            )
+        }
+        reportSideEffect("完了通知") { showCompletionNotification(task.title) }
+    }
+
+    private suspend fun recordFailure(task: DownloadTask, message: String, notify: Boolean) {
+        withContext(Dispatchers.IO) {
+            reportSideEffect("不完全な保存ファイルの削除") { offlineDownloader.deleteDownloadedFiles(task.videoId) }
+            recordFailedStatus(task.videoId, message)
+        }
+        if (notify) reportSideEffect("失敗通知") { showErrorNotification(task.title, message) }
+    }
+
+    private fun recordFailedStatus(videoId: String, message: String) {
+        reportSideEffect("保存失敗の記録") {
+            downloadRepository.updateStatus(videoId, DownloadStatus.FAILED, errorMessage = message)
+        }
+    }
+
+    private inline fun reportSideEffect(operation: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("OfflineDownloadService", "${operation}に失敗しました", e)
+        }
+    }
+
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
@@ -148,8 +178,8 @@ class OfflineDownloadService : Service() {
             if (currentVideoId == videoId) {
                 currentDownloadJob?.cancel()
             }
-            offlineDownloader.deleteDownloadedFiles(videoId)
-            downloadRepository.updateStatus(videoId, DownloadStatus.FAILED, errorMessage = "ユーザーにより中止")
+            downloadQueue.firstOrNull { it.videoId == videoId }?.isCancelled = true
+            if (queueWorkerJob?.isActive != true) stopSelf(startId)
             return START_NOT_STICKY
         }
 
@@ -159,10 +189,10 @@ class OfflineDownloadService : Service() {
             val downloadType = DownloadType.fromName(typeName)
 
             startForegroundNotification(title, 0)
+            downloadQueue.addLast(DownloadTask(videoId, title, downloadType))
             if (queueWorkerJob?.isActive != true) {
                 startQueueWorker()
             }
-            downloadChannel.trySend(DownloadTask(videoId, title, downloadType))
         }
 
         return START_NOT_STICKY
@@ -170,8 +200,7 @@ class OfflineDownloadService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         super.onTimeout(startId, fgsType)
-        currentDownloadJob?.cancel()
-        currentVideoId?.let { offlineDownloader.deleteDownloadedFiles(it) }
+        queueWorkerJob?.cancel()
         stopForegroundAndSelf()
     }
 
@@ -237,9 +266,31 @@ class OfflineDownloadService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        downloadChannel.close()
         serviceJob.cancel()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+}
+
+/** 項目の失敗を呼び出し側で処理し、項目単独のキャンセルと親のキャンセルを区別する。 */
+internal suspend fun runOfflineDownloadTask(
+    onStarted: (Job) -> Unit,
+    onCancelled: suspend () -> Unit,
+    onFailure: suspend (Exception) -> Unit,
+    download: suspend () -> Unit
+): Unit = supervisorScope {
+    val task = async(start = CoroutineStart.LAZY) { download() }
+    onStarted(task)
+    try {
+        task.await()
+    } catch (_: CancellationException) {
+        withContext(NonCancellable) {
+            task.join()
+            onCancelled()
+        }
+        currentCoroutineContext().ensureActive()
+    } catch (e: Exception) {
+        withContext(NonCancellable) { onFailure(e) }
+        currentCoroutineContext().ensureActive()
+    }
 }
