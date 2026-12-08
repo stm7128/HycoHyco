@@ -20,6 +20,7 @@
 - `[NicoTagApiClient.kt:TagKeyExpiredException]`, `[NicoTagApiClient.kt:NicoTagApiClient]`: 動画タグの追加 (`addTag`)・削除 (`deleteTag`) およびキー期限切れ例外を提供する。
 - `[NicoCommonsApiClient.kt:NicoCommonsApiClient]`: `fetchRelatives()` / `fetchRelativesPage()` でコンテンツツリー（親作品・子作品）を取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: `resolveTags()` でニコニコ大百科記事の有無・URL・要約を並列かつキャッシュ付きで補完する。
+- `[GitHubReleaseApiClient.kt:GitHubReleaseApiClient]`: 共通 `HttpClient` を用いて GitHub Releases API (`releases/latest`) を取得する。
 
 ## Invariants
 - `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: 単一の `OkHttpClient`（`ConnectionPool(8, 5, MINUTES)`, connect 10s / read 15s / write 15s）と Ktor `HttpClient`（`ignoreUnknownKeys = true`, `isLenient = true`, `coerceInputValues = true`, `requestTimeoutMillis = 15_000L`）をアプリ全体で共有する。

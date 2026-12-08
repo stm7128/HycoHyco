@@ -18,6 +18,7 @@
 - `[PlayerGestureMode.kt:PlayerGestureMode]`, `[QualityPreference.kt:QualityPreference]` - スライド操作モードおよびデフォルト画質 Enum（`fromName`）。
 - `[SearchFilter.kt:SearchTarget]`, `[SearchFilter.kt:SearchSort]`, `[SearchFilter.kt:RankingGenre]`, `[SearchFilter.kt:RankingTerm]` - スナップショット検索 v2 ターゲット/ソートおよびランキングジャンル/集計期間 Enum。
 - `[ThemeSettings.kt:AppThemeMode]`, `[ThemeSettings.kt:DarkThemeConfig]`, `[ThemeSettings.kt:ThemeSettings]` - デュアルテーマ（HyperOS / Material You）・ダーク設定・Dynamic Color・`isAmoledBlack`・`isBlurEnabled`・`defaultHomeMode`・初回起動フラグ。
+- `[AppUpdateInfo.kt:SemanticVersion]`, `[AppUpdateInfo.kt:ParsedReleaseNotes]`, `[AppUpdateInfo.kt:AppReleaseInfo]`, `[AppUpdateInfo.kt:AppUpdatePolicy]`, `[AppUpdateInfo.kt:ReleaseNotesParser]` - アプリ更新の SemVer 比較（`-debug` 等除去）、24h クールダウン／スキップ判定、非表示埋め込み JSON 抽出＆Markdown フォールバック分類。
 - `[VideoDetail.kt:VideoDetail]`, `[VideoDetail.kt:VideoTag]`, `[VideoDetail.kt:mergeNicodicMetadataFrom]`, `[VideoDetail.kt:BaseVideoInfo]`, `[VideoDetail.kt:VideoSeriesNav]`, `[VideoDetail.kt:VideoSeriesItem]`, `[VideoDetail.kt:VideoQualityOption]`, `[VideoDetail.kt:VideoStreamSession]` - 動画詳細メタデータ、タグ/大百科マージ、シリーズ導線、画質候補、HLS セッション。
 - `[VideoSortOrder.kt:VideoSortOrder]`, `[VideoSortOrder.kt:applySort]`, `[VideoSummary.kt:VideoSummary]` - 公式完全網羅ソート順（`USER_VIDEO_SORT_ORDERS`, `MYLIST_SORT_ORDERS`）、ソート拡張、および `Locale.ROOT` 統一済みフォーマットを持つ動画サマリ。
 

@@ -17,6 +17,7 @@
 - `[TagDtos.kt]`: `WatchTagRootDto`, `WatchTagItemDto` (with `toDomainOrNull`), `WatchTagEditDto`, `TagMutationRootDto`, `TagMutationMetaDto`, `TagMutationDataDto` — タグ情報およびタグ追加/削除レスポンス DTO。
 - `[UserSearchDto.kt]`: `CasUserSearchRootDto`, `CasMetaDto`, `CasUserDataDto`, `CasUserItemDto`, `CasUserIconsDto` (`with toDomainProfiles`, `toUserSearchPage`) — ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO。
 - `[WatchResponseDto.kt]`: `WatchResponseRootDto`, `WatchMetaDto`, `WatchDataDto`, `WatchBaseVideoDto`, `WatchBaseThumbnailDto`, `WatchLikeDto`, `WatchSeriesDto`, `WatchSeriesVideoNavDto`, `WatchSeriesItemDto`, `WatchCommentRootDto`, `WatchCommentThreadDto`, `WatchNvCommentDto`, `NvCommentParamsDto`, `NvCommentTargetDto`, `WatchVideoDto`, `WatchVideoViewerDto`, `WatchThumbnailDto`, `WatchCountDto`, `WatchClientDto`, `WatchMediaDto`, `WatchDomandDto`, `DomandVideoTrackDto`, `DomandAudioTrackDto`, `WatchOwnerDto`, `WatchOwnerViewerDto`, `WatchChannelDto`, `WatchChannelThumbnailDto`, `formatWatchErrorMessage` — Watch v3/v3_guest レスポンス DTO 群とエラーメッセージ変換関数。
+- `[GitHubReleaseDto.kt]`: `GitHubReleaseAssetDto`, `GitHubReleaseDto` — GitHub Releases API (`releases/latest`) レスポンス DTO。
 
 ## Invariants
 - `[CloudHistoryDto.kt:toDomain]`: `video == null` または `video.id.isBlank()` の場合は `null` を返す。`NicoruHistoryItemDto.toDomain()` は 10ms 単位の `commentVpos` を `(commentVpos * 10L).coerceAtLeast(0L)` でミリ秒へ換算し、`count > 0` なら `count`・それ以外は `totalCount` を採用する。

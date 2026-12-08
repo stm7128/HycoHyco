@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.github.stm7128.hycohyco.data.api.GitHubReleaseApiClient
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
 import com.github.stm7128.hycohyco.data.api.NicoAuthApiClient
 import com.github.stm7128.hycohyco.data.backup.BackupManager
@@ -25,6 +26,7 @@ import com.github.stm7128.hycohyco.data.download.OfflineDownloader
 import io.ktor.client.HttpClient
 import okhttp3.OkHttpClient
 import com.github.stm7128.hycohyco.data.local.AndroidKeystoreSessionCipher
+import com.github.stm7128.hycohyco.data.local.AppUpdatePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthStoreMigration
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
@@ -33,6 +35,7 @@ import com.github.stm7128.hycohyco.data.local.SessionCipher
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.repository.AppUpdateRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.AuthRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.CloudLibraryRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.DownloadRepositoryImpl
@@ -40,6 +43,7 @@ import com.github.stm7128.hycohyco.data.repository.InteractionRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.LibraryRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.ThemeRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.VideoRepositoryImpl
+import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
@@ -49,6 +53,7 @@ import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -82,28 +87,12 @@ val appModule = module {
     }
 
     // データソース
-    single {
-        ThemePreferencesDataSource(dataStore = get())
-    }
-
-    single {
-        NgPreferencesDataSource(dataStore = get())
-    }
-
-    single {
-        PlayerPreferencesDataSource(dataStore = get())
-    }
-
-    single<SessionCipher> {
-        authSessionCipher
-    }
-
-    single {
-        AuthPreferencesDataSource(
-            dataStore = androidContext().authDataStore,
-            cipher = get()
-        )
-    }
+    single { ThemePreferencesDataSource(dataStore = get()) }
+    single { NgPreferencesDataSource(dataStore = get()) }
+    single { PlayerPreferencesDataSource(dataStore = get()) }
+    single { AppUpdatePreferencesDataSource(dataStore = get()) }
+    single<SessionCipher> { authSessionCipher }
+    single { AuthPreferencesDataSource(dataStore = androidContext().authDataStore, cipher = get()) }
 
     // ローカル SQLite DB
     single {
@@ -175,61 +164,24 @@ val appModule = module {
     }
 
     // API クライアント (共通 HttpClient を注入)
-    single {
-        NicoWatchApiClient(httpClient = get())
-    }
+    single { NicoWatchApiClient(httpClient = get()) }
+    single { NicoCommentApiClient(httpClient = get()) }
+    single { NicoSearchApiClient(httpClient = get()) }
+    single { NicoAuthApiClient(httpClient = get()) }
+    single { NicoCloudApiClient(httpClient = get()) }
+    single { NicoCloudHistoryApiClient(httpClient = get()) }
+    single { NicoUserApiClient(httpClient = get()) }
+    single { NicoInteractionApiClient(httpClient = get()) }
+    single { NicoRecommendApiClient(httpClient = get()) }
+    single { NicoShortsApiClient(httpClient = get()) }
+    single { NicoTagApiClient(httpClient = get()) }
+    single { NicoDicApiClient(httpClient = get()) }
+    single { NicoVideoApiClient(httpClient = get()) }
+    single { NicoCommonsApiClient(httpClient = get()) }
+    single { GitHubReleaseApiClient(httpClient = get()) }
 
-    single {
-        NicoCommentApiClient(httpClient = get())
-    }
-
-    single {
-        NicoSearchApiClient(httpClient = get())
-    }
-
-    single {
-        NicoAuthApiClient(httpClient = get())
-    }
-
-    single {
-        NicoCloudApiClient(httpClient = get())
-    }
-
-    single {
-        NicoCloudHistoryApiClient(httpClient = get())
-    }
-
-    single {
-        NicoUserApiClient(httpClient = get())
-    }
-
-    single {
-        NicoInteractionApiClient(httpClient = get())
-    }
-
-    single {
-        NicoRecommendApiClient(httpClient = get())
-    }
-
-    single {
-        NicoShortsApiClient(httpClient = get())
-    }
-
-    single {
-        NicoTagApiClient(httpClient = get())
-    }
-
-    single {
-        NicoDicApiClient(httpClient = get())
-    }
-
-    single {
-        NicoVideoApiClient(httpClient = get())
-    }
-
-    single {
-        NicoCommonsApiClient(httpClient = get())
-    }
+    single<AppUpdateRepository> { AppUpdateRepositoryImpl(apiClient = get()) }
+    single { AppUpdateController(appUpdateRepository = get(), appUpdatePreferences = get()) }
 
     single<InteractionRepository> {
         InteractionRepositoryImpl(

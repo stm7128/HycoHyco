@@ -5,6 +5,8 @@
 
 ## Interface
 - `[ExternalWebLink.kt:isExternalWebLink]`, `[ExternalWebLink.kt:openExternalWebLink]` - 外部リンク文字列の `http`/`https` スキーム・ホスト検証、ユーザー情報除外、起動失敗時の警告ログ・Toast 通知、および起動成功時のみ実行される `afterOpen` フックを提供する共通ヘルパー。
+- `[AppVersionHelper.kt:resolveInstalledAppVersionName]` - インストール済みアプリの `versionName` を取得する共通ヘルパー。
+- `[AppUpdateController.kt:AppUpdateController]`, `[AppUpdateController.kt:AppUpdateUiState]` - 起動時 24h クールダウン自動チェック・手動確認・スキップ記憶・更新シート開閉を統括するアプリ共有コントローラー。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
 - `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` - `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。

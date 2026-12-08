@@ -4,20 +4,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+import org.koin.compose.koinInject
 
 /**
  * 設定画面のアプリ情報およびサポート・フィードバックセクション
@@ -25,10 +30,12 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 @Composable
 fun SettingsAppInfoSection(
     themeSettings: ThemeSettings,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appUpdateController: AppUpdateController = koinInject(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val diagnosticInfo = remember(context, themeSettings.themeMode) {
         IssueFeedbackHelper.collectDiagnosticInfo(
             context = context,
@@ -63,6 +70,22 @@ fun SettingsAppInfoSection(
         HycoPreferenceSection(
             title = "サポート・フィードバック"
         ) {
+            HycoSwitchPreference(
+                title = "起動時にアップデートを確認",
+                summary = "24 時間ごとに GitHub Releases の最新版を静かに確認します",
+                checked = updateState.autoCheckEnabled,
+                onCheckedChange = appUpdateController::setAutoCheckEnabled,
+            )
+            HycoArrowPreference(
+                title = "アップデートを確認",
+                summary = if (updateState.isChecking) {
+                    "最新リリースを確認しています..."
+                } else {
+                    "現在: ${diagnosticInfo.appVersion}（タップして最新版を確認）"
+                },
+                enabled = !updateState.isChecking,
+                onClick = { appUpdateController.checkManually(context) }
+            )
             HycoArrowPreference(
                 title = "不具合を報告 (GitHub Issues)",
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",

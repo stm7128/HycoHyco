@@ -8,8 +8,14 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.library.MylistDetailSheet
 import com.github.stm7128.hycohyco.ui.series.SeriesDetailSheet
@@ -17,6 +23,7 @@ import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsUiState
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
+import org.koin.compose.koinInject
 
 /**
  * メインシェル画面上の補助オーバーレイ（ショート全画面オーバーレイ & Deep Link ユーザー/マイリスト/シリーズ詳細シート）
@@ -39,7 +46,15 @@ internal fun MainShellAuxiliaryOverlays(
     openedSeriesId: Long? = null,
     onCloseSeries: () -> Unit = {},
     onPlayVideoFromSeries: (String) -> Unit = {},
+    appUpdateController: AppUpdateController = koinInject(),
 ) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        appUpdateController.checkOnLaunchIfNeeded(context)
+    }
     // 自動 PiP 移行時に補助詳細シートを即時クリアして小窓復帰後の再出現を防ぐ
     LaunchedEffect(isInPip) {
         if (isInPip) {
@@ -115,6 +130,28 @@ internal fun MainShellAuxiliaryOverlays(
                 onPlayVideoFromSeries(videoId)
             },
             onDismissFinished = onDismissFinished
+        )
+    }
+
+    // アプリ内アップデート案内シート (Morphe スタイル)
+    HycoAnimatedOverlaySlot(
+        targetState = if (!isInPip) updateState.activeRelease else null
+    ) { visible, release, onDismissFinished ->
+        AppUpdateSheet(
+            visible = visible,
+            release = release,
+            currentVersion = updateState.currentVersion,
+            onDismissRequest = appUpdateController::dismissSheet,
+            onSkipVersion = appUpdateController::skipActiveVersion,
+            onOpenGitHub = {
+                openExternalWebLink(context, uriHandler, release.htmlUrl)
+            },
+            onDownload = {
+                openExternalWebLink(context, uriHandler, release.downloadUrl) {
+                    appUpdateController.dismissSheet()
+                }
+            },
+            onDismissFinished = onDismissFinished,
         )
     }
 }

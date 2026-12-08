@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（300 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（310 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -67,6 +67,7 @@
 | `NicoUserApiClient.kt` | ユーザープロフィール・投稿動画・公開マイリスト・シリーズ・フォロー/フォロワー・ユーザーキーワード検索クライアント |
 | `NicoVideoApiClient.kt` | 動画基本情報 API（`/v1/videos?watchIds=`）クライアント（検索未反映の最新動画補完用） |
 | `NicoWatchApiClient.kt` | Watch API（`v3` / `v3_guest`）および Domand HLS ストリームアクセス権（`access-rights/hls`）取得クライアント |
+| `GitHubReleaseApiClient.kt` | GitHub Releases API (`releases/latest`) から最新安定版情報を取得するクライアント |
 
 ### 3.2 データモデル DTO (`data/model/`)
 
@@ -86,6 +87,7 @@
 | `TagDtos.kt` | Watch API・タグ編集 API 共通のタグ DTO |
 | `UserSearchDto.kt` | ユーザーキーワード検索（`api.cas.nicovideo.jp`）レスポンス DTO と `UserSearchPage`（`hasMore` / `nextOffset`）変換 |
 | `WatchResponseDto.kt` | Watch v3 / v3_guest API ルート DTO（動画詳細・ストリーム情報・投稿者・タグ・シリーズ等） |
+| `GitHubReleaseDto.kt` | GitHub Releases API (`releases/latest`) レスポンスおよびアセット DTO |
 
 ### 3.3 ローカル保存・DB・バックアップ・オフライン DL (`data/local/`, `data/backup/`, `data/download/`)
 
@@ -96,6 +98,7 @@
 | `data/local/AuthStoreMigration.kt` | 旧 `hycohyco_preferences` から認証 5 キーのみを暗号化専用ストアへ片道移行する `DataMigration` |
 | `data/local/NgPreferencesDataSource.kt` | コメント NG 設定（NG スコア閾値・NG ワード・正規表現・NG ユーザー ID・184 非表示）を DataStore で永続化 |
 | `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
+| `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグを DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
@@ -115,6 +118,7 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `AuthRepositoryImpl.kt` | ログインセッション抽出・Cookie 検証・保存・プロフィール検証・ログアウト実装 |
+| `AppUpdateRepositoryImpl.kt` | `GitHubReleaseApiClient` 結果の許可ドメイン検証・`.apk` 解決・[AppReleaseInfo] 変換実装 |
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装 |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
@@ -152,6 +156,7 @@
 | `QualityPreference.kt` | デフォルト画質プリファレンス Enum（AUTO〜1080p） |
 | `SearchFilter.kt` | 検索ターゲット種別（キーワード / タグ / ユーザー / ショート）および公式並び替え14項目 |
 | `ThemeSettings.kt` | アプリデザイン種別（`HYPER_OS` / `MATERIAL_YOU`）・ダーク設定・Dynamic Color・AMOLED |
+| `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `VideoDetail.kt` | 動画詳細ドメインモデル（タグ・投稿者・シリーズ・統計・コメント/いいね状態等） |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
@@ -161,6 +166,7 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `domain/repository/AuthRepository.kt` | アカウント認証・セッション監視契約インターフェース |
+| `domain/repository/AppUpdateRepository.kt` | GitHub Releases からの最新リリース取得契約インターフェース |
 | `domain/repository/CloudLibraryRepository.kt` | 公式クラウドライブラリ・投稿者動画・フォロー/フォロワー取得契約 |
 | `domain/repository/DownloadRepository.kt` | オフライン保存一覧・容量・削除契約 |
 | `domain/repository/InteractionRepository.kt` | いいね・コメント・ニコる・フォロー・クラウド履歴契約 |
@@ -203,6 +209,8 @@
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
 | `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
+| `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
+| `ui/common/AppUpdateController.kt` | 起動時サイレント更新チェック（24h クールダウン）・設定手動確認・スキップ制御を司るアプリ共有コントローラー |
 | `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
@@ -219,7 +227,9 @@
 | `ui/main/MainShellVideoActionHost.kt` | `HycoOverlayHost` 内側で `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・`AddToPlaylistSheet`・`HycoUrlShareSheet` を統括する単一ルートホスト |
 | `ui/main/MainShellOverlayHelpers.kt` | `MainShellScreen` のタグ検索ジャンプ・ショート連携・`MainTab` サニタイズ補助関数群 |
 | `ui/main/MainShellPlayerOverlays.kt` | 展開プレイヤーシートとドラッグ移動可能ミニプレイヤーのオーバーレイホスト |
-| `ui/main/MainShellAuxiliaryOverlays.kt` | ショート全画面オーバーレイと単体ユーザー/マイリスト/シリーズ詳細シートのホスト |
+| `ui/main/MainShellAuxiliaryOverlays.kt` | ショート全画面オーバーレイ、ユーザー/マイリスト/シリーズ詳細シート、およびアップデート案内シートのホスト |
+| `ui/main/AppUpdateSheet.kt` | Morphe 風タイムライン＆ヘッダー＋スキップ／GitHub／ダウンロードボタンを備えた更新案内ボトムシート |
+| `ui/main/AppUpdateCategoryCard.kt` | タイムライン本文およびカテゴリ別変更点カード（新機能 / 修正 / 最適化・改善、5 件超折りたたみ対応） |
 
 ### 6.2 デュアル・デザインシステム (`ui/designsystem/`)
 
