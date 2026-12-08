@@ -56,11 +56,11 @@ fun ShortsDetailSheet(
     onPlayLinkedVideo: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
     onDownload: (DownloadType) -> Unit,
+    modifier: Modifier = Modifier,
     isTagSubmitting: Boolean = false,
     onTagClick: (String) -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     onDismissFinished: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors

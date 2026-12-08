@@ -294,6 +294,5 @@ class PlayerViewModel(
                 PlayerResumeHelper.saveCurrentProgress(libraryRepository, detail, state)
             }
         }
-        super.onCleared()
     }
 }

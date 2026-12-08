@@ -2,8 +2,8 @@ package com.github.stm7128.hycohyco.player
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -113,7 +113,7 @@ class NicoPlaybackManager(private val context: Context) {
             .setArtist(artist)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
-        if (!thumbnailUrl.isNullOrBlank()) metadataBuilder.setArtworkUri(Uri.parse(thumbnailUrl))
+        if (!thumbnailUrl.isNullOrBlank()) metadataBuilder.setArtworkUri(thumbnailUrl.toUri())
         if (artworkData != null) metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
 
         val item = MediaItem.Builder()

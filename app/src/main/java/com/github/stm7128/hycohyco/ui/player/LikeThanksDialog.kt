@@ -43,8 +43,8 @@ fun LikeThanksDialog(
     visible: Boolean,
     thanksMessage: String,
     onDismissRequest: () -> Unit,
-    ownerName: String = "",
     modifier: Modifier = Modifier,
+    ownerName: String = "",
     onDismissFinished: () -> Unit = {}
 ) {
     HycoCustomDialog(

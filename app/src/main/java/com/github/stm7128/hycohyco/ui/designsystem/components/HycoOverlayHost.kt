@@ -45,8 +45,8 @@ internal val LocalInOverlaySheet = staticCompositionLocalOf { false }
  */
 @Composable
 fun HycoOverlayHost(
-    isFullscreen: Boolean = false,
     modifier: Modifier = Modifier,
+    isFullscreen: Boolean = false,
     content: @Composable (hasActiveOverlay: Boolean) -> Unit
 ) {
     val overlayCount = remember { mutableIntStateOf(0) }

@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
 import android.view.LayoutInflater
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -93,7 +94,7 @@ internal fun ShortPageContent(
                 factory = { ctx ->
                     val pv = LayoutInflater.from(ctx).inflate(
                         R.layout.view_shorts_texture_player,
-                        null,
+                        FrameLayout(ctx),
                         false
                     ) as PlayerView
                     pv.keepScreenOn = shouldKeepScreenOn

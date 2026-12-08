@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.toColorInt
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -143,10 +144,7 @@ object DescriptionLinkParser {
     }
 
     private fun parseColor(colorStr: String): Color? {
-        return runCatching {
-            val c = android.graphics.Color.parseColor(colorStr)
-            Color(c)
-        }.getOrNull()
+        return runCatching { Color(colorStr.toColorInt()) }.getOrNull()
     }
 
     private fun decodeEntities(text: String): String {

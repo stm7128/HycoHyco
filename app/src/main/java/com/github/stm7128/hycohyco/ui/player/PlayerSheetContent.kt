@@ -15,7 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.ExoPlayer
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
@@ -219,9 +222,9 @@ fun PlayerSheetContent(
                 } else {
                     val detail = uiState.videoDetail
                     if (detail != null) {
-                        val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                        val isWideScreen = configuration.screenWidthDp >= 600 ||
-                            configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        val windowSize = LocalWindowInfo.current.containerSize
+                        val windowWidthDp = with(LocalDensity.current) { windowSize.width.toDp() }
+                        val isWideScreen = windowWidthDp >= 600.dp || windowSize.width > windowSize.height
 
                         PlayerResponsiveLayout(
                             isWideScreen = isWideScreen,

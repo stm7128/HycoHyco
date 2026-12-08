@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
@@ -148,14 +149,9 @@ class HycoDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
     }
 
     fun deletePlaylist(playlistId: String) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete(TABLE_PLAYLIST_ITEMS, "playlist_id = ?", arrayOf(playlistId))
-            db.delete(TABLE_PLAYLISTS, "id = ?", arrayOf(playlistId))
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+        writableDatabase.transaction {
+            delete(TABLE_PLAYLIST_ITEMS, "playlist_id = ?", arrayOf(playlistId))
+            delete(TABLE_PLAYLISTS, "id = ?", arrayOf(playlistId))
         }
     }
 

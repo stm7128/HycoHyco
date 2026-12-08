@@ -15,7 +15,7 @@ object DateTimeFormatters {
             .withZone(ZoneId.systemDefault())
 
     private val BACKUP_FILENAME_FORMATTER: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.getDefault())
+        DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.ROOT)
             .withZone(ZoneId.systemDefault())
 
     /**

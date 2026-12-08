@@ -47,14 +47,14 @@ fun CloudNicoruHistoryView(
     isLoadingMore: Boolean,
     hasMore: Boolean,
     errorMessage: String?,
-    totalReceiveCount: Int? = null,
-    byVideoOwner: Boolean = false,
-    onToggleByVideoOwner: (Boolean) -> Unit = {},
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onPlayVideoAtPosition: (String, Long?) -> Unit,
-    onDeleteNicoruSend: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    totalReceiveCount: Int? = null,
+    byVideoOwner: Boolean = false,
+    onToggleByVideoOwner: (Boolean) -> Unit = {},
+    onDeleteNicoruSend: (String) -> Unit = {},
     bottomPadding: Dp = 0.dp
 ) {
     var deleteTarget by remember { mutableStateOf<NicoruHistoryItem?>(null) }

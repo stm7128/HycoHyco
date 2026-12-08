@@ -33,8 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -72,15 +72,15 @@ fun FloatingMiniPlayer(
     modifier: Modifier = Modifier,
     isSurfaceActive: Boolean = true,
 ) {
-    val configuration = LocalConfiguration.current
+    val windowSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
 
     // 画面幅の約 48% (YouTube 公式キャプチャ準拠の黄金比サイズ)
-    val miniWidthDp = (configuration.screenWidthDp * 0.48f).coerceIn(180f, 240f).dp
+    val screenWidthPx = windowSize.width.toFloat()
+    val screenHeightPx = windowSize.height.toFloat()
+    val screenWidthDpVal = with(density) { screenWidthPx.toDp().value }
+    val miniWidthDp = (screenWidthDpVal * 0.48f).coerceIn(180f, 240f).dp
     val miniHeightDp = miniWidthDp * (9f / 16f)
-
-    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
     val miniWidthPx = with(density) { miniWidthDp.toPx() }
     val miniHeightPx = with(density) { miniHeightDp.toPx() }
 

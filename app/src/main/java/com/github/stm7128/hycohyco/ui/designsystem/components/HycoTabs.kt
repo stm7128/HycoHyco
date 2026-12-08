@@ -87,8 +87,8 @@ fun HycoTabRow(
     tabs: List<String>,
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
-    scrollable: Boolean = false,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
     contour: Boolean = false,
     edgePadding: Dp = 0.dp
 ) {

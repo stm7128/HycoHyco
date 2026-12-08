@@ -127,7 +127,7 @@ internal fun Modifier.hycoBackdropSource(state: HycoChromeBlurState?): Modifier 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
     if (state == null || state.mode != HycoChromeBlurMode.LIVE_MIUIX_BLUR) return this
     val backdropHandle = state.backdropHandle ?: return this
-    return HycoBlurApi33.applyBackdropSource(this, backdropHandle)
+    return with(HycoBlurApi33) { applyBackdropSource(backdropHandle) }
 }
 
 /**
@@ -138,5 +138,5 @@ internal fun Modifier.hycoChromeBarSurface(state: HycoChromeBlurState?): Modifie
     if (state == null || state.mode != HycoChromeBlurMode.LIVE_MIUIX_BLUR) return this
     val backdropHandle = state.backdropHandle ?: return this
     val blurColorsHandle = state.blurColorsHandle ?: return this
-    return HycoBlurApi33.applyChromeBarBlur(this, backdropHandle, blurColorsHandle)
+    return with(HycoBlurApi33) { applyChromeBarBlur(backdropHandle, blurColorsHandle) }
 }

@@ -49,9 +49,9 @@ fun CloudMylistDetailView(
     isLoading: Boolean,
     onBackClick: () -> Unit,
     onVideoClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
-    modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors

@@ -15,6 +15,7 @@ ktor = "3.6.2"
 media3 = "1.11.1"
 glance = "1.2.0"
 junit = "4.13.2"
+navigationevent = "1.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -69,6 +70,10 @@ androidx-glance-material3 = { group = "androidx.glance", name = "glance-material
 
 # Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+# NavigationEvent (Miuix runtime alignment)
+androidx-navigationevent = { group = "androidx.navigationevent", name = "navigationevent", version.ref = "navigationevent" }
+androidx-navigationevent-compose = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

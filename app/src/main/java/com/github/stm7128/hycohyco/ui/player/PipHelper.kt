@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.ui.player
 
 import android.app.Activity
 import android.app.PictureInPictureParams
-import android.os.Build
 import android.util.Rational
 
 /**
@@ -62,14 +61,11 @@ object PipHelper {
         aspectRatioWidth: Int = 16,
         aspectRatioHeight: Int = 9
     ): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (activity.isInPictureInPictureMode) return false
-            val validRatio = buildValidRational(aspectRatioWidth, aspectRatioHeight)
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(validRatio)
-                .build()
-            return runCatching { activity.enterPictureInPictureMode(params) }.getOrDefault(false)
-        }
-        return false
+        if (activity.isInPictureInPictureMode) return false
+        val validRatio = buildValidRational(aspectRatioWidth, aspectRatioHeight)
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(validRatio)
+            .build()
+        return runCatching { activity.enterPictureInPictureMode(params) }.getOrDefault(false)
     }
 }

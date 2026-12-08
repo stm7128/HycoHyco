@@ -53,13 +53,13 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 fun VideoTagChipGroup(
     tags: List<VideoTag>,
     isEditable: Boolean,
+    onTagClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
     isSubmitting: Boolean = false,
     hasR18Tag: Boolean = false,
-    onTagClick: (String) -> Unit,
     onAddTag: (String) -> Unit = {},
     onDeleteTag: (String) -> Unit = {},
-    onOpenNicodic: ((String) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onOpenNicodic: ((String) -> Unit)? = null
 ) {
     if (tags.isEmpty() && !isEditable) return
 

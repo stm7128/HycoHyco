@@ -50,9 +50,9 @@ fun WatchLaterListView(
     videos: List<VideoSummary>,
     isLoading: Boolean,
     onVideoClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
-    modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
@@ -150,8 +150,8 @@ fun CloudMylistListView(
     mylists: List<CloudMylist>,
     isLoading: Boolean,
     onMylistClick: (CloudMylist) -> Unit,
-    onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors

@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -82,20 +81,18 @@ class HycoMediaNotificationProvider(
      * Android 8.0 以降向けにバックグラウンド再生用の通知チャネルを登録する
      */
     private fun ensureNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                ?: return
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.playback_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "動画・音声のバックグラウンド再生コントロールおよびスーパー島表示"
-                setShowBadge(false)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-            manager.createNotificationChannel(channel)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.playback_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "動画・音声のバックグラウンド再生コントロールおよびスーパー島表示"
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+        manager.createNotificationChannel(channel)
     }
 
     /**

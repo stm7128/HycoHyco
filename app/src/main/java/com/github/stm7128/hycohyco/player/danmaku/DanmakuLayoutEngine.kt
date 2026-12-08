@@ -29,11 +29,11 @@ object DanmakuLayoutEngine {
 
         // レーンごとの直前コメント終了時刻管理
         val laneCount = if (isPortraitMode) DanmakuConfig.PORTRAIT_LANE_COUNT else DanmakuConfig.DEFAULT_LANE_COUNT
-        val nakaLaneTailEnterMs = LongArray(laneCount) { 0L } // 直前コメントの右端が画面に入った時刻
-        val nakaLaneLeaveMs = LongArray(laneCount) { 0L }     // 直前コメントが画面左端から消えた時刻
+        val nakaLaneTailEnterMs = LongArray(laneCount) // 直前コメントの右端が画面に入った時刻
+        val nakaLaneLeaveMs = LongArray(laneCount)     // 直前コメントが画面左端から消えた時刻
 
-        val ueLaneEndMs = LongArray(laneCount) { 0L }
-        val shitaLaneEndMs = LongArray(laneCount) { 0L }
+        val ueLaneEndMs = LongArray(laneCount)
+        val shitaLaneEndMs = LongArray(laneCount)
 
         for (comment in comments) {
             val lines = comment.body.split("\n")

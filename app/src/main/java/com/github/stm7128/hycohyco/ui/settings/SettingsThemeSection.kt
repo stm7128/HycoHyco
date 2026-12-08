@@ -23,8 +23,8 @@ fun SettingsThemeSection(
     onDarkThemeConfigChanged: (DarkThemeConfig) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onAmoledBlackChanged: (Boolean) -> Unit,
-    onBlurEnabledChanged: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBlurEnabledChanged: (Boolean) -> Unit = {}
 ) {
     val darkConfigIndex = DarkThemeConfig.entries.indexOf(themeSettings.darkThemeConfig).coerceAtLeast(0)
 

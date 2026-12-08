@@ -17,9 +17,9 @@ fun PlayerSettingsTimerSection(
     onTimerModeSelected: (SleepTimerMode) -> Unit,
     isCoexistAudio: Boolean,
     onCoexistAudioChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
     isAutoEnterPip: Boolean = true,
-    onAutoEnterPipChange: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    onAutoEnterPipChange: (Boolean) -> Unit = {}
 ) {
     val timerSummary = when {
         remainingSeconds != null && remainingSeconds > 0 ->

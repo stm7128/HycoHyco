@@ -58,8 +58,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun HycoModalBottomSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
-    onDismissFinished: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {},
     title: String? = null,
     allowPartialExpand: Boolean = false,
     startAction: (@Composable () -> Unit)? = null,

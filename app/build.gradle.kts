@@ -154,8 +154,8 @@ dependencies {
 
     // miuix が runtimeClasspath で引き上げる NavigationEvent バージョンとコンパイル時を一致させる
     constraints {
-        implementation("androidx.navigationevent:navigationevent:1.1.2")
-        implementation("androidx.navigationevent:navigationevent-compose:1.1.2")
+        implementation(libs.androidx.navigationevent)
+        implementation(libs.androidx.navigationevent.compose)
     }
 }
 

@@ -47,20 +47,20 @@ fun UserHeaderSection(
     fallbackName: String,
     followeesCount: Int,
     followersCount: Int,
-    isFollowed: Boolean = false,
-    isFollowSubmitting: Boolean = false,
-    isSelfUser: Boolean = false,
-    isLoading: Boolean = false,
-    followFeedbackMessage: String? = null,
-    onToggleFollow: () -> Unit = {},
-    onDismissFollowFeedback: () -> Unit = {},
     onClose: () -> Unit,
     onPlayVideo: (String) -> Unit,
     onFolloweesClick: () -> Unit,
     onFollowersClick: () -> Unit,
     onUserClick: (Long) -> Unit,
     onOpenUrl: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFollowed: Boolean = false,
+    isFollowSubmitting: Boolean = false,
+    isSelfUser: Boolean = false,
+    isLoading: Boolean = false,
+    followFeedbackMessage: String? = null,
+    onToggleFollow: () -> Unit = {},
+    onDismissFollowFeedback: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors
     var isDescExpanded by remember(userId) { mutableStateOf(false) }

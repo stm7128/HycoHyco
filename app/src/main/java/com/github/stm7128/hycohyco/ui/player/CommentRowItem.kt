@@ -41,12 +41,12 @@ fun CommentRowItem(
     comment: CommentItem,
     onSeekTo: (Long) -> Unit,
     onLongClick: () -> Unit,
-    onDeleteClick: () -> Unit = {},
-    onToggleNicoru: (CommentItem) -> Unit = {},
     textColor: Color,
     secondaryColor: Color,
-    isCurrentPlaying: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteClick: () -> Unit = {},
+    onToggleNicoru: (CommentItem) -> Unit = {},
+    isCurrentPlaying: Boolean = false
 ) {
     val primaryColor = HycoTheme.colors.primary
 

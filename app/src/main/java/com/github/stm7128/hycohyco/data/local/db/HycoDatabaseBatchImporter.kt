@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.local.db
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
@@ -11,9 +12,7 @@ import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
  */
 fun HycoDatabaseHelper.importWatchHistoryBatch(items: List<BackupWatchHistoryDto>) {
     if (items.isEmpty()) return
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
+    writableDatabase.transaction {
         val values = ContentValues()
         for (item in items) {
             if (item.videoId.isBlank()) continue
@@ -29,19 +28,14 @@ fun HycoDatabaseHelper.importWatchHistoryBatch(items: List<BackupWatchHistoryDto
             values.put("comment_counter", item.commentCounter)
             values.put("like_counter", item.likeCounter)
             values.put("mylist_counter", item.mylistCounter)
-            db.insertWithOnConflict(HycoDatabaseHelper.TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            insertWithOnConflict(HycoDatabaseHelper.TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         }
-        db.setTransactionSuccessful()
-    } finally {
-        db.endTransaction()
     }
 }
 
 fun HycoDatabaseHelper.importPlaylistsBatch(playlists: List<BackupPlaylistDto>) {
     if (playlists.isEmpty()) return
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
+    writableDatabase.transaction {
         val pValues = ContentValues()
         val itemValues = ContentValues()
         for (pl in playlists) {
@@ -52,7 +46,7 @@ fun HycoDatabaseHelper.importPlaylistsBatch(playlists: List<BackupPlaylistDto>) 
             pValues.put("title", pl.title)
             pValues.put("created_at", if (pl.createdAt > 0L) pl.createdAt else now)
             pValues.put("updated_at", if (pl.updatedAt > 0L) pl.updatedAt else now)
-            db.insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLISTS, null, pValues, SQLiteDatabase.CONFLICT_REPLACE)
+            insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLISTS, null, pValues, SQLiteDatabase.CONFLICT_REPLACE)
 
             for (item in pl.items) {
                 if (item.videoId.isBlank()) continue
@@ -69,20 +63,15 @@ fun HycoDatabaseHelper.importPlaylistsBatch(playlists: List<BackupPlaylistDto>) 
                 itemValues.put("comment_counter", item.commentCounter)
                 itemValues.put("like_counter", item.likeCounter)
                 itemValues.put("mylist_counter", item.mylistCounter)
-                db.insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, null, itemValues, SQLiteDatabase.CONFLICT_REPLACE)
+                insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, null, itemValues, SQLiteDatabase.CONFLICT_REPLACE)
             }
         }
-        db.setTransactionSuccessful()
-    } finally {
-        db.endTransaction()
     }
 }
 
 fun HycoDatabaseHelper.importSearchHistoryBatch(items: List<BackupSearchHistoryDto>) {
     if (items.isEmpty()) return
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
+    writableDatabase.transaction {
         val values = ContentValues()
         val now = System.currentTimeMillis()
         for (item in items) {
@@ -91,10 +80,7 @@ fun HycoDatabaseHelper.importSearchHistoryBatch(items: List<BackupSearchHistoryD
             values.put("keyword", item.keyword)
             values.put("is_pinned", if (item.isPinned) 1 else 0)
             values.put("searched_at", if (item.searchedAt > 0L) item.searchedAt else now)
-            db.insertWithOnConflict(HycoDatabaseHelper.TABLE_SEARCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            insertWithOnConflict(HycoDatabaseHelper.TABLE_SEARCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         }
-        db.setTransactionSuccessful()
-    } finally {
-        db.endTransaction()
     }
 }

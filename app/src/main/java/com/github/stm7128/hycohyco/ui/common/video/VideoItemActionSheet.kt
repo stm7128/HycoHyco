@@ -47,10 +47,10 @@ fun VideoItemActionSheet(
     request: VideoItemActionRequest?,
     isLoggedIn: Boolean,
     onDismissRequest: () -> Unit,
-    onDismissFinished: () -> Unit = {},
     onStandardAction: (VideoItemStandardAction, VideoSummary) -> Unit,
     onContextAction: (VideoCardContextAction) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissFinished: () -> Unit = {},
 ) {
     HycoModalBottomSheet(
         visible = visible && request != null,

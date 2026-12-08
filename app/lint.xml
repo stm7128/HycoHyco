@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- M52/M57: compileSdk=37.1 で依存要件を満たしつつ、Android 17 (API 37) のバックグラウンド音声・
+         大画面向き固定禁止・Widget メモリ上限厳格化の検証完了まで targetSdk=36 を意図的に維持する。 -->
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

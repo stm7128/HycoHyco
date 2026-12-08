@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.withSave
 import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentPosition
 import kotlin.math.roundToInt
@@ -95,8 +96,7 @@ fun DanmakuCanvas(
 
         val globalAlpha = settings.alpha.coerceIn(0f, 1f)
 
-        drawContext.canvas.nativeCanvas.apply {
-            save()
+        drawContext.canvas.nativeCanvas.withSave {
             clipRect(0f, 0f, canvasWidth, canvasHeight)
 
             val speedScale = if (settings.speedScale > 0.1f) settings.speedScale else 1.0f
@@ -225,8 +225,6 @@ fun DanmakuCanvas(
                     drawRect(boxLeft, boxTop, boxRight, boxBottom, myBorderPaint)
                 }
             }
-
-            restore()
         }
     }
 }

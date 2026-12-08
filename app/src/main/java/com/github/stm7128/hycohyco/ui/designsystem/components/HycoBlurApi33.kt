@@ -36,19 +36,18 @@ internal object HycoBlurApi33 {
         blendColors = listOf(BlendColorEntry(tintColor, BlurBlendMode.SrcOver))
     )
 
-    fun applyBackdropSource(modifier: Modifier, backdropHandle: Any): Modifier {
-        val backdrop = backdropHandle as? LayerBackdrop ?: return modifier
-        return modifier.layerBackdrop(backdrop)
+    fun Modifier.applyBackdropSource(backdropHandle: Any): Modifier {
+        val backdrop = backdropHandle as? LayerBackdrop ?: return this
+        return layerBackdrop(backdrop)
     }
 
-    fun applyChromeBarBlur(
-        modifier: Modifier,
+    fun Modifier.applyChromeBarBlur(
         backdropHandle: Any,
         blurColorsHandle: Any
     ): Modifier {
-        val backdrop = backdropHandle as? LayerBackdrop ?: return modifier
-        val blurColors = blurColorsHandle as? BlurColors ?: return modifier
-        return modifier.textureBlur(
+        val backdrop = backdropHandle as? LayerBackdrop ?: return this
+        val blurColors = blurColorsHandle as? BlurColors ?: return this
+        return textureBlur(
             backdrop = backdrop,
             shape = RectangleShape,
             colors = blurColors

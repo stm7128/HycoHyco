@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.local.db
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
@@ -42,15 +43,14 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_ERROR_MESSAGE, item.errorMessage)
         }
         val db = dbHelper.writableDatabase
-        db.beginTransaction()
-        try {
+        var inserted = false
+        db.transaction {
             val status = getDownload(item.videoId)?.status
-            if (status != null && status != DownloadStatus.FAILED) return false
-            if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1L) return false
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            if (status == null || status == DownloadStatus.FAILED) {
+                inserted = db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+            }
         }
+        if (!inserted) return false
         notifyChanged()
         return true
     }

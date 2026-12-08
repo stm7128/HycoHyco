@@ -22,7 +22,7 @@ object DanmakuHeatmapHelper {
     fun calculateHeatmapDensity(comments: List<CommentItem>, durationMs: Long): FloatArray {
         if (comments.isEmpty() || durationMs <= 0L) return FloatArray(0)
 
-        val rawCounts = IntArray(BUCKET_COUNT) { 0 }
+        val rawCounts = IntArray(BUCKET_COUNT)
         val bucketDuration = durationMs.toFloat() / BUCKET_COUNT
 
         for (comment in comments) {

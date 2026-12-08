@@ -65,11 +65,7 @@ class OfflineDownloadService : Service() {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_DOWNLOAD_TYPE, downloadType.name)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
 
         fun cancelDownload(context: Context, videoId: String) {
@@ -224,25 +220,18 @@ class OfflineDownloadService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "オフラインダウンロード",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "動画・音声・弾幕のダウンロード進捗通知"
-            }
-            notificationManager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "オフラインダウンロード",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "動画・音声・弾幕のダウンロード進捗通知"
         }
+        notificationManager.createNotificationChannel(channel)
     }
 
     private fun stopForegroundAndSelf() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 

@@ -36,9 +36,9 @@ import kotlin.math.abs
 fun InteractiveMiniBottomSeekBar(
     currentPositionMs: Long,
     durationMs: Long,
-    bufferedPositionMs: Long = 0L,
     onSeekTo: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bufferedPositionMs: Long = 0L
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     var isDragging by remember { mutableStateOf(false) }
