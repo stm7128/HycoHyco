@@ -396,8 +396,10 @@
 | `SeriesSection.kt` | 動画所属シリーズ名および前後動画ナビゲーションカード |
 | `PlayerBottomTabs.kt` | 視聴画面下部の「コメント」／「関連動画」タブ切替バー |
 | `RecommendVideoSection.kt` | 関連動画一覧セクション |
-| `CommentListSection.kt` | 時間自動追従スクロール・弾幕/NG 設定展開・過去ログ対応コメント一覧セクション |
-| `CommentListHeader.kt` | コメント件数・追従トグル・過去ログ日付選択・設定開閉ヘッダー |
+| `CommentListSection.kt` | NG 適用後の絞り込み、再生位置ハイライトと自動追従、弾幕設定を統合する共通コメント欄 |
+| `CommentListHeader.kt` | コメント件数・検索開閉・過去ログ日付選択・設定開閉・追従操作 |
+| `CommentListFilterBar.kt` | 再生順・ニコる順・新着順、自コメント抽出、本文検索と空結果の操作 |
+| `CommentListDialogs.kt` | 過去ログバナーと日付選択、NG 登録、コメント削除確認のホスト |
 | `CommentRowItem.kt` | ニコるヒートマップ背景・ニコるボタン・長押し NG 登録対応のコメント行アイテム |
 | `DanmakuHeatmapHelper.kt` | コメント密度を 60 バケットに集計・平滑化するヒートマップ計算ヘルパー |
 | `DanmakuSettingsPanel.kt` | プレイヤー内で展開する弾幕カスタマイズ＆簡易 NG 設定パネル |
