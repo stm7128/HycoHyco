@@ -449,21 +449,22 @@ sequenceDiagram
   - `Cookie: user_session=...`
 - **成功時レスポンス**: `200 OK` (`{"meta":{"status":200}}`)
 
-### 5.8 マイリスト新規作成 (POST) 【2026-12-09 公式 Web 実測確認済み】
+### 5.8 マイリスト新規作成 (POST) 【2026-12-09 公式 Web 実測＋公式スクリプト解析確認済み】
 - **URL**: `POST https://nvapi.nicovideo.jp/v1/users/me/mylists`
+- **Content-Type**: **`application/x-www-form-urlencoded`**（公式フロントエンド `vendor.js` の `URLSearchParams` 送信を確認。⚠️ JSON ボディを送ると `200 OK` が返っても `isPublic` が文字列比較等により `false` 扱いになり反映されないため、必ずフォームエンコードで送ること）
 - **必須ヘッダー**:
+  - `Accept: application/json;charset=utf-8`
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
   - `X-Request-With: https://www.nicovideo.jp`
   - `Origin: https://www.nicovideo.jp`
   - `Referer: https://www.nicovideo.jp/my/mylist`
   - `Cookie: user_session=...`
-- **パラメータ項目（Web 画面入力項目 & レスポンスから確認）**:
+- **フォームパラメータ**:
   - `name` (文字列): マイリストタイトル
   - `description` (文字列): 説明文
-  - `isPublic` (真偽値): 公開設定 (`true` / `false`)
+  - `isPublic` (文字列 `"true"` / `"false"`): 公開設定
   - `defaultSortKey` (文字列): 例 `"addedAt"`
   - `defaultSortOrder` (文字列): 例 `"desc"`
-  - ⚠️ **注記**: ブラウザ検証サンドボックスの制約により送信時の生ボディ形式（`application/json` vs `application/x-www-form-urlencoded`）自体は未観測のため、実装時は第 1 試行後に `400` / `415` 発生時の別形式フォールバックを推奨。
 - **成功時レスポンス (`200 OK`, `content-type: application/json`)**:
   ```json
   {

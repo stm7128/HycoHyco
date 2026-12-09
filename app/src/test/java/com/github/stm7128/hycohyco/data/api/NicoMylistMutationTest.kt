@@ -4,8 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.net.URLDecoder
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -20,23 +18,26 @@ import org.junit.Test
 
 class NicoMylistMutationTest {
     @Test
-    fun `作成は必須ヘッダーと JSON を送り実測形式からマイリストを作る`() = runBlocking {
+    fun `作成は必須ヘッダーとフォームデータを送り実測形式からマイリストを作る`() = runBlocking {
         val transport = TestTransport(StubResponse(200, CREATED))
         transport.client.use { client ->
-            val mylist = NicoMylistMutationApiClient(client).createMylist("test-session", "名前", "説明", false).getOrThrow()
+            val mylist = NicoMylistMutationApiClient(client).createMylist("test-session", "名前", "説明", true).getOrThrow()
             val request = transport.requests.single()
 
             assertEquals("POST", request.method)
             assertEquals("/v1/users/me/mylists", request.url.encodedPath)
             assertHeaders(request)
-            assertEquals("json", request.body?.contentType()?.subtype)
-            val body = NicoApiConstants.sharedJsonParser.parseToJsonElement(request.text()).jsonObject
-            assertEquals("名前", body.getValue("name").jsonPrimitive.content)
-            assertEquals("説明", body.getValue("description").jsonPrimitive.content)
-            assertFalse(body.getValue("isPublic").jsonPrimitive.isString)
-            assertEquals("false", body.getValue("isPublic").jsonPrimitive.content)
-            assertEquals("addedAt", body.getValue("defaultSortKey").jsonPrimitive.content)
-            assertEquals("desc", body.getValue("defaultSortOrder").jsonPrimitive.content)
+            assertEquals("x-www-form-urlencoded", request.body?.contentType()?.subtype)
+            assertEquals(
+                mapOf(
+                    "name" to "名前",
+                    "description" to "説明",
+                    "isPublic" to "true",
+                    "defaultSortKey" to "addedAt",
+                    "defaultSortOrder" to "desc"
+                ),
+                request.formParams()
+            )
             assertEquals(42L, mylist.id)
             assertEquals("名前", mylist.name)
             assertFalse(mylist.isPublic)
@@ -45,46 +46,38 @@ class NicoMylistMutationTest {
     }
 
     @Test
-    fun `更新は既存の既定順を保持し 400 と 415 で一度だけフォームを送る`() = runBlocking {
-        for (status in listOf(400, 415)) {
-            val transport = TestTransport(
-                StubResponse(200, """{"data":{"mylist":{"id":42,"defaultSortKey":"title","defaultSortOrder":"asc"}}}"""),
-                StubResponse(status),
-                StubResponse(200, UPDATED)
+    fun `更新は既存の既定順を保持しフォームデータを送信する`() = runBlocking {
+        val transport = TestTransport(
+            StubResponse(200, """{"data":{"mylist":{"id":42,"defaultSortKey":"title","defaultSortOrder":"asc"}}}"""),
+            StubResponse(200, UPDATED)
+        )
+        transport.client.use { client ->
+            NicoMylistMutationApiClient(client).updateMylist("test-session", 42, "新しい名前", "a+b & c", true).getOrThrow()
+            assertEquals(listOf("GET", "PUT"), transport.requests.map { it.method })
+            assertTrue(transport.requests.all { it.url.encodedPath == "/v1/users/me/mylists/42" })
+            transport.requests.forEach(::assertHeaders)
+            val update = transport.requests.last()
+            assertEquals("x-www-form-urlencoded", update.body?.contentType()?.subtype)
+            assertEquals(
+                mapOf(
+                    "name" to "新しい名前",
+                    "description" to "a+b & c",
+                    "isPublic" to "true",
+                    "defaultSortKey" to "title",
+                    "defaultSortOrder" to "asc"
+                ),
+                update.formParams()
             )
-            transport.client.use { client ->
-                NicoMylistMutationApiClient(client).updateMylist("test-session", 42, "新しい名前", "a+b & c", true).getOrThrow()
-                assertEquals(listOf("GET", "PUT", "PUT"), transport.requests.map { it.method })
-                assertTrue(transport.requests.all { it.url.encodedPath == "/v1/users/me/mylists/42" })
-                transport.requests.forEach(::assertHeaders)
-                assertEquals("json", transport.requests[1].body?.contentType()?.subtype)
-                val fallback = transport.requests.last()
-                assertEquals("x-www-form-urlencoded", fallback.body?.contentType()?.subtype)
-                val form = fallback.text().split('&').associate { pair ->
-                    val (key, value) = pair.split('=', limit = 2)
-                    key to URLDecoder.decode(value, Charsets.UTF_8.name())
-                }
-                assertEquals(
-                    mapOf(
-                        "name" to "新しい名前",
-                        "description" to "a+b & c",
-                        "isPublic" to "true",
-                        "defaultSortKey" to "title",
-                        "defaultSortOrder" to "asc"
-                    ),
-                    form
-                )
-            }
         }
     }
 
     @Test
-    fun `作成の形式切替は一回で終了し認証エラーは再送しない`() = runBlocking {
-        val rejected = TestTransport(StubResponse(400), StubResponse(415))
+    fun `APIエラー時はNicoApiExceptionを返してリトライしない`() = runBlocking {
+        val rejected = TestTransport(StubResponse(400))
         rejected.client.use { client ->
             val result = NicoMylistMutationApiClient(client).createMylist("test-session", "名前", "", false)
-            assertEquals(415, (result.exceptionOrNull() as NicoApiException).statusCode)
-            assertEquals(2, rejected.requests.size)
+            assertEquals(400, (result.exceptionOrNull() as NicoApiException).statusCode)
+            assertEquals(1, rejected.requests.size)
         }
         val unauthorized = TestTransport(StubResponse(401))
         unauthorized.client.use { client ->
@@ -140,6 +133,14 @@ class NicoMylistMutationTest {
     }
 
     private fun Request.text(): String = Buffer().also { body?.writeTo(it) }.readUtf8()
+
+    private fun Request.formParams(): Map<String, String> = text()
+        .split('&')
+        .filter { it.isNotEmpty() }
+        .associate { pair ->
+            val (key, value) = pair.split('=', limit = 2)
+            URLDecoder.decode(key, Charsets.UTF_8.name()) to URLDecoder.decode(value, Charsets.UTF_8.name())
+        }
 
     private data class StubResponse(val code: Int, val body: String = "{}")
 

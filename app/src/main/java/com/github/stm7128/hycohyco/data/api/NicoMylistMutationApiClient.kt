@@ -8,22 +8,21 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.content.TextContent
 import kotlinx.serialization.Serializable
 
 class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
     suspend fun createMylist(cookie: String, name: String, description: String, isPublic: Boolean): Result<CloudMylist> =
         suspendRunCatching {
-            val input = MylistMutationRequestDto(name, description, isPublic)
+            val input = MylistMutationParams(name, description, isPublic)
             val data = submit(cookie, HttpMethod.Post, MYLISTS_URL, input).data
             val mylist = data?.mylist ?: error("作成したマイリストの情報が見つかりません")
             val id = data.mylistId?.takeIf { it > 0 } ?: mylist.id
@@ -49,7 +48,7 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
         response.ensureSuccess("マイリスト設定の取得")
         val current = NicoApiConstants.sharedJsonParser.decodeFromString<MylistDetailRootDto>(response.bodyAsText())
             .data?.mylist ?: error("更新対象のマイリスト情報が見つかりません")
-        val input = MylistMutationRequestDto(
+        val input = MylistMutationParams(
             name, description, isPublic,
             defaultSortKey = current.defaultSortKey ?: DEFAULT_SORT_KEY,
             defaultSortOrder = current.defaultSortOrder ?: DEFAULT_SORT_ORDER
@@ -66,21 +65,14 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
         decodeMutation(response)
     }
 
+    /** 公式 Web クライアント準拠の application/x-www-form-urlencoded 形式で作成・更新を送信する */
     private suspend fun submit(
-        cookie: String, verb: HttpMethod, url: String, input: MylistMutationRequestDto
+        cookie: String, verb: HttpMethod, url: String, input: MylistMutationParams
     ): MylistMutationResponseDto {
         val response = httpClient.request(url) {
             method = verb
             applyNicoHeaders(cookie, referer = MYLIST_REFERER)
-            setBody(TextContent(NicoApiConstants.sharedJsonParser.encodeToString(input), ContentType.Application.Json))
-        }
-        if (response.status != HttpStatusCode.BadRequest && response.status != HttpStatusCode.UnsupportedMediaType) {
-            return decodeMutation(response)
-        }
-        response.bodyAsText()
-        val fallback = httpClient.request(url) {
-            method = verb
-            applyNicoHeaders(cookie, referer = MYLIST_REFERER)
+            header(HttpHeaders.Accept, "application/json;charset=utf-8")
             setBody(FormDataContent(Parameters.build {
                 append("name", input.name)
                 append("description", input.description)
@@ -89,7 +81,7 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
                 append("defaultSortOrder", input.defaultSortOrder)
             }))
         }
-        return decodeMutation(fallback)
+        return decodeMutation(response)
     }
 
     private suspend fun decodeMutation(response: HttpResponse): MylistMutationResponseDto {
@@ -110,8 +102,7 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
 private const val DEFAULT_SORT_KEY = "addedAt"
 private const val DEFAULT_SORT_ORDER = "desc"
 
-@Serializable
-private data class MylistMutationRequestDto(
+private data class MylistMutationParams(
     val name: String,
     val description: String,
     val isPublic: Boolean,
