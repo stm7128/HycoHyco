@@ -75,6 +75,7 @@ sequenceDiagram
 - **URL**:
   - 未ログイン時: `GET https://www.nicovideo.jp/api/watch/v3_guest/{videoId}?actionTrackId={actionTrackId}`
   - ログイン時: `GET https://www.nicovideo.jp/api/watch/v3/{videoId}?actionTrackId={actionTrackId}`
+- `actionTrackId`: クライアント生成の任意文字列。本アプリは `HycoHyco_{現在時刻ミリ秒}`（例: `HycoHyco_1796800000000`）を使用（`NicoWatchApiClient`）。
 - **必須ヘッダー**:
   - `Accept: */*` (⚠️ **重要**: `application/json` を送ると Apache コンテントネゴシエーションにより `406 Not Acceptable` エラーになります)
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
@@ -139,8 +140,10 @@ sequenceDiagram
 
 2024 年現在のニコニコ動画は、旧式メッセージサーバー（XML/パケット方式）を廃止し、**nvcomment (JSON API)** に統一されています。
 
+> **ホスト表記の統一**: コメント系 API のホストは Watch API の `data.comment.nvComment.server`（通常 `https://public.nvcomment.nicovideo.jp`）を使用する。本セクションの `public.nvcomment.nicovideo.jp` / `{nvCommentServer}` はいずれもこの値を指す（取得できない場合のアプリ側フォールバックも `https://public.nvcomment.nicovideo.jp`）。
+
 ### 3.1 コメント取得 & 自コメント自動判定
-- **URL**: `POST https://nvcomment.nicovideo.jp/v1/threads` (または Watch API の `nvComment.server` で指定されたホスト)
+- **URL**: `POST https://public.nvcomment.nicovideo.jp/v1/threads` (ホストは Watch API の `data.comment.nvComment.server`)
 - **ヘッダー**:
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
   - `Cookie: user_session=...` (⚠️ **推奨**: ログイン Cookie を付与してリクエストすると、サーバー側で自コメント判定が行われ、レスポンス各コメントに `isMyPost: true` が返却されます)
@@ -260,6 +263,7 @@ sequenceDiagram
      ```
    - ⚠️ **最重要知見（ハマりどころ）**:
      - **外殻 `params` ラップの禁止**: `{ "params": { ... } }` で送信すると `400 INVALID_PARAMETER` になります。必ずフラットな JSON を送信すること。
+      - **`targets` の構造**: 要素は `{ "id": "...", "no": ... }` ではなく、**`{ "no": commentNo, "operation": "DELETE" }`** でなければなりません。`id` を含めたり `operation: "DELETE"` が欠落すると `400 INVALID_PARAMETER` になります。
 
 ### 3.4 コメントの「ニコる（Nicoru）」機能 (2段階フロー: nicoruKey 取得 → nicorus 投稿 & 解除)
 ニコニコ動画のコメントに対して「ニコる（評価・賞賛）」を送信・解除する完全ネイティブ API 仕様。
@@ -338,7 +342,6 @@ sequenceDiagram
 - **Lv3 (10〜29件)**: 濃い琥珀色背景 (`#FFB300`, alpha: `0.28f`)
 - **Lv4 (30件以上)**: 最も濃い金色琥珀色背景 (`#FFB300`, alpha: `0.42f`)
 - 自分がニコったコメントはアイコンが黄色点灯（`#FCD842`）し、数字も黄色表示。
-     - **`targets` の構造**: 要素は `{ "id": "...", "no": ... }` ではなく、**`{ "no": commentNo, "operation": "DELETE" }`** でなければなりません。`id` を含めたり `operation: "DELETE"` が欠落すると `400 INVALID_PARAMETER` になります。
 
 ---
 
@@ -830,7 +833,7 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
 - **ニコった取得**: `GET https://nvapi.nicovideo.jp/v1/users/me/nicoru/send?limit=100&cursor={cursor}`（`Referer: https://www.nicovideo.jp/my/nicoru/active`）
 - **ニコる解除**: `DELETE https://nvapi.nicovideo.jp/v1/users/me/nicoru/send/{nicoruId}`（`Referer: https://www.nicovideo.jp/my/nicoru/active` / セクション `3.4` 参照）
 - ⚠️ **最重要知見**:
-  - ページネーションキーは `nextCursor` ではなく **`data.next`**。
+  - ページネーションキーは `nextCursor` ではなく **`data.next`**。その値を次回リクエストの `cursor={cursor}` にそのまま渡す。
   - コメント本文は **`commentBody`**、再生位置 **`commentVpos` は 10ms 単位**（ミリ秒換算は `commentVpos * 10L`）。
   - ニコる件数は「ニコられた」が **`count`**、「ニコった」が **`totalCount`**。
 
@@ -883,9 +886,10 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
   - URL エンコード時は `URLEncoder.encode(tag, "UTF-8")` の半角スペース `+` を **`%20`** に置換すること（`+` のままでは記事名と一致せず 404 となる）。
 - ニコニコ大百科記事 URL: `https://dic.nicovideo.jp/a/{URLエンコード済みタグ名}`（`api.dic.nicovideo.jp` から返る `url` を優先使用）
 
-### 12.2 タグ追加・削除・ロック (`nvapi`)
+### 12.2 タグ追加・削除 (`nvapi`)
 - **追加**: `POST https://nvapi.nicovideo.jp/v2/videos/{watchId}/tags?tag={tagName}`
 - **削除**: `DELETE https://nvapi.nicovideo.jp/v2/videos/{watchId}/tags?tag={tagName}`
+- ※ タグのロック／ロック解除用エンドポイントは未調査・本アプリ未実装。ロック済みタグの削除は `TAG_LOCKED` エラーになる（`data.tag.items[].isLocked` で判定）。
 - **必須ヘッダー**:
   - `Accept: application/json;charset=utf-8`
   - `X-Tag-Edit-Key: {editKey}`（`watch/v3` の `data.tag.edit.editKey`）
