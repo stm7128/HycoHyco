@@ -105,6 +105,7 @@
 | `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグ・適用方式 (`AppInstallMethod`) を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー |
+| `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップ復元時の大量履歴／プレイリスト向けトランザクション一括挿入拡張 |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
@@ -323,8 +324,9 @@
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |
 | `LibraryTabContainers.kt` | 履歴統合コンテナおよびマイリスト統合コンテナ |
 | `WatchHistoryViews.kt` | 端末視聴履歴一覧（進捗率・経過時間表示・個別/全削除） |
-| `PlaylistViews.kt` | ローカルプレイリスト一覧・新規作成・削除ビュー |
-| `PlaylistDetailView.kt` | ローカルプレイリスト詳細（全曲連続再生・シャッフル再生・ソート・動画削除） |
+| `PlaylistViews.kt` | ローカルプレイリスト一覧・新規作成・削除・共用の改名ダイアログ |
+| `PlaylistDetailView.kt` | ローカルプレイリスト詳細（連続再生・シャッフル・ソート・動画削除・手動順編集） |
+| `LocalPlaylistReorderHelper.kt` | 範囲を検査した動画の位置移動と並び順の連番付与 |
 | `DownloadViews.kt` | オフラインダウンロード一覧画面（総使用容量表示・全削除・リスト表示） |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・キャンセル/削除カード |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |

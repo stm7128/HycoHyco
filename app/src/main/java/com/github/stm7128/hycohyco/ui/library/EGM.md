@@ -18,6 +18,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[CloudNicoruHistoryViews.kt:CloudNicoruHistoryView]` / `[CloudNicoruHistoryCard.kt:NicoruHistoryCard]` - Paginated passive/active nicoru history view and `internal` item card.
 - `[CloudHistoryPagingComponents.kt]` - `internal` `CloudHistoryStateScaffold`, `EndlessScrollEffect`, and `pagingFooterItem`.
 - `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` - Local playlist management, sorting, and sequential/shuffle playback views.
+- `[PlaylistViews.kt:PlaylistRenameDialog]` を一覧と詳細で共用する。`[LocalPlaylistReorderHelper.kt:movePlaylistItem]` で位置と連番を更新し、`[LibraryViewModel.kt:LibraryViewModel.movePlaylistVideo]` が順序を即時表示して保存し、失敗時は保存済み順へ戻す。
 - `[CloudLibraryViews.kt:WatchLaterListView]` / `[CloudLibraryViews.kt:CloudMylistListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - Cloud Watch Later and mylist list/detail views with sorting and URL sharing.
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約・Koin で `CloudLibraryRepository` 注入・内部 `HycoUrlShareSheet` 常駐）による単体マイリスト表示シート。
 - `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - 合計容量・`HycoLinearProgressIndicator`・`HycoCard(contentPadding)` を用いるオフライン保存一覧／カード。

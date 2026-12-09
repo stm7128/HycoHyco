@@ -1,6 +1,8 @@
 package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.renamePlaylist
+import com.github.stm7128.hycohyco.data.local.db.reorderPlaylistItems
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
@@ -87,6 +89,18 @@ class LibraryRepositoryImpl(
 
     override suspend fun deletePlaylist(playlistId: String) = withContext(Dispatchers.IO) {
         dbHelper.deletePlaylist(playlistId)
+        playlistUpdateSignal.emit(Unit)
+    }
+
+    override suspend fun renamePlaylist(playlistId: String, newTitle: String) = withContext(Dispatchers.IO) {
+        val title = newTitle.trim()
+        if (title.isEmpty()) return@withContext
+        dbHelper.renamePlaylist(playlistId, title)
+        playlistUpdateSignal.emit(Unit)
+    }
+
+    override suspend fun updatePlaylistOrder(playlistId: String, orderedVideoIds: List<String>) = withContext(Dispatchers.IO) {
+        dbHelper.reorderPlaylistItems(playlistId, orderedVideoIds)
         playlistUpdateSignal.emit(Unit)
     }
 

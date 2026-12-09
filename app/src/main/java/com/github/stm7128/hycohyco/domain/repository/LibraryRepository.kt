@@ -36,6 +36,12 @@ interface LibraryRepository {
 
     suspend fun deletePlaylist(playlistId: String)
 
+    /** ローカルプレイリストの名前を変更する。 */
+    suspend fun renamePlaylist(playlistId: String, newTitle: String)
+
+    /** ローカルプレイリスト内の動画を指定順に保存する。 */
+    suspend fun updatePlaylistOrder(playlistId: String, orderedVideoIds: List<String>)
+
     fun getPlaylistVideos(playlistId: String): Flow<List<PlaylistVideoItem>>
 
     suspend fun addVideoToPlaylist(

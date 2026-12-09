@@ -13,14 +13,19 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -31,9 +36,11 @@ class LibraryViewModel(
     private val offlineDownloadManager: OfflineDownloadManager? = null,
     private val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: CloudLibraryRepository? = null,
-    private val videoRepository: VideoRepository? = null
+    private val videoRepository: VideoRepository? = null,
+    requestScope: CoroutineScope? = null
 ) : ViewModel() {
 
+    private val scope = requestScope ?: viewModelScope
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
@@ -46,6 +53,8 @@ class LibraryViewModel(
 
     // 重複購読・通信を防止する Job 管理
     private var playlistDetailJob: Job? = null
+    private val playlistEdits = Mutex()
+    private val pendingPlaylistOrders = mutableMapOf<String, List<String>>()
     private var enrichHistoryJob: Job? = null
     private var enrichPlaylistJob: Job? = null
     internal var cloudHistoryJob: Job? = null
@@ -58,12 +67,12 @@ class LibraryViewModel(
                 _uiState.update { it.copy(historyItems = history) }
                 enrichHistoryItems(history)
             }
-            .launchIn(viewModelScope)
+            .launchIn(scope)
 
         // プレイリスト一覧の購読
         libraryRepository.getPlaylists()
             .onEach { playlists -> _uiState.update { it.copy(playlists = playlists) } }
-            .launchIn(viewModelScope)
+            .launchIn(scope)
 
         // オフラインダウンロード一覧の購読
         offlineDownloadManager?.allDownloads
@@ -109,14 +118,21 @@ class LibraryViewModel(
     fun clearAllHistory() = viewModelScope.launch { libraryRepository.clearAllWatchHistory() }
 
     fun openPlaylistDetail(playlist: LocalPlaylist) {
-        _uiState.update { it.copy(activePlaylist = playlist) }
         playlistDetailJob?.cancel()
+        _uiState.update { state ->
+            state.copy(
+                activePlaylist = playlist,
+                activePlaylistVideos = if (state.activePlaylist?.id == playlist.id) state.activePlaylistVideos else emptyList()
+            )
+        }
         playlistDetailJob = libraryRepository.getPlaylistVideos(playlist.id)
             .onEach { videos ->
-                _uiState.update { it.copy(activePlaylistVideos = videos) }
-                enrichPlaylistVideos(videos)
+                if (_uiState.value.activePlaylist?.id == playlist.id && playlist.id !in pendingPlaylistOrders) {
+                    _uiState.update { it.copy(activePlaylistVideos = videos) }
+                    enrichPlaylistVideos(videos)
+                }
             }
-            .launchIn(viewModelScope)
+            .launchIn(scope)
     }
 
     private fun enrichHistoryItems(items: List<WatchHistoryItem>) {
@@ -209,6 +225,58 @@ class LibraryViewModel(
         _uiState.update { it.copy(activePlaylist = null, activePlaylistVideos = emptyList()) }
     }
     fun createPlaylist(title: String) = viewModelScope.launch { libraryRepository.createPlaylist(title) }
+
+    fun renamePlaylist(playlistId: String, newTitle: String) {
+        val title = newTitle.trim()
+        if (title.isEmpty()) return
+        scope.launch {
+            playlistEdits.withLock {
+                suspendRunCatching { libraryRepository.renamePlaylist(playlistId, title) }
+                    .onSuccess {
+                        _uiState.update { state ->
+                            state.copy(
+                                playlists = state.playlists.map { if (it.id == playlistId) it.copy(title = title) else it },
+                                activePlaylist = state.activePlaylist?.let { if (it.id == playlistId) it.copy(title = title) else it },
+                                actionMessage = "プレイリスト名を変更しました"
+                            )
+                        }
+                    }
+                    .onFailure { _uiState.update { it.copy(actionMessage = "プレイリスト名を変更できませんでした") } }
+            }
+        }
+    }
+
+    fun movePlaylistVideo(playlistId: String, fromIndex: Int, toIndex: Int) {
+        val state = _uiState.value
+        if (state.activePlaylist?.id != playlistId) return
+        val current = state.activePlaylistVideos
+        val reordered = movePlaylistItem(current, fromIndex, toIndex)
+        if (reordered === current) return
+        val order = reordered.map { it.videoId }
+        pendingPlaylistOrders[playlistId] = order
+        _uiState.update { it.copy(activePlaylistVideos = reordered) }
+        scope.launch {
+            playlistEdits.withLock {
+                if (pendingPlaylistOrders[playlistId] !== order) return@withLock
+                val result = suspendRunCatching { libraryRepository.updatePlaylistOrder(playlistId, order) }
+                val saved = suspendRunCatching { libraryRepository.getPlaylistVideos(playlistId).first() }.getOrNull()
+                if (pendingPlaylistOrders[playlistId] !== order) return@withLock
+                pendingPlaylistOrders.remove(playlistId)
+                _uiState.update {
+                    it.copy(
+                        activePlaylistVideos = if (it.activePlaylist?.id == playlistId) {
+                            saved ?: if (result.isSuccess) reordered else current
+                        } else {
+                            it.activePlaylistVideos
+                        },
+                        actionMessage = if (result.isFailure) "プレイリストの並び替えを保存できませんでした" else it.actionMessage
+                    )
+                }
+                if (saved != null && _uiState.value.activePlaylist?.id == playlistId) enrichPlaylistVideos(saved)
+            }
+        }
+    }
+
     fun deletePlaylist(playlistId: String) = viewModelScope.launch {
         libraryRepository.deletePlaylist(playlistId)
         if (_uiState.value.activePlaylist?.id == playlistId) closePlaylistDetail()

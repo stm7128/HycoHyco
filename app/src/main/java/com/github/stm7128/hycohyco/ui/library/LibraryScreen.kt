@@ -78,6 +78,8 @@ fun LibraryScreen(
                 onRemoveItem = { videoId ->
                     viewModel.removeVideoFromPlaylist(uiState.activePlaylist!!.id, videoId)
                 },
+                onRenamePlaylist = { viewModel.renamePlaylist(uiState.activePlaylist!!.id, it) },
+                onMoveItem = { from, to -> viewModel.movePlaylistVideo(uiState.activePlaylist!!.id, from, to) },
                 bottomPadding = bottomPadding
             )
         } else if (uiState.activeCloudMylist != null) {

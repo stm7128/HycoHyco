@@ -142,6 +142,7 @@ internal fun MylistContainer(
                 onOpenPlaylist = { viewModel.openPlaylistDetail(it) },
                 onCreatePlaylist = { viewModel.createPlaylist(it) },
                 onDeletePlaylist = { viewModel.deletePlaylist(it) },
+                onRenamePlaylist = viewModel::renamePlaylist,
                 bottomPadding = bottomPadding
             )
             return

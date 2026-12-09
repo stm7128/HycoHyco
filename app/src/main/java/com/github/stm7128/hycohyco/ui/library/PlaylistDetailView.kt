@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -31,8 +33,11 @@ import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
+import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
@@ -53,10 +58,14 @@ fun PlaylistDetailView(
     onPlayShuffle: () -> Unit,
     onPlayItem: (Int) -> Unit,
     onRemoveItem: (String) -> Unit,
+    onRenamePlaylist: (String) -> Unit,
+    onMoveItem: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
+    var isReorderMode by remember { mutableStateOf(false) }
+    var isRenaming by remember { mutableStateOf(false) }
 
     // PlaylistVideoItem を VideoSummary に変換しつつソート適用
     val summaryList = remember(videos) {
@@ -97,10 +106,19 @@ fun PlaylistDetailView(
                     color = HycoTheme.colors.onBackgroundVariant
                 )
             }
+            HycoIconButton(onClick = { isRenaming = true }) {
+                HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更")
+            }
+            HycoIconButton(onClick = { isReorderMode = !isReorderMode }, enabled = isReorderMode || videos.size > 1) {
+                HycoIcon(
+                    if (isReorderMode) HycoIcons.Check else HycoIcons.SwapVert,
+                    contentDescription = if (isReorderMode) "並び替えを完了" else "手動で並び替え"
+                )
+            }
         }
 
         // 再生コントロールボタン (全曲連続再生 / シャッフル再生)
-        if (videos.isNotEmpty()) {
+        if (!isReorderMode && videos.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -134,7 +152,17 @@ fun PlaylistDetailView(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
-                itemsIndexed(sortedSummaries, key = { _, video -> video.contentId }) { _, video ->
+                if (isReorderMode) {
+                    itemsIndexed(videos, key = { _, video -> video.videoId }) { index, video ->
+                        PlaylistReorderRow(
+                            video = video,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < videos.lastIndex,
+                            onMoveUp = { onMoveItem(index, index - 1) },
+                            onMoveDown = { onMoveItem(index, index + 1) }
+                        )
+                    }
+                } else itemsIndexed(sortedSummaries, key = { _, video -> video.contentId }) { _, video ->
                     val originalIndex = videos.indexOfFirst { it.videoId == video.contentId }.coerceAtLeast(0)
                     VideoItemCard(
                         video = video,
@@ -150,6 +178,41 @@ fun PlaylistDetailView(
                         )
                     )
                 }
+            }
+        }
+    }
+
+    HycoAnimatedOverlaySlot(targetState = playlistTitle.takeIf { isRenaming }) { visible, title, onDismissFinished ->
+        PlaylistRenameDialog(
+            visible = visible,
+            initialTitle = title,
+            onDismiss = { isRenaming = false },
+            onDismissFinished = onDismissFinished,
+            onConfirm = {
+                isRenaming = false
+                onRenamePlaylist(it)
+            }
+        )
+    }
+}
+
+@Composable
+private fun PlaylistReorderRow(
+    video: PlaylistVideoItem,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit
+) {
+    HycoCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            HycoAsyncImage(video.thumbnailUrl, contentDescription = null, modifier = Modifier.size(80.dp, 45.dp).clip(RoundedCornerShape(6.dp)))
+            HycoText(video.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            HycoIconButton(onClick = onMoveUp, enabled = canMoveUp) {
+                HycoIcon(HycoIcons.KeyboardArrowUp, contentDescription = "上へ移動")
+            }
+            HycoIconButton(onClick = onMoveDown, enabled = canMoveDown) {
+                HycoIcon(HycoIcons.KeyboardArrowDown, contentDescription = "下へ移動")
             }
         }
     }

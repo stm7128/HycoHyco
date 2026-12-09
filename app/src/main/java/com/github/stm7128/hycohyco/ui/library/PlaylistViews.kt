@@ -36,7 +36,9 @@ import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCustomDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.player.formatDuration
@@ -54,11 +56,13 @@ fun PlaylistListView(
     onOpenPlaylist: (LocalPlaylist) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp
 ) {
     var isCreating by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
+    var editingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (isCreating) {
@@ -126,12 +130,49 @@ fun PlaylistListView(
                                     color = HycoTheme.colors.onSurfaceVariant
                                 )
                             }
+                            HycoIconButton(onClick = { editingPlaylist = playlist }) {
+                                HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更", modifier = Modifier.size(18.dp))
+                            }
                             HycoIconButton(onClick = { onDeletePlaylist(playlist.id) }) {
                                 HycoIcon(HycoIcons.Delete, contentDescription = "削除", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    HycoAnimatedOverlaySlot(targetState = editingPlaylist) { visible, playlist, onDismissFinished ->
+        PlaylistRenameDialog(
+            visible = visible,
+            initialTitle = playlist.title,
+            onDismiss = { editingPlaylist = null },
+            onDismissFinished = onDismissFinished,
+            onConfirm = {
+                editingPlaylist = null
+                onRenamePlaylist(playlist.id, it)
+            }
+        )
+    }
+}
+
+@Composable
+internal fun PlaylistRenameDialog(
+    visible: Boolean,
+    initialTitle: String,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    HycoCustomDialog(visible = visible, onDismissRequest = onDismiss, onDismissFinished = onDismissFinished) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            HycoText("プレイリスト名を変更", fontWeight = FontWeight.SemiBold)
+            HycoTextField(value = title, onValueChange = { title = it }, label = "プレイリスト名")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                HycoButton(text = "キャンセル", onClick = onDismiss, isOutlined = true)
+                HycoButton(text = "保存", onClick = { onConfirm(title.trim()) }, enabled = title.isNotBlank())
             }
         }
     }
