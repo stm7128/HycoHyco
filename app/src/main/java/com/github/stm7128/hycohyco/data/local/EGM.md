@@ -15,7 +15,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 
 ## Invariants
 - `[AuthPreferencesDataSource.kt:userSession]`: DataStore 読み出し時および復号時（`GeneralSecurityException`, `ProviderException`, `SerializationException`, `IllegalArgumentException`, `IOException` 等、`CancellationException` を除くすべての例外）にクラッシュせず未ログイン状態 `UserSession()` へ安全にフォールバックする。
-- `[AuthStoreMigration.kt:AuthStoreMigration]`: 一般設定キーへは一切触れず、暗号化移行成功時のみ `cleanUp()` で旧認証 5 キーを消去する（失敗時は旧キーを維持）。
+- `[AuthStoreMigration.kt:AuthStoreMigration]`: 一般設定を保持し、暗号化移行の書き込み確定後に `cleanUp()` で旧認証 5 キーを削除する。削除に失敗した場合は認証ストアの次回初期化時に残存を確認し、移行済みなら旧セッションの取り込みを行わず削除だけを再試行する。
 - `[NgPreferencesDataSource.kt:ngConfig]`, `[PlayerPreferencesDataSource.kt:safeData]`, `[ThemePreferencesDataSource.kt:themeSettings]`: DataStore 読み出し時に `IOException` が発生した場合は `emptyPreferences()` を流して既定値へフォールバックし、それ以外の例外は再スローする。
 - `[NgPreferencesDataSource.kt:ngConfig]`: 既定の `minScoreThreshold` は `-1000`、`hide184Comments` は `false` とし、不正な正規表現文字列は `runCatching { Regex(pattern) }.getOrNull()` でスキップする。`addNgUserId()` / `addNgWord()` は空白文字列を無視する。
 - `[PlayerPreferencesDataSource.kt:danmakuSettings]`, `[PlayerPreferencesDataSource.kt:setDanmakuSettings]`: 読み書き双方で `alpha` を `0.1f..1.0f`、`scale` と `speedScale` を `0.5f..2.0f` にクランプする。全設定 Flow は `distinctUntilChanged()` を適用する。

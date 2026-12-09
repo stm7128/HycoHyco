@@ -27,10 +27,10 @@ internal class AuthStoreMigration(
     private var shouldCleanUpLegacyKeys: Boolean = false
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean {
-        if (currentData[KEY_MIGRATED] == true) return false
+        if (currentData[KEY_MIGRATED] != true) return true
         return try {
             val legacy = legacyStore.data.first()
-            legacyAuthKeys.any { legacy.contains(it) } || !currentData.contains(KEY_MIGRATED)
+            legacyAuthKeys.any { legacy.contains(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -40,7 +40,9 @@ internal class AuthStoreMigration(
     }
 
     override suspend fun migrate(currentData: Preferences): Preferences {
-        if (currentData[KEY_MIGRATED] == true) return currentData
+        // 前回の後始末だけが失敗した場合、旧セッションの再取り込みをせずに削除を再試行する。
+        shouldCleanUpLegacyKeys = currentData[KEY_MIGRATED] == true
+        if (shouldCleanUpLegacyKeys) return currentData
         val legacy = try {
             legacyStore.data.first()
         } catch (e: CancellationException) {
@@ -84,7 +86,7 @@ internal class AuthStoreMigration(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarning("旧認証キーの削除に失敗しましたが次回以降も保護されます", e)
+            logWarning("旧認証キーの削除に失敗しました。認証ストアの次回初期化時に再試行します", e)
         }
     }
 

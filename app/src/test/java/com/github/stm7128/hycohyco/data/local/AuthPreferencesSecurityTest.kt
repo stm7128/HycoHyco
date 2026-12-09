@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 
@@ -181,5 +182,63 @@ class AuthPreferencesSecurityTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test
+    fun `移行済みの再初期化は残った旧認証キーだけを削除する`() = runBlocking {
+        val legacyStore = InMemoryPreferencesDataStore()
+        val themeKey = stringPreferencesKey("theme_mode")
+        legacyStore.edit { prefs ->
+            prefs[themeKey] = "MATERIAL_YOU"
+            prefs[AuthStoreMigration.LEGACY_KEY_USER_SESSION] = "user_session=residual"
+            prefs[AuthStoreMigration.LEGACY_KEY_USER_ID] = 42L
+            prefs[AuthStoreMigration.LEGACY_KEY_NICKNAME] = "旧ユーザー"
+            prefs[AuthStoreMigration.LEGACY_KEY_ICON_URL] = "https://example.com/icon.png"
+            prefs[AuthStoreMigration.LEGACY_KEY_IS_PREMIUM] = true
+        }
+        val failingCleanupStore = object : DataStore<Preferences> by legacyStore {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                throw IOException("旧ストアの削除失敗")
+            }
+        }
+        val first = AuthStoreMigration(failingCleanupStore, FakeSessionCipher())
+        val migrated = first.migrate(emptyPreferences())
+        first.cleanUp()
+        assertTrue(legacyStore.data.first().contains(AuthStoreMigration.LEGACY_KEY_USER_SESSION))
+
+        val restarted = AuthStoreMigration(legacyStore, FakeSessionCipher(failEncrypt = ProviderException()))
+        assertTrue(restarted.shouldMigrate(migrated))
+        assertEquals(migrated, restarted.migrate(migrated))
+        restarted.cleanUp()
+
+        val remaining = legacyStore.data.first()
+        assertEquals(setOf(themeKey), remaining.asMap().keys)
+        assertEquals("MATERIAL_YOU", remaining[themeKey])
+        assertFalse(restarted.shouldMigrate(migrated))
+    }
+
+    @Test
+    fun `ログアウト後に旧認証キーが残っていても再ログインしない`() = runBlocking {
+        val legacyStore = InMemoryPreferencesDataStore()
+        val authStore = InMemoryPreferencesDataStore()
+        val cipher = FakeSessionCipher()
+        val first = AuthStoreMigration(legacyStore, cipher)
+        authStore.updateData { first.migrate(it) }
+        first.cleanUp()
+        val source = AuthPreferencesDataSource(authStore, cipher)
+        source.saveSession(UserSession(userId = 1L, userSessionCookie = "user_session=current"))
+        source.clearSession()
+        legacyStore.edit {
+            it[AuthStoreMigration.LEGACY_KEY_USER_SESSION] = "user_session=obsolete"
+            it[AuthStoreMigration.LEGACY_KEY_USER_ID] = 2L
+        }
+
+        val restarted = AuthStoreMigration(legacyStore, cipher)
+        assertTrue(restarted.shouldMigrate(authStore.data.first()))
+        authStore.updateData { restarted.migrate(it) }
+        restarted.cleanUp()
+
+        assertFalse(source.userSession.first().isLoggedIn)
+        assertTrue(legacyStore.data.first().asMap().isEmpty())
     }
 }
