@@ -20,8 +20,47 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: リリースタグを検証
+        id: release_tag
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          PUSH_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$PUSH_TAG"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ||
+             ! git check-ref-format "refs/tags/$TAG"; then
+            echo "::error::リリースタグは v1.2.3 または v1.2.3-rc.1 の形式で指定してください"
+            exit 1
+          fi
+          printf 'tag=%s\nref=refs/tags/%s\n' "$TAG" "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: 検証済みのタグをチェックアウト
         uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release_tag.outputs.ref }}
+
+      - name: ビルド対象のコミットを確認
+        id: release_source
+        shell: bash
+        env:
+          TAG_REF: ${{ steps.release_tag.outputs.ref }}
+        run: |
+          TAG_OBJECT="$(git rev-parse --verify "$TAG_REF")"
+          TAG_COMMIT="$(git rev-parse --verify "${TAG_REF}^{commit}")"
+          if [[ "$(git rev-parse HEAD)" != "$TAG_COMMIT" ]]; then
+            echo "::error::チェックアウトしたコミットとリリースタグが一致しません"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_SHA" != "$TAG_COMMIT" && "$GITHUB_SHA" != "$TAG_OBJECT" ]]; then
+            echo "::error::タグのコミットがタグ Push イベントの時点から変更されています"
+            exit 1
+          fi
+          printf 'commit=%s\ntag_object=%s\n' "$TAG_COMMIT" "$TAG_OBJECT" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -88,16 +127,15 @@ jobs:
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
         run: |
-          TAG="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag_name || github.ref_name }}"
-          OUT_APK="${{ runner.temp }}/HycoHyco-${TAG}.apk"
+          OUT_APK="$RUNNER_TEMP/HycoHyco-${TAG}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT_APK"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
 
           CUSTOM_NOTES="doc/releases/${TAG}.md"
-          COMBINED_NOTES="${{ runner.temp }}/release-notes-${TAG}.md"
-          AUTO_NOTES=$(gh api "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
+          COMBINED_NOTES="$RUNNER_TEMP/release-notes-${TAG}.md"
+          AUTO_NOTES=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
 
           if [ -s "$CUSTOM_NOTES" ]; then
             cp "$CUSTOM_NOTES" "$COMBINED_NOTES"
@@ -120,12 +158,27 @@ jobs:
             echo "has_notes=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: 公開前にリモートタグを再確認
+        shell: bash
+        env:
+          TAG_REF: ${{ steps.release_tag.outputs.ref }}
+          TAG_OBJECT: ${{ steps.release_source.outputs.tag_object }}
+          BUILT_COMMIT: ${{ steps.release_source.outputs.commit }}
+        run: |
+          if ! REMOTE_TAG="$(git ls-remote --exit-code --refs origin "$TAG_REF")" ||
+             [[ "$REMOTE_TAG" != "$TAG_OBJECT"$'\t'"$TAG_REF" ||
+                "$(git rev-parse HEAD)" != "$BUILT_COMMIT" ]]; then
+            echo "::error::公開先のタグを確認できないか、ビルド時のタグまたはコミットと一致しません"
+            exit 1
+          fi
+
       - name: Publish GitHub Release (Custom + Generated Notes)
         if: steps.prep.outputs.has_notes == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.prep.outputs.tag }}
-          name: HycoHyco ${{ steps.prep.outputs.tag }}
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          target_commitish: ${{ steps.release_source.outputs.commit }}
+          name: HycoHyco ${{ steps.release_tag.outputs.tag }}
           body_path: ${{ steps.prep.outputs.notes_path }}
           files: |
             ${{ steps.prep.outputs.apk_path }}
@@ -134,8 +187,9 @@ jobs:
         if: steps.prep.outputs.has_notes != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.prep.outputs.tag }}
-          name: HycoHyco ${{ steps.prep.outputs.tag }}
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          target_commitish: ${{ steps.release_source.outputs.commit }}
+          name: HycoHyco ${{ steps.release_tag.outputs.tag }}
           generate_release_notes: true
           files: |
             ${{ steps.prep.outputs.apk_path }}
