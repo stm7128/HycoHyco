@@ -46,7 +46,8 @@ data class VideoDetail(
     val hasR18Tag: Boolean = false,
     val isTagEditable: Boolean = false,
     val tagUneditableReason: String? = null,
-    val tagEditKey: String? = null
+    val tagEditKey: String? = null,
+    val isOwner: Boolean = false
 ) {
     /** ニコニコショート対象動画かどうか */
     val isShort: Boolean
@@ -96,6 +97,24 @@ fun List<VideoTag>.mergeNicodicMetadataFrom(previous: List<VideoTag>): List<Vide
         }
     }
 }
+
+/** タグ編集キューの 1 操作 */
+sealed interface TagMutationOperation {
+    val tag: String
+
+    data class Add(override val tag: String) : TagMutationOperation
+    data class Delete(override val tag: String) : TagMutationOperation
+    data class SetLock(override val tag: String, val isLocked: Boolean) : TagMutationOperation
+}
+
+/** 最後に確定したタグ一覧と、成功・スキップ・失敗の内訳 */
+data class TagBatchMutationResult(
+    val tags: List<VideoTag>,
+    val totalCount: Int,
+    val completedCount: Int = 0,
+    val skippedCount: Int = 0,
+    val failureMessage: String? = null
+)
 
 /**
  * ショート動画のピン留め本編動画情報 (data.baseVideo)

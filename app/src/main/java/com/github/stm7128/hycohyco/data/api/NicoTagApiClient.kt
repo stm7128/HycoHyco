@@ -4,13 +4,16 @@ import com.github.stm7128.hycohyco.data.model.TagMutationRootDto
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.serialization.SerializationException
 
 /**
  * タグ編集キー期限切れを示す例外（自動再取得リトライ用）
@@ -19,7 +22,7 @@ class TagKeyExpiredException(message: String = "タグ編集キーの有効期�
     IllegalStateException(message)
 
 /**
- * ニコニコ動画タグ追加・削除 API クライアント (/v2/videos/{watchId}/tags)
+ * ニコニコ動画タグ追加・削除・ロック API クライアント
  */
 class NicoTagApiClient(
     private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient
@@ -41,11 +44,9 @@ class NicoTagApiClient(
         require(trimmedTag.isNotEmpty()) { "追加するタグ名を入力してください" }
         val response = httpClient.post("$BASE_URL/$watchId/tags") {
             parameter("tag", trimmedTag)
-            applyNicoHeaders(userSessionCookie)
-            header("X-Tag-Edit-Key", tagEditKey)
-            header("Referer", "https://www.nicovideo.jp/watch/$watchId")
+            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
         }
-        parseTagMutationResponse(response, trimmedTag, isDelete = false)
+        parseTagMutationResponse(response, trimmedTag, "追加")
     }
 
     /**
@@ -61,40 +62,65 @@ class NicoTagApiClient(
         require(trimmedTag.isNotEmpty()) { "削除するタグが指定されていません" }
         val response = httpClient.delete("$BASE_URL/$watchId/tags") {
             parameter("tag", trimmedTag)
-            applyNicoHeaders(userSessionCookie)
-            header("X-Tag-Edit-Key", tagEditKey)
-            header("Referer", "https://www.nicovideo.jp/watch/$watchId")
+            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
         }
-        parseTagMutationResponse(response, trimmedTag, isDelete = true)
+        parseTagMutationResponse(response, trimmedTag, "削除")
+    }
+
+    /** 投稿者本人がタグをロックまたは解除する */
+    suspend fun setTagLock(
+        watchId: String,
+        tag: String,
+        isLocked: Boolean,
+        tagEditKey: String,
+        userSessionCookie: String
+    ): Result<List<VideoTag>> = suspendRunCatching {
+        val trimmedTag = tag.trim()
+        val action = if (isLocked) "ロック" else "ロック解除"
+        require(trimmedTag.isNotEmpty()) { "${action}するタグが指定されていません" }
+        val response = httpClient.put("$BASE_URL/$watchId/tags/lock") {
+            parameter("tag", trimmedTag)
+            parameter("isLocked", isLocked.toString())
+            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
+        }
+        parseTagMutationResponse(response, trimmedTag, action)
+    }
+
+    private fun HttpRequestBuilder.applyTagEditHeaders(watchId: String, cookie: String, editKey: String) {
+        applyNicoHeaders(cookie, referer = "https://www.nicovideo.jp/watch/$watchId")
+        header("Accept", "application/json;charset=utf-8")
+        header("X-Tag-Edit-Key", editKey)
     }
 
     private suspend fun parseTagMutationResponse(
         response: HttpResponse,
         tag: String,
-        isDelete: Boolean
+        action: String
     ): List<VideoTag> {
         val body = response.bodyAsText()
         val dto = try {
             NicoApiConstants.sharedJsonParser.decodeFromString<TagMutationRootDto>(body)
-        } catch (_: Exception) {
+        } catch (_: SerializationException) {
             null
         }
-        val errorCode = dto?.meta?.errorCode
-        if (!response.status.isSuccess()) {
+        val metaStatus = dto?.meta?.status ?: response.status.value
+        val errorCode = dto?.meta?.errorCode?.takeIf { it.isNotBlank() }
+        if (!response.status.isSuccess() || metaStatus !in 200..299 || errorCode != null) {
             if (errorCode == "KEY_EXPIRED") {
                 throw TagKeyExpiredException()
             }
-            throw IllegalStateException(formatTagErrorMessage(errorCode, tag, isDelete, response.status.value))
+            val status = if (response.status.isSuccess()) metaStatus else response.status.value
+            throw IllegalStateException(formatTagErrorMessage(errorCode, tag, action, status))
         }
         val rawItems = dto?.data?.tags ?: dto?.data?.items
-            ?: return emptyList()
+            ?: throw IllegalStateException("タグの${action}結果からタグ一覧を取得できませんでした")
         return rawItems.mapNotNull { it.toDomainOrNull() }
     }
 
     private fun formatTagErrorMessage(
         errorCode: String?,
         tag: String,
-        isDelete: Boolean,
+        action: String,
         httpStatus: Int
     ): String = when (errorCode) {
         "TAG_TOO_LONG" -> "最大文字数を超えているため追加できません"
@@ -103,11 +129,10 @@ class NicoTagApiClient(
         "TAG_ALREADY_REGISTERED" -> "タグ「$tag」はすでに登録されています"
         "TAG_LIMIT_EXCEEDED" -> "タグの登録数が上限に達しているため追加できません"
         "TAG_LOCKED" -> "このタグはロックされているため削除できません"
+        "TAG_LOCK_LIMIT_EXCEEDED" -> "ロックできるタグの数が上限に達しました"
+        "NEED_LOGIN" -> "タグを編集するにはニコニコアカウントへのログインが必要です"
+        "MAINTENANCE" -> "メンテナンス中のためタグを編集できません"
         "FORBIDDEN", "UNAUTHORIZED" -> "タグを編集する権限がありません（ログイン状態をご確認ください）"
-        else -> if (isDelete) {
-            "タグの削除に失敗しました (HTTP $httpStatus)"
-        } else {
-            "タグの追加に失敗しました (HTTP $httpStatus)"
-        }
+        else -> "タグの${action}に失敗しました (HTTP $httpStatus)"
     }
 }

@@ -251,14 +251,27 @@ class VideoRepositoryImpl(
     }
 
     override suspend fun addVideoTag(videoId: String, tag: String, tagEditKey: String?): Result<List<VideoTag>> =
-        suspendRunCatching {
-            tagMutationHelper.mutateTag(videoId, tag, tagEditKey, getUserSessionCookie(), isDelete = false)
-        }
+        mutateVideoTag(videoId, TagMutationOperation.Add(tag), tagEditKey)
 
     override suspend fun deleteVideoTag(videoId: String, tag: String, tagEditKey: String?): Result<List<VideoTag>> =
-        suspendRunCatching {
-            tagMutationHelper.mutateTag(videoId, tag, tagEditKey, getUserSessionCookie(), isDelete = true)
-        }
+        mutateVideoTag(videoId, TagMutationOperation.Delete(tag), tagEditKey)
+
+    override suspend fun setVideoTagLock(
+        videoId: String, tag: String, isLocked: Boolean, tagEditKey: String?
+    ): Result<List<VideoTag>> = mutateVideoTag(videoId, TagMutationOperation.SetLock(tag, isLocked), tagEditKey)
+
+    private suspend fun mutateVideoTag(videoId: String, operation: TagMutationOperation, tagEditKey: String?) =
+        suspendRunCatching { tagMutationHelper.mutateTag(videoId, operation, tagEditKey, getUserSessionCookie()) }
+
+    override suspend fun executeVideoTagOperations(
+        videoId: String,
+        operations: List<TagMutationOperation>,
+        initialTags: List<VideoTag>,
+        tagEditKey: String?,
+        onProgress: (TagBatchMutationResult) -> Unit
+    ): Result<TagBatchMutationResult> = suspendRunCatching {
+        tagMutationHelper.executeBatch(videoId, operations, initialTags, tagEditKey, getUserSessionCookie(), onProgress)
+    }
 
     override suspend fun enrichTagsWithNicodic(tags: List<VideoTag>): List<VideoTag> =
         dicApiClient.resolveTags(tags)

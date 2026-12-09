@@ -73,10 +73,6 @@ object VideoDetailMapper {
 
         val isLiked = videoDto.viewer?.like?.isLiked ?: payload.like?.isLiked ?: false
         val isOwnerFollowed = payload.owner?.viewer?.isFollowing ?: false
-        android.util.Log.d(
-            "VideoDetailMapper",
-            "Watch API like/follow取得: videoId=${videoDto.id}, isLiked=$isLiked, isOwnerFollowed=$isOwnerFollowed, count=${videoDto.count?.like}"
-        )
 
         val defaultThreadId = payload.comment?.threads?.find { it.isDefaultPostTarget }?.id
             ?: payload.comment?.threads?.find { it.forkLabel == "main" }?.id
@@ -121,7 +117,8 @@ object VideoDetailMapper {
             hasR18Tag = tagRoot?.hasR18Tag ?: false,
             isTagEditable = tagRoot?.edit?.isEditable ?: false,
             tagUneditableReason = tagRoot?.edit?.uneditableReason?.takeIf { it.isNotBlank() },
-            tagEditKey = tagRoot?.edit?.editKey?.takeIf { it.isNotBlank() }
+            tagEditKey = tagRoot?.edit?.editKey?.takeIf { it.isNotBlank() },
+            isOwner = videoDto.viewer?.isOwner ?: false
         )
     }
 }

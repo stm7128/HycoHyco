@@ -14,6 +14,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.domain.model.TagBatchMutationResult
+import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 
 /**
  * ニコニコ動画のメタデータおよび再生セッション取得を司るリポジトリ
@@ -142,6 +144,23 @@ interface VideoRepository {
         tag: String,
         tagEditKey: String? = null
     ): Result<List<VideoTag>>
+
+    /** 投稿者本人がタグのロック状態を変更する */
+    suspend fun setVideoTagLock(
+        videoId: String,
+        tag: String,
+        isLocked: Boolean,
+        tagEditKey: String? = null
+    ): Result<List<VideoTag>>
+
+    /** タグ編集を順次実行し、最初の失敗までに確定した結果を返す */
+    suspend fun executeVideoTagOperations(
+        videoId: String,
+        operations: List<TagMutationOperation>,
+        initialTags: List<VideoTag>,
+        tagEditKey: String? = null,
+        onProgress: (TagBatchMutationResult) -> Unit = {}
+    ): Result<TagBatchMutationResult>
 
     /**
      * ニコニコ大百科 API を用いてタグ一覧に記事存在状態（「百」バッジ用）・URL・要約を補完する
