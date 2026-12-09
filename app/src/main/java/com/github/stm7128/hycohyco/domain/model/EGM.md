@@ -7,6 +7,8 @@
 - `[CloudHistoryModels.kt:CloudHistoryPage]`, `[CloudHistoryModels.kt:CloudWatchHistoryItem]`, `[CloudHistoryModels.kt:CloudLikeHistoryItem]`, `[CloudHistoryModels.kt:NicoruHistoryItem]` - ページネーション対応クラウド視聴・いいね・ニコる履歴および日付/進捗フォーマット済みモデル。
 - `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - コメントコマンド文字列を位置・サイズ・ARGB 色・フォント・半透明・184 フラグへ変換するパーサー。
 - `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]` - コメントエンティティおよび表示位置／サイズ／フォント／フォーク種別 Enum。
+- `[CommentListFilter.kt:CommentListFilter.apply]`, `[CommentListFilter.kt:CommentListFilterOption]`, `[CommentListFilter.kt:CommentSortOrder]` - NG 適用後の一覧を自コメント・本文で絞り込み、再生位置、ニコる数、コメント番号で並び替える。
+- `[CommentListFilter.kt:canAutoScrollComments]`, `[CommentListFilter.kt:resolveCurrentPlayingCommentId]` - 既定条件での自動追従許可と、再生順一覧で現在の再生位置以前にある最後のコメント ID を返す。
 - `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - コメント NG ルール設定と高速フィルターエンジン。
 - `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
 - `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - 弾幕表示領域モード Enum（`fromName`）とカスタマイズ設定。
