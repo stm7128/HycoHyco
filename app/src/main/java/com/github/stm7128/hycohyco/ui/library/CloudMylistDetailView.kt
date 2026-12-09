@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +30,7 @@ import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
@@ -52,10 +54,14 @@ fun CloudMylistDetailView(
     modifier: Modifier = Modifier,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
+    onEditMylist: ((String, String, Boolean) -> Unit)? = null,
+    onDeleteMylist: (() -> Unit)? = null,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
+    var isEditing by remember(mylist.id) { mutableStateOf(false) }
+    var isConfirmingDelete by remember(mylist.id) { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -72,8 +78,20 @@ fun CloudMylistDetailView(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            if (onEditMylist != null) {
+                HycoIconButton(onClick = { isEditing = true }, enabled = !isLoading) {
+                    HycoIcon(HycoIcons.Edit, contentDescription = "マイリストを編集")
+                }
+            }
+            if (onDeleteMylist != null) {
+                HycoIconButton(onClick = { isConfirmingDelete = true }, enabled = !isLoading) {
+                    HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error)
+                }
+            }
             HycoIconButton(onClick = { showShareSheet = true }) {
                 HycoIcon(
                     imageVector = HycoIcons.Share,
@@ -152,6 +170,27 @@ fun CloudMylistDetailView(
         }
     }
 
+    if (onEditMylist != null) {
+        MylistEditorDialog(isEditing, mylist, onDismiss = { isEditing = false }) { name, description, isPublic ->
+            isEditing = false
+            onEditMylist(name, description, isPublic)
+        }
+    }
+    if (onDeleteMylist != null) {
+        HycoAlertDialog(
+            visible = isConfirmingDelete,
+            title = "マイリストを削除",
+            message = "「${mylist.name}」を削除しますか？",
+            confirmText = "削除",
+            dismissText = "キャンセル",
+            isDestructive = true,
+            onDismissRequest = { isConfirmingDelete = false },
+            onConfirm = {
+                isConfirmingDelete = false
+                onDeleteMylist()
+            }
+        )
+    }
     HycoUrlShareSheet(
         visible = showShareSheet,
         headerTitle = "マイリストを共有",

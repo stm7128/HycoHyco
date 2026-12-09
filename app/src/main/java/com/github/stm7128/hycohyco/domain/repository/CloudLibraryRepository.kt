@@ -36,6 +36,10 @@ interface CloudLibraryRepository {
      */
     suspend fun getMylists(): Result<List<CloudMylist>>
 
+    suspend fun createMylist(name: String, description: String, isPublic: Boolean): Result<CloudMylist>
+    suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean): Result<Unit>
+    suspend fun deleteMylist(mylistId: Long): Result<Unit>
+
     /**
      * 動画を公式マイリストに追加する
      */

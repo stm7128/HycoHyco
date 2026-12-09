@@ -31,6 +31,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
@@ -152,7 +153,37 @@ fun CloudMylistListView(
     onMylistClick: (CloudMylist) -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
+    onCreateMylist: ((String, String, Boolean) -> Unit)? = null,
     bottomPadding: Dp = 0.dp
+) {
+    var isCreating by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize()) {
+        if (onCreateMylist != null) {
+            HycoButton(
+                text = "＋ 新しいマイリストを作成",
+                onClick = { isCreating = true },
+                enabled = !isLoading,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        CloudMylistItems(mylists, isLoading, onMylistClick, onRefresh, bottomPadding, Modifier.weight(1f))
+    }
+    if (onCreateMylist != null) {
+        MylistEditorDialog(isCreating, null, onDismiss = { isCreating = false }) { name, description, isPublic ->
+            isCreating = false
+            onCreateMylist(name, description, isPublic)
+        }
+    }
+}
+
+@Composable
+private fun CloudMylistItems(
+    mylists: List<CloudMylist>,
+    isLoading: Boolean,
+    onMylistClick: (CloudMylist) -> Unit,
+    onRefresh: () -> Unit,
+    bottomPadding: Dp,
+    modifier: Modifier
 ) {
     val colors = HycoTheme.colors
 

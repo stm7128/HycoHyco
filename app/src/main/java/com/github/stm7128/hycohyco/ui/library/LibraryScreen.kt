@@ -92,6 +92,8 @@ fun LibraryScreen(
                 onVideoClick = onPlayVideo,
                 onDeleteVideo = { viewModel.deleteCloudMylistItem(active.id, it) },
                 onRefresh = { viewModel.openCloudMylist(active) },
+                onEditMylist = { name, description, isPublic -> viewModel.updateCloudMylist(active.id, name, description, isPublic) },
+                onDeleteMylist = { viewModel.deleteCloudMylist(active.id) },
                 bottomPadding = bottomPadding
             )
         } else {

@@ -66,6 +66,7 @@
 | `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿 `postKey` 取得＆投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
 | `NicoRecommendApiClient.kt` | レコメンド API（`/v1/recommend`）から動画の関連動画・ホーム「おすすめ」フィードを取得 |
 | `NicoSearchApiClient.kt` | スナップショット検索 API v2 による動画・タグ検索、投稿日時・動画時間・再生数の境界条件送信、`contentId` 指定の一括補完 |
+| `NicoMylistMutationApiClient.kt` | 公式マイリストの作成・更新・削除、既定順の引き継ぎ、フォームへのフォールバック |
 | `NicoShortsApiClient.kt` | ニコニコショート専用フィード・連続視聴プレイリスト・ショート検索 API クライアント |
 | `NicoTagApiClient.kt` | 動画タグ追加・削除 API クライアント（`/v2/videos/{watchId}/tags`）および編集キー期限切れ例外 `TagKeyExpiredException` |
 | `NicoUserApiClient.kt` | ユーザープロフィール・投稿動画・公開マイリスト・シリーズ・フォロー/フォロワー・ユーザーキーワード検索クライアント |
@@ -327,6 +328,7 @@
 | `PlaylistViews.kt` | ローカルプレイリスト一覧・新規作成・削除・共用の改名ダイアログ |
 | `PlaylistDetailView.kt` | ローカルプレイリスト詳細（連続再生・シャッフル・ソート・動画削除・手動順編集） |
 | `LocalPlaylistReorderHelper.kt` | 範囲を検査した動画の位置移動と並び順の連番付与 |
+| `MylistEditorDialog.kt` | 公式マイリストの作成と編集で共用する名前・説明・公開設定の入力シート |
 | `DownloadViews.kt` | オフラインダウンロード一覧画面（総使用容量表示・全削除・リスト表示） |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・キャンセル/削除カード |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |

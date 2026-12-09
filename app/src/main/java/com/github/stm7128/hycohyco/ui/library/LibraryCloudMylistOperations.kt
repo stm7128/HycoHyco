@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.ui.library
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.launch
 
 /**
@@ -70,6 +72,60 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
 
 fun LibraryViewModel.closeCloudMylist() {
     updateUiState { it.copy(activeCloudMylist = null, activeCloudMylistVideos = emptyList()) }
+}
+
+fun LibraryViewModel.createCloudMylist(name: String, description: String, isPublic: Boolean) {
+    mutateCloudMylist("マイリストを作成しました", { createMylist(name, description, isPublic) }) { state, created ->
+        state.copy(cloudMylists = listOf(created) + state.cloudMylists.filterNot { it.id == created.id })
+    }
+}
+
+fun LibraryViewModel.updateCloudMylist(mylistId: Long, name: String, description: String, isPublic: Boolean) {
+    mutateCloudMylist("マイリストを更新しました", { updateMylist(mylistId, name, description, isPublic) }) { state, _ ->
+        fun applyEdit(mylist: CloudMylist): CloudMylist = if (mylist.id == mylistId) {
+            mylist.copy(name = name, description = description, isPublic = isPublic)
+        } else {
+            mylist
+        }
+        state.copy(cloudMylists = state.cloudMylists.map(::applyEdit), activeCloudMylist = state.activeCloudMylist?.let(::applyEdit))
+    }
+}
+
+fun LibraryViewModel.deleteCloudMylist(mylistId: Long) {
+    mutateCloudMylist("マイリストを削除しました", { deleteMylist(mylistId) }) { state, _ ->
+        val deletedActive = state.activeCloudMylist?.id == mylistId
+        state.copy(
+            cloudMylists = state.cloudMylists.filterNot { it.id == mylistId },
+            activeCloudMylist = state.activeCloudMylist.takeUnless { deletedActive },
+            activeCloudMylistVideos = if (deletedActive) emptyList() else state.activeCloudMylistVideos
+        )
+    }
+}
+
+private fun <T> LibraryViewModel.mutateCloudMylist(
+    successMessage: String,
+    mutate: suspend CloudLibraryRepository.() -> Result<T>,
+    onSuccess: (LibraryUiState, T) -> LibraryUiState
+) {
+    val repository = cloudLibraryRepository ?: return
+    if (!uiState.value.isUserLoggedIn || uiState.value.isCloudLoading) return
+    updateUiState { it.copy(isCloudLoading = true) }
+    viewModelScope.launch {
+        val result = suspendRunCatching { repository.mutate().getOrThrow() }
+        result.onSuccess { changed ->
+            updateUiState { state ->
+                if (state.isUserLoggedIn) onSuccess(state, changed).copy(actionMessage = successMessage) else state
+            }
+            if (uiState.value.isUserLoggedIn) {
+                suspendRunCatching { repository.getMylists().getOrThrow() }.onSuccess { mylists ->
+                    updateUiState { state -> if (state.isUserLoggedIn) state.copy(cloudMylists = mylists) else state }
+                }
+            }
+        }.onFailure {
+            updateUiState { state -> state.copy(actionMessage = "マイリストを変更できませんでした") }
+        }
+        updateUiState { it.copy(isCloudLoading = false) }
+    }
 }
 
 /** 公式「あとで見る」から指定アイテムを削除する */

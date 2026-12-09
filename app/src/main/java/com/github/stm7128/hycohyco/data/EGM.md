@@ -13,3 +13,4 @@
 - `update`: [./update/EGM.md](./update/EGM.md) - アプリ内 APK 直接ダウンロード・署名検証・4 方式（標準 / Shizuku / Shevery / InstallerX Revived）インストーラー群。
 
 - `[repository/VideoRepositoryImpl.kt:VideoRepositoryImpl.searchVideos]` は詳細絞り込み条件を変換し、`[api/NicoSearchApiClient.kt:NicoSearchApiClient.searchVideos]` に渡す。指定された境界値だけをスナップショット検索 v2 に送信する。
+- `[api/NicoMylistMutationApiClient.kt:NicoMylistMutationApiClient]` は公式マイリストの作成・更新・削除を行う。更新は現在の既定順を引き継ぎ、作成・更新で HTTP 400／415 の場合はフォーム形式で一度再送する。

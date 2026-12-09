@@ -167,6 +167,7 @@ internal fun MylistContainer(
                 mylists = uiState.cloudMylists,
                 isLoading = uiState.isCloudLoading,
                 onMylistClick = { viewModel.openCloudMylist(it) },
+                onCreateMylist = viewModel::createCloudMylist,
                 onRefresh = { viewModel.refreshCloudData() },
                 bottomPadding = bottomPadding
             )

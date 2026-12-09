@@ -70,6 +70,10 @@ data class MylistDetailPayloadDto(
     val id: Long = 0L,
     val name: String = "",
     val description: String = "",
+    val isPublic: Boolean? = null,
+    val totalItemCount: Int? = null,
+    val defaultSortKey: String? = null,
+    val defaultSortOrder: String? = null,
     val totalCount: Int = 0,
     val hasNext: Boolean = false,
     val items: List<WatchLaterItemDto> = emptyList()

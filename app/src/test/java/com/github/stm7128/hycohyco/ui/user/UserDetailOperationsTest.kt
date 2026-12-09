@@ -178,6 +178,12 @@ class UserDetailOperationsTest {
         override suspend fun addWatchLater(videoId: String): Result<Unit> = Result.success(Unit)
         override suspend fun deleteWatchLaterItem(itemId: String): Result<Unit> = Result.success(Unit)
         override suspend fun getMylists(): Result<List<CloudMylist>> = Result.success(emptyList())
+        override suspend fun createMylist(name: String, description: String, isPublic: Boolean): Result<CloudMylist> =
+            Result.failure(UnsupportedOperationException("公式マイリストの作成は検証対象外です"))
+        override suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean): Result<Unit> =
+            Result.failure(UnsupportedOperationException("公式マイリストの更新は検証対象外です"))
+        override suspend fun deleteMylist(mylistId: Long): Result<Unit> =
+            Result.failure(UnsupportedOperationException("公式マイリストの削除は検証対象外です"))
         override suspend fun addMylistItem(mylistId: Long, videoId: String): Result<Unit> = Result.success(Unit)
         override suspend fun deleteMylistItem(mylistId: Long, itemId: String): Result<Unit> = Result.success(Unit)
         override suspend fun getMylistVideos(mylistId: Long, page: Int): Result<List<VideoSummary>> = Result.success(emptyList())

@@ -166,12 +166,18 @@ class NicoCloudApiClient(
         targetRes.ensureSuccess("fetchMylistDetail")
         val dto: MylistDetailRootDto = decodeResponse(targetRes.bodyAsText())
         val payload = dto.data?.mylist ?: throw IllegalStateException("マイリスト情報が見つかりません")
+        val isOwnedMylist = isMe && targetRes === res
+        val listedVisibility = if (payload.isPublic == null && isOwnedMylist) {
+            fetchMylists(userSessionCookie).getOrNull()?.firstOrNull { it.id == mylistId }?.isPublic
+        } else {
+            null
+        }
         val cloudMylist = CloudMylist(
             id = payload.id.takeIf { it > 0L } ?: mylistId,
             name = payload.name.ifBlank { "マイリスト #$mylistId" },
             description = payload.description,
-            isPublic = true,
-            itemsCount = payload.totalCount
+            isPublic = payload.isPublic ?: listedVisibility ?: !isOwnedMylist,
+            itemsCount = payload.totalItemCount ?: payload.totalCount
         )
         val videos = payload.items.mapNotNull { item ->
             item.video?.toVideoSummary()?.copy(

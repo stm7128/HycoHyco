@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
+import com.github.stm7128.hycohyco.data.api.NicoMylistMutationApiClient
 import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
@@ -25,6 +26,7 @@ class CloudLibraryRepositoryImpl(
     private val userApiClient: NicoUserApiClient,
     private val authPreferencesDataSource: AuthPreferencesDataSource,
     private val cloudHistoryApiClient: NicoCloudHistoryApiClient = NicoCloudHistoryApiClient(),
+    private val mylistMutationApiClient: NicoMylistMutationApiClient
 ) : CloudLibraryRepository {
 
     private suspend fun getSessionCookie(): String {
@@ -54,6 +56,15 @@ class CloudLibraryRepositoryImpl(
         if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
         return cloudApiClient.fetchMylists(cookie)
     }
+
+    override suspend fun createMylist(name: String, description: String, isPublic: Boolean) =
+        withCookie { mylistMutationApiClient.createMylist(it, name, description, isPublic) }
+
+    override suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean) =
+        withCookie { mylistMutationApiClient.updateMylist(it, mylistId, name, description, isPublic) }
+
+    override suspend fun deleteMylist(mylistId: Long) =
+        withCookie { mylistMutationApiClient.deleteMylist(it, mylistId) }
 
     override suspend fun addMylistItem(mylistId: Long, videoId: String): Result<Unit> {
         val cookie = getSessionCookie()
