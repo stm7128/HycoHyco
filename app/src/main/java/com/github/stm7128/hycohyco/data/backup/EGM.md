@@ -14,7 +14,7 @@
 
 ## Side Effects
 - `[BackupManager.kt:exportBackup]`: `context.contentResolver.openOutputStream(uri)` 経由で指定 URI に UTF-8 JSON を書き込む。
-- `[BackupManager.kt:importBackup]`: `context.contentResolver.openInputStream(uri)` から JSON を読み込み、DataStore 各種設定と SQLite テーブルを上書き更新した後、`libraryRepository?.notifyDataChanged()` を呼び出して更新通知を発行する。
+- `[BackupManager.kt:importBackup]`: SAF のファイル記述子から申告サイズを取得し、`decodeBackupForImport` で実際の UTF-8 入力も 16 MiB に制限する。形式バージョン 1、プレイリストと収録動画と履歴の合計 5 万件、NG 設定の合計 2 千件を反映前に検証し、通過後に DataStore と SQLite を更新する。復元完了後は `libraryRepository?.notifyDataChanged()` で通知する。
 
 ## Verification
 - Run: `./gradlew assembleDebug`

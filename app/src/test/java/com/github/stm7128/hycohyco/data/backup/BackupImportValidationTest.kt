@@ -1,0 +1,95 @@
+package com.github.stm7128.hycohyco.data.backup
+
+import java.io.InputStream
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupImportValidationTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun `申告サイズが上限を超えるとストリームを開く前に拒否する`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeBackupForImport(json, MAX_BACKUP_BYTES + 1L) { error("ストリームを開いてはいけない") }
+        }
+    }
+
+    @Test
+    fun `サイズ不明または過少申告でも実際に読み取る量を上限の次の1バイトまでに抑える`() {
+        for (declaredSize in listOf(-1L, 4L)) {
+            val input = RepeatedSpaceInput()
+            assertThrows(IllegalArgumentException::class.java) {
+                decodeBackupForImport(json, declaredSize) { input }
+            }
+            assertEquals(MAX_BACKUP_BYTES + 1, input.bytesRead)
+            assertTrue(input.closed)
+        }
+    }
+
+    @Test
+    fun `バージョン1の旧形式とUTF8の設定値を受理する`() {
+        val backup = """{"version":1,"themeSettings":{"isAmoledBlack":true},"searchHistory":[{"keyword":"日本語"}]}"""
+        val root = read(backup)
+
+        assertTrue(root.themeSettings.isBlurEnabled)
+        assertTrue(root.themeSettings.isAmoledBlack)
+        assertEquals("日本語", root.searchHistory.single().keyword)
+    }
+
+    @Test
+    fun `未対応の形式バージョンを拒否する`() {
+        for (version in listOf(0, 2)) {
+            assertThrows(IllegalArgumentException::class.java) { read("""{"version":$version}""") }
+        }
+    }
+
+    @Test
+    fun `プレイリストの所属動画と履歴を合算して上限を超える場合は拒否する`() {
+        val videos = List(MAX_BACKUP_RECORDS - 1) { """{"videoId":"sm$it"}""" }.joinToString(",")
+        val playlists = """"playlists":[{"items":[$videos]}]"""
+        assertEquals(MAX_BACKUP_RECORDS - 1, read("{$playlists}").playlists.single().items.size)
+        assertThrows(IllegalArgumentException::class.java) {
+            read("""{$playlists,"watchHistory":[{"videoId":"sm1"}]}""")
+        }
+    }
+
+    @Test
+    fun `NG設定の各リストの合計が上限を超える場合は拒否する`() {
+        val words = List(MAX_BACKUP_NG_ENTRIES) { "\"例$it\"" }.joinToString(",")
+        val root = read("""{"ngConfig":{"ngWords":[$words]}}""")
+        assertFalse(root.ngConfig.ngWords.isEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            read("""{"ngConfig":{"ngWords":[$words],"ngUserIds":["1"]}}""")
+        }
+    }
+
+    private fun read(value: String): BackupRootDto {
+        val bytes = value.encodeToByteArray()
+        return decodeBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }
+    }
+
+    /** 読み手が制限しなければ EOF を返さない入力。 */
+    private class RepeatedSpaceInput : InputStream() {
+        var bytesRead = 0
+        var closed = false
+
+        override fun read(): Int {
+            bytesRead++
+            return 32
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            buffer.fill(32, offset, offset + length)
+            bytesRead += length
+            return length
+        }
+
+        override fun close() {
+            closed = true
+        }
+    }
+}

@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 /**
  * アプリ内全データの一括 JSON バックアップおよび復元を司るマネージャー
@@ -171,11 +171,9 @@ class BackupManager(
      */
     suspend fun importBackup(context: Context, uri: Uri): Result<BackupRestoreSummary> = withContext(Dispatchers.IO) {
         suspendRunCatching {
-            val jsonString = context.contentResolver.openInputStream(uri)?.use { ins ->
-                BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText()
+            val root = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { source ->
+                decodeBackupForImport(json, source.length, source::createInputStream)
             } ?: throw IllegalStateException("入力ストリームを開けませんでした")
-
-            val root = json.decodeFromString<BackupRootDto>(jsonString)
 
             // 1. テーマ設定の復元
             val themeMode = runCatching { AppThemeMode.valueOf(root.themeSettings.themeMode) }.getOrDefault(AppThemeMode.HYPER_OS)
@@ -239,4 +237,34 @@ class BackupManager(
             )
         }
     }
+}
+
+internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
+internal const val MAX_BACKUP_RECORDS = 50_000
+internal const val MAX_BACKUP_NG_ENTRIES = 2_000
+private const val SUPPORTED_BACKUP_VERSION = 1
+
+/** 申告サイズ、実際の UTF-8 バイト数、復元対象の件数をストレージへの反映前に検証する。 */
+internal fun decodeBackupForImport(json: Json, declaredSize: Long, openInput: () -> InputStream): BackupRootDto {
+    require(declaredSize <= MAX_BACKUP_BYTES) { "バックアップは16 MiB以下にしてください" }
+    val bytes = openInput().use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            // 上限到達後は次の1バイトの有無だけを確認する。
+            val remaining = MAX_BACKUP_BYTES - output.size()
+            val count = input.read(buffer, 0, minOf(buffer.size, remaining + 1))
+            if (count == -1) break
+            require(count <= remaining) { "バックアップは16 MiB以下にしてください" }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    }
+    val root = json.decodeFromString<BackupRootDto>(bytes.decodeToString(throwOnInvalidSequence = true))
+    require(root.version == SUPPORTED_BACKUP_VERSION) { "このバージョンのバックアップには対応していません" }
+    val records = root.playlists.sumOf { 1L + it.items.size } + root.watchHistory.size + root.searchHistory.size
+    require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴の合計件数が上限を超えています" }
+    val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
+    require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
+    return root
 }
