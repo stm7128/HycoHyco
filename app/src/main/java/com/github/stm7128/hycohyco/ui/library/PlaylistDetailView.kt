@@ -61,6 +61,7 @@ fun PlaylistDetailView(
     onRenamePlaylist: (String) -> Unit,
     onMoveItem: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
+    onBatchDownload: (() -> Unit)? = null,
     bottomPadding: Dp = 0.dp
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
@@ -109,6 +110,7 @@ fun PlaylistDetailView(
             HycoIconButton(onClick = { isRenaming = true }) {
                 HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更")
             }
+            if (onBatchDownload != null && !isReorderMode && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload)
             HycoIconButton(onClick = { isReorderMode = !isReorderMode }, enabled = isReorderMode || videos.size > 1) {
                 HycoIcon(
                     if (isReorderMode) HycoIcons.Check else HycoIcons.SwapVert,

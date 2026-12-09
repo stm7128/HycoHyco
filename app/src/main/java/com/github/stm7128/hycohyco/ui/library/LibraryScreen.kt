@@ -14,10 +14,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.androidx.compose.koinViewModel
 
@@ -39,6 +44,7 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val bottomPadding = contentPadding.calculateBottomPadding()
+    var batchVideos by remember { mutableStateOf<List<VideoSummary>?>(null) }
 
     LaunchedEffect(uiState.actionMessage) {
         val message = uiState.actionMessage ?: return@LaunchedEffect
@@ -80,6 +86,7 @@ fun LibraryScreen(
                 },
                 onRenamePlaylist = { viewModel.renamePlaylist(uiState.activePlaylist!!.id, it) },
                 onMoveItem = { from, to -> viewModel.movePlaylistVideo(uiState.activePlaylist!!.id, from, to) },
+                onBatchDownload = { batchVideos = uiState.activePlaylistVideos.map { it.toVideoSummary() } },
                 bottomPadding = bottomPadding
             )
         } else if (uiState.activeCloudMylist != null) {
@@ -94,6 +101,7 @@ fun LibraryScreen(
                 onRefresh = { viewModel.openCloudMylist(active) },
                 onEditMylist = { name, description, isPublic -> viewModel.updateCloudMylist(active.id, name, description, isPublic) },
                 onDeleteMylist = { viewModel.deleteCloudMylist(active.id) },
+                onBatchDownload = { batchVideos = uiState.activeCloudMylistVideos },
                 bottomPadding = bottomPadding
             )
         } else {
@@ -124,6 +132,7 @@ fun LibraryScreen(
                     onSelectMylistSubTab = { viewModel.selectMylistSubTab(it) },
                     onVideoClick = onPlayVideo,
                     viewModel = viewModel,
+                    onBatchDownloadWatchLater = { batchVideos = uiState.watchLaterVideos },
                     bottomPadding = bottomPadding
                 )
 
@@ -136,5 +145,18 @@ fun LibraryScreen(
                 )
             }
         }
+    }
+    HycoAnimatedOverlaySlot(targetState = batchVideos) { visible, videos, onDismissFinished ->
+        BatchDownloadSheet(
+            visible = visible,
+            videos = videos,
+            existingDownloads = uiState.downloads,
+            onDismiss = { batchVideos = null },
+            onDismissFinished = onDismissFinished,
+            onEnqueue = { type ->
+                batchVideos = null
+                viewModel.enqueueBatchDownloads(videos, type)
+            }
+        )
     }
 }

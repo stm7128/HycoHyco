@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -114,6 +115,15 @@ class LibraryViewModel(
     }
 
     fun deleteDownload(videoId: String) = offlineDownloadManager?.deleteDownload(videoId)
+
+    fun enqueueBatchDownloads(videos: List<VideoSummary>, downloadType: DownloadType) {
+        val manager = offlineDownloadManager ?: return
+        scope.launch {
+            val result = manager.enqueueBatch(videos, uiState.value.downloads, downloadType)
+            updateUiState { it.copy(actionMessage = result.actionMessage()) }
+        }
+    }
+
     fun deleteHistoryItem(videoId: String) = viewModelScope.launch { libraryRepository.deleteWatchHistory(videoId) }
     fun clearAllHistory() = viewModelScope.launch { libraryRepository.clearAllWatchHistory() }
 

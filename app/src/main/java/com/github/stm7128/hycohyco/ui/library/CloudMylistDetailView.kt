@@ -56,6 +56,7 @@ fun CloudMylistDetailView(
     onRefresh: () -> Unit = {},
     onEditMylist: ((String, String, Boolean) -> Unit)? = null,
     onDeleteMylist: (() -> Unit)? = null,
+    onBatchDownload: (() -> Unit)? = null,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
@@ -92,6 +93,7 @@ fun CloudMylistDetailView(
                     HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error)
                 }
             }
+            if (onBatchDownload != null && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
             HycoIconButton(onClick = { showShareSheet = true }) {
                 HycoIcon(
                     imageVector = HycoIcons.Share,

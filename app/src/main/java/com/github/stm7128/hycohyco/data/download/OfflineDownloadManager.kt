@@ -1,14 +1,17 @@
 package com.github.stm7128.hycohyco.data.download
 
 import android.content.Context
+import android.util.Log
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * オフラインダウンロードを統合管理するシングルトンマネージャー
@@ -55,9 +58,49 @@ class OfflineDownloadManager(
         }
     }
 
-    /**
-     * ダウンロードを中止する
-     */
+    suspend fun enqueueBatch(
+        videos: List<VideoSummary>,
+        existingDownloads: List<DownloadedVideoItem>,
+        downloadType: DownloadType
+    ): BatchEnqueueResult = withContext(Dispatchers.IO) {
+        val candidates = filterEnqueueableVideos(videos, existingDownloads)
+        val reservedIds = mutableListOf<String>()
+        var skippedCount = videos.size - candidates.size
+        var failedCount = 0
+        for (video in candidates) {
+            val item = DownloadedVideoItem(
+                videoId = video.contentId,
+                title = video.title,
+                durationMs = video.lengthSeconds * 1_000L,
+                ownerName = video.ownerName,
+                thumbnailUrl = video.thumbnailUrl,
+                downloadType = downloadType
+            )
+            try {
+                if (downloadRepository.reserveDownload(item)) reservedIds.add(item.videoId) else skippedCount++
+            } catch (error: RuntimeException) {
+                Log.w("OfflineDownloadManager", "一括保存を予約できませんでした", error)
+                failedCount++
+            }
+        }
+        if (reservedIds.isEmpty()) return@withContext BatchEnqueueResult(0, skippedCount, failedCount)
+        try {
+            requestQueuedDownloadSync(context)
+            BatchEnqueueResult(reservedIds.size, skippedCount, failedCount)
+        } catch (error: RuntimeException) {
+            Log.w("OfflineDownloadManager", "一括保存サービスを開始できませんでした", error)
+            reservedIds.forEach { videoId ->
+                try {
+                    downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
+                } catch (statusError: RuntimeException) {
+                    Log.w("OfflineDownloadManager", "保存失敗を記録できませんでした", statusError)
+                }
+            }
+            BatchEnqueueResult(0, skippedCount, failedCount + reservedIds.size)
+        }
+    }
+
+    /** ダウンロードを中止する。 */
     fun cancelDownload(videoId: String) {
         OfflineDownloadService.cancelDownload(context, videoId)
     }

@@ -121,6 +121,7 @@ internal fun MylistContainer(
     onSelectMylistSubTab: (MylistSubTab) -> Unit,
     onVideoClick: (String) -> Unit,
     viewModel: LibraryViewModel,
+    onBatchDownloadWatchLater: () -> Unit,
     bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -160,6 +161,7 @@ internal fun MylistContainer(
                 isLoading = uiState.isCloudLoading,
                 onVideoClick = onVideoClick,
                 onDeleteVideo = { viewModel.deleteWatchLaterItem(it) },
+                onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },
                 bottomPadding = bottomPadding
             )

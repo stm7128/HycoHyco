@@ -116,7 +116,9 @@
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | HLS ストリーム（映像・音声結合＆復号）・コメント JSON・サムネイルのダウンロード本体 |
-| `data/download/OfflineDownloadManager.kt` | ダウンロード予約キュー管理および `OfflineDownloadService` 起動制御マネージャー |
+| `data/download/OfflineDownloadManager.kt` | 単体・一括ダウンロードの予約、サービス起動制御、保存結果の件数 |
+| `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と対象外の除去 |
+| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、重複のないキュー同期、実行タスクの例外処理 |
 | `data/download/OfflineDownloadService.kt` | 進捗通知付きバックグラウンド保存を実行する Foreground Service |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
 | `data/update/ApkPackageVerifier.kt` | `PackageManager` による APK パッケージ名・現行署名 SHA-256 一致・非ダウングレード検証 |
@@ -329,6 +331,7 @@
 | `PlaylistDetailView.kt` | ローカルプレイリスト詳細（連続再生・シャッフル・ソート・動画削除・手動順編集） |
 | `LocalPlaylistReorderHelper.kt` | 範囲を検査した動画の位置移動と並び順の連番付与 |
 | `MylistEditorDialog.kt` | 公式マイリストの作成と編集で共用する名前・説明・公開設定の入力シート |
+| `BatchDownloadSheet.kt` | 各リストで共用する一括保存の件数確認・保存種別選択シート |
 | `DownloadViews.kt` | オフラインダウンロード一覧画面（総使用容量表示・全削除・リスト表示） |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・キャンセル/削除カード |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |

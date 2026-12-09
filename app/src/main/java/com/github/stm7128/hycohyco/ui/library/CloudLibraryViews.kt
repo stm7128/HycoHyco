@@ -54,6 +54,7 @@ fun WatchLaterListView(
     modifier: Modifier = Modifier,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
+    onBatchDownload: (() -> Unit)? = null,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
@@ -103,6 +104,11 @@ fun WatchLaterListView(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        if (onBatchDownload != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+                BatchDownloadButton(onBatchDownload, enabled = !isLoading)
+            }
+        }
         VideoSortBar(
             selectedSort = selectedSort,
             onSortSelected = { selectedSort = it },
