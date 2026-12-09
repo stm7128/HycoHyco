@@ -1,5 +1,7 @@
 package com.github.stm7128.hycohyco.domain.util
 
+import java.net.URI
+
 /**
  * ニコニコ動画の URL・共有テキスト・クエリの解析結果
  */
@@ -60,6 +62,7 @@ sealed interface NicoParsedIntent {
  */
 object NicoUrlParser {
 
+    private val URL_REGEX = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s]+""")
     private val VIDEO_ID_REGEX = Regex("""(?i)\b(sm\d+|so\d+|nm\d+|ss\d+)\b""")
     private val USER_ID_REGEX = Regex("""(?i)\buser/(\d+)\b""")
     private val MYLIST_ID_REGEX = Regex("""(?i)\bmylist/(\d+)\b""")
@@ -85,40 +88,34 @@ object NicoUrlParser {
         if (text.isNullOrBlank()) return null
         val trimmed = text.trim()
 
-        // 1. URL 形式の場合のパース
-        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
-            return parseUrlString(trimmed)
+        // 共有テキストに含まれる URL はホストを検証し、ID 抽出の対象から取り除く。
+        for (url in URL_REGEX.findAll(trimmed)) {
+            parseUrlString(url.value)?.let { return it }
         }
-
-        // 2. テキスト内に URL が含まれている共有文字列の場合 (例: "タイトル https://nico.ms/sm12345")
-        val urlMatch = Regex("""https?://[^\s]+""").find(trimmed)
-        if (urlMatch != null) {
-            val intentFromUrl = parseUrlString(urlMatch.value)
-            if (intentFromUrl != null) return intentFromUrl
-        }
+        val textWithoutUrls = URL_REGEX.replace(trimmed, " ")
 
         // 3. 単体の動画 ID (sm12345, so12345, nm12345, ss12345)
-        val videoMatch = VIDEO_ID_REGEX.find(trimmed)
+        val videoMatch = VIDEO_ID_REGEX.find(textWithoutUrls)
         if (videoMatch != null) {
             return buildVideoIntent(videoMatch.value)
         }
 
         // 4. ユーザー ID 形式 ("user/12345" または "user:12345")
-        val userMatch = USER_ID_REGEX.find(trimmed)
+        val userMatch = USER_ID_REGEX.find(textWithoutUrls)
         if (userMatch != null) {
             val uid = userMatch.groupValues[1].toLongOrNull()
             if (uid != null) return NicoParsedIntent.OpenUser(uid)
         }
 
         // 5. マイリスト ID 形式 ("mylist/12345")
-        val mylistMatch = MYLIST_ID_REGEX.find(trimmed)
+        val mylistMatch = MYLIST_ID_REGEX.find(textWithoutUrls)
         if (mylistMatch != null) {
             val mid = mylistMatch.groupValues[1].toLongOrNull()
             if (mid != null) return NicoParsedIntent.OpenMylist(mid)
         }
 
         // 6. シリーズ ID 形式 ("series/12345")
-        val seriesMatch = SERIES_ID_REGEX.find(trimmed)
+        val seriesMatch = SERIES_ID_REGEX.find(textWithoutUrls)
         if (seriesMatch != null) {
             val sid = seriesMatch.groupValues[1].toLongOrNull()
             if (sid != null) return NicoParsedIntent.OpenSeries(sid)
@@ -131,17 +128,16 @@ object NicoUrlParser {
      * URL 文字列を解析する (Android SDK 非依存)
      */
     fun parseUrlString(urlString: String): NicoParsedIntent? {
-        val afterScheme = urlString.substringAfter("://", "")
-        if (afterScheme.isEmpty()) return null
-
-        val host = afterScheme.substringBefore("/").substringBefore("?").substringBefore("#").lowercase()
-        val pathAndQuery = "/" + afterScheme.substringAfter("/", "")
-        val path = pathAndQuery.substringBefore("?").substringBefore("#")
-        val query = if (pathAndQuery.contains("?")) {
-            pathAndQuery.substringAfter("?").substringBefore("#")
-        } else {
-            ""
-        }
+        val uri = runCatching { URI(urlString) }.getOrNull() ?: return null
+        if ((!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) ||
+            uri.rawUserInfo != null
+        ) return null
+        val host = uri.host?.lowercase() ?: return null
+        val isOfficial = host == "nicovideo.jp" || host.endsWith(".nicovideo.jp")
+        val isMirror = host == "nicovideo.gay" || host.endsWith(".nicovideo.gay")
+        if (!isOfficial && !isMirror && host != "nico.ms") return null
+        val path = uri.rawPath.orEmpty()
+        val query = uri.rawQuery.orEmpty()
 
         // 開始時刻 (?from=120 や ?start=120 や ?from=01:23) の抽出
         val queryParams = query.split("&").mapNotNull {
@@ -152,7 +148,7 @@ object NicoUrlParser {
         val startPositionMs = parseStartMs(fromParam)
 
         // 1. nicovideo.jp (www / sp 含む) および nicovideo.gay (動画のみ)
-        if (host.contains("nicovideo.jp") || host.contains("nicovideo.gay")) {
+        if (isOfficial || isMirror) {
             // ショート動画: /shorts/ssXXXX
             if (path.contains("/shorts/")) {
                 val videoId = path.substringAfter("/shorts/").substringBefore("/").substringBefore("?")
@@ -172,7 +168,7 @@ object NicoUrlParser {
             }
 
             // ユーザー: /user/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (host.contains("nicovideo.jp") && path.contains("/user/")) {
+            if (isOfficial && path.contains("/user/")) {
                 val userStr = path.substringAfter("/user/").substringBefore("/").substringBefore("?")
                 val uid = userStr.toLongOrNull()
                 if (uid != null) {
@@ -181,7 +177,7 @@ object NicoUrlParser {
             }
 
             // マイリスト: /mylist/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (host.contains("nicovideo.jp") && path.contains("/mylist/")) {
+            if (isOfficial && path.contains("/mylist/")) {
                 val mylistStr = path.substringAfter("/mylist/").substringBefore("/").substringBefore("?")
                 val mid = mylistStr.toLongOrNull()
                 if (mid != null) {
@@ -190,7 +186,7 @@ object NicoUrlParser {
             }
 
             // シリーズ: /series/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (host.contains("nicovideo.jp") && path.contains("/series/")) {
+            if (isOfficial && path.contains("/series/")) {
                 val seriesStr = path.substringAfter("/series/").substringBefore("/").substringBefore("?")
                 val sid = seriesStr.toLongOrNull()
                 if (sid != null) {

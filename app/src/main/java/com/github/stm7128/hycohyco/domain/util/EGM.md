@@ -12,7 +12,7 @@ Pure Kotlin domain utilities free of Android framework dependencies: thread-safe
 ## Invariants
 - `[SuspendCatching.kt:suspendRunCatching]`: Catches and immediately rethrows `kotlinx.coroutines.CancellationException` to preserve structured concurrency, wrapping all other `Throwable` values in `Result.failure`.
 - `[NicoUrlParser.kt:NicoUrlParser]`: Avoids Android SDK `Uri` dependencies; normalizes extracted video IDs to lowercase and emits `NicoParsedIntent.PlayShort` for `/shorts/` paths or `ss*` IDs.
-- `[NicoUrlParser.kt:NicoUrlParser.parseUrlString]`: Supports `nicovideo.jp` and `nico.ms` for videos, users, mylists, and series, excludes `nicovideo.gay` from `/user/`, `/mylist/`, and `/series/` matching (while the final fallback `VIDEO_ID_REGEX.find(path)` still resolves video IDs across any host/path), and clamps pure-numeric `parseStartMs` seconds values to `>= 0L` (while `mm:ss` and `hh:mm:ss` branches compute milliseconds directly without clamping).
+- `[NicoUrlParser.kt:NicoUrlParser.parseUrlString]`: HTTP(S) の `nicovideo.jp`・`nicovideo.gay`（サブドメインを含む）と `nico.ms` を厳密に照合する。`nicovideo.gay` の処理は動画に限る。共有テキストの直接 ID 抽出は URL 部分を除いた本文に対して行う。
 - `[DateTimeFormatters.kt:DateTimeFormatters]`: Uses `java.time.format.DateTimeFormatter` (`ZoneId.systemDefault()`); returns `""` for `millis <= 0L` or format errors, and `"backup"` on backup timestamp formatting errors.
 
 ## Side Effects
