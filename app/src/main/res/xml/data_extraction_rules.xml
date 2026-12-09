@@ -3,11 +3,13 @@
     <cloud-backup>
         <!-- ダウンロードした動画データ・一時キャッシュ・暗号化認証ストアはクラウドバックアップ対象から除外 -->
         <exclude domain="file" path="downloads" />
+        <exclude domain="external" path="downloads" />
         <exclude domain="file" path="datastore/hycohyco_auth.preferences_pb" />
         <exclude domain="cache" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="downloads" />
+        <exclude domain="external" path="downloads" />
         <exclude domain="file" path="datastore/hycohyco_auth.preferences_pb" />
         <exclude domain="cache" />
     </device-transfer>
