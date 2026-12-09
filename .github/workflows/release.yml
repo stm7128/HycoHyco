@@ -172,24 +172,22 @@ jobs:
             exit 1
           fi
 
-      - name: Publish GitHub Release (Custom + Generated Notes)
-        if: steps.prep.outputs.has_notes == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.release_tag.outputs.tag }}
-          target_commitish: ${{ steps.release_source.outputs.commit }}
-          name: HycoHyco ${{ steps.release_tag.outputs.tag }}
-          body_path: ${{ steps.prep.outputs.notes_path }}
-          files: |
-            ${{ steps.prep.outputs.apk_path }}
-
-      - name: Publish GitHub Release (Auto Generated Notes)
-        if: steps.prep.outputs.has_notes != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.release_tag.outputs.tag }}
-          target_commitish: ${{ steps.release_source.outputs.commit }}
-          name: HycoHyco ${{ steps.release_tag.outputs.tag }}
-          generate_release_notes: true
-          files: |
-            ${{ steps.prep.outputs.apk_path }}
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
+          APK_PATH: ${{ steps.prep.outputs.apk_path }}
+          HAS_NOTES: ${{ steps.prep.outputs.has_notes }}
+          NOTES_PATH: ${{ steps.prep.outputs.notes_path }}
+        run: |
+          if [ "$HAS_NOTES" = "true" ]; then
+            gh release create "$TAG" "$APK_PATH" \
+              --title "HycoHyco ${TAG}" \
+              --notes-file "$NOTES_PATH" \
+              --verify-tag
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --title "HycoHyco ${TAG}" \
+              --generate-notes \
+              --verify-tag
+          fi
