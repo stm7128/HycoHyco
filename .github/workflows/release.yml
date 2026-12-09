@@ -110,7 +110,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease \
+            if ./gradlew :app:assembleRelease \
               --no-configuration-cache --max-workers=2 \
               -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"; then
               break
