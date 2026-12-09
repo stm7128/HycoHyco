@@ -155,14 +155,19 @@ class VideoRepositoryImpl(
         target: SearchTarget,
         sort: SearchSort,
         offset: Int,
-        limit: Int
+        limit: Int,
+        filter: SearchFilterCriteria
     ): Result<List<VideoSummary>> = suspendRunCatching {
         val response = searchApiClient.searchVideos(
             query = query,
             target = target,
             sort = sort,
             offset = offset,
-            limit = limit
+            limit = limit,
+            startTimeGte = filter.postedDate.startTimeGteIso(),
+            lengthSecondsGte = filter.duration.minSeconds,
+            lengthSecondsLte = filter.duration.maxSeconds,
+            viewCounterGte = filter.minViewCount.minCount
         )
         response.data.map { it.toDomain() }
     }

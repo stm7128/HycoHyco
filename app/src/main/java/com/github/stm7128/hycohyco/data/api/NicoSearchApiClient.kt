@@ -30,6 +30,10 @@ class NicoSearchApiClient(
      * @param sort ソート順
      * @param offset 取得開始オフセット (0 〜)
      * @param limit 取得件数 (1 〜 100)
+     * @param startTimeGte 投稿日時の下限
+     * @param lengthSecondsGte 動画時間（秒）の下限
+     * @param lengthSecondsLte 動画時間（秒）の上限
+     * @param viewCounterGte 再生数の下限
      * @return 検索結果 DTO
      */
     suspend fun searchVideos(
@@ -38,7 +42,10 @@ class NicoSearchApiClient(
         sort: SearchSort = SearchSort.VIEW_COUNT,
         offset: Int = 0,
         limit: Int = 25,
-        startTimeGte: String? = null
+        startTimeGte: String? = null,
+        lengthSecondsGte: Int? = null,
+        lengthSecondsLte: Int? = null,
+        viewCounterGte: Int? = null
     ): SnapshotSearchResponseDto {
         return httpClient.get(BASE_URL) {
             parameter("q", query)
@@ -47,6 +54,9 @@ class NicoSearchApiClient(
             if (startTimeGte != null) {
                 parameter("filters[startTime][gte]", startTimeGte)
             }
+            lengthSecondsGte?.let { parameter("filters[lengthSeconds][gte]", it) }
+            lengthSecondsLte?.let { parameter("filters[lengthSeconds][lte]", it) }
+            viewCounterGte?.let { parameter("filters[viewCounter][gte]", it) }
             parameter("_sort", sort.apiValue)
             parameter("_offset", offset)
             parameter("_limit", limit)

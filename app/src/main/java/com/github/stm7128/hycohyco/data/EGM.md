@@ -11,3 +11,5 @@
 - `model`: [./model/EGM.md](./model/EGM.md) - 各外部 API 向けの `@Serializable` DTO 群とドメインモデル変換・エラー整形ヘルパー。
 - `repository`: [./repository/EGM.md](./repository/EGM.md) - `domain/repository` 実装群、Watch v3 キャッシュ（`WatchDataCache`）、タグ編集リトライヘルパー、および `VideoDetailMapper`。
 - `update`: [./update/EGM.md](./update/EGM.md) - アプリ内 APK 直接ダウンロード・署名検証・4 方式（標準 / Shizuku / Shevery / InstallerX Revived）インストーラー群。
+
+- `[repository/VideoRepositoryImpl.kt:VideoRepositoryImpl.searchVideos]` は詳細絞り込み条件を変換し、`[api/NicoSearchApiClient.kt:NicoSearchApiClient.searchVideos]` に渡す。指定された境界値だけをスナップショット検索 v2 に送信する。

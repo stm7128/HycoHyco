@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreePage
 import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.HomeRecommendFeed
 import com.github.stm7128.hycohyco.domain.model.RankingGenre
+import com.github.stm7128.hycohyco.domain.model.SearchFilterCriteria
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
@@ -60,6 +61,7 @@ interface VideoRepository {
      * @param sort ソート順
      * @param offset 取得開始オフセット
      * @param limit 取得件数
+     * @param filter 投稿日時・動画時間・再生数の絞り込み条件
      * @return 成功時は [VideoSummary] のリスト、失敗時は [Result.failure]
      */
     suspend fun searchVideos(
@@ -67,7 +69,8 @@ interface VideoRepository {
         target: SearchTarget = SearchTarget.KEYWORD,
         sort: SearchSort = SearchSort.VIEW_COUNT,
         offset: Int = 0,
-        limit: Int = 25
+        limit: Int = 25,
+        filter: SearchFilterCriteria = SearchFilterCriteria()
     ): Result<List<VideoSummary>>
 
     /**

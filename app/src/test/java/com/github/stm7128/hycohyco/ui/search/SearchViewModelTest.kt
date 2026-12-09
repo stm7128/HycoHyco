@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.search
 
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.SearchFilterCriteria
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
@@ -203,7 +204,8 @@ class SearchViewModelTest {
         var nextPageGate: CompletableDeferred<Unit>? = null
 
         override suspend fun searchVideos(
-            query: String, target: SearchTarget, sort: SearchSort, offset: Int, limit: Int
+            query: String, target: SearchTarget, sort: SearchSort, offset: Int, limit: Int,
+            filter: SearchFilterCriteria
         ): Result<List<VideoSummary>> {
             requests += VideoRequest(query, target, sort, offset)
             if (offset > 0) nextPageGate?.await()
