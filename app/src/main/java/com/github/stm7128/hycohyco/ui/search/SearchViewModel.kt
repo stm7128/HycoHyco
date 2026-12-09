@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.SearchFilterCriteria
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
@@ -92,6 +93,9 @@ class SearchViewModel internal constructor(
     private val _sort = MutableStateFlow(SearchSort.VIEW_COUNT)
     val sort: StateFlow<SearchSort> = _sort.asStateFlow()
 
+    private val _filterCriteria = MutableStateFlow(SearchFilterCriteria())
+    val filterCriteria: StateFlow<SearchFilterCriteria> = _filterCriteria.asStateFlow()
+
     private val _isShortsTagSearch = MutableStateFlow(false)
     val isShortsTagSearch: StateFlow<Boolean> = _isShortsTagSearch.asStateFlow()
 
@@ -130,12 +134,10 @@ class SearchViewModel internal constructor(
         }
     }
 
-    private data class SearchRequest(
-        val query: String,
-        val target: SearchTarget,
-        val sort: SearchSort,
-        val isShortsTagSearch: Boolean
-    )
+    fun applyFilterCriteria(criteria: SearchFilterCriteria) {
+        _filterCriteria.value = criteria
+        if (_query.value.isNotBlank() && _target.value.supportsAdvancedFilters) search()
+    }
 
     private var submittedRequest: SearchRequest? = null
     private var currentOffset = 0
@@ -156,7 +158,7 @@ class SearchViewModel internal constructor(
             _uiState.value = SearchUiState.Idle
             return
         }
-        val request = SearchRequest(query, _target.value, _sort.value, _isShortsTagSearch.value)
+        val request = SearchRequest(query, _target.value, _sort.value, _isShortsTagSearch.value, _filterCriteria.value)
         submittedRequest = request
         fetchFirstPage(request)
     }
@@ -253,17 +255,8 @@ class SearchViewModel internal constructor(
         if (request.target == SearchTarget.SHORTS) {
             videoRepository.searchShorts(request.query, request.sort, shortPage, pageSize, request.isShortsTagSearch)
         } else {
-            videoRepository.searchVideos(request.query, request.target, request.sort, offset, pageSize)
+            videoRepository.searchVideos(request.query, request.target, request.sort, offset, pageSize, request.filter)
         }
-
-    private fun SearchUiState.Results.withListStatus(
-        isLoadingMore: Boolean = false,
-        error: SearchListError? = null
-    ): SearchUiState.Results = when (this) {
-        is SearchUiState.Success -> copy(isLoadingMore = isLoadingMore, listError = error)
-        is SearchUiState.UserSuccess -> copy(isLoadingMore = isLoadingMore, listError = error)
-    }
-
 
     /** 特定のタグを直接指定して検索する（ショート時は tag= パラメータでショートタグ検索を実行） */
     fun searchTag(tag: String, isShorts: Boolean = false) {

@@ -65,7 +65,7 @@
 | `NicoDicApiClient.kt` | ニコニコ大百科 API（`api.dic.nicovideo.jp`）照会クライアント（タグ「百」記事有無・要約補完） |
 | `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿 `postKey` 取得＆投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
 | `NicoRecommendApiClient.kt` | レコメンド API（`/v1/recommend`）から動画の関連動画・ホーム「おすすめ」フィードを取得 |
-| `NicoSearchApiClient.kt` | スナップショット検索 API v2 による動画検索・タグ検索・`contentId` 指定の一括バッチメタデータ補完 |
+| `NicoSearchApiClient.kt` | スナップショット検索 API v2 による動画・タグ検索、投稿日時・動画時間・再生数の境界条件送信、`contentId` 指定の一括補完 |
 | `NicoShortsApiClient.kt` | ニコニコショート専用フィード・連続視聴プレイリスト・ショート検索 API クライアント |
 | `NicoTagApiClient.kt` | 動画タグ追加・削除 API クライアント（`/v2/videos/{watchId}/tags`）および編集キー期限切れ例外 `TagKeyExpiredException` |
 | `NicoUserApiClient.kt` | ユーザープロフィール・投稿動画・公開マイリスト・シリーズ・フォロー/フォロワー・ユーザーキーワード検索クライアント |
@@ -165,6 +165,7 @@
 | `PlayerGestureMode.kt` | スライド音量/輝度ジェスチャー有効範囲 Enum（常時 / 全画面のみ / 無効） |
 | `QualityPreference.kt` | デフォルト画質プリファレンス Enum（AUTO〜1080p） |
 | `SearchFilter.kt` | 検索ターゲット種別（キーワード / タグ / ユーザー / ショート）および公式並び替え14項目 |
+| `SearchFilterCriteria.kt` | 投稿日時・動画時間・最低再生数の絞り込み条件と境界値、東京時刻の日時下限、適用件数 |
 | `ThemeSettings.kt` | アプリデザイン種別（`HYPER_OS` / `MATERIAL_YOU`）・ダーク設定・Dynamic Color・AMOLED |
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
@@ -301,7 +302,9 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `SearchViewModel.kt` | 動画・タグ・ユーザー・ショート検索、ページネーション（無限スクロール）、検索履歴＆ピン留め管理 |
+| `SearchViewModel.kt` | 動画・タグ・ユーザー・ショート検索、詳細絞り込みの適用、ページネーション、検索履歴・ピン留め管理 |
+| `SearchFilterSupport.kt` | 確定した検索条件、詳細絞り込みに対応する対象の判定、一覧の更新状態 |
+| `SearchFilterSheet.kt` | キーワード・タグ検索の絞り込みボタンと詳細条件を下書き編集・適用するシート |
 | `SearchScreen.kt` | 検索バー・検索対象切替・ソート連携を備えた検索画面本体 |
 | `SearchHistorySection.kt` | 検索履歴・お気に入りタグピン留め・人気タグショートカット表示 |
 | `SearchResultsContent.kt` | 検索結果リスト（動画無限スクロール・ユーザー結果・Pull-to-Refresh） |

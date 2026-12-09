@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.search
 
+import com.github.stm7128.hycohyco.domain.model.MinViewCountFilter
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.SearchFilterCriteria
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
@@ -28,8 +29,9 @@ class SearchViewModelTest {
     fun `動画の追加取得と更新は編集中の語を使わない`() = runBlocking {
         val video = VideoSearchStub()
         val model = viewModel(video)
+        val filter = SearchFilterCriteria(minViewCount = MinViewCountFilter.AT_LEAST_1K)
         model.onQueryChange("検索済み")
-        model.search()
+        model.applyFilterCriteria(filter)
         yield()
 
         model.onQueryChange("編集中")
@@ -39,9 +41,34 @@ class SearchViewModelTest {
         model.refresh()
         yield()
 
-        val first = VideoRequest("検索済み", SearchTarget.KEYWORD, SearchSort.VIEW_COUNT, 0)
+        val first = VideoRequest("検索済み", SearchTarget.KEYWORD, SearchSort.VIEW_COUNT, 0, filter)
         assertEquals(listOf(first, first.copy(offset = 30), first), video.requests)
         assertEquals("編集中", model.query.value)
+    }
+
+    @Test
+    fun `対象外では条件を保持しタグ検索へ戻ると適用する`() = runBlocking {
+        val video = VideoSearchStub()
+        val model = viewModel(video)
+        val filter = SearchFilterCriteria(minViewCount = MinViewCountFilter.AT_LEAST_10K)
+        model.applyFilterCriteria(filter)
+        yield()
+        assertEquals(SearchUiState.Idle, model.uiState.value)
+        model.onTargetChange(SearchTarget.USER)
+        model.onQueryChange("タグ")
+        model.onTargetChange(SearchTarget.SHORTS)
+        yield()
+        model.applyFilterCriteria(filter)
+        yield()
+        assertEquals(1, video.shortRequests.size)
+        assertEquals(filter, model.filterCriteria.value)
+
+        model.onTargetChange(SearchTarget.TAG_EXACT)
+        yield()
+        assertEquals(filter, video.requests.single().filter)
+        model.applyFilterCriteria(SearchFilterCriteria())
+        yield()
+        assertFalse(video.requests.last().filter.isActive)
     }
 
     @Test
@@ -194,7 +221,10 @@ class SearchViewModelTest {
         return SearchViewModel(video, library, cloud, requestScope = this)
     }
 
-    private data class VideoRequest(val query: String, val target: SearchTarget, val sort: SearchSort, val offset: Int)
+    private data class VideoRequest(
+        val query: String, val target: SearchTarget, val sort: SearchSort, val offset: Int,
+        val filter: SearchFilterCriteria
+    )
     private data class ShortRequest(val query: String, val sort: SearchSort, val page: Int, val isTagSearch: Boolean)
 
     private class VideoSearchStub : VideoRepository by unusedRepository<VideoRepository>() {
@@ -207,7 +237,7 @@ class SearchViewModelTest {
             query: String, target: SearchTarget, sort: SearchSort, offset: Int, limit: Int,
             filter: SearchFilterCriteria
         ): Result<List<VideoSummary>> {
-            requests += VideoRequest(query, target, sort, offset)
+            requests += VideoRequest(query, target, sort, offset, filter)
             if (offset > 0) nextPageGate?.await()
             return videos(query, offset, limit)
         }

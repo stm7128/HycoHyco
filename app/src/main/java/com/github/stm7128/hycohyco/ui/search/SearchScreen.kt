@@ -51,12 +51,14 @@ fun SearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val filterCriteria by viewModel.filterCriteria.collectAsStateWithLifecycle()
     val isShortsTagSearch by viewModel.isShortsTagSearch.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     var selectedUser by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var showFilterSheet by remember(target) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -130,15 +132,21 @@ fun SearchScreen(
             }
         }
 
-        // 並び替えセレクター行（右端見切れを防ぐため対象チップ行から独立し、ラベルなしで右寄せ配置）
+        // 対象チップとは別の行に詳細絞り込みと並び替えを配置する。
         if (target != SearchTarget.USER) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = if (target.supportsAdvancedFilters) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (target.supportsAdvancedFilters) {
+                    SearchFilterButton(filterCriteria) {
+                        focusManager.clearFocus()
+                        showFilterSheet = true
+                    }
+                }
                 SearchSortSelectorButton(
                     selectedSort = sort,
                     onSortSelected = { viewModel.onSortChange(it) }
@@ -174,6 +182,16 @@ fun SearchScreen(
                 .weight(1f)
         )
     }
+
+    SearchFilterSheet(
+        visible = showFilterSheet && target.supportsAdvancedFilters,
+        appliedFilter = filterCriteria,
+        onDismiss = { showFilterSheet = false },
+        onApply = {
+            showFilterSheet = false
+            viewModel.applyFilterCriteria(it)
+        }
+    )
 
     HycoAnimatedOverlaySlot(targetState = selectedUser) { visible, userPair, onDismissFinished ->
         val (userId, nickname) = userPair
