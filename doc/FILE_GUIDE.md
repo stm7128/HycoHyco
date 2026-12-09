@@ -28,7 +28,7 @@
 | `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
 | `app/src/androidTest/` | 実 `AndroidKeyStore`・Android SQLite・Compose UI（`PlaybackQueueSheetTest` / `AppUpdateSheetTest`）統合テスト群 |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
-| `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、`HycoPlayerWidgetReceiver` 定義 |
+| `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェット更新用・操作用レシーバー定義 |
 | `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin` 検証） |
 | `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
 | `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
@@ -448,5 +448,6 @@
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キーおよび操作インテント定数 |
 | `ui/widget/HycoPlayerWidget.kt` | Jetpack Compose Glance 製ホーム画面再生コントローラーウィジェット |
-| `ui/widget/HycoPlayerWidgetReceiver.kt` | ウィジェットライフサイクルおよびウィジェット上操作（再生/停止/10秒スキップ）ハンドリング BroadcastReceiver |
+| `ui/widget/HycoPlayerWidgetReceiver.kt` | ランチャーから配置・更新を受け取る公開の Glance レシーバー。アプリ更新時に既設ウィジェットを再描画して操作先を切り替える |
+| `ui/widget/HycoPlayerWidgetActionReceiver.kt` | ウィジェットから再生・一時停止・前後10秒シークを受け取る非公開レシーバー |
 | `ui/widget/HycoWidgetUpdater.kt` | 再生状態・動画情報の変化をウィジェットへ非同期配信・再描画するユーティリティ |

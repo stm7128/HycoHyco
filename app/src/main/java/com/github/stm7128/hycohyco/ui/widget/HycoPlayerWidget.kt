@@ -147,7 +147,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // 10秒巻き戻し
-                            val rewIntent = Intent(context, HycoPlayerWidgetReceiver::class.java).apply {
+                            val rewIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
                                 action = HycoPlayerWidgetKeys.ACTION_SEEK_BACKWARD
                             }
                             Box(
@@ -166,7 +166,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             }
 
                             // 再生 / 一時停止
-                            val toggleIntent = Intent(context, HycoPlayerWidgetReceiver::class.java).apply {
+                            val toggleIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
                                 action = HycoPlayerWidgetKeys.ACTION_TOGGLE_PLAY_PAUSE
                             }
                             val playPauseIconRes = if (isPlaying) {
@@ -191,7 +191,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             }
 
                             // 10秒早送り
-                            val ffIntent = Intent(context, HycoPlayerWidgetReceiver::class.java).apply {
+                            val ffIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
                                 action = HycoPlayerWidgetKeys.ACTION_SEEK_FORWARD
                             }
                             Box(
