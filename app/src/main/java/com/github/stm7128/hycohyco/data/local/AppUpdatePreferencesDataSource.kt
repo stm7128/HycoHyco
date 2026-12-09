@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,6 +21,7 @@ data class AppUpdatePreferencesState(
     val autoCheckEnabled: Boolean = true,
     val lastCheckEpochMs: Long = 0L,
     val ignoredTag: String = "",
+    val installMethod: AppInstallMethod = AppInstallMethod.NATIVE,
 )
 
 /**
@@ -32,6 +34,7 @@ class AppUpdatePreferencesDataSource(
         val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates_enabled")
         val KEY_LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_epoch_ms")
         val KEY_IGNORED_UPDATE_TAG = stringPreferencesKey("ignored_update_tag")
+        val KEY_UPDATE_INSTALL_METHOD = stringPreferencesKey("update_install_method")
     }
 
     val state: Flow<AppUpdatePreferencesState> = dataStore.data
@@ -43,6 +46,7 @@ class AppUpdatePreferencesDataSource(
                 autoCheckEnabled = prefs[PreferencesKeys.KEY_AUTO_CHECK_UPDATES] ?: true,
                 lastCheckEpochMs = prefs[PreferencesKeys.KEY_LAST_UPDATE_CHECK_MS] ?: 0L,
                 ignoredTag = prefs[PreferencesKeys.KEY_IGNORED_UPDATE_TAG].orEmpty(),
+                installMethod = AppInstallMethod.fromName(prefs[PreferencesKeys.KEY_UPDATE_INSTALL_METHOD]),
             )
         }
         .distinctUntilChanged()
@@ -60,5 +64,10 @@ class AppUpdatePreferencesDataSource(
     /** 起動時自動通知を抑止するバージョンのタグ名を保存する */
     suspend fun setIgnoredTag(tagName: String) {
         dataStore.edit { it[PreferencesKeys.KEY_IGNORED_UPDATE_TAG] = tagName.trim() }
+    }
+
+    /** アップデート時に使う APK インストール方式を保存する */
+    suspend fun setInstallMethod(method: AppInstallMethod) {
+        dataStore.edit { it[PreferencesKeys.KEY_UPDATE_INSTALL_METHOD] = method.storageName }
     }
 }

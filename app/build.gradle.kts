@@ -83,6 +83,7 @@ android {
     }
     buildFeatures {
         compose = true
+        aidl = true
     }
 
     packaging {
@@ -148,6 +149,10 @@ dependencies {
     implementation(libs.androidx.glance)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+
+    // Shizuku / Shevery
+    implementation(libs.shevery.api)
+    implementation(libs.shevery.provider)
 
     // Test
     testImplementation(libs.junit)

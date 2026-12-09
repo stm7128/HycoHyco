@@ -41,3 +41,9 @@
 -keep public class * extends androidx.glance.appwidget.action.ActionCallback {
     <init>();
 }
+
+# 6. Shizuku / Shevery UserService（Class.forName による動的生成を保持）
+-keep class com.github.stm7128.hycohyco.data.update.ShizukuInstallUserService { *; }
+-keep class com.github.stm7128.hycohyco.data.update.IApkInstallUserService** { *; }
+-dontwarn rikka.shizuku.**
+-dontwarn com.hamondev.shevery.api.**
