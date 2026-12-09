@@ -25,10 +25,12 @@
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
 | `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=37.1` / `minSdk=26` / `targetSdk=36`、`AarMetadata` 検査有効、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
 | `app/lint.xml` | 意図的な `OldTargetApi`（`targetSdk=36` 据置）を理由付き管理する Android Lint 設定ファイル |
-| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin） |
+| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin / Shizuku・Shevery UserService） |
 | `app/src/androidTest/` | 実 `AndroidKeyStore`・Android SQLite・Compose UI（`PlaybackQueueSheetTest` / `AppUpdateSheetTest`）統合テスト群 |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
-| `app/src/main/AndroidManifest.xml` | 権限（通信・MediaPlayback FGS・通知）、`MainActivity`（Deep Link / PiP 設定）、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェット更新用・操作用レシーバー定義 |
+| `app/src/main/AndroidManifest.xml` | 権限（通信・FGS・通知・`REQUEST_INSTALL_PACKAGES`）、Deep Link（`nicovideo.jp` / `nico.ms` / `nicovideo.gay`）、`FileProvider`・`ShizukuProvider`・`SheveryProvider`、`<queries>`、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェットレシーバー定義 |
+| `app/src/main/res/xml/file_paths.xml` | アプリ内アップデート APK 受け渡し用 `FileProvider`（`cacheDir/updates/`）パス定義 |
+| `app/src/main/aidl/com/github/stm7128/hycohyco/data/update/IApkInstallUserService.aidl` | Shizuku / Shevery 権限付き UserService 向け APK `ParcelFileDescriptor` 受け渡し AIDL |
 | `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin` 検証） |
 | `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
 | `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
@@ -100,7 +102,7 @@
 | `data/local/AuthStoreMigration.kt` | 旧 `hycohyco_preferences` から認証 5 キーのみを暗号化専用ストアへ片道移行する `DataMigration` |
 | `data/local/NgPreferencesDataSource.kt` | コメント NG 設定（NG スコア閾値・NG ワード・正規表現・NG ユーザー ID・184 非表示）を DataStore で永続化 |
 | `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
-| `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグを DataStore で永続化 |
+| `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグ・適用方式 (`AppInstallMethod`) を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
@@ -114,6 +116,12 @@
 | `data/download/OfflineDownloader.kt` | HLS ストリーム（映像・音声結合＆復号）・コメント JSON・サムネイルのダウンロード本体 |
 | `data/download/OfflineDownloadManager.kt` | ダウンロード予約キュー管理および `OfflineDownloadService` 起動制御マネージャー |
 | `data/download/OfflineDownloadService.kt` | 進捗通知付きバックグラウンド保存を実行する Foreground Service |
+| `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
+| `data/update/ApkPackageVerifier.kt` | `PackageManager` による APK パッケージ名・現行署名 SHA-256 一致・非ダウングレード検証 |
+| `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
+| `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
+| `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |
+| `data/update/ShizukuInstallUserService.kt` | 権限付きプロセス上で `pm install-create / write / commit` を実行する AIDL UserService |
 
 ### 3.4 Repository 実装 & マッパー (`data/repository/`)
 
@@ -159,6 +167,7 @@
 | `SearchFilter.kt` | 検索ターゲット種別（キーワード / タグ / ユーザー / ショート）および公式並び替え14項目 |
 | `ThemeSettings.kt` | アプリデザイン種別（`HYPER_OS` / `MATERIAL_YOU`）・ダーク設定・Dynamic Color・AMOLED |
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
+| `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
 | `VideoDetail.kt` | 動画詳細ドメインモデル（タグ・投稿者・シリーズ・統計・コメント/いいね状態等） |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
@@ -212,7 +221,8 @@
 | `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
-| `ui/common/AppUpdateController.kt` | 起動時サイレント更新チェック（24h クールダウン）・設定手動確認・スキップ制御を司るアプリ共有コントローラー |
+| `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
+| `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
 | `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
@@ -230,7 +240,8 @@
 | `ui/main/MainShellOverlayHelpers.kt` | `MainShellScreen` のタグ検索ジャンプ・ショート連携・`MainTab` サニタイズ補助関数群 |
 | `ui/main/MainShellPlayerOverlays.kt` | 展開プレイヤーシートとドラッグ移動可能ミニプレイヤーのオーバーレイホスト |
 | `ui/main/MainShellAuxiliaryOverlays.kt` | ショート全画面オーバーレイ、ユーザー/マイリスト/シリーズ詳細シート、およびアップデート案内シートのホスト |
-| `ui/main/AppUpdateSheet.kt` | Morphe 風タイムライン＆ヘッダー＋スキップ／GitHub／ダウンロードボタンを備えた更新案内ボトムシート |
+| `ui/main/AppUpdateSheet.kt` | Morphe 風タイムライン＆ヘッダー＋更新適用コントロールを備えた更新案内ボトムシート |
+| `ui/main/AppUpdateInstallControls.kt` | 4 方式切替チップ・進捗バー・中止・権限画面/標準方式フォールバック操作領域 |
 | `ui/main/AppUpdateCategoryCard.kt` | タイムライン本文およびカテゴリ別変更点カード（新機能 / 修正 / 最適化・改善、5 件超折りたたみ対応） |
 
 ### 6.2 デュアル・デザインシステム (`ui/designsystem/`)

@@ -4,11 +4,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.github.stm7128.hycohyco.data.update.ApkDownloadProgress
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
+import com.github.stm7128.hycohyco.domain.model.InstallMethodAvailability
 import com.github.stm7128.hycohyco.domain.model.ParsedReleaseNotes
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.ui.common.AppUpdatePhase
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoOverlayHost
 import org.junit.Assert.assertTrue
@@ -75,5 +79,37 @@ class AppUpdateSheetTest {
 
         composeRule.onNodeWithText("ダウンロード").performClick()
         assertTrue(downloaded)
+    }
+
+    @Test
+    fun updateSheetShowsInstallMethodSelectorAndProgressInDirectMode() {
+        composeRule.setContent {
+            HycoTheme(ThemeSettings(themeMode = AppThemeMode.MATERIAL_YOU, darkThemeConfig = DarkThemeConfig.DARK)) {
+                HycoOverlayHost {
+                    AppUpdateSheet(
+                        visible = true,
+                        release = sampleRelease(),
+                        currentVersion = "1.3.4",
+                        onDismissRequest = {},
+                        onSkipVersion = {},
+                        onOpenGitHub = {},
+                        onDownload = {},
+                        hasDirectApk = true,
+                        installMethod = AppInstallMethod.SHIZUKU,
+                        methodAvailabilities = listOf(
+                            InstallMethodAvailability(AppInstallMethod.SHIZUKU, true, "利用可能（許可済み）")
+                        ),
+                        updatePhase = AppUpdatePhase.Downloading(ApkDownloadProgress(5L * 1024 * 1024, 10L * 1024 * 1024)),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("標準インストーラー").assertIsDisplayed()
+        composeRule.onNodeWithText("Shizuku").assertIsDisplayed()
+        composeRule.onNodeWithText("Shevery").assertIsDisplayed()
+        composeRule.onNodeWithText("InstallerX Revived").assertIsDisplayed()
+        composeRule.onNodeWithText("適用方式: Shizuku（利用可能（許可済み））").assertIsDisplayed()
+        composeRule.onNodeWithText("ダウンロードを中止").assertIsDisplayed()
     }
 }

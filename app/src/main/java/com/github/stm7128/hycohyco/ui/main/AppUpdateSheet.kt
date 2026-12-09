@@ -25,10 +25,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.R
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
+import com.github.stm7128.hycohyco.domain.model.InstallMethodAvailability
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
+import com.github.stm7128.hycohyco.ui.common.AppUpdatePhase
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
@@ -51,6 +53,14 @@ fun AppUpdateSheet(
     onOpenGitHub: () -> Unit,
     onDownload: () -> Unit,
     onDismissFinished: () -> Unit = {},
+    hasDirectApk: Boolean = false,
+    installMethod: AppInstallMethod = AppInstallMethod.NATIVE,
+    methodAvailabilities: List<InstallMethodAvailability> = emptyList(),
+    updatePhase: AppUpdatePhase = AppUpdatePhase.Idle,
+    onSelectInstallMethod: (AppInstallMethod) -> Unit = {},
+    onCancelDownload: () -> Unit = {},
+    onFallbackToNativeInstall: () -> Unit = {},
+    onOpenUnknownAppSourcesSettings: () -> Unit = {},
 ) {
     HycoModalBottomSheet(
         visible = visible,
@@ -83,43 +93,19 @@ fun AppUpdateSheet(
             HycoHorizontalDivider(color = HycoTheme.colors.outline.copy(alpha = 0.2f))
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HycoButton(
-                    text = "この版をスキップ",
-                    onClick = onSkipVersion,
-                    isOutlined = true,
-                    modifier = Modifier.weight(1f),
-                )
-                HycoButton(
-                    onClick = onOpenGitHub,
-                    isOutlined = true,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    HycoIcon(
-                        imageVector = HycoIcons.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    HycoText(text = "GitHub")
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            HycoButton(
-                onClick = onDownload,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                HycoIcon(
-                    imageVector = HycoIcons.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                HycoText(text = "ダウンロード", fontWeight = FontWeight.SemiBold)
-            }
+            AppUpdateInstallControls(
+                hasDirectApk = hasDirectApk,
+                installMethod = installMethod,
+                methodAvailabilities = methodAvailabilities,
+                updatePhase = updatePhase,
+                onSelectInstallMethod = onSelectInstallMethod,
+                onSkipVersion = onSkipVersion,
+                onOpenGitHub = onOpenGitHub,
+                onDownload = onDownload,
+                onCancelDownload = onCancelDownload,
+                onFallbackToNativeInstall = onFallbackToNativeInstall,
+                onOpenUnknownAppSourcesSettings = onOpenUnknownAppSourcesSettings,
+            )
             Spacer(modifier = Modifier.height(12.dp))
         }
     }

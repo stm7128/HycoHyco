@@ -1,5 +1,8 @@
 package com.github.stm7128.hycohyco.ui.main
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,8 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.stm7128.hycohyco.data.update.ApkUpdateDownloader
+import com.github.stm7128.hycohyco.data.update.IntentApkInstaller
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.common.AppUpdatePhase
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.library.MylistDetailSheet
@@ -51,9 +57,21 @@ internal fun MainShellAuxiliaryOverlays(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
+    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        appUpdateController.onReturnedFromUnknownSourcesSettings(context)
+    }
 
     LaunchedEffect(Unit) {
         appUpdateController.checkOnLaunchIfNeeded(context)
+    }
+    LaunchedEffect(updateState.updatePhase) {
+        val phase = updateState.updatePhase
+        if (phase is AppUpdatePhase.WaitingUnknownAppPermission && phase.autoLaunchSettings) {
+            appUpdateController.markUnknownSourcesPromptLaunched()
+            unknownSourcesLauncher.launch(IntentApkInstaller.buildUnknownAppSourcesSettingsIntent(context))
+        }
     }
     // 自動 PiP 移行時に補助詳細シートを即時クリアして小窓復帰後の再出現を防ぐ
     LaunchedEffect(isInPip) {
@@ -137,6 +155,7 @@ internal fun MainShellAuxiliaryOverlays(
     HycoAnimatedOverlaySlot(
         targetState = if (!isInPip) updateState.activeRelease else null
     ) { visible, release, onDismissFinished ->
+        val hasDirectApk = ApkUpdateDownloader.isAllowedInitialApkUrl(release.downloadUrl)
         AppUpdateSheet(
             visible = visible,
             release = release,
@@ -147,11 +166,25 @@ internal fun MainShellAuxiliaryOverlays(
                 openExternalWebLink(context, uriHandler, release.htmlUrl)
             },
             onDownload = {
-                openExternalWebLink(context, uriHandler, release.downloadUrl) {
-                    appUpdateController.dismissSheet()
+                if (hasDirectApk) {
+                    appUpdateController.startDownloadAndInstall(context)
+                } else {
+                    openExternalWebLink(context, uriHandler, release.downloadUrl) {
+                        appUpdateController.dismissSheet()
+                    }
                 }
             },
             onDismissFinished = onDismissFinished,
+            hasDirectApk = hasDirectApk,
+            installMethod = updateState.installMethod,
+            methodAvailabilities = updateState.methodAvailabilities,
+            updatePhase = updateState.updatePhase,
+            onSelectInstallMethod = { method -> appUpdateController.setInstallMethod(method, context) },
+            onCancelDownload = appUpdateController::cancelDownload,
+            onFallbackToNativeInstall = { appUpdateController.installCachedWithNative(context) },
+            onOpenUnknownAppSourcesSettings = {
+                unknownSourcesLauncher.launch(IntentApkInstaller.buildUnknownAppSourcesSettingsIntent(context))
+            },
         )
     }
 }

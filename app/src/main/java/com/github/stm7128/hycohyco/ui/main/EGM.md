@@ -9,7 +9,7 @@
 - `[MainShellScreen.kt:MainShellScreen]` - タブ画面切替・全画面／画面向き同期・`HycoOverlayHost`（`hasActiveOverlay` 伝搬による戻る操作抑止）・`HycoDarkThemeScope(enabled = isFullscreen)` 常駐配置を統括し、`isChromeOccluded` 制御と `innerPadding` の各画面 `contentPadding` 伝搬を担う最上位シェル。
 - `[MainShellOverlayHelpers.kt]` - `launchPlayStandardOrShort`・`launchShortOpenFromShell`・`launchSearchTagFromShell`・`sanitizeSelectedTab`・`releaseShortsForStandardPlayback` を提供する `internal` ヘルパー。
 - `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）、`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` / `MylistDetailSheet` / `SeriesDetailSheet`・Morphe 風 `AppUpdateSheet` 統合ホスト、および起動時自動アップデートチェック起動を担う。
-- `[AppUpdateSheet.kt:AppUpdateSheet]`, `[AppUpdateCategoryCard.kt:AppUpdateCategoryCard]`, `[AppUpdateCategoryCard.kt:UpdateTimelineBody]` - タイムライン縦線＋重要お知らせ＋カテゴリ別カード（新機能 / 修正 / 最適化・改善、5件超折りたたみ）＋スキップ/GitHub/ダウンロードボタンを備えた Morphe 風更新案内ボトムシート。
+- `[AppUpdateSheet.kt:AppUpdateSheet]`, `[AppUpdateInstallControls.kt:AppUpdateInstallControls]`, `[AppUpdateCategoryCard.kt:AppUpdateCategoryCard]`, `[AppUpdateCategoryCard.kt:UpdateTimelineBody]` - タイムライン縦線＋重要お知らせ＋カテゴリ別カード＋方式選択チップ／進捗／再試行・中止操作を備えた Morphe 風更新案内ボトムシート。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`（PiP 遷移時は `ExitTransition.None`）・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
 - `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]`, `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` - `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・汎用 `AddToPlaylistSheet`（未ログイン制御込み）・`HycoUrlShareSheet` および再生キュー（即時再生時は `releaseShortsForStandardPlayback` 経由）／あとで見る／オフライン保存／投稿者遷移を単一ルートで統括するホスト。
 

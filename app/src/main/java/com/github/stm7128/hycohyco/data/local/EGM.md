@@ -9,7 +9,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 - `[AuthStoreMigration.kt:AuthStoreMigration]`: 旧一般設定 DataStore（`hycohyco_preferences`）から認証用 5 キー（`auth_*`）のみを暗号化専用ストアへ片道移行し、暗号化完了確定後に旧 5 キーのみ削除する `DataMigration<Preferences>`。
 - `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`: `ngConfig: Flow<CommentNgConfig>`, `saveNgConfig()`, `addNgUserId()`, `addNgWord()` を提供する。
 - `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`: `gestureMode`, `autoplayEnabled`, `doubleTapSeekSeconds`, `useNicovideoGay`, `defaultQualityWifi`, `defaultQualityCellular`, `coexistAudio`, `autoEnterPip`, `showShortsBottomTab`, `isResumePlaybackEnabled`, `danmakuSettings` の各 `Flow` および対応する `set*()` メソッドを提供する。
-- `[AppUpdatePreferencesDataSource.kt:AppUpdatePreferencesDataSource]`: `auto_check_updates_enabled`・`last_update_check_epoch_ms`・`ignored_update_tag` の `AppUpdatePreferencesState` を管理する。
+- `[AppUpdatePreferencesDataSource.kt:AppUpdatePreferencesDataSource]`: `auto_check_updates_enabled`・`last_update_check_epoch_ms`・`ignored_update_tag`・`update_install_method` の `AppUpdatePreferencesState` を管理する。
 - `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `themeSettings: Flow<ThemeSettings>`, `setThemeMode()`, `setDarkThemeConfig()`, `setDynamicColor()`, `setAmoledBlack()`, `setBlurEnabled()`, `setFirstLaunchCompleted()`, `setDefaultHomeMode()` を提供する。
 - [db](./db/EGM.md): ローカル SQLite データベース（`hycohyco_library.db`）のスキーマ定義・マイグレーション・DAO・バックアップ一括インポートを提供するサブパッケージ。
 

@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -12,14 +14,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.R
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
@@ -36,7 +43,21 @@ fun SettingsAppInfoSection(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        appUpdateController.refreshInstallAvailability(context)
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                appUpdateController.refreshInstallAvailability(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val diagnosticInfo = remember(context, themeSettings.themeMode) {
         IssueFeedbackHelper.collectDiagnosticInfo(
             context = context,
@@ -79,6 +100,23 @@ fun SettingsAppInfoSection(
                 summary = "24 時間ごとに GitHub Releases の最新版を静かに確認します",
                 checked = updateState.autoCheckEnabled,
                 onCheckedChange = appUpdateController::setAutoCheckEnabled,
+            )
+            val installMethodEntries = AppInstallMethod.entries
+            val selectedAvailability = updateState.availabilityOf(updateState.installMethod)
+            HycoDropdownPreference(
+                title = "アップデート適用方式",
+                summary = if (selectedAvailability != null) {
+                    "${updateState.installMethod.description}（状態: ${selectedAvailability.statusLabel}）"
+                } else {
+                    updateState.installMethod.description
+                },
+                items = installMethodEntries.map { it.displayName },
+                selectedIndex = installMethodEntries.indexOf(updateState.installMethod).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    installMethodEntries.getOrNull(index)?.let { method ->
+                        appUpdateController.setInstallMethod(method, context)
+                    }
+                },
             )
             HycoArrowPreference(
                 title = "アップデートを確認",

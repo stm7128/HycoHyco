@@ -10,3 +10,4 @@
 - `local`: [./local/EGM.md](./local/EGM.md) - Preferences DataStore による認証・NG・プレイヤー/弾幕・テーマ設定永続化データソース（配下に SQLite 層 [./local/db/EGM.md](./local/db/EGM.md) を含む）。
 - `model`: [./model/EGM.md](./model/EGM.md) - 各外部 API 向けの `@Serializable` DTO 群とドメインモデル変換・エラー整形ヘルパー。
 - `repository`: [./repository/EGM.md](./repository/EGM.md) - `domain/repository` 実装群、Watch v3 キャッシュ（`WatchDataCache`）、タグ編集リトライヘルパー、および `VideoDetailMapper`。
+- `update`: [./update/EGM.md](./update/EGM.md) - アプリ内 APK 直接ダウンロード・署名検証・4 方式（標準 / Shizuku / Shevery / InstallerX Revived）インストーラー群。

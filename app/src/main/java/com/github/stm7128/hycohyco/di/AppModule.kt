@@ -43,6 +43,8 @@ import com.github.stm7128.hycohyco.data.repository.InteractionRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.LibraryRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.ThemeRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.VideoRepositoryImpl
+import com.github.stm7128.hycohyco.data.update.ApkInstallCoordinator
+import com.github.stm7128.hycohyco.data.update.ApkUpdateDownloader
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
@@ -180,8 +182,17 @@ val appModule = module {
     single { NicoCommonsApiClient(httpClient = get()) }
     single { GitHubReleaseApiClient(httpClient = get()) }
 
+    single { ApkUpdateDownloader(baseOkHttpClient = get()) }
+    single { ApkInstallCoordinator() }
     single<AppUpdateRepository> { AppUpdateRepositoryImpl(apiClient = get()) }
-    single { AppUpdateController(appUpdateRepository = get(), appUpdatePreferences = get()) }
+    single {
+        AppUpdateController(
+            appUpdateRepository = get(),
+            appUpdatePreferences = get(),
+            apkUpdateDownloader = get(),
+            apkInstallCoordinator = get(),
+        )
+    }
 
     single<InteractionRepository> {
         InteractionRepositoryImpl(

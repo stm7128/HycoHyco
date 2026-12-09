@@ -4,7 +4,7 @@
 Provides Koin dependency-injection module definitions that wire all data sources, SQLite helpers, HTTP clients, repositories, media managers, and ViewModels across the application.
 
 ## Interface
-- `AppModule.kt:appModule` — Koin `module` defining application-wide singletons (`DataStore<Preferences>`, `ThemePreferencesDataSource`, `NgPreferencesDataSource`, `PlayerPreferencesDataSource`, `AppUpdatePreferencesDataSource`, `AuthPreferencesDataSource`, `HycoDatabaseHelper`, `BackupManager`, `DownloadDao`, `OkHttpClient`, Ktor `HttpClient`, `OfflineDownloader`, `OfflineDownloadManager`, `OfflinePlaybackResolver`, all `Nico*ApiClient` instances, `GitHubReleaseApiClient`, `AppUpdateController`, `NicoPlaybackManager`, `SleepTimerManager`, and repository bindings for `DownloadRepository`, `LibraryRepository`, `ThemeRepository`, `InteractionRepository`, `AuthRepository`, `CloudLibraryRepository`, `VideoRepository`, `AppUpdateRepository`).
+- `AppModule.kt:appModule` — シングルトン群（各 DataStore・`HycoDatabaseHelper`・`BackupManager`・`DownloadDao`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`NicoPlaybackManager`・`SleepTimerManager` および各 Repository 実装）を定義する Koin モジュール。
 - `ViewModelModule.kt:viewModelModule` — Koin `module` defining `viewModel` factories for `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, and `ShortsViewModel`.
 
 ## Invariants
