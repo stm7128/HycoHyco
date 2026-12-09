@@ -44,7 +44,9 @@ internal fun VideoTagActionDialog(
     onDismissFinished: () -> Unit = {},
     onSearchTag: () -> Unit,
     onOpenNicodic: () -> Unit,
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    canLockTags: Boolean = false,
+    onToggleLock: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors
     var confirmDelete by remember(tag.name) { mutableStateOf(false) }
@@ -59,9 +61,10 @@ internal fun VideoTagActionDialog(
         onDismissFinished = onDismissFinished,
         title = if (confirmDelete) "タグの削除" else tag.name,
         confirmText = if (confirmDelete) "削除" else "閉じる",
+        confirmEnabled = !confirmDelete || (isEditable && !tag.isLocked),
         isDestructive = confirmDelete,
         onConfirm = {
-            if (confirmDelete) {
+            if (confirmDelete && isEditable && !tag.isLocked) {
                 onDismiss()
                 onRequestDelete()
             } else {
@@ -119,6 +122,23 @@ internal fun VideoTagActionDialog(
                             onOpenNicodic()
                         }
                     )
+                    if (canLockTags) {
+                        TagDialogActionItem(
+                            icon = {
+                                HycoIcon(
+                                    if (tag.isLocked) HycoIcons.LockOpen else HycoIcons.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = if (tag.isLocked) "タグのロックを解除する" else "このタグをロックする",
+                            labelColor = colors.primary,
+                            onClick = {
+                                onDismiss()
+                                onToggleLock()
+                            }
+                        )
+                    }
                     if (isEditable && !tag.isLocked) {
                         TagDialogActionItem(
                             icon = { HycoIcon(HycoIcons.DeleteOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(18.dp)) },

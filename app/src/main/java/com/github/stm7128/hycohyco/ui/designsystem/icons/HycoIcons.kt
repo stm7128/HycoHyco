@@ -39,6 +39,7 @@ object HycoIcons {
     val Edit: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.edit, HycoMaterialIconMap.edit)
     val Info: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.info, HycoMaterialIconMap.info)
     val Lock: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.lock, HycoMaterialIconMap.lock)
+    val LockOpen: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.unlock, HycoMaterialIconMap.lockOpen)
     val MoreVert: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.moreVert, HycoMaterialIconMap.moreVert)
     val OpenInNew: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.openInNew
     val Refresh: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.refresh, HycoMaterialIconMap.refresh)

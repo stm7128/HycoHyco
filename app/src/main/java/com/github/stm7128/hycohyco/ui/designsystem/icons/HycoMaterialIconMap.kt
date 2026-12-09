@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Numbers
@@ -133,6 +134,7 @@ internal object HycoMaterialIconMap {
     val keyboardArrowUp: ImageVector get() = Icons.Default.KeyboardArrowUp
     val language: ImageVector get() = Icons.Default.Language
     val lock: ImageVector get() = Icons.Default.Lock
+    val lockOpen: ImageVector get() = Icons.Default.LockOpen
     val login: ImageVector get() = Icons.AutoMirrored.Filled.Login
     val logout: ImageVector get() = Icons.AutoMirrored.Filled.Logout
     val moreVert: ImageVector get() = Icons.Default.MoreVert
