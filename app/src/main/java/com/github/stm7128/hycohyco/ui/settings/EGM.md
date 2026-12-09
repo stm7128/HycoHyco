@@ -19,6 +19,7 @@
 
 ## Invariants
 - `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用一時 WebView として `allowFileAccess = false`・`allowContentAccess = false` を設定し、`shouldOverrideUrlLoading` で `http`/`https` 以外の遷移を遮断する。空・`"deleted"` 以外の有効な `user_session` 抽出直後および `DisposableEffect` 破棄時は、`destroyLoginView()` により WebView 破棄・キャッシュ削除（`clearCache(true)`）・`clearWebLoginCookies()` を即座に実行し、トークンや URL の `Log.d` 出力を行わない。
+- `[NicoWebLoginView.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` は不透明度スライダー変更を `alphaDraft` に保持し、`onValueChangeFinished` で `DanmakuDisplaySettings` を確定保存する。

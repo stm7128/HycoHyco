@@ -43,6 +43,27 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.util.clearWebLoginCookies
+import java.net.URI
+
+private val nicoLoginCookieOrigins = listOf(
+    "https://account.nicovideo.jp",
+    "https://nicovideo.jp",
+    "https://www.nicovideo.jp",
+    "https://nvapi.nicovideo.jp"
+)
+
+/** 公式の HTTPS ページへ戻ってから、ログイン Cookie の候補を調べる。 */
+internal fun nicoLoginCookieUrls(currentUrl: String?): List<String> {
+    val url = currentUrl ?: return emptyList()
+    val uri = runCatching { URI(url) }.getOrNull() ?: return emptyList()
+    val host = uri.host?.lowercase() ?: return emptyList()
+    if (!uri.scheme.equals("https", ignoreCase = true) || uri.rawUserInfo != null ||
+        (uri.port != -1 && uri.port != 443) ||
+        (host != "nicovideo.jp" && !host.endsWith(".nicovideo.jp"))
+    ) return emptyList()
+
+    return (nicoLoginCookieOrigins + url).distinct()
+}
 
 /**
  * ニコニコ公式ログイン画面を表示し、user_session Cookie を自動/手動で検知・抽出するコンポーネント。
@@ -73,14 +94,9 @@ fun NicoWebLoginView(
 
     fun checkAndExtractSession(currentUrl: String?): Boolean {
         if (hasExtracted) return true
+        val targets = nicoLoginCookieUrls(currentUrl)
+        if (targets.isEmpty()) return false
         val cm = CookieManager.getInstance()
-        val targets = listOf(
-            "https://account.nicovideo.jp",
-            "https://nicovideo.jp",
-            "https://www.nicovideo.jp",
-            "https://nvapi.nicovideo.jp",
-            currentUrl ?: ""
-        ).distinct().filter { it.isNotBlank() }
 
         for (target in targets) {
             val cookies = cm.getCookie(target) ?: continue
