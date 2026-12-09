@@ -449,6 +449,93 @@ sequenceDiagram
   - `Cookie: user_session=...`
 - **成功時レスポンス**: `200 OK` (`{"meta":{"status":200}}`)
 
+### 5.8 マイリスト新規作成 (POST) 【2026-12-09 公式 Web 実測確認済み】
+- **URL**: `POST https://nvapi.nicovideo.jp/v1/users/me/mylists`
+- **必須ヘッダー**:
+  - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
+  - `X-Request-With: https://www.nicovideo.jp`
+  - `Origin: https://www.nicovideo.jp`
+  - `Referer: https://www.nicovideo.jp/my/mylist`
+  - `Cookie: user_session=...`
+- **パラメータ項目（Web 画面入力項目 & レスポンスから確認）**:
+  - `name` (文字列): マイリストタイトル
+  - `description` (文字列): 説明文
+  - `isPublic` (真偽値): 公開設定 (`true` / `false`)
+  - `defaultSortKey` (文字列): 例 `"addedAt"`
+  - `defaultSortOrder` (文字列): 例 `"desc"`
+  - ⚠️ **注記**: ブラウザ検証サンドボックスの制約により送信時の生ボディ形式（`application/json` vs `application/x-www-form-urlencoded`）自体は未観測のため、実装時は第 1 試行後に `400` / `415` 発生時の別形式フォールバックを推奨。
+- **成功時レスポンス (`200 OK`, `content-type: application/json`)**:
+  ```json
+  {
+    "meta": { "status": 200 },
+    "data": {
+      "mylistId": 12345678,
+      "mylist": {
+        "id": 12345678,
+        "name": "タイトル",
+        "description": "説明文",
+        "decoratedDescriptionHtml": "説明文",
+        "defaultSortKey": "addedAt",
+        "defaultSortOrder": "desc",
+        "items": [],
+        "totalItemCount": 0,
+        "hasNext": false,
+        "isPublic": false,
+        "owner": {
+          "ownerType": "user",
+          "type": "user",
+          "visibility": "visible",
+          "id": "123456",
+          "name": "ユーザー名",
+          "iconUrl": "https://..."
+        },
+        "hasInvisibleItems": false,
+        "followerCount": 0,
+        "isFollowing": false
+      }
+    }
+  }
+  ```
+
+### 5.9 マイリスト情報更新・編集 (PUT) 【2026-12-09 公式 Web 実測確認済み】
+- **URL**: `PUT https://nvapi.nicovideo.jp/v1/users/me/mylists/{mylistId}`
+  - ⚠️ **重要知見**: 一部文献の `PATCH` ではなく、公式 Web フロントエンドは **`PUT`** メソッドを使用している（実測 `200 OK`）。
+- **必須ヘッダー・パラメータ**: `5.8` と同構成（`name`, `description`, `isPublic`, `defaultSortKey`, `defaultSortOrder`）。
+- **成功時レスポンス (`200 OK`, `content-type: application/json`)**:
+  ```json
+  {
+    "meta": { "status": 200 },
+    "data": {
+      "mylist": {
+        "id": 12345678,
+        "name": "変更後タイトル",
+        "description": "変更後説明文",
+        "decoratedDescriptionHtml": "変更後説明文",
+        "defaultSortKey": "addedAt",
+        "defaultSortOrder": "desc",
+        "items": [],
+        "totalItemCount": 0,
+        "hasNext": false,
+        "isPublic": true,
+        "owner": { "...": "..." },
+        "hasInvisibleItems": false,
+        "followerCount": 0,
+        "isFollowing": false
+      }
+    }
+  }
+  ```
+
+### 5.10 マイリスト削除 (DELETE) 【2026-12-09 公式 Web 実測確認済み】
+- **URL**: `DELETE https://nvapi.nicovideo.jp/v1/users/me/mylists/{mylistId}`
+- **必須ヘッダー**:
+  - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
+  - `X-Request-With: https://www.nicovideo.jp`
+  - `Origin: https://www.nicovideo.jp`
+  - `Referer: https://www.nicovideo.jp/my/mylist`
+  - `Cookie: user_session=...`
+- **成功時レスポンス (`200 OK`)**: `{"meta":{"status":200}}`
+
 ---
 
 ## 6. フォロー新着タイムライン API (2024年8月リニューアル版)
