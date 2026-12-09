@@ -873,34 +873,40 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
 
 ---
 
-## 12. 動画タグ (Tags) 取得・追加・削除 API
+## 12. 動画タグ (Tags) 取得・追加・削除・ロック API
 
 ### 12.1 タグ一覧 & 編集可否取得 (`watch/v3` / `v3_guest`)
 - Watch API の `data.tag` に格納：
   - `items[]`: `name`, `isCategory`, `isCategoryCandidate`, `isNicodicArticleExists`, `isLocked`
   - `hasR18Tag`: Boolean
   - `edit`: `{ isEditable, uneditableReason, editKey }`
+- `data.video.viewer.isOwner` はログイン中の視聴者が投稿者本人かを示す。`VideoDetail.isOwner` へ変換し、`viewer` が省略された場合は `false` とする。
 - ⚠️ **最重要知見（大百科「百」バッジ判定）**:
   - Watch API (`v3` / `v3_guest`) が返す `isNicodicArticleExists` は仕様変更以降 **常に `false` 固定** のダミー値となっており、Watch v4 ではフィールド自体が廃止されている。
   - 「百」バッジの有無・正規化URL・記事要約は `GET https://api.dic.nicovideo.jp/v1/articles/article/{URLEncodedTag}`（`Accept: application/json`、HTTP 200 で記事あり / HTTP 404 で記事なし）へ並列（`NicoDicApiClient`: `Semaphore(6)` 最大 6 並列 + LRU キャッシュ最大 1000 件）で照会して補完する。
   - URL エンコード時は `URLEncoder.encode(tag, "UTF-8")` の半角スペース `+` を **`%20`** に置換すること（`+` のままでは記事名と一致せず 404 となる）。
 - ニコニコ大百科記事 URL: `https://dic.nicovideo.jp/a/{URLエンコード済みタグ名}`（`api.dic.nicovideo.jp` から返る `url` を優先使用）
 
-### 12.2 タグ追加・削除 (`nvapi`)
+### 12.2 タグ追加・削除・ロック (`nvapi`)
 - **追加**: `POST https://nvapi.nicovideo.jp/v2/videos/{watchId}/tags?tag={tagName}`
 - **削除**: `DELETE https://nvapi.nicovideo.jp/v2/videos/{watchId}/tags?tag={tagName}`
-- ※ タグのロック／ロック解除用エンドポイントは未調査・本アプリ未実装。ロック済みタグの削除は `TAG_LOCKED` エラーになる（`data.tag.items[].isLocked` で判定）。
+- **ロック・解除** `PUT https://nvapi.nicovideo.jp/v2/videos/{watchId}/tags/lock?tag={tagName}&isLocked={true|false}`。ボディは空で、`isLocked=true` がロック、`isLocked=false` が解除。
+- 公式視聴ページの 2026-12-09 の実装調査では、watch v4 の `data.video.isOwnedByViewer` が `true` の場合にロック・解除を許可する。本アプリは watch v3 の `data.video.viewer.isOwner` とタグ編集可否を使う。
+- ロック済みのタグを削除すると `TAG_LOCKED` が返る。一括削除では最新の一覧でロック中の対象をスキップし、件数を表示する。
 - **必須ヘッダー**:
   - `Accept: application/json;charset=utf-8`
   - `X-Tag-Edit-Key: {editKey}`（`watch/v3` の `data.tag.edit.editKey`）
   - `X-Request-With: https://www.nicovideo.jp`
+  - `Origin: https://www.nicovideo.jp`
   - `Referer: https://www.nicovideo.jp/watch/{watchId}`
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
   - `Cookie: user_session=...`
 
 - **レスポンス & エラー知見**:
-  - 正常時は `data.tags[]`（またはフォールバックで `data.items[]`）に変更後の最新タグ一覧が返却される。
-  - `KEY_EXPIRED` が返却された場合は、`watch/v3` を `forceRefresh` で再取得して新しい `editKey` でリトライする（`TagKeyExpiredException`）。主なエラーコードは `TAG_TOO_LONG`, `TAG_RESERVED`, `TAG_ALREADY_REGISTERED`, `TAG_LIMIT_EXCEEDED`, `TAG_LOCKED`, `INVALID_PARAMETER`, `FORBIDDEN`, `UNAUTHORIZED`。
+  - 正常時は `data.tags[]`（フォールバックは `data.items[]`）に変更後の最新タグ一覧が返る。最後のタグを削除した場合は空配列を受け付ける。
+  - `KEY_EXPIRED` が返った操作は `watch/v3` を `forceRefresh` で再取得し、新しい `editKey` で 1 回再試行する。一括編集の残りの操作にも更新済みキーを使う。
+  - 主なエラーは `TAG_TOO_LONG`、`TAG_RESERVED`、`TAG_ALREADY_REGISTERED`、`TAG_LIMIT_EXCEEDED`、`TAG_LOCKED`、`INVALID_PARAMETER`、`FORBIDDEN`、`UNAUTHORIZED`、`NEED_LOGIN`、`MAINTENANCE`、`TAG_LOCK_LIMIT_EXCEEDED`。アプリは日本語のエラーに変換する。
+  - 編集シートでは対象の操作を 1 件ずつ送信する。途中で失敗した場合は送信を止め、最後に成功したタグ一覧と成功件数を保持する。
 
 ---
 

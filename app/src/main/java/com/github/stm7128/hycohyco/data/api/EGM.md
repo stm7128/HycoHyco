@@ -17,7 +17,7 @@
 - `[NicoCloudHistoryApiClient.kt:NicoCloudHistoryApiClient]`: クラウド視聴履歴・いいね履歴・ニコる送受信履歴の取得および削除を提供する。
 - `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画 (`fetchUserVideos`, `UserVideoPage` 返却, `selectContentType` 任意指定)・投稿者ショート (`fetchUserShorts`, `selectContentType="short"`, `UserVideoPage` 返却)・プロフィール (`followeeCount`/`followerCount` 取得)・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers(keyword, offset, limit)` は `UserSearchPage` を返す) を提供する。
 - `[NicoInteractionApiClient.kt:NicoInteractionApiClient]`: いいね送信/解除、ユーザーフォロー/解除/判定、コメント投稿/削除キー取得と実行、ニコるキー取得と実行/解除を提供する。
-- `[NicoTagApiClient.kt:TagKeyExpiredException]`, `[NicoTagApiClient.kt:NicoTagApiClient]`: 動画タグの追加 (`addTag`)・削除 (`deleteTag`) およびキー期限切れ例外を提供する。
+- `[NicoTagApiClient.kt:NicoTagApiClient]` はタグの追加（`addTag`）、削除（`deleteTag`）、ロック・解除（`setTagLock`）を提供する。ロックはクエリに `tag` と `isLocked` を載せ、ボディを付けずに `PUT .../tags/lock` を送信する。
 - `[NicoCommonsApiClient.kt:NicoCommonsApiClient]`: `fetchRelatives()` / `fetchRelativesPage()` でコンテンツツリー（親作品・子作品）を取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: `resolveTags()` でニコニコ大百科記事の有無・URL・要約を並列かつキャッシュ付きで補完する。
 - `[GitHubReleaseApiClient.kt:GitHubReleaseApiClient]`: 共通 `HttpClient` を用いて GitHub Releases API (`releases/latest`) を取得する。
@@ -30,7 +30,7 @@
 - `[NicoWatchApiClient.kt:fetchWatchData]`: `userSessionCookie` の有無で `v3` と `v3_guest` を切り替え、`Accept: */*` を指定して 406 応答を回避する。
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
-- `[NicoTagApiClient.kt:parseTagMutationResponse]`: HTTP 非成功かつ `meta.errorCode == "KEY_EXPIRED"` の場合に `[NicoTagApiClient.kt:TagKeyExpiredException]` をスローする。
+- `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。
 - `[NicoUserApiClient.kt:searchUsers]`: `api.cas.nicovideo.jp/v1/search/users` の仕様上限に従い `limit` を `USER_SEARCH_MAX_LIMIT = 25` 以内にクランプし、`offset >= 0` を付与する（`26` 以上は HTTP 400 となるため禁止）。戻り値は `UserSearchPage`（`meta.totalCount` と生件数から `hasMore` / `nextOffset` を算出）。ユーザーID直接指定は `offset <= 0` のときのみ 1 件解決して `hasMore = false` で終了する。
 
 ## Side Effects

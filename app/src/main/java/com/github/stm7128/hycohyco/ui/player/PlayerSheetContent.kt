@@ -26,6 +26,7 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 
 /**
  * 展開時のプレイヤー画面全体コンテンツ
@@ -92,9 +93,7 @@ fun PlayerSheetContent(
     onClearUserFeedbackMessage: () -> Unit = {},
     onLoadPastComments: (Long, String) -> Unit = { _, _ -> },
     onResetToLatestComments: () -> Unit = {},
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagActions: VideoTagActions = VideoTagActions(),
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
     queueActions: PlayerQueueActions = PlayerQueueActions(),
@@ -200,9 +199,7 @@ fun PlayerSheetContent(
                 onOwnerClick = { id, name -> selectedOwnerInfo = Pair(id, name) },
                 onMylistClick = onOpenMylist,
                 onSeriesClick = onOpenSeries,
-                onTagClick = onTagClick,
-                onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag,
+                tagActions = tagActions,
                 onOpenContentTreeMore = openContentTreeMore,
                 onOpenQueueSheet = queueActions.onOpenQueueSheet,
             )
@@ -253,9 +250,7 @@ fun PlayerSheetContent(
                             onToggleNicoru = onToggleNicoru,
                             onLoadPastComments = onLoadPastComments,
                             onResetToLatestComments = onResetToLatestComments,
-                            onTagClick = onTagClick,
-                            onAddTag = onAddTag,
-                            onDeleteTag = onDeleteTag,
+                            tagActions = tagActions,
                             onOpenContentTreeMore = openContentTreeMore,
                             onOpenQueueSheet = queueActions.onOpenQueueSheet,
                         )

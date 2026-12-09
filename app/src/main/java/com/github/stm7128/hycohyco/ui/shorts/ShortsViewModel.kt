@@ -18,6 +18,7 @@ import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,7 @@ class ShortsViewModel(
     internal val pageCache = ConcurrentHashMap<String, ShortPageCache>()
     internal var latestNgConfig = CommentNgConfig()
     private var playLoadJob: Job? = null
+    internal var tagMutationJob: Job? = null
     internal var extendJob: Job? = null
     internal val prefetchingIds = ConcurrentHashMap.newKeySet<String>()
     private var isShortsSessionActive = false
@@ -132,6 +134,7 @@ class ShortsViewModel(
         lastRequestedVideoId = target.contentId
 
         playLoadJob?.cancel()
+        cancelTagEdit()
         playbackManager.stop()
 
         _uiState.update {
@@ -140,6 +143,7 @@ class ShortsViewModel(
                 isLoadingCurrentVideo = true,
                 errorMessage = null,
                 activeDetail = null,
+                tagEditState = VideoTagEditState(),
                 comments = emptyList(),
                 danmakuItems = emptyList(),
                 isCommentSheetVisible = false,
@@ -232,6 +236,8 @@ class ShortsViewModel(
         lastRequestedVideoId = null
         playLoadJob?.cancel()
         playLoadJob = null
+        cancelTagEdit()
+        _uiState.update { it.copy(tagEditState = VideoTagEditState()) }
         playbackManager.setRepeatOne(prevRepeatOne)
         if (prevSpeed > 0f) {
             playbackManager.setPlaybackSpeed(prevSpeed)

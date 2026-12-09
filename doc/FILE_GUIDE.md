@@ -68,7 +68,7 @@
 | `NicoSearchApiClient.kt` | スナップショット検索 API v2 による動画・タグ検索、投稿日時・動画時間・再生数の境界条件送信、`contentId` 指定の一括補完 |
 | `NicoMylistMutationApiClient.kt` | 公式マイリストの作成・更新・削除、既定順の引き継ぎ、フォームへのフォールバック |
 | `NicoShortsApiClient.kt` | ニコニコショート専用フィード・連続視聴プレイリスト・ショート検索 API クライアント |
-| `NicoTagApiClient.kt` | 動画タグ追加・削除 API クライアント（`/v2/videos/{watchId}/tags`）および編集キー期限切れ例外 `TagKeyExpiredException` |
+| `NicoTagApiClient.kt` | 動画タグ追加・削除・ロック・解除 API クライアントおよび編集キー期限切れ例外 `TagKeyExpiredException` |
 | `NicoUserApiClient.kt` | ユーザープロフィール・投稿動画・公開マイリスト・シリーズ・フォロー/フォロワー・ユーザーキーワード検索クライアント |
 | `NicoVideoApiClient.kt` | 動画基本情報 API（`/v1/videos?watchIds=`）クライアント（検索未反映の最新動画補完用） |
 | `NicoWatchApiClient.kt` | Watch API（`v3` / `v3_guest`）および Domand HLS ストリームアクセス権（`access-rights/hls`）取得クライアント |
@@ -140,9 +140,9 @@
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
 | `LibraryRepositoryImpl.kt` | 端末視聴履歴・レジューム位置・ローカルプレイリスト・検索履歴と最新メタデータ補完の実装 |
 | `ThemeRepositoryImpl.kt` | `ThemePreferencesDataSource` をラップするテーマ設定リポジトリ実装 |
-| `VideoDetailMapper.kt` | Watch API DTO からドメインモデル `VideoDetail` へのマッピング処理 |
+| `VideoDetailMapper.kt` | Watch API DTO から `VideoDetail` への変換と `video.viewer.isOwner` による投稿者本人判定 |
 | `VideoRepositoryImpl.kt` | 動画詳細・HLS ストリーム・コメント・検索・ランキング・おすすめ・ショート取得実装 |
-| `VideoTagMutationHelper.kt` | タグ追加/削除時の編集キー補完・期限切れ自動リトライ・Watch キャッシュ無効化ヘルパー |
+| `VideoTagMutationHelper.kt` | タグの単発・順次編集、ロック済み削除のスキップ、編集キー更新、部分成功の通知、Watch キャッシュ無効化 |
 | `WatchDataCache.kt` | 動画再生開始時の `getVideoDetail` / `getStreamSession` / `getVideoComments` 重複通信を防ぐ短時間インメモリキャッシュ |
 
 ---
@@ -174,7 +174,7 @@
 | `ThemeSettings.kt` | アプリデザイン種別（`HYPER_OS` / `MATERIAL_YOU`）・ダーク設定・Dynamic Color・AMOLED |
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
-| `VideoDetail.kt` | 動画詳細ドメインモデル（タグ・投稿者・シリーズ・統計・コメント/いいね状態等） |
+| `VideoDetail.kt` | 動画詳細・投稿者本人フラグ・タグ・シリーズ・統計に加え、`TagMutationOperation` と `TagBatchMutationResult` を定義 |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
 
@@ -236,8 +236,12 @@
 | `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
 | `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
-| `ui/common/video/VideoTagChipGroup.kt` | 動画・ショート共通の折り返しタグチップ一覧（ロック鍵・大百科「百」バッジ・追加ボタン） |
-| `ui/common/video/VideoTagDialogs.kt` | タグ長押しメニュー・大百科要約プレビュー・タグ追加/削除ダイアログ |
+| `ui/common/video/VideoTagChipGroup.kt` | 通常・全画面・ショート共通のタグ欄と、長押しメニュー・単発追加・編集シートの起動 |
+| `ui/common/video/VideoTagChips.kt` | 折り返し一覧のタグチップと追加チップ。ロック鍵と大百科「百」バッジを表示 |
+| `ui/common/video/VideoTagDialogs.kt` | タグ長押しの検索・大百科・投稿者向けロック/解除・削除確認と単発追加ダイアログ |
+| `ui/common/video/VideoTagActions.kt` | タグ操作コールバックと送信・進捗・結果の状態モデル |
+| `ui/common/video/VideoTagEditSheet.kt` | 改行区切りの連続追加、行単位操作、複数選択の一括操作と結果を表示する編集シート |
+| `ui/common/video/VideoTagEditOperations.kt` | 通常・ショート共通の権限チェックと順次編集の進捗・部分成功の表示文言 |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
@@ -359,7 +363,7 @@
 | `PlayerPastLogOperations.kt` | 指定日時の過去ログコメント取得・最新コメント復帰操作拡張 |
 | `PlayerPlaylistOperations.kt` | ローカルプレイリスト・公式マイリスト・あとで見るへの追加操作拡張 |
 | `PlayerSeriesOperations.kt` | シリーズ次枠自動再生・5秒カウントダウン制御拡張 |
-| `PlayerTagOperations.kt` | 動画タグ追加・削除および大百科バッジ非同期補完拡張 |
+| `PlayerTagOperations.kt` | 通常・横2ペイン・全画面のタグ操作、オフライン制限、シート内進捗と通常通知、大百科補完 |
 | `PlayerOfflinePlaybackHelper.kt` | オフライン動画再生時の擬似 `VideoDetail`・弾幕構築・レジューム復元ヘルパー |
 | `PlayerPlaylistHelper.kt` | プレイリスト追加ロジックヘルパー |
 | `PlayerQualityResolver.kt` | Wi-Fi / モバイル通信環境に応じた初期画質プリファレンス解決ヘルパー |
@@ -437,7 +441,7 @@
 | `ShortsViewModel.kt` | ショート動画の連続再生制御・速度/リピート管理・ExoPlayer 協調制御 ViewModel |
 | `ShortsQueueOperations.kt` | ショート詳細/コメント取得・前後プリフェッチ・無限キュー延長・履歴同期拡張 |
 | `ShortsInteractionOperations.kt` | ショートにおけるいいね・フォロー・コメント・ニコる・プレイリスト・オフライン保存操作拡張 |
-| `ShortsTagOperations.kt` | ショート詳細シートにおけるタグ追加・削除・大百科バッジ補完拡張 |
+| `ShortsTagOperations.kt` | ショートのタグ単発・一括操作、確定済み一覧のページキャッシュ反映と大百科補完 |
 | `ShortsPagerScreen.kt` | 全画面縦スワイプ `VerticalPager` ショート視聴画面本体 |
 | `ShortPageContent.kt` | ページ単位の独立 `TextureView` `PlayerView`・縦型弾幕・`keepScreenOn` 表示コンポーザブル |
 | `ShortsOverlayControls.kt` | ショート画面上のタイトル・再生情報・本編動画誘導・極細シークバーオーバーレイ |

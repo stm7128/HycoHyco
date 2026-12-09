@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
@@ -59,10 +62,9 @@ fun VideoInfoSection(
     onMylistClick: (Long) -> Unit = {},
     onSeriesClick: (Long) -> Unit = {},
     currentPositionMs: Long = 0L,
-    isTagSubmitting: Boolean = false,
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    isOfflineMode: Boolean = false,
+    tagEditState: VideoTagEditState = VideoTagEditState(),
+    tagActions: VideoTagActions = VideoTagActions(),
     contentTree: ContentTreeRelatives? = null,
     isContentTreeLoading: Boolean = false,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
@@ -139,18 +141,19 @@ fun VideoInfoSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 動画タグ一覧（タップでタグ検索・長押しで大百科/削除・＋追加）
-        VideoTagChipGroup(
-            tags = detail.tags,
-            isEditable = detail.isTagEditable,
-            isSubmitting = isTagSubmitting,
-            hasR18Tag = detail.hasR18Tag,
-            onTagClick = onTagClick,
-            onAddTag = onAddTag,
-            onDeleteTag = onDeleteTag,
-            onOpenNicodic = openUrlWithPip,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
-        )
+        key(detail.id, isOfflineMode) {
+            val isEditable = detail.isTagEditable && !isOfflineMode
+            VideoTagChipGroup(
+                tags = detail.tags,
+                isEditable = isEditable,
+                canLockTags = detail.isOwner && isEditable,
+                hasR18Tag = detail.hasR18Tag,
+                tagActions = tagActions,
+                editState = tagEditState,
+                onOpenNicodic = openUrlWithPip,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            )
+        }
 
         // 概要欄タイムスタンプから自動抽出したチャプターバー
         VideoChapterBar(

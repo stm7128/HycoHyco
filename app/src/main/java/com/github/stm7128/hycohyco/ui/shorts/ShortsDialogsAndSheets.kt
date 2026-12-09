@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 import org.koin.compose.koinInject
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.player.AddToPlaylistSheet
@@ -48,10 +49,15 @@ internal fun ShortsDialogsAndSheets(
             },
             onSeekTo = viewModel::seekTo,
             onDownload = { type -> viewModel.downloadActiveShort(type) },
-            isTagSubmitting = uiState.isTagSubmitting,
-            onTagClick = onSearchShortTag,
-            onAddTag = viewModel::addTag,
-            onDeleteTag = viewModel::deleteTag,
+            tagEditState = uiState.tagEditState,
+            tagActions = VideoTagActions(
+                onTagClick = onSearchShortTag,
+                onAddTag = viewModel::addTag,
+                onDeleteTag = viewModel::deleteTag,
+                onToggleTagLock = viewModel::toggleTagLock,
+                onBatchOperations = viewModel::executeTagBatch,
+                onClearEditFeedback = viewModel::clearTagEditFeedback
+            ),
             onDismissFinished = onDismissFinished
         )
     }

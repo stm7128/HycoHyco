@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 
 /**
  * ショートページのプリフェッチキャッシュ情報
@@ -54,6 +55,6 @@ data class ShortsUiState(
     val localPlaylists: List<LocalPlaylist> = emptyList(),
     val userMylists: List<CloudMylist> = emptyList(),
     val downloadsByVideoId: Map<String, DownloadedVideoItem> = emptyMap(),
-    val isTagSubmitting: Boolean = false,
+    val tagEditState: VideoTagEditState = VideoTagEditState(),
     val feedbackMessage: String? = null
 )

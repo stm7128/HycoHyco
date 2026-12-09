@@ -44,15 +44,11 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 fun VideoTagChipGroup(
     tags: List<VideoTag>,
     isEditable: Boolean,
-    onTagClick: (String) -> Unit = {},
+    tagActions: VideoTagActions,
     modifier: Modifier = Modifier,
-    isSubmitting: Boolean = false,
     hasR18Tag: Boolean = false,
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
     onOpenNicodic: ((String) -> Unit)? = null,
     canLockTags: Boolean = false,
-    tagActions: VideoTagActions? = null,
     editState: VideoTagEditState = VideoTagEditState()
 ) {
     if (tags.isEmpty() && !isEditable) return
@@ -63,9 +59,8 @@ fun VideoTagChipGroup(
     var selectedTagForMenu by remember { mutableStateOf<VideoTag?>(null) }
     var isAddDialogVisible by remember { mutableStateOf(false) }
     var isEditSheetVisible by remember { mutableStateOf(false) }
-    val actions = tagActions ?: VideoTagActions(onTagClick, onAddTag, onDeleteTag)
-    val onBatchOperations = actions.onBatchOperations
-    val busy = isSubmitting || editState.isSubmitting
+    val onBatchOperations = tagActions.onBatchOperations
+    val busy = editState.isSubmitting
 
     val openNicodicArticle: (VideoTag) -> Unit = { targetTag ->
         val resolvedUrl = targetTag.nicodicUrl?.takeIf { it.isNotBlank() } ?: run {
@@ -119,7 +114,7 @@ fun VideoTagChipGroup(
             if (isEditable && onBatchOperations != null) {
                 HycoTextButton(
                     onClick = {
-                        actions.onClearEditFeedback()
+                        tagActions.onClearEditFeedback()
                         isEditSheetVisible = true
                     },
                     enabled = !busy
@@ -143,7 +138,7 @@ fun VideoTagChipGroup(
             tags.forEach { tag ->
                 VideoTagChip(
                     tag = tag,
-                    onClick = { actions.onTagClick(tag.name) },
+                    onClick = { tagActions.onTagClick(tag.name) },
                     onLongClick = { selectedTagForMenu = tag },
                     onNicodicClick = { openNicodicArticle(tag) }
                 )
@@ -166,18 +161,18 @@ fun VideoTagChipGroup(
             isEditable = isEditable && !busy && currentTag != null,
             onDismiss = { selectedTagForMenu = null },
             onDismissFinished = onDismissFinished,
-            onSearchTag = { actions.onTagClick(targetTag.name) },
+            onSearchTag = { tagActions.onTagClick(targetTag.name) },
             onOpenNicodic = { openNicodicArticle(currentTag ?: targetTag) },
-            onRequestDelete = { actions.onDeleteTag(targetTag.name) },
+            onRequestDelete = { tagActions.onDeleteTag(targetTag.name) },
             canLockTags = canLockTags && isEditable && !busy && currentTag != null,
-            onToggleLock = { currentTag?.let { actions.onToggleTagLock(it.name, !it.isLocked) } }
+            onToggleLock = { currentTag?.let { tagActions.onToggleTagLock(it.name, !it.isLocked) } }
         )
     }
 
     AddVideoTagDialog(
         visible = isAddDialogVisible && isEditable,
         onDismiss = { isAddDialogVisible = false },
-        onConfirmAdd = actions.onAddTag
+        onConfirmAdd = tagActions.onAddTag
     )
 
     if (onBatchOperations != null) {

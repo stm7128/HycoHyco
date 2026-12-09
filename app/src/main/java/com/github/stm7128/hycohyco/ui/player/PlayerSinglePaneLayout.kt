@@ -17,6 +17,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 
 /**
  * 縦画面スマートフォン向けの通常の1ペイン縦スクロール展開プレイヤーレイアウト
@@ -49,9 +50,7 @@ fun PlayerSinglePaneLayout(
     onUpdateDanmakuSettings: (com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings) -> Unit = { onUpdateDanmakuAlpha(it.alpha) },
     onLoadPastComments: (Long, String) -> Unit = { _, _ -> },
     onResetToLatestComments: () -> Unit = {},
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
 ) {
@@ -84,10 +83,9 @@ fun PlayerSinglePaneLayout(
                 onMylistClick = onMylistClick,
                 onSeriesClick = onSeriesClick,
                 currentPositionMs = uiState.playbackState.currentPositionMs,
-                isTagSubmitting = uiState.isTagSubmitting,
-                onTagClick = onTagClick,
-                onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag,
+                isOfflineMode = uiState.isOfflineMode,
+                tagEditState = uiState.tagEditState,
+                tagActions = tagActions,
                 contentTree = uiState.contentTree,
                 isContentTreeLoading = uiState.isContentTreeLoading,
                 onOpenContentTreeMore = onOpenContentTreeMore,

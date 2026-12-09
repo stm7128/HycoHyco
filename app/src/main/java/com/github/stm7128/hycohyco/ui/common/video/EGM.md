@@ -8,14 +8,17 @@
 - `[VideoItemActionContract.kt:VideoItemStandardAction]`, `[VideoItemActionContract.kt:VideoCardContextAction]`, `[VideoItemActionContract.kt:VideoItemActionRequest]`, `[VideoItemActionContract.kt:VideoItemActionDispatcher]`, `[VideoItemActionContract.kt:LocalVideoItemActionDispatcher]`, `[VideoItemActionContract.kt:resolveStandardVideoActions]` - 動画カード共通アクションシートの契約と表示判定純粋関数（ショート動画は `ADD_TO_PLAYLIST`・`PLAY_NEXT`・`ADD_TO_QUEUE`・`DOWNLOAD_OFFLINE` を除外）。
 - `[VideoItemActionSheet.kt:VideoItemActionSheet]` - 動画ミニプレビューヘッダー・標準アクション一覧・画面固有破壊的アクションを描画する `HycoModalBottomSheet` ベース共通アクションシート。
 - `[VideoSortSelector.kt:VideoSortBar]`, `[VideoSortSelector.kt:VideoSortBottomSheet]` - `VideoSortOrder` 配列を切り替えるソートバーおよび常駐 `HycoModalBottomSheet` ソート選択シート。
-- `[VideoTagChipGroup.kt:VideoTagChipGroup]` - 折り返し表示対応の動画タグチップ群（ロック鍵・R-18・大百科「百」バッジ・タグ追加ボタン）。
-- `[VideoTagDialogs.kt:VideoTagActionDialog]`, `[VideoTagDialogs.kt:AddVideoTagDialog]` - `HycoAlertDialog` ベースのタグ操作メニュー（検索・大百科・削除確認）および新規タグ追加ダイアログ。
+- `[VideoTagChipGroup.kt:VideoTagChipGroup]` はタグチップを並べ、`[VideoTagChips.kt]` のロック鍵・大百科「百」バッジ・追加チップを使う。編集可能なときは「編集」ボタンも表示する。
+- `[VideoTagDialogs.kt:VideoTagActionDialog]` は検索・大百科・投稿者向けロック切替・削除確認を表示する。`[VideoTagDialogs.kt:AddVideoTagDialog]` はタグの単発追加を受け付ける。
+- `[VideoTagActions.kt:VideoTagActions]` と `[VideoTagActions.kt:VideoTagEditState]` に画面間で共有する操作と送信状態を定義する。`[VideoTagEditOperations.kt:submitTagEdit]` はリポジトリを呼び出して進捗・部分成功・エラーを画面へ返す。
+- `[VideoTagEditSheet.kt:VideoTagEditSheet]` は部分展開、複数行の連続追加、行単位の操作、複数選択による一括操作を提供する。
 
 ## Invariants
-- `[VideoItemCard.kt:VideoItemCard]`・`[VideoItemActionSheet.kt:VideoItemActionSheet]`・`[VideoSortSelector.kt]`・`[VideoTagChipGroup.kt]`・`[VideoTagDialogs.kt]` は `ui/designsystem/components` の `Hyco*` ラッパーおよび `HycoTheme.colors` のみを使用し、`miuix` および Stage 1 禁止 Material 3 API へ直接依存しない。
+- このパッケージの動画カード・ソート・タグ UI は `Hyco*` ラッパーと `HycoTheme.colors` を使用し、Stage 4 隔離を維持する。
 - `[VideoItemCard.kt:VideoItemCard]` は `showActionMenu && LocalVideoItemActionDispatcher.current != null` のとき自動的に右上 `⋮` ボタンと長押し（Haptic 付き）を有効化する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は大百科ボタン／タグ長押し時に共通の `[ExternalWebLink.kt:openExternalWebLink]` で URL を検証して外部ブラウザを起動する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は `tags.isEmpty() && !isEditable` の場合何も描画せず、`[VideoTagDialogs.kt:VideoTagActionDialog]` は `isEditable && !tag.isLocked` 時のみ削除を許可する。
+- 編集シートは改行でタグを区切り、空行を除外してタグ名内の空白を保持する。途中失敗時は入力欄に未処理の行を残す。送信中は選択と送信操作を無効化し、確定済みのタグとスキップ件数を表示する。
 
 ## Side Effects
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は大百科ボタン／タグ長押し時に `openExternalWebLink`（`https://dic.nicovideo.jp/a/...`）で外部ブラウザを起動する。

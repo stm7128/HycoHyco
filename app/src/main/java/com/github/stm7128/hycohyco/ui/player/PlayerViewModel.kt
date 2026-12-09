@@ -13,13 +13,13 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
-import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +56,7 @@ class PlayerViewModel(
     internal var auxiliaryLoadJob: kotlinx.coroutines.Job? = null
     internal var danmakuSaveJob: kotlinx.coroutines.Job? = null
     internal var queueMetadataJob: kotlinx.coroutines.Job? = null
+    internal var tagMutationJob: kotlinx.coroutines.Job? = null
     @Volatile internal var activeVideoId: String? = null
 
     internal fun updatePlayerUiState(transform: (PlayerUiState) -> PlayerUiState) {
@@ -114,6 +115,7 @@ class PlayerViewModel(
         playJob?.cancel()
         commentLoadJob?.cancel()
         auxiliaryLoadJob?.cancel()
+        tagMutationJob?.cancel()
         activeVideoId = videoId
         playJob = viewModelScope.launch {
             seriesCountdownJob?.cancel()
@@ -127,7 +129,7 @@ class PlayerViewModel(
                     errorMessage = null, videoDetail = null, comments = emptyList(), danmakuRenderItems = emptyList(),
                     recommendVideos = emptyList(), isRecommendLoading = true, isOfflineMode = false,
                     isLiked = false, likeCount = 0L, isOwnerFollowed = false, isSelfOwner = false,
-                    nextVideoCountdownSeconds = null, pastLogDateLabel = null,
+                    nextVideoCountdownSeconds = null, pastLogDateLabel = null, tagEditState = VideoTagEditState(),
                     contentTree = null, isContentTreeLoading = true, contentTreeError = null
                 )
             }
@@ -251,14 +253,14 @@ class PlayerViewModel(
 
     fun closePlayer() {
         activeVideoId = null
-        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel(); queueMetadataJob?.cancel()
+        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel(); queueMetadataJob?.cancel(); tagMutationJob?.cancel()
         saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {
             it.copy(
                 displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null,
                 comments = emptyList(), danmakuRenderItems = emptyList(),
-                errorMessage = null, isOfflineMode = false,
+                errorMessage = null, isOfflineMode = false, tagEditState = VideoTagEditState(),
                 isQueueSheetVisible = false, isQueueMetadataLoading = false,
             )
         }

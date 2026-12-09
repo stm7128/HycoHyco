@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 
 /**
  * 全画面（フルスクリーン）表示時のプレイヤー本体コンテナ
@@ -65,9 +66,7 @@ fun FullscreenPlayerContainer(
     onOwnerClick: (Long, String) -> Unit = { _, _ -> },
     onMylistClick: (Long) -> Unit = {},
     onSeriesClick: (Long) -> Unit = {},
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
 ) {
@@ -144,9 +143,7 @@ fun FullscreenPlayerContainer(
                     onOwnerClick = onOwnerClick,
                     onMylistClick = onMylistClick,
                     onSeriesClick = onSeriesClick,
-                    onTagClick = onTagClick,
-                    onAddTag = onAddTag,
-                    onDeleteTag = onDeleteTag,
+                    tagActions = tagActions,
                     onOpenContentTreeMore = onOpenContentTreeMore,
                     onOpenQueueSheet = onOpenQueueSheet,
                     modifier = Modifier.width(sidePanelWidth)

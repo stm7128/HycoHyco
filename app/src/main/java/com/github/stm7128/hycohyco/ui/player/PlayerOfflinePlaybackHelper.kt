@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -73,10 +74,12 @@ object PlayerOfflinePlaybackHelper {
     ) {
         val fakeDetail = createOfflineVideoDetail(offline)
         val renderItems = buildOfflineDanmaku(offline, viewModel.uiState.value.ngConfig)
+        viewModel.tagMutationJob?.cancel()
         viewModel.updatePlayerUiState {
             it.copy(
                 videoDetail = fakeDetail,
                 isOfflineMode = true,
+                tagEditState = VideoTagEditState(),
                 comments = offline.comments,
                 danmakuRenderItems = renderItems,
                 isCommentLoading = false

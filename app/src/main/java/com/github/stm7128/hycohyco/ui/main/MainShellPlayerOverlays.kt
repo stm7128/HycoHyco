@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 import com.github.stm7128.hycohyco.ui.player.*
 
 /**
@@ -140,9 +141,14 @@ internal fun MainShellPlayerOverlays(
             onClearUserFeedbackMessage = { playerViewModel.clearUserFeedbackMessage() },
             onLoadPastComments = { ts, label -> playerViewModel.loadPastComments(ts, label) },
             onResetToLatestComments = { playerViewModel.resetToLatestComments() },
-            onTagClick = onSearchTag,
-            onAddTag = { playerViewModel.addTag(it) },
-            onDeleteTag = { playerViewModel.deleteTag(it) },
+            tagActions = VideoTagActions(
+                onTagClick = onSearchTag,
+                onAddTag = playerViewModel::addTag,
+                onDeleteTag = playerViewModel::deleteTag,
+                onToggleTagLock = playerViewModel::toggleTagLock,
+                onBatchOperations = playerViewModel::executeTagBatch,
+                onClearEditFeedback = playerViewModel::clearTagEditFeedback
+            ),
             queueActions = queueActions,
         )
     }

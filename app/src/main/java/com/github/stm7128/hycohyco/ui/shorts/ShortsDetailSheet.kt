@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkHandlers
 import com.github.stm7128.hycohyco.ui.player.DescriptionLinkParser
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
@@ -57,10 +60,8 @@ fun ShortsDetailSheet(
     onSeekTo: (Long) -> Unit,
     onDownload: (DownloadType) -> Unit,
     modifier: Modifier = Modifier,
-    isTagSubmitting: Boolean = false,
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagEditState: VideoTagEditState = VideoTagEditState(),
+    tagActions: VideoTagActions = VideoTagActions(),
     onDismissFinished: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors
@@ -241,19 +242,20 @@ fun ShortsDetailSheet(
                 }
             }
 
-            // タグ一覧（タップでショートタグ検索・長押しで大百科/削除・＋追加）
-            VideoTagChipGroup(
-                tags = detail.tags,
-                isEditable = detail.isTagEditable,
-                isSubmitting = isTagSubmitting,
-                hasR18Tag = detail.hasR18Tag,
-                onTagClick = { tag ->
-                    onDismiss()
-                    onTagClick(tag)
-                },
-                onAddTag = onAddTag,
-                onDeleteTag = onDeleteTag
-            )
+            key(detail.id) {
+                val isEditable = visible && detail.isTagEditable
+                VideoTagChipGroup(
+                    tags = detail.tags,
+                    isEditable = isEditable,
+                    canLockTags = detail.isOwner && isEditable,
+                    hasR18Tag = detail.hasR18Tag,
+                    editState = tagEditState,
+                    tagActions = tagActions.copy(onTagClick = { tag ->
+                        onDismiss()
+                        tagActions.onTagClick(tag)
+                    })
+                )
+            }
 
             HycoHorizontalDivider(color = colors.outline.copy(alpha = 0.35f))
 

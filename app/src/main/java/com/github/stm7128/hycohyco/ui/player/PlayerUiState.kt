@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
 import com.github.stm7128.hycohyco.player.model.PlaybackState
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 
 /**
  * プレイヤーの表示モード
@@ -184,7 +185,7 @@ data class PlayerUiState(
     val pastLogDateLabel: String? = null,
 
     /** 動画タグの追加・削除通信中フラグ */
-    val isTagSubmitting: Boolean = false,
+    val tagEditState: VideoTagEditState = VideoTagEditState(),
 
     /** コンテンツツリー（親作品・子作品プレビュー） */
     val contentTree: ContentTreeRelatives? = null,

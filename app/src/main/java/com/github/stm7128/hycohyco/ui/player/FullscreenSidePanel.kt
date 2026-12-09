@@ -31,6 +31,7 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 
 private val SIDE_PANEL_BG = Color(0xFF141414)
 private val MUTED_TEXT = Color(0xFFA6A6A6)
@@ -64,9 +65,7 @@ fun FullscreenSidePanel(
     onOwnerClick: (Long, String) -> Unit = { _, _ -> },
     onMylistClick: (Long) -> Unit = {},
     onSeriesClick: (Long) -> Unit = {},
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
 ) {
@@ -135,10 +134,9 @@ fun FullscreenSidePanel(
                                 onMylistClick = onMylistClick,
                                 onSeriesClick = onSeriesClick,
                                 currentPositionMs = uiState.playbackState.currentPositionMs,
-                                isTagSubmitting = uiState.isTagSubmitting,
-                                onTagClick = onTagClick,
-                                onAddTag = onAddTag,
-                                onDeleteTag = onDeleteTag,
+                                isOfflineMode = uiState.isOfflineMode,
+                                tagEditState = uiState.tagEditState,
+                                tagActions = tagActions,
                                 contentTree = uiState.contentTree,
                                 isContentTreeLoading = uiState.isContentTreeLoading,
                                 onOpenContentTreeMore = onOpenContentTreeMore,

@@ -24,6 +24,7 @@
 - `[AppUpdateInfo.kt:SemanticVersion]`, `[AppUpdateInfo.kt:ParsedReleaseNotes]`, `[AppUpdateInfo.kt:AppReleaseInfo]`, `[AppUpdateInfo.kt:AppUpdatePolicy]`, `[AppUpdateInfo.kt:ReleaseNotesParser]` - アプリ更新の SemVer 比較（`-debug` 等除去）、24h クールダウン／スキップ判定、非表示埋め込み JSON 抽出＆Markdown フォールバック分類。
 - `[AppInstallMethod.kt:AppInstallMethod]`, `[AppInstallMethod.kt:InstallMethodAvailability]` - 4 種のアプリ内 APK インストール方式（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と端末上の利用可否状態モデル。
 - `[VideoDetail.kt:VideoDetail]`, `[VideoDetail.kt:VideoTag]`, `[VideoDetail.kt:mergeNicodicMetadataFrom]`, `[VideoDetail.kt:BaseVideoInfo]`, `[VideoDetail.kt:VideoSeriesNav]`, `[VideoDetail.kt:VideoSeriesItem]`, `[VideoDetail.kt:VideoQualityOption]`, `[VideoDetail.kt:VideoStreamSession]` - 動画詳細メタデータ、タグ/大百科マージ、シリーズ導線、画質候補、HLS セッション。
+- `[VideoDetail.kt:TagMutationOperation]` はタグ編集の追加・削除・ロック状態指定を表す。`[VideoDetail.kt:TagBatchMutationResult]` は最新の確定一覧、総件数、成功件数、ロックスキップ件数、最初の失敗理由を保持する。
 - `[VideoSortOrder.kt:VideoSortOrder]`, `[VideoSortOrder.kt:applySort]`, `[VideoSummary.kt:VideoSummary]` - 公式完全網羅ソート順（`USER_VIDEO_SORT_ORDERS`, `MYLIST_SORT_ORDERS`）、ソート拡張、および `Locale.ROOT` 統一済みフォーマットを持つ動画サマリ。
 
 ## Invariants
@@ -33,6 +34,7 @@
 - `[CommentNgRule.kt:CommentNgFilter.isNg]`: `score < minScoreThreshold` → `hide184Comments && is184` → `ngUserIds` 一致 → `ngWords` 部分一致（大小無視）→ `ngRegexes` 一致の順に評価する。
 - `[VideoDetail.kt:VideoDetail.isShort]` および `[VideoSummary.kt:VideoSummary.isShort]`: `contentType` が `"short"`（大小無視）または ID が `"ss"` 始まり（大小無視）のときショート動画と判定する。
 - `[VideoDetail.kt:mergeNicodicMetadataFrom]`: 新タグの `isNicodicArticleExists == false` かつ名前が一致する場合に限り、旧タグの大百科フラグ・URL・要約を引き継ぐ。
+- `VideoDetail.isOwner` は現在の視聴者が投稿者本人かを示す。投稿者判定が得られない場合の既定値は `false`。
 - `[LibraryModels.kt:WatchHistoryItem.progressRatio]` および `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: 動画長が `<= 0` の場合は `0f`、それ以外は `0f..1f` にクランプする。
 - Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。
 

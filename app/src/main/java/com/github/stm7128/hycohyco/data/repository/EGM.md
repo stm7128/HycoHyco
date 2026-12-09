@@ -11,9 +11,9 @@
 - `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`: `InteractionRepository` 実装。`likeVideo()`, `unlikeVideo()`, `followUser()`, `unfollowUser()`, `isUserFollowed()`, `postComment()`, `deleteComment()`, `postNicoru()`, `deleteNicoru()` を提供する。
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新および `notifyDataChanged()` を提供する。
 - `[ThemeRepositoryImpl.kt:ThemeRepositoryImpl]`: `ThemeRepository` 実装。`themeSettings` および各設定更新メソッドを `ThemePreferencesDataSource` へ委譲する。
-- `[VideoRepositoryImpl.kt:VideoRepositoryImpl]`: `VideoRepository` 実装。`getVideoDetail()`, `getStreamSession()`, `getVideoComments()`, `searchVideos()`, `getGenreRanking()`, `getRecommendVideos()`, `getVideoSummaries()`, `getRecommendedShorts()`, `getShortsPlaylist()`, `searchShorts()`, `addVideoTag()`, `deleteVideoTag()`, `enrichTagsWithNicodic()`, `getHomeRecommendFeed()` を提供する。
+- `[VideoRepositoryImpl.kt:VideoRepositoryImpl]` は `VideoRepository` の動画詳細・再生・検索・タグ編集等を実装し、タグ編集ではログイン情報を取得して `VideoTagMutationHelper` に委譲する。
 - `[VideoDetailMapper.kt:VideoDetailMapper]`: `mapToVideoDetail(rootDto: WatchResponseRootDto): VideoDetail` を提供する。
-- `[VideoTagMutationHelper.kt:VideoTagMutationHelper]`: internal ヘルパー。`mutateTag()` でタグ追加/削除と編集キー再取得リトライを行う。
+- `[VideoTagMutationHelper.kt:VideoTagMutationHelper]` は `mutateTag` で単発編集を行い、`executeBatch` で入力順に実行する。成功時の最新一覧とスキップ件数を途中通知し、最初の失敗でそれまでの確定結果を返す。
 - `[WatchDataCache.kt:WatchDataCache]`: `getWatchData()`, `invalidate()` により Watch v3 API レスポンスを短時間キャッシュおよび重複リクエスト統合する。
 
 ## Invariants
@@ -25,14 +25,13 @@
 - `[VideoRepositoryImpl.kt:getStreamSession]`: 画質指定または固定画質設定時は選択ペア 1 組のみを `outputs` に要求し、`QualityPreference` が `AUTO` の場合は利用可能な映像×音声トラックの全直積ペアを要求して ABR を有効化する。
 - `[VideoRepositoryImpl.kt:getVideoSummaries]`: スナップショット検索 API で欠落した最新動画 ID 群は `NicoVideoApiClient.fetchVideoEssential()` を並列実行して補完する。
 - `[WatchDataCache.kt:getWatchData]`: `ttlMs`（既定 15,000ms）以内の同一 `(videoId, userSessionCookie)` はキャッシュを返し、進行中の同一キー通信は `inFlightMap` の `CompletableDeferred` で待機して二重通信を防ぐ。`data?.video != null` の結果のみキャッシュへ保存する。
-- `[VideoTagMutationHelper.kt:mutateTag]`: `require(userSessionCookie.isNotBlank())` により未ログイン時のタグ編集を `IllegalArgumentException` で失敗させ、`TagKeyExpiredException` 発生時は `watchDataCache.getWatchData(..., forceRefresh = true)` で最新キーを再取得して 1 回リトライし、成功後は `watchDataCache.invalidate()` を呼ぶ。
+- タグ編集にはログインが必要。`KEY_EXPIRED` が発生した操作は Watch API から新しいキーを取得して 1 回再試行し、残りの操作にも新しいキーを使う。一括削除では最新一覧にあるロック中の対象をスキップする。更新リクエストを開始した場合は処理の終了・中断時に Watch キャッシュを無効化する。
 
 ## Side Effects
 - `[AuthRepositoryImpl.kt:logout]`: `AuthPreferencesDataSource.clearSession()` に加え、Android `CookieManager.getInstance().removeAllCookies(null)` および `flush()` を実行する。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: SQLite（`DownloadDao` / `HycoDatabaseHelper`）の読み書き、変更通知シグナル発火、およびローカル `comments.json` ファイルの読み込みを行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:VideoRepositoryImpl]`: ニコニコ外部 API へ HTTP リクエストを送信し、いいね・コメント・ニコる・フォロー・タグ・あとで見る・マイリスト・視聴履歴の状態を変更する。
 - `[WatchDataCache.kt:WatchDataCache]`: `stateMutex` 配下でインメモリキャッシュフィールドと `inFlightMap` を更新・破棄する。
-- `[VideoDetailMapper.kt:mapToVideoDetail]`: `android.util.Log.d` へデバッグログを出力する。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

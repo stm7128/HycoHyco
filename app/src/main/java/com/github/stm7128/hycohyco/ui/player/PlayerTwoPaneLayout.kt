@@ -21,6 +21,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 
 /**
  * 画面幅・向きに応じて2ペイン（横画面・タブレット）または1ペイン（縦画面）レイアウトを選択する
@@ -53,9 +54,7 @@ fun PlayerResponsiveLayout(
     onUpdateDanmakuSettings: (com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings) -> Unit,
     onLoadPastComments: (Long, String) -> Unit,
     onResetToLatestComments: () -> Unit,
-    onTagClick: (String) -> Unit,
-    onAddTag: (String) -> Unit,
-    onDeleteTag: (String) -> Unit,
+    tagActions: VideoTagActions,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
 ) {
@@ -86,9 +85,7 @@ fun PlayerResponsiveLayout(
             onToggleNicoru = onToggleNicoru,
             onLoadPastComments = onLoadPastComments,
             onResetToLatestComments = onResetToLatestComments,
-            onTagClick = onTagClick,
-            onAddTag = onAddTag,
-            onDeleteTag = onDeleteTag,
+            tagActions = tagActions,
             contentTree = uiState.contentTree,
             isContentTreeLoading = uiState.isContentTreeLoading,
             onOpenContentTreeMore = onOpenContentTreeMore,
@@ -121,9 +118,7 @@ fun PlayerResponsiveLayout(
             onToggleNicoru = onToggleNicoru,
             onLoadPastComments = onLoadPastComments,
             onResetToLatestComments = onResetToLatestComments,
-            onTagClick = onTagClick,
-            onAddTag = onAddTag,
-            onDeleteTag = onDeleteTag,
+            tagActions = tagActions,
             onOpenContentTreeMore = onOpenContentTreeMore,
             onOpenQueueSheet = onOpenQueueSheet,
         )
@@ -161,9 +156,7 @@ fun PlayerTwoPaneLayout(
     onUpdateDanmakuSettings: (com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings) -> Unit = { onUpdateDanmakuAlpha(it.alpha) },
     onLoadPastComments: (Long, String) -> Unit = { _, _ -> },
     onResetToLatestComments: () -> Unit = {},
-    onTagClick: (String) -> Unit = {},
-    onAddTag: (String) -> Unit = {},
-    onDeleteTag: (String) -> Unit = {},
+    tagActions: VideoTagActions = VideoTagActions(),
     contentTree: com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives? = null,
     isContentTreeLoading: Boolean = false,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
@@ -203,10 +196,9 @@ fun PlayerTwoPaneLayout(
                     onMylistClick = onMylistClick,
                     onSeriesClick = onSeriesClick,
                     currentPositionMs = uiState.playbackState.currentPositionMs,
-                    isTagSubmitting = uiState.isTagSubmitting,
-                    onTagClick = onTagClick,
-                    onAddTag = onAddTag,
-                    onDeleteTag = onDeleteTag,
+                    isOfflineMode = uiState.isOfflineMode,
+                    tagEditState = uiState.tagEditState,
+                    tagActions = tagActions,
                     contentTree = contentTree,
                     isContentTreeLoading = isContentTreeLoading,
                     onOpenContentTreeMore = onOpenContentTreeMore,

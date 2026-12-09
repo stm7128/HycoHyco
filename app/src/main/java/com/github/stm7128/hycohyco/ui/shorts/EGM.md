@@ -9,7 +9,7 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsViewModel.kt:ShortsViewModel]` - `NicoPlaybackManager`・`pageCache`・`openShortById`・`ensureTabFeedLoaded`・`onPageSettled`・`togglePlayPause`・`seekTo`・`toggleDanmaku`・`stopShortsPlayback`・`closeOverlay` を統括する ViewModel。
 - `[ShortsQueueOperations.kt]` - `internal` `ShortsViewModel` 拡張群（`openShortByIdInternal`, `ensureTabFeedLoadedInternal`, `fetchShortPageData`, `prefetchNextShort`, `extendQueueFromSeed`, `saveHistoryIfNeeded`, `refreshOwnerFollowState`, `refreshActiveCommentsFilter`, `createPlaceholderSummary`）。
 - `[ShortsInteractionOperations.kt]` - インタラクション／シート操作拡張（`toggleLike`, `dismissLikeThanks`, `toggleFollowOwner`, `submitComment`, `toggleNicoru`, `toggleCommentSheet`, `toggleCommentInput`, `toggleShareSheet`, `toggleDetailSheet`, `clearFeedbackMessage`, `downloadActiveShort`, `togglePlaylistSheet`, `addToWatchLater`, `addToMylist`, `addToLocalPlaylist`, `createPlaylistAndAdd`）。
-- `[ShortsTagOperations.kt]` - タグ操作拡張（`addTag`, `deleteTag`, `internal enrichTagsWithNicodic`）。
+- `[ShortsTagOperations.kt]` はタグの単発追加・削除・ロック切替、一括編集、大百科の非同期補完を行う。`[ShortsDialogsAndSheets.kt]` が `VideoTagActions` と `tagEditState` を `[ShortsDetailSheet.kt]` へ渡す。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、`HycoProgressIndicator(overVideoContent)`、一時停止フィードバック、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
 - `[ShortPageContent.kt:ShortPageContent]` - `internal` ページ単位コンポーザブル。分離された `TextureView` ベース `PlayerView` と `DanmakuCanvas` を接続する。
 - `[ShortsOverlayControls.kt:ShortsOverlayControls]` - 上部バー・右側アクション列・左下メタデータ／本編誘導カード・シークバーを表示するオーバーレイ HUD。
@@ -25,7 +25,8 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsViewModel.kt:ShortsViewModel.onPageSettled]` / `[ShortsViewModel.kt:ShortsViewModel.stopShortsPlayback]` - アクティブな `(index, contentId)` の重複確定を無視し、セッション開始時に `prevRepeatOne` / `prevSpeed` を退避して単曲リピート（`setRepeatOne(true)`）を有効化し、停止時に元へ戻す。
 - `[ShortsViewModel.kt:ShortsViewModel.getPageCache]` / `putPageCache` - 300,000 ms TTL 失効と最大 20 件上限（最古 `cachedAt` 削除）を強制し、`[ShortsQueueOperations.kt:prefetchNextShort]` は `prefetchingIds` で同時先読みを重複抑止する。
 - `[ShortsQueueOperations.kt:extendQueueFromSeed]` - `extendJob?.isActive == true` で延長処理を直列化し、`contentId` で重複排除する。
-- `[ShortsInteractionOperations.kt]` / `[ShortsTagOperations.kt:mutateShortTag]` - 各送信中フラグで連打を抑止し、`toggleNicoru` は `"temp_"` 仮 ID を無視し失敗時に楽観 UI をロールバックする。
+- インタラクションとタグ編集は各送信中フラグで連打を抑止する。`toggleNicoru` は `"temp_"` 仮 ID を無視し、失敗時に楽観 UI をロールバックする。
+- タグ編集の確定結果は表示中の詳細とページキャッシュへ反映する。ページ切り替え・再生停止時は送信を中断して編集状態を初期化し、送信中だった動画の詳細キャッシュも破棄する。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - プログラム的なページ移動を `uiState.scrollRequestToken` に限定し、スワイプ操作との競合を防ぐ。
 
 ## Side Effects
