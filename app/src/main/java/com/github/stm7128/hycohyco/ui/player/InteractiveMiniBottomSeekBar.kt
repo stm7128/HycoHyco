@@ -55,54 +55,10 @@ fun InteractiveMiniBottomSeekBar(
     val primaryColor = HycoTheme.colors.primary
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(22.dp)
-            .pointerInput(safeDuration) {
-                val touchSlop = viewConfiguration.touchSlop
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var horizontalConfirmed = false
-
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            if (horizontalConfirmed) change.consume()
-                            break
-                        }
-                        val dx = change.position.x - down.position.x
-                        val dy = change.position.y - down.position.y
-                        if (!horizontalConfirmed) {
-                            // ナビバー引き出し等の縦スワイプや誤タップは奪わず、明確な横ドラッグのみシーク開始
-                            if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
-                                return@awaitEachGesture
-                            }
-                            if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.25f) {
-                                horizontalConfirmed = true
-                                isDragging = true
-                                dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                change.consume()
-                            }
-                        } else {
-                            change.consume()
-                            dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                        }
-                    }
-
-                    if (horizontalConfirmed) {
-                        val targetMs = (dragRatio * safeDuration).toLong()
-                        onSeekTo(targetMs)
-                    }
-                } finally {
-                    isDragging = false
-                }
-                }
-            },
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // ドラッグ中のプレビュー時刻ピル
+        // ドラッグ中のプレビュー時刻ピル（22.dp タッチ領域の外に出して縦潰れを防止）
         if (isDragging) {
             val previewMs = (dragRatio * safeDuration).toLong()
             HycoSurface(
@@ -110,55 +66,106 @@ fun InteractiveMiniBottomSeekBar(
                 color = Color.Black.copy(alpha = 0.85f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
+                    .padding(bottom = 16.dp)
             ) {
                 HycoText(
                     text = "${formatDuration(previewMs)} / ${formatDuration(durationMs)}",
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
 
-        Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barHeight)
+                .height(22.dp)
+                .align(Alignment.BottomCenter)
+                .pointerInput(safeDuration) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var horizontalConfirmed = false
+
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    if (horizontalConfirmed) change.consume()
+                                    break
+                                }
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (!horizontalConfirmed) {
+                                    // ナビバー引き出し等の縦スワイプや誤タップは奪わず、明確な横ドラッグのみシーク開始
+                                    if (abs(dy) > touchSlop && abs(dy) >= abs(dx)) {
+                                        return@awaitEachGesture
+                                    }
+                                    if (abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.25f) {
+                                        horizontalConfirmed = true
+                                        isDragging = true
+                                        dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                        change.consume()
+                                    }
+                                } else {
+                                    change.consume()
+                                    dragRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                }
+                            }
+
+                            if (horizontalConfirmed) {
+                                val targetMs = (dragRatio * safeDuration).toLong()
+                                onSeekTo(targetMs)
+                            }
+                        } finally {
+                            isDragging = false
+                        }
+                    }
+                },
+            contentAlignment = Alignment.BottomCenter
         ) {
-            val width = size.width
-            val height = size.height
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+            ) {
+                val width = size.width
+                val height = size.height
 
-            // 1. 背景
-            drawRect(
-                color = Color.White.copy(alpha = 0.25f),
-                size = Size(width, height)
-            )
-
-            // 2. バッファ進捗
-            if (bufferedRatio > 0f) {
+                // 1. 背景
                 drawRect(
-                    color = Color.White.copy(alpha = 0.45f),
-                    size = Size(width * bufferedRatio, height)
+                    color = Color.White.copy(alpha = 0.25f),
+                    size = Size(width, height)
                 )
-            }
 
-            // 3. 再生進捗
-            drawRect(
-                color = primaryColor,
-                size = Size(width * displayRatio, height)
-            )
+                // 2. バッファ進捗
+                if (bufferedRatio > 0f) {
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.45f),
+                        size = Size(width * bufferedRatio, height)
+                    )
+                }
 
-            // 4. ドラッグ時のサム
-            if (isDragging) {
-                val thumbRadius = 5.dp.toPx()
-                val thumbCenterX = (width * displayRatio).coerceIn(thumbRadius, width - thumbRadius)
-                drawCircle(
-                    color = Color.White,
-                    radius = thumbRadius,
-                    center = Offset(thumbCenterX, height / 2f)
+                // 3. 再生進捗
+                drawRect(
+                    color = primaryColor,
+                    size = Size(width * displayRatio, height)
                 )
+
+                // 4. ドラッグ時のサム
+                if (isDragging) {
+                    val thumbRadius = 5.dp.toPx()
+                    val thumbCenterX = (width * displayRatio).coerceIn(thumbRadius, width - thumbRadius)
+                    drawCircle(
+                        color = Color.White,
+                        radius = thumbRadius,
+                        center = Offset(thumbCenterX, height / 2f)
+                    )
+                }
             }
         }
     }
