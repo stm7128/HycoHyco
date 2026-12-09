@@ -107,6 +107,7 @@
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー |
 | `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
+| `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップ復元時の大量履歴／プレイリスト向けトランザクション一括挿入拡張 |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
@@ -228,7 +229,7 @@
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
 | `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
-| `ui/common/HycoAsyncImage.kt` | LRU メモリキャッシュ＆重複リクエスト排除を備えたサムネイル画像ローダー（`HycoHttpClientProvider` 連携） |
+| `ui/common/HycoAsyncImage.kt` | サムネイル画像のロード・重複リクエスト排除・LRU メモリ容量の取得と削除 |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
 | `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |
@@ -332,7 +333,8 @@
 | `LocalPlaylistReorderHelper.kt` | 範囲を検査した動画の位置移動と並び順の連番付与 |
 | `MylistEditorDialog.kt` | 公式マイリストの作成と編集で共用する名前・説明・公開設定の入力シート |
 | `BatchDownloadSheet.kt` | 各リストで共用する一括保存の件数確認・保存種別選択シート |
-| `DownloadViews.kt` | オフラインダウンロード一覧画面（総使用容量表示・全削除・リスト表示） |
+| `DownloadViews.kt` | オフラインダウンロード一覧の使用容量表示、検索、絞り込み、個別削除 |
+| `DownloadListFilter.kt` | タイトル・投稿者・動画 ID と保存種別・進行状態による純粋な絞り込み |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・キャンセル/削除カード |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き）・いいね履歴（お礼メッセージ確認・解除）ビュー |
@@ -466,6 +468,7 @@
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
+| `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・サポート＆フィードバック導線（不具合報告／機能要望／環境情報コピー／Issues 一覧）セクション |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |

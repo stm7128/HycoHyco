@@ -203,7 +203,11 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 8. アプリ情報
+        SettingsStorageSection()
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 9. アプリ情報
         SettingsAppInfoSection(themeSettings = themeSettings)
     }
 

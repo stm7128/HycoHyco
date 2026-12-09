@@ -14,6 +14,7 @@
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - `HycoSwitchPreference`・`HycoSliderPreference`・`HycoDropdownPreference` による弾幕設定セクション。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - `HycoSwitchPreference`・`HycoDropdownPreference`・`HycoPreferenceDivider`・`NgTagEditorBlock` カスタムスロットによる NG フィルター管理セクション。
 - `[SettingsBackupSection.kt:SettingsBackupSection]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション。
+- `[SettingsStorageSection.kt:SettingsStorageSection]` - 一時ファイル、サムネイルメモリ、オフライン保存の使用量を表示し、確認後に一時キャッシュだけを削除して再計測する。適用中や再試行待ちの更新 APK は保持する。
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference`・`HycoSwitchPreference`・`HycoDropdownPreference`・`HycoArrowPreference` によるアプリ情報、起動時アップデート自動確認 ON/OFF・適用方式選択・手動確認（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）、およびサポート・フィードバック導線セクション。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 

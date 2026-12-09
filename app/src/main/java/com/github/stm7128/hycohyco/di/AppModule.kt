@@ -33,6 +33,7 @@ import com.github.stm7128.hycohyco.data.local.AuthStoreMigration
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.SessionCipher
+import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
@@ -121,6 +122,7 @@ val appModule = module {
     single<DownloadRepository> {
         DownloadRepositoryImpl(downloadDao = get())
     }
+    single { StorageCacheManager(context = androidContext(), downloadRepository = get()) }
 
     // 共通通信エンジン (OkHttpClient & Ktor HttpClient シングルトン)
     single<OkHttpClient> {

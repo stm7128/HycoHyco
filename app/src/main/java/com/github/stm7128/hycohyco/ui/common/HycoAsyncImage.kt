@@ -47,6 +47,12 @@ private val imageMemoryCache = object : LruCache<String, ImageBitmap>(maxCacheMe
     }
 }
 
+/** LRU キャッシュが保持しているサムネイルのバイト数を返す。 */
+fun getThumbnailMemoryCacheBytes(): Long = imageMemoryCache.size().toLong()
+
+/** キャッシュの参照を解放する。表示中のサムネイルは引き続き利用できる。 */
+fun clearThumbnailMemoryCache() = imageMemoryCache.evictAll()
+
 /** 同時リクエスト重複排除用のインフライト Job マップ */
 private val inFlightRequests = ConcurrentHashMap<String, Deferred<ImageBitmap?>>()
 

@@ -11,6 +11,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 - `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`: `gestureMode`, `autoplayEnabled`, `doubleTapSeekSeconds`, `useNicovideoGay`, `defaultQualityWifi`, `defaultQualityCellular`, `coexistAudio`, `autoEnterPip`, `showShortsBottomTab`, `isResumePlaybackEnabled`, `danmakuSettings` の各 `Flow` および対応する `set*()` メソッドを提供する。
 - `[AppUpdatePreferencesDataSource.kt:AppUpdatePreferencesDataSource]`: `auto_check_updates_enabled`・`last_update_check_epoch_ms`・`ignored_update_tag`・`update_install_method` の `AppUpdatePreferencesState` を管理する。
 - `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `themeSettings: Flow<ThemeSettings>`, `setThemeMode()`, `setDarkThemeConfig()`, `setDynamicColor()`, `setAmoledBlack()`, `setBlurEnabled()`, `setFirstLaunchCompleted()`, `setDefaultHomeMode()` を提供する。
+- `[StorageCacheManager.kt:StorageCacheManager]`: IO 上で内部・外部の一時キャッシュ容量とオフライン保存合計を取得し、キャッシュ領域と指定のメモリキャッシュを削除する。ファイル走査時はリンクをたどらず、キャッシュルートディレクトリを保持する。
 - [db](./db/EGM.md): ローカル SQLite データベース（`hycohyco_library.db`）のスキーマ定義・マイグレーション・DAO・バックアップ一括インポートを提供するサブパッケージ。
 
 ## Invariants
