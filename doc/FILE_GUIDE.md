@@ -116,17 +116,18 @@
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
-| `data/download/OfflineDownloader.kt` | HLS ストリーム（映像・音声結合＆復号）・コメント JSON・サムネイルのダウンロード本体 |
-| `data/download/OfflineDownloadManager.kt` | 単体・一括ダウンロードの予約、サービス起動制御、保存結果の件数 |
+| `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
+| `data/download/OfflineDownloadManager.kt` | 単体・一括ダウンロードの予約、サービス起動、中止と削除の依頼 |
 | `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と対象外の除去 |
-| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、重複のないキュー同期、実行タスクの例外処理 |
+| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、キュー内の重複除外、実行タスクの例外処理 |
+| `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
 | `data/download/OfflineDownloadService.kt` | 進捗通知付きバックグラウンド保存を実行する Foreground Service |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
 | `data/update/ApkPackageVerifier.kt` | `PackageManager` による APK パッケージ名・現行署名 SHA-256 一致・非ダウングレード検証 |
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
 | `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
 | `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |
-| `data/update/ShizukuInstallUserService.kt` | 権限付きプロセス上で `pm install-create / write / commit` を実行する AIDL UserService |
+| `data/update/ShizukuInstallUserService.kt` | 権限付きプロセスで APK を転送・確定し、未確定の `pm` セッションを破棄する AIDL UserService |
 
 ### 3.4 Repository 実装 & マッパー (`data/repository/`)
 
@@ -143,7 +144,7 @@
 | `VideoDetailMapper.kt` | Watch API DTO から `VideoDetail` への変換と `video.viewer.isOwner` による投稿者本人判定 |
 | `VideoRepositoryImpl.kt` | 動画詳細・HLS ストリーム・コメント・検索・ランキング・おすすめ・ショート取得実装 |
 | `VideoTagMutationHelper.kt` | タグの単発・順次編集、ロック済み削除のスキップ、編集キー更新、部分成功の通知、Watch キャッシュ無効化 |
-| `WatchDataCache.kt` | 動画再生開始時の `getVideoDetail` / `getStreamSession` / `getVideoComments` 重複通信を防ぐ短時間インメモリキャッシュ |
+| `WatchDataCache.kt` | 動画再生開始時の Watch 通信を共有し、取得元のキャンセル時に待機中の呼び出しが再取得できる短時間インメモリキャッシュ |
 
 ---
 
