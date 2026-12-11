@@ -4,19 +4,22 @@
 ローカル SQLite データベース（`hycohyco_library.db`）のスキーマ定義、バージョンマイグレーション、CRUD 操作、バックアップ復元用一括インポート、およびオフラインダウンロード管理 DAO を提供するパッケージ。
 
 ## Interface
-- `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `insertOrUpdate()`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `getDownload()`, `getAllDownloads()`, `delete()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
+- `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `reserve()`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `getDownload()`, `getAllDownloads()`, `delete()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`: `SQLiteOpenHelper` 継承クラス（テスト隔離用任意 `databaseName` 指定可）。視聴履歴 CRUD（`insertOrUpdateWatchProgress`, `getLastPosition`, `getAllWatchHistory`, `deleteWatchHistory`, `clearWatchHistory`）、ローカルプレイリスト CRUD（`insertPlaylist`, `getAllPlaylists`, `deletePlaylist`, `insertPlaylistItem`, `deletePlaylistItem`, `getPlaylistVideos`）、検索履歴 CRUD（`insertOrUpdateSearch`, `togglePinSearch`, `setSearchPinned`, `getAllSearchHistory`, `deleteSearch`, `clearSearchHistory`）を提供する。
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴をまとめて復元する。
 
 ## Invariants
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `5` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する。
+- `[HycoDatabaseHelper.kt:onConfigure]` で WAL と外部キー検査を有効化する。`[HycoDatabaseMigrations.kt:onUpgrade]` は未追加のカラムだけを追加し、SQL エラーを `SQLiteOpenHelper` へ伝播させて移行をロールバックする。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
-- `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、既存レコードのカウンター値を読み出して引き継いでから `CONFLICT_REPLACE` で保存する。
+- `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、同じトランザクションで既存レコードのカウンター値を読み出し、引き継いで保存する。
+- `[HycoDatabaseHelper.kt:insertPlaylistItem]` は項目の保存とプレイリストの更新日時変更をまとめる。`[HycoDatabaseHelper.kt:insertOrUpdateSearch]` と `[HycoDatabaseHelper.kt:togglePinSearch]` は現在のピン状態を参照して同じトランザクション内で更新する。
 - `[HycoDatabaseHelper.kt:getAllSearchHistory]` は画面向けに最大 30 件を返す。`[HycoDatabaseHelper.kt:getAllSearchHistoryForBackup]` は書き出し用に全件を返す。どちらも `is_pinned DESC, searched_at DESC` で並べる。
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで `CONFLICT_REPLACE` により書き込む。途中で失敗すると、この呼び出しで行った SQLite の書き込みをすべて取り消す。
 - `[DownloadDao.kt:getTotalSizeBytes]`: `status = DownloadStatus.COMPLETED.name` のレコードのみを対象に `media_size_bytes + comments_size_bytes` を合算する。
+- `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。
 
 ## Side Effects
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`, `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: ローカル SQLite DB ファイル `hycohyco_library.db` へのテーブル作成・スキーマ変更・レコードの読み書き・削除を行う。

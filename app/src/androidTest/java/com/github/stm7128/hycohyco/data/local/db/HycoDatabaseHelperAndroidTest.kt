@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -113,6 +114,44 @@ class HycoDatabaseHelperAndroidTest {
         dbHelper.deletePlaylist("pl_1")
         assertTrue(dbHelper.getAllPlaylists().isEmpty())
         assertTrue(dbHelper.getPlaylistVideos("pl_1").isEmpty())
+    }
+
+    @Test
+    fun `更新日時の書き込みに失敗すると動画追加も取り消す`() {
+        val playlist = LocalPlaylist(id = "pl_1", title = "作業用BGM")
+        dbHelper.insertPlaylist(playlist)
+        dbHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER reject_playlist_timestamp BEFORE UPDATE OF updated_at ON playlists
+            BEGIN
+                SELECT RAISE(ABORT, '更新日時の書き込み失敗');
+            END
+            """.trimIndent()
+        )
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            dbHelper.insertPlaylistItem(
+                PlaylistVideoItem("pl_1", "sm100", "楽曲A", "", 180_000L, orderIndex = 0)
+            )
+        }
+
+        assertEquals(playlist.updatedAt, dbHelper.getAllPlaylists().single().updatedAt)
+        assertTrue(dbHelper.getPlaylistVideos(playlist.id).isEmpty())
+    }
+
+    @Test
+    fun `検索履歴の再登録はピンを保持し反転は既存の行だけに作用する`() {
+        val keyword = "ボカロ"
+        dbHelper.togglePinSearch(keyword)
+        assertTrue(dbHelper.getAllSearchHistory().isEmpty())
+
+        dbHelper.insertOrUpdateSearch(keyword)
+        dbHelper.togglePinSearch(keyword)
+        dbHelper.insertOrUpdateSearch(keyword)
+        assertTrue(dbHelper.getAllSearchHistory().single().isPinned)
+
+        dbHelper.togglePinSearch(keyword)
+        assertFalse(dbHelper.getAllSearchHistory().single().isPinned)
     }
 
     @Test

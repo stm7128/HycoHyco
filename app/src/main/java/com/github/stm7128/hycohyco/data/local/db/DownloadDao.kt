@@ -42,13 +42,10 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_COMPLETED_AT, item.completedAt)
             put(COL_ERROR_MESSAGE, item.errorMessage)
         }
-        val db = dbHelper.writableDatabase
-        var inserted = false
-        db.transaction {
-            val status = getDownload(item.videoId)?.status
-            if (status == null || status == DownloadStatus.FAILED) {
-                inserted = db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
-            }
+        val inserted = dbHelper.writableDatabase.transaction {
+            val status = readDownload(item.videoId)?.status
+            (status == null || status == DownloadStatus.FAILED) &&
+                insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
         }
         if (!inserted) return false
         notifyChanged()
@@ -102,8 +99,11 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
-    fun getDownload(videoId: String): DownloadedVideoItem? {
-        val cursor = dbHelper.readableDatabase.query(
+    fun getDownload(videoId: String): DownloadedVideoItem? =
+        dbHelper.readableDatabase.readDownload(videoId)
+
+    private fun SQLiteDatabase.readDownload(videoId: String): DownloadedVideoItem? {
+        val cursor = query(
             TABLE_NAME, null, "$COL_VIDEO_ID = ?", arrayOf(videoId), null, null, null
         )
         return cursor.use {

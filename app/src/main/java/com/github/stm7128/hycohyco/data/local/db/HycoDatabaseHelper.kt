@@ -29,6 +29,11 @@ class HycoDatabaseHelper(
         const val TABLE_SEARCH_HISTORY = HycoDatabaseMigrations.TABLE_SEARCH_HISTORY
     }
 
+    override fun onConfigure(db: SQLiteDatabase) {
+        db.enableWriteAheadLogging()
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         HycoDatabaseMigrations.onCreate(db)
     }
@@ -40,12 +45,6 @@ class HycoDatabaseHelper(
     // --- 視聴履歴 CRUD ---
 
     fun insertOrUpdateWatchProgress(item: WatchHistoryItem) {
-        var vc = item.viewCounter; var cc = item.commentCounter; var lc = item.likeCounter; var mc = item.mylistCounter
-        if (vc == 0 && cc == 0 && lc == 0 && mc == 0) {
-            readableDatabase.query(TABLE_WATCH_HISTORY, arrayOf("view_counter", "comment_counter", "like_counter", "mylist_counter"), "video_id = ?", arrayOf(item.videoId), null, null, null).use {
-                if (it.moveToFirst()) { vc = it.getInt(0); cc = it.getInt(1); lc = it.getInt(2); mc = it.getInt(3) }
-            }
-        }
         val values = ContentValues().apply {
             put("video_id", item.videoId)
             put("title", item.title)
@@ -54,12 +53,22 @@ class HycoDatabaseHelper(
             put("last_position_ms", item.lastPositionMs)
             put("last_watched_at", item.lastWatchedAt)
             put("owner_name", item.ownerName)
-            put("view_counter", vc)
-            put("comment_counter", cc)
-            put("like_counter", lc)
-            put("mylist_counter", mc)
+            put("view_counter", item.viewCounter)
+            put("comment_counter", item.commentCounter)
+            put("like_counter", item.likeCounter)
+            put("mylist_counter", item.mylistCounter)
         }
-        writableDatabase.insertWithOnConflict(TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.transaction {
+            if (item.viewCounter == 0 && item.commentCounter == 0 && item.likeCounter == 0 && item.mylistCounter == 0) {
+                val counters = arrayOf("view_counter", "comment_counter", "like_counter", "mylist_counter")
+                query(TABLE_WATCH_HISTORY, counters, "video_id = ?", arrayOf(item.videoId), null, null, null).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        counters.forEachIndexed { index, column -> values.put(column, cursor.getInt(index)) }
+                    }
+                }
+            }
+            insertWithOnConflict(TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        }
     }
 
     fun getLastPosition(videoId: String): Long {
@@ -173,13 +182,13 @@ class HycoDatabaseHelper(
             put("like_counter", item.likeCounter)
             put("mylist_counter", item.mylistCounter)
         }
-        writableDatabase.insertWithOnConflict(TABLE_PLAYLIST_ITEMS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
-
-        // プレイリストの updated_at を更新
-        val updateValues = ContentValues().apply {
-            put("updated_at", System.currentTimeMillis())
+        writableDatabase.transaction {
+            val rowId = insertWithOnConflict(TABLE_PLAYLIST_ITEMS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            if (rowId != -1L) {
+                val updateValues = ContentValues().apply { put("updated_at", System.currentTimeMillis()) }
+                update(TABLE_PLAYLISTS, updateValues, "id = ?", arrayOf(item.playlistId))
+            }
         }
-        writableDatabase.update(TABLE_PLAYLISTS, updateValues, "id = ?", arrayOf(item.playlistId))
     }
 
     fun deletePlaylistItem(playlistId: String, videoId: String) {
@@ -222,32 +231,36 @@ class HycoDatabaseHelper(
     // --- 検索履歴 CRUD ---
 
     fun insertOrUpdateSearch(keyword: String) {
-        val existing = getSearchItem(keyword)
-        val isPinned = existing?.isPinned ?: false
-        val values = ContentValues().apply {
-            put("keyword", keyword)
-            put("is_pinned", if (isPinned) 1 else 0)
-            put("searched_at", System.currentTimeMillis())
+        writableDatabase.transaction {
+            val isPinned = getSearchPinned(keyword) ?: false
+            val values = ContentValues().apply {
+                put("keyword", keyword)
+                put("is_pinned", if (isPinned) 1 else 0)
+                put("searched_at", System.currentTimeMillis())
+            }
+            insertWithOnConflict(TABLE_SEARCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         }
-        writableDatabase.insertWithOnConflict(TABLE_SEARCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun togglePinSearch(keyword: String) {
-        val existing = getSearchItem(keyword) ?: return
-        setSearchPinned(keyword, !existing.isPinned)
+        writableDatabase.transaction {
+            val isPinned = getSearchPinned(keyword) ?: return@transaction
+            updateSearchPinned(keyword, !isPinned)
+        }
     }
 
     fun setSearchPinned(keyword: String, isPinned: Boolean) {
-        val values = ContentValues().apply { put("is_pinned", if (isPinned) 1 else 0) }
-        writableDatabase.update(TABLE_SEARCH_HISTORY, values, "keyword = ?", arrayOf(keyword))
+        writableDatabase.updateSearchPinned(keyword, isPinned)
     }
 
-    private fun getSearchItem(keyword: String): SearchHistoryItem? {
-        val cursor = readableDatabase.query(TABLE_SEARCH_HISTORY, null, "keyword = ?", arrayOf(keyword), null, null, null)
-        return cursor.use {
-            if (it.moveToFirst()) {
-                SearchHistoryItem(it.getString(it.getColumnIndexOrThrow("keyword")), it.getInt(it.getColumnIndexOrThrow("is_pinned")) == 1, it.getLong(it.getColumnIndexOrThrow("searched_at")))
-            } else null
+    private fun SQLiteDatabase.updateSearchPinned(keyword: String, isPinned: Boolean) {
+        val values = ContentValues().apply { put("is_pinned", if (isPinned) 1 else 0) }
+        update(TABLE_SEARCH_HISTORY, values, "keyword = ?", arrayOf(keyword))
+    }
+
+    private fun SQLiteDatabase.getSearchPinned(keyword: String): Boolean? {
+        return query(TABLE_SEARCH_HISTORY, arrayOf("is_pinned"), "keyword = ?", arrayOf(keyword), null, null, null).use {
+            if (it.moveToFirst()) it.getInt(0) == 1 else null
         }
     }
 

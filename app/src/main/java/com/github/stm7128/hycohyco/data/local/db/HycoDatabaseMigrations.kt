@@ -60,54 +60,59 @@ object HycoDatabaseMigrations {
                 "searched_at INTEGER NOT NULL" +
                 ")"
         )
-        db.execSQL(
-            "CREATE INDEX IF NOT EXISTS idx_watch_history_last_watched_at " +
-                "ON $TABLE_WATCH_HISTORY(last_watched_at DESC)"
-        )
+        createWatchHistoryIndex(db)
         DownloadDao.createTable(db)
     }
 
     fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) {
+        if (oldVersion < 2 && newVersion >= 2) {
             DownloadDao.createTable(db)
         }
-        if (oldVersion < 3) {
-            val playlistCols = listOf(
+        if (oldVersion < 3 && newVersion >= 3) {
+            addMissingColumns(
+                db,
+                TABLE_PLAYLIST_ITEMS,
                 "owner_name TEXT NOT NULL DEFAULT ''",
                 "view_counter INTEGER NOT NULL DEFAULT 0",
                 "comment_counter INTEGER NOT NULL DEFAULT 0",
                 "like_counter INTEGER NOT NULL DEFAULT 0",
                 "mylist_counter INTEGER NOT NULL DEFAULT 0"
             )
-            playlistCols.forEach { col ->
-                try {
-                    db.execSQL("ALTER TABLE $TABLE_PLAYLIST_ITEMS ADD COLUMN $col")
-                } catch (_: Exception) {
-                }
-            }
         }
-        if (oldVersion < 4) {
-            val historyCols = listOf(
+        if (oldVersion < 4 && newVersion >= 4) {
+            addMissingColumns(
+                db,
+                TABLE_WATCH_HISTORY,
                 "view_counter INTEGER NOT NULL DEFAULT 0",
                 "comment_counter INTEGER NOT NULL DEFAULT 0",
                 "like_counter INTEGER NOT NULL DEFAULT 0",
                 "mylist_counter INTEGER NOT NULL DEFAULT 0"
             )
-            historyCols.forEach { col ->
-                try {
-                    db.execSQL("ALTER TABLE $TABLE_WATCH_HISTORY ADD COLUMN $col")
-                } catch (_: Exception) {
-                }
+        }
+        if (oldVersion < 5 && newVersion >= 5) {
+            createWatchHistoryIndex(db)
+        }
+    }
+
+    private fun addMissingColumns(db: SQLiteDatabase, table: String, vararg definitions: String) {
+        val existing = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val name = cursor.getColumnIndexOrThrow("name")
+            buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(name))
             }
         }
-        if (oldVersion < 5) {
-            try {
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS idx_watch_history_last_watched_at " +
-                        "ON $TABLE_WATCH_HISTORY(last_watched_at DESC)"
-                )
-            } catch (_: Exception) {
+        definitions.forEach { definition ->
+            val name = definition.substringBefore(' ')
+            if (existing.none { it.equals(name, ignoreCase = true) }) {
+                db.execSQL("ALTER TABLE $table ADD COLUMN $definition")
             }
         }
+    }
+
+    private fun createWatchHistoryIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_watch_history_last_watched_at " +
+                "ON $TABLE_WATCH_HISTORY(last_watched_at DESC)"
+        )
     }
 }

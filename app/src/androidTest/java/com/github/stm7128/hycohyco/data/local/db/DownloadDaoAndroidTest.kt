@@ -1,0 +1,63 @@
+package com.github.stm7128.hycohyco.data.local.db
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.stm7128.hycohyco.domain.model.DownloadStatus
+import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DownloadDaoAndroidTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val dbName = "test_hycohyco_download_${System.nanoTime()}.db"
+    private val helper = HycoDatabaseHelper(context, dbName)
+    private val dao = DownloadDao(helper)
+    private val item = DownloadedVideoItem(videoId = "sm9", title = "動画", durationMs = 1_000L)
+
+    @After
+    fun tearDown() {
+        helper.close()
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun `同じ動画を同時に予約できるのは一件だけ`() = runBlocking {
+        helper.writableDatabase
+        val start = CompletableDeferred<Unit>()
+        val attempts = List(2) {
+            async(Dispatchers.IO) {
+                start.await()
+                dao.reserve(item)
+            }
+        }
+
+        start.complete(Unit)
+
+        assertEquals(1, attempts.awaitAll().count { it })
+        assertEquals(listOf(item), dao.getAllDownloads())
+    }
+
+    @Test
+    fun `失敗済みの予約だけを置き換えられる`() {
+        assertTrue(dao.reserve(item))
+        val retry = item.copy(title = "再試行")
+        assertFalse(dao.reserve(retry))
+        assertEquals(item, dao.getDownload(item.videoId))
+
+        dao.updateStatus(item.videoId, DownloadStatus.FAILED, errorMessage = "保存失敗")
+
+        assertTrue(dao.reserve(retry))
+        assertEquals(retry, dao.getDownload(item.videoId))
+    }
+}
