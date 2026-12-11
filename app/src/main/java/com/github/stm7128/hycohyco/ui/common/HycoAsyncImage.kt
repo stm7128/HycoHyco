@@ -23,17 +23,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
-import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+
+private data class ImageCacheKey(val url: String, val width: Int, val height: Int)
 
 /**
  * 端末の最大ヒープメモリの 1/8 を割り当てたサムネイル画像 LRU キャッシュ (16MB〜64MB)
@@ -41,8 +46,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 private val maxCacheMemory: Int = ((Runtime.getRuntime().maxMemory() / 8).toInt())
     .coerceIn(16 * 1024 * 1024, 64 * 1024 * 1024)
 
-private val imageMemoryCache = object : LruCache<String, ImageBitmap>(maxCacheMemory) {
-    override fun sizeOf(key: String, value: ImageBitmap): Int {
+private val imageMemoryCache = object : LruCache<ImageCacheKey, ImageBitmap>(maxCacheMemory) {
+    override fun sizeOf(key: ImageCacheKey, value: ImageBitmap): Int {
         return value.asAndroidBitmap().allocationByteCount
     }
 }
@@ -53,8 +58,8 @@ fun getThumbnailMemoryCacheBytes(): Long = imageMemoryCache.size().toLong()
 /** キャッシュの参照を解放する。表示中のサムネイルは引き続き利用できる。 */
 fun clearThumbnailMemoryCache() = imageMemoryCache.evictAll()
 
-/** 同時リクエスト重複排除用のインフライト Job マップ */
-private val inFlightRequests = ConcurrentHashMap<String, Deferred<ImageBitmap?>>()
+private val imageRequestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private val inFlightRequests = ConcurrentHashMap<ImageCacheKey, Deferred<ImageBitmap?>>()
 
 private val imageHttpClient: HttpClient
     get() = HycoHttpClientProvider.sharedKtorClient
@@ -78,36 +83,19 @@ fun HycoAsyncImage(
     targetMaxWidth: Int = 720,
     targetMaxHeight: Int = 720
 ) {
-    val initiallyCached = remember(url) { if (url.isNotBlank()) imageMemoryCache.get(url) else null }
-    var imageBitmap by remember(url) { mutableStateOf(initiallyCached) }
-    var isLoading by remember(url) { mutableStateOf(imageBitmap == null && url.isNotBlank()) }
-    var isError by remember(url) { mutableStateOf(false) }
+    val cacheKey = remember(url, targetMaxWidth, targetMaxHeight) {
+        ImageCacheKey(url, targetMaxWidth, targetMaxHeight)
+    }
+    val initiallyCached = remember(cacheKey) { if (url.isNotBlank()) imageMemoryCache.get(cacheKey) else null }
+    var imageBitmap by remember(cacheKey) { mutableStateOf(initiallyCached) }
+    var isLoading by remember(cacheKey) { mutableStateOf(imageBitmap == null && url.isNotBlank()) }
+    var isError by remember(cacheKey) { mutableStateOf(false) }
 
-    LaunchedEffect(url, targetMaxWidth, targetMaxHeight) {
-        if (url.isBlank()) {
-            isLoading = false
-            return@LaunchedEffect
-        }
-
-        val cached = imageMemoryCache.get(url)
-        if (cached != null) {
-            imageBitmap = cached
-            isLoading = false
-            return@LaunchedEffect
-        }
-
-        isLoading = true
-        isError = false
-
-        val loaded = fetchAndDecodeImage(url, targetMaxWidth, targetMaxHeight)
-        if (loaded != null) {
-            imageMemoryCache.put(url, loaded)
-            imageBitmap = loaded
-            isLoading = false
-        } else {
-            isError = true
-            isLoading = false
-        }
+    LaunchedEffect(cacheKey) {
+        if (url.isBlank() || initiallyCached != null) return@LaunchedEffect
+        imageBitmap = fetchAndDecodeImage(cacheKey)
+        isError = imageBitmap == null
+        isLoading = false
     }
 
     Box(
@@ -162,28 +150,37 @@ fun HycoAsyncImage(
 /**
  * 重複排除を行いながら画像をダウンロードし、要求サイズへダウンサンプリングしてデコード
  */
-private suspend fun fetchAndDecodeImage(
-    url: String,
-    reqWidth: Int,
-    reqHeight: Int
-): ImageBitmap? = coroutineScope {
-    val existing = inFlightRequests[url]
-    if (existing != null) {
-        return@coroutineScope existing.await()
-    }
+private suspend fun fetchAndDecodeImage(cacheKey: ImageCacheKey): ImageBitmap? {
+    imageMemoryCache.get(cacheKey)?.let { return it }
 
-    val deferred = async(Dispatchers.IO) {
-        try {
-            val bytes = imageHttpClient.get(url).readRawBytes()
-            decodeSampledBitmap(bytes, reqWidth, reqHeight)
-        } catch (_: Exception) {
-            null
-        } finally {
-            inFlightRequests.remove(url)
+    var created = false
+    val deferred = inFlightRequests.computeIfAbsent(cacheKey) {
+        created = true
+        imageRequestScope.async(start = CoroutineStart.LAZY) {
+            // 先行タスクがキャッシュへ格納してから完了した場合は再取得しない。
+            imageMemoryCache.get(cacheKey) ?: loadImage(cacheKey)?.also {
+                imageMemoryCache.put(cacheKey, it)
+            }
         }
     }
-    inFlightRequests[url] = deferred
-    deferred.await()
+    if (created) {
+        // マップへの登録後に、完了したタスク自身のエントリーだけを削除する。
+        deferred.invokeOnCompletion {
+            inFlightRequests.remove(cacheKey, deferred)
+        }
+    }
+    return deferred.await()
+}
+
+private suspend fun loadImage(cacheKey: ImageCacheKey): ImageBitmap? {
+    return try {
+        val bytes = imageHttpClient.get(cacheKey.url).readRawBytes()
+        decodeSampledBitmap(bytes, cacheKey.width, cacheKey.height)
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Exception) {
+        null
+    }
 }
 
 /**
@@ -203,7 +200,7 @@ private fun decodeSampledBitmap(
         options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
         options.inJustDecodeBounds = false
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-    } catch (_: Throwable) {
+    } catch (_: OutOfMemoryError) {
         null
     }
 }
