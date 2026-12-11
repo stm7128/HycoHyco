@@ -7,6 +7,9 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -43,27 +46,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.util.clearWebLoginCookies
-import java.net.URI
-
-private val nicoLoginCookieOrigins = listOf(
-    "https://account.nicovideo.jp",
-    "https://nicovideo.jp",
-    "https://www.nicovideo.jp",
-    "https://nvapi.nicovideo.jp"
-)
-
-/** 公式の HTTPS ページへ戻ってから、ログイン Cookie の候補を調べる。 */
-internal fun nicoLoginCookieUrls(currentUrl: String?): List<String> {
-    val url = currentUrl ?: return emptyList()
-    val uri = runCatching { URI(url) }.getOrNull() ?: return emptyList()
-    val host = uri.host?.lowercase() ?: return emptyList()
-    if (!uri.scheme.equals("https", ignoreCase = true) || uri.rawUserInfo != null ||
-        (uri.port != -1 && uri.port != 443) ||
-        (host != "nicovideo.jp" && !host.endsWith(".nicovideo.jp"))
-    ) return emptyList()
-
-    return (nicoLoginCookieOrigins + url).distinct()
-}
+import java.io.ByteArrayInputStream
 
 /**
  * ニコニコ公式ログイン画面を表示し、user_session Cookie を自動/手動で検知・抽出するコンポーネント。
@@ -80,15 +63,15 @@ fun NicoWebLoginView(
     var hasExtracted by remember { mutableStateOf(false) }
 
     fun destroyLoginView() {
-        webViewInstance?.apply {
-            stopLoading()
-            clearHistory()
-            clearCache(true)
-            loadUrl("about:blank")
-            removeAllViews()
-            destroy()
-        }
+        val view = webViewInstance ?: return
         webViewInstance = null
+        view.stopLoading()
+        view.clearHistory()
+        view.clearCache(true)
+        view.clearFormData()
+        WebStorage.getInstance().deleteAllData()
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
         clearWebLoginCookies()
     }
 
@@ -182,6 +165,7 @@ fun NicoWebLoginView(
                             displayZoomControls = false
                             allowFileAccess = false
                             allowContentAccess = false
+                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         }
 
                         val cookieManager = CookieManager.getInstance()
@@ -208,12 +192,26 @@ fun NicoWebLoginView(
                         }
 
                         webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                val scheme = request.url.scheme?.lowercase()
-                                return scheme != "https" && scheme != "http"
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                                !isRequestAllowed(request)
+
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                // POST など、shouldOverrideUrlLoading を通らない初回リクエストも検査する。
+                                return if (isRequestAllowed(request)) null
+                                else WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
+                            }
+
+                            private fun isRequestAllowed(request: WebResourceRequest): Boolean {
+                                val url = request.url.toString()
+                                return if (request.isForMainFrame) isNicoLoginNavigationAllowed(url)
+                                else isNicoLoginResourceAllowed(request.url.scheme, url)
                             }
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                if (url == null || !isNicoLoginNavigationAllowed(url)) {
+                                    view?.stopLoading()
+                                    return
+                                }
                                 super.onPageStarted(view, url, favicon)
                                 isLoading = true
                                 checkAndExtractSession(url)

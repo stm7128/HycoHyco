@@ -8,6 +8,7 @@
 - `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード（`wrapInCard` でグループカード内カスタムスロット切替対応）。
 - `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付を切り替えるログインシート。
 - `[NicoWebLoginView.kt:NicoWebLoginView]` - `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
+- `[NicoWebLoginNavigation.kt:isNicoLoginNavigationAllowed]` - ログイン WebView のトップレベル遷移とリソース読み込み、Cookie 抽出先の各規則を提供する。
 - `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` - `HycoPreferenceSection`・`HycoSwitchPreference`・`HycoDropdownPreference` による `AppThemeMode` / Dynamic Color / `DarkThemeConfig` / AMOLED / クロームブラー (Blur) 設定セクション。
 - `[SettingsGeneralSection.kt:SettingsGeneralSection]` - `HycoPreferenceSection`・`HycoDropdownPreference`・`HycoSwitchPreference` による初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・再生挙動・`nicovideo.gay` 共有設定セクション。
@@ -19,8 +20,8 @@
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants
-- `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用一時 WebView として `allowFileAccess = false`・`allowContentAccess = false` を設定し、`shouldOverrideUrlLoading` で `http`/`https` 以外の遷移を遮断する。空・`"deleted"` 以外の有効な `user_session` 抽出直後および `DisposableEffect` 破棄時は、`destroyLoginView()` により WebView 破棄・キャッシュ削除（`clearCache(true)`）・`clearWebLoginCookies()` を即座に実行し、トークンや URL の `Log.d` 出力を行わない。
-- `[NicoWebLoginView.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用の一時 WebView。ファイル・コンテンツ・混在コンテンツへのアクセスを無効化し、トップレベルはニコニコと既知の外部 ID 認証先への HTTPS 遷移に限定する。`shouldOverrideUrlLoading`、`shouldInterceptRequest`、`onPageStarted` で照合する。セッション抽出または画面破棄時は WebView・キャッシュ・フォームデータ・Web Storage・Cookie を消去する。
+- `[NicoWebLoginNavigation.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` は不透明度スライダー変更を `alphaDraft` に保持し、`onValueChangeFinished` で `DanmakuDisplaySettings` を確定保存する。

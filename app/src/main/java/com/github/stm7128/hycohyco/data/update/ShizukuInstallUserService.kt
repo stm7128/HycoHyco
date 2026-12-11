@@ -1,6 +1,9 @@
 package com.github.stm7128.hycohyco.data.update
 
 import android.os.ParcelFileDescriptor
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.FutureTask
 import kotlin.system.exitProcess
 
@@ -15,10 +18,13 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
     }
 
     override fun installApk(pfd: ParcelFileDescriptor?, sizeBytes: Long): String {
-        if (pfd == null || sizeBytes <= 0L) {
+        if (pfd == null) {
             return "$ERROR_PREFIX 無効な APK ファイル記述子です"
         }
         return pfd.use { descriptor ->
+            if (!isValidPrivilegedApkSize(sizeBytes, descriptor.statSize)) {
+                return@use "$ERROR_PREFIX APK サイズが不正か 200 MiB の上限を超えています"
+            }
             val createResult = runPmCommand(
                 listOf("pm", "install-create", "-S", sizeBytes.toString(), "-r")
             )
@@ -62,7 +68,7 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
         try {
             Thread(readOutput, "pm-install-write-output").start()
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-                writeProcess.outputStream.use { output -> input.copyTo(output) }
+                writeProcess.outputStream.use { output -> copyPrivilegedApk(input, output, sizeBytes) }
             }
             val output = readOutput.get()
             val exitCode = writeProcess.waitFor()
@@ -100,4 +106,21 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
         internal fun isCommitSuccessful(exitCode: Int, output: String): Boolean =
             exitCode == 0 && output.contains("Success", ignoreCase = true)
     }
+}
+
+internal const val MAX_APK_SIZE_BYTES = ApkUpdateDownloader.MAX_APK_BYTES
+
+internal fun isValidPrivilegedApkSize(declaredSize: Long, fileSize: Long): Boolean =
+    declaredSize in 1..MAX_APK_SIZE_BYTES && (fileSize == -1L || declaredSize == fileSize)
+
+internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declaredSize: Long) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var remaining = declaredSize
+    while (remaining > 0L) {
+        val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+        if (count == -1) throw IOException("APK データが申告サイズより短くなっています")
+        output.write(buffer, 0, count)
+        remaining -= count
+    }
+    if (input.read() != -1) throw IOException("APK データが申告サイズを超えています")
 }

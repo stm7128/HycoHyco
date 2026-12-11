@@ -122,11 +122,11 @@ class AuthPreferencesSecurityTest {
     @Test
     fun `AuthStoreMigrationは一般設定を壊さず認証5キーのみ暗号化ストアへ片道移行する`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val legacyFile = File(tempFolder.root, "legacy.preferences_pb")
         val authFile = File(tempFolder.root, "auth.preferences_pb")
         val themeKey = stringPreferencesKey("theme_mode")
         try {
-            val legacyStore = PreferenceDataStoreFactory.create(scope = scope) { legacyFile }
+            // Windows JVM で Android 向けファイル置換に依存せず、認証ストアへの永続化は実ファイルで確認する。
+            val legacyStore = InMemoryPreferencesDataStore()
             legacyStore.edit { prefs ->
                 prefs[themeKey] = "HYPER_OS"
                 prefs[AuthStoreMigration.LEGACY_KEY_USER_SESSION] = "user_session=migrated"
@@ -141,6 +141,8 @@ class AuthPreferencesSecurityTest {
                 migrations = listOf(AuthStoreMigration(legacyStore, FakeSessionCipher()))
             ) { authFile }
 
+            assertTrue(authStore.data.first().contains(AuthPreferencesDataSource.KEY_ENCRYPTED_SESSION))
+            assertTrue(authFile.isFile)
             val migratedSession = AuthPreferencesDataSource(authStore, FakeSessionCipher()).userSession.first()
             assertEquals(999L, migratedSession.userId)
             assertEquals("移行ユーザー", migratedSession.nickname)
@@ -185,7 +187,7 @@ class AuthPreferencesSecurityTest {
     }
 
     @Test
-    fun `移行済みの再初期化は残った旧認証キーだけを削除する`() = runBlocking {
+    fun `旧認証キーの削除に失敗すると次のストアアクセスで削除だけを再試行する`() = runBlocking {
         val legacyStore = InMemoryPreferencesDataStore()
         val themeKey = stringPreferencesKey("theme_mode")
         legacyStore.edit { prefs ->
@@ -196,25 +198,36 @@ class AuthPreferencesSecurityTest {
             prefs[AuthStoreMigration.LEGACY_KEY_ICON_URL] = "https://example.com/icon.png"
             prefs[AuthStoreMigration.LEGACY_KEY_IS_PREMIUM] = true
         }
-        val failingCleanupStore = object : DataStore<Preferences> by legacyStore {
+        var attempts = 0
+        val retryingCleanupStore = object : DataStore<Preferences> by legacyStore {
             override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-                throw IOException("旧ストアの削除失敗")
+                if (++attempts == 1) throw IOException("旧ストアの削除失敗")
+                return legacyStore.updateData(transform)
             }
         }
-        val first = AuthStoreMigration(failingCleanupStore, FakeSessionCipher())
-        val migrated = first.migrate(emptyPreferences())
-        first.cleanUp()
-        assertTrue(legacyStore.data.first().contains(AuthStoreMigration.LEGACY_KEY_USER_SESSION))
+        val cipher = FakeSessionCipher()
+        val migration = AuthStoreMigration(retryingCleanupStore, cipher)
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val authStore = PreferenceDataStoreFactory.create(
+                migrations = listOf(migration),
+                scope = scope,
+                produceFile = { File(tempFolder.root, "retry.preferences_pb") },
+            )
+            assertTrue(runCatching { authStore.data.first() }.exceptionOrNull() is IOException)
+            assertTrue(legacyStore.data.first().contains(AuthStoreMigration.LEGACY_KEY_USER_SESSION))
+            legacyStore.edit { it[AuthStoreMigration.LEGACY_KEY_USER_SESSION] = "user_session=changed" }
 
-        val restarted = AuthStoreMigration(legacyStore, FakeSessionCipher(failEncrypt = ProviderException()))
-        assertTrue(restarted.shouldMigrate(migrated))
-        assertEquals(migrated, restarted.migrate(migrated))
-        restarted.cleanUp()
-
-        val remaining = legacyStore.data.first()
-        assertEquals(setOf(themeKey), remaining.asMap().keys)
-        assertEquals("MATERIAL_YOU", remaining[themeKey])
-        assertFalse(restarted.shouldMigrate(migrated))
+            val migrated = authStore.data.first()
+            assertEquals("user_session=residual", AuthPreferencesDataSource(authStore, cipher).userSession.first().userSessionCookie)
+            val remaining = legacyStore.data.first()
+            assertEquals(setOf(themeKey), remaining.asMap().keys)
+            assertEquals("MATERIAL_YOU", remaining[themeKey])
+            assertFalse(migration.shouldMigrate(migrated))
+            assertEquals(2, attempts)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

@@ -16,7 +16,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 
 ## Invariants
 - `[AuthPreferencesDataSource.kt:userSession]`: DataStore 読み出し時および復号時（`GeneralSecurityException`, `ProviderException`, `SerializationException`, `IllegalArgumentException`, `IOException` 等、`CancellationException` を除くすべての例外）にクラッシュせず未ログイン状態 `UserSession()` へ安全にフォールバックする。
-- `[AuthStoreMigration.kt:AuthStoreMigration]`: 一般設定を保持し、暗号化移行の書き込み確定後に `cleanUp()` で旧認証 5 キーを削除する。削除に失敗した場合は認証ストアの次回初期化時に残存を確認し、移行済みなら旧セッションの取り込みを行わず削除だけを再試行する。
+- `[AuthStoreMigration.kt:AuthStoreMigration]`: 一般設定を保持し、暗号化移行の書き込み確定後に `cleanUp()` で旧認証 5 キーを削除する。削除失敗は DataStore に返し、認証ストアの次回アクセスで削除だけを再試行する。移行済みマーカーで旧セッションの再取り込みを防ぐ。
 - `[NgPreferencesDataSource.kt:ngConfig]`, `[PlayerPreferencesDataSource.kt:safeData]`, `[ThemePreferencesDataSource.kt:themeSettings]`: DataStore 読み出し時に `IOException` が発生した場合は `emptyPreferences()` を流して既定値へフォールバックし、それ以外の例外は再スローする。
 - `[NgPreferencesDataSource.kt:ngConfig]`: 既定の `minScoreThreshold` は `-1000`、`hide184Comments` は `false` とし、不正な正規表現文字列は `runCatching { Regex(pattern) }.getOrNull()` でスキップする。`addNgUserId()` / `addNgWord()` は空白文字列を無視する。
 - `[PlayerPreferencesDataSource.kt:danmakuSettings]`, `[PlayerPreferencesDataSource.kt:setDanmakuSettings]`: 読み書き双方で `alpha` を `0.1f..1.0f`、`scale` と `speedScale` を `0.5f..2.0f` にクランプする。全設定 Flow は `distinctUntilChanged()` を適用する。
@@ -24,7 +24,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 - `[ThemePreferencesDataSource.kt:themeSettings]`: 未設定または未知の Enum 名に対して `AppThemeMode.HYPER_OS` および `DarkThemeConfig.FOLLOW_SYSTEM` へフォールバックし、`isDynamicColor` / `isBlurEnabled` の既定値は `true`、`isAmoledBlack` / `isFirstLaunchCompleted` の既定値は `false` とする。
 
 ## Side Effects
-- `[AuthPreferencesDataSource.kt:AuthPreferencesDataSource]`, `[AuthStoreMigration.kt:AuthStoreMigration]`, `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`, `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`, `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `dataStore.edit` により暗号化認証 DataStore（`hycohyco_auth`）および一般設定 DataStore（`hycohyco_preferences`）へ設定・セッション値を永続化・削除する（`hycohyco_auth` は `backup_rules.xml` / `data_extraction_rules.xml` でバックアップ除外済み）。`[AndroidKeystoreSessionCipher]` は初回暗号化時に Android Keystore 鍵（`hycohyco_auth_session_v1`）を生成する。
+- `[AuthPreferencesDataSource.kt:AuthPreferencesDataSource]`, `[AuthStoreMigration.kt:AuthStoreMigration]`, `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`, `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`, `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `dataStore.edit` により暗号化認証 DataStore（`hycohyco_auth`）および一般設定 DataStore（`hycohyco_preferences`）へ設定・セッション値を永続化・削除する。両ストアは `backup_rules.xml` / `data_extraction_rules.xml` でバックアップと端末間転送から除外する。`[AndroidKeystoreSessionCipher]` は初回暗号化時に Android Keystore 鍵（`hycohyco_auth_session_v1`）を生成する。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

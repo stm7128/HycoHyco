@@ -14,6 +14,7 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - 初期 URL は `GitHubReleaseMapper.isAllowedGitHubReleaseUrl` かつ `.apk` 拡張子に限定し、リダイレクト先も HTTPS かつ `github.com` / `*.githubusercontent.com` のみを許可する（上限 200 MiB）。
 - `[ApkPackageVerifier.kt:ApkPackageVerifier]` - パッケージ名不一致・現行署名との不一致・versionCode ダウングレードを検出した場合は即座に `Invalid` とし APK を削除する。
 - `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `pm install-create` では `-d`（ダウングレード許可）を付けない。`install-write` の出力を APK 転送中から読み取り、出力を読み切ってから終了を待つ。`install-commit` は終了コード 0 と `Success` を要求し、未確定セッションには終了処理で `pm install-abandon` を発行する。
+- `[ShizukuInstallUserService.kt:installApk]` - APK の申告長を 1 バイト以上 200 MiB 以下に制限する。記述子の長さが取得できる場合は申告長と照合してからセッションを作成し、転送時は実データが申告長と一致することを確認する。
 
 ## Side Effects
 - `cacheDir/updates/` への一時 `.part` / `.apk` 書込・削除。

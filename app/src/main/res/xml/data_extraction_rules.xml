@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- ダウンロードした動画データ・一時キャッシュ・暗号化認証ストアはクラウドバックアップ対象から除外 -->
+        <!-- ダウンロード、履歴、認証情報を含む領域をクラウドバックアップ対象から除外する -->
         <exclude domain="file" path="downloads" />
         <exclude domain="external" path="downloads" />
         <exclude domain="file" path="datastore/hycohyco_auth.preferences_pb" />
-        <exclude domain="cache" />
+        <exclude domain="file" path="datastore/hycohyco_preferences.preferences_pb" />
+        <exclude domain="database" path="hycohyco_library.db" />
+        <exclude domain="database" path="hycohyco_library.db-shm" />
+        <exclude domain="root" path="app_webview" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="downloads" />
         <exclude domain="external" path="downloads" />
         <exclude domain="file" path="datastore/hycohyco_auth.preferences_pb" />
-        <exclude domain="cache" />
+        <exclude domain="file" path="datastore/hycohyco_preferences.preferences_pb" />
+        <exclude domain="database" path="hycohyco_library.db" />
+        <exclude domain="database" path="hycohyco_library.db-shm" />
+        <exclude domain="root" path="app_webview" />
     </device-transfer>
 </data-extraction-rules>

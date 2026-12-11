@@ -27,7 +27,7 @@ internal class AuthStoreMigration(
     private var shouldCleanUpLegacyKeys: Boolean = false
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean {
-        if (currentData[KEY_MIGRATED] != true) return true
+        if (currentData[KEY_MIGRATED] != true || shouldCleanUpLegacyKeys) return true
         return try {
             val legacy = legacyStore.data.first()
             legacyAuthKeys.any { legacy.contains(it) }
@@ -86,7 +86,8 @@ internal class AuthStoreMigration(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarning("旧認証キーの削除に失敗しました。認証ストアの次回初期化時に再試行します", e)
+            logWarning("旧認証キーの削除に失敗しました。認証ストアの次回アクセスで再試行します", e)
+            throw e
         }
     }
 
