@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.model.DomandAudioTrackDto
 import com.github.stm7128.hycohyco.data.model.DomandVideoTrackDto
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -16,7 +17,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -29,7 +29,7 @@ class OfflineDownloader(
     private val watchApiClient: NicoWatchApiClient,
     private val commentApiClient: NicoCommentApiClient,
     private val authPreferencesDataSource: AuthPreferencesDataSource? = null,
-    private val okHttpClient: OkHttpClient = OkHttpClient.Builder().build()
+    okHttpClient: OkHttpClient = OkHttpClient.Builder().build()
 ) {
 
     data class DownloadResult(
@@ -41,6 +41,7 @@ class OfflineDownloader(
     )
 
     private val json = Json { prettyPrint = false; ignoreUnknownKeys = true; coerceInputValues = true }
+    private val downloadHttp = OfflineDownloadHttp(okHttpClient)
 
     suspend fun downloadVideo(
         videoId: String,
@@ -77,7 +78,7 @@ class OfflineDownloader(
         onProgress(8)
 
         // 2. master.m3u8 取得 & 映像・音声ストリーム解決
-        val masterContent = fetchStringWithCookie(masterPlaylistUrl, domandBid)
+        val masterContent = downloadHttp.fetchPlaylist(masterPlaylistUrl, domandBid)
         val (videoStreamUrl, audioStreamUrl) = HlsPlaylistParser.parseMasterStreams(
             masterPlaylistContent = masterContent,
             baseUrl = masterPlaylistUrl
@@ -154,13 +155,13 @@ class OfflineDownloader(
         targetFile: File,
         onProgress: (percent: Int) -> Unit
     ): StreamResult? {
-        val content = fetchStringWithCookie(playlistUrl, domandBid)
+        val content = downloadHttp.fetchPlaylist(playlistUrl, domandBid)
         val segments = HlsPlaylistParser.parseMediaPlaylist(content, playlistUrl)
         if (segments.segmentUrls.isEmpty()) return null
 
         // 暗号化鍵の取得
         val keyBytes = segments.keyInfo?.let { keyInfo ->
-            fetchBytesWithCookie(keyInfo.keyUrl, domandBid)
+            downloadHttp.fetchKey(keyInfo.keyUrl, domandBid)
         }
 
         var initLength = 0L
@@ -171,7 +172,7 @@ class OfflineDownloader(
         FileOutputStream(targetFile, true).use { fos ->
             // 初期化セグメント (init.mp4) は平文
             segments.initSegmentUrl?.let { initUrl ->
-                val initBytes = fetchBytesWithCookie(initUrl, domandBid)
+                val initBytes = downloadHttp.fetchBytes(initUrl, domandBid, OFFLINE_SEGMENT_MAX_BYTES)
                 fos.write(initBytes)
                 initLength = initBytes.size.toLong()
                 currentOffset = initLength
@@ -183,7 +184,7 @@ class OfflineDownloader(
             for (index in total.indices) {
                 currentCoroutineContext().ensureActive()
                 val segItem = total[index]
-                val encryptedBytes = fetchBytesWithCookie(segItem.url, domandBid)
+                val encryptedBytes = downloadHttp.fetchBytes(segItem.url, domandBid, OFFLINE_SEGMENT_MAX_BYTES)
 
                 val decryptedBytes = if (keyBytes != null) {
                     val iv = segments.keyInfo.ivHex?.let { HlsSegmentDecryptor.parseIvHex(it) }
@@ -240,7 +241,7 @@ class OfflineDownloader(
         val url = thumb?.short ?: thumb?.largeUrl ?: thumb?.middleUrl ?: thumb?.url ?: ""
         if (url.isBlank()) return null
         return try {
-            val bytes = fetchBytesWithCookie(url, "")
+            val bytes = downloadHttp.fetchBytes(url, "", OFFLINE_THUMBNAIL_MAX_BYTES)
             currentCoroutineContext().ensureActive()
             thumbnailFile.writeBytes(bytes)
             thumbnailFile.absolutePath
@@ -261,21 +262,6 @@ class OfflineDownloader(
         return listOf(listOf(videoId, audioId))
     }
 
-    private fun fetchStringWithCookie(url: String, cookie: String): String {
-        return fetchBytesWithCookie(url, cookie).decodeToString()
-    }
-
-    private fun fetchBytesWithCookie(url: String, cookie: String): ByteArray {
-        val req = Request.Builder().url(url).apply {
-            if (cookie.isNotBlank()) header("Cookie", cookie)
-            header("User-Agent", "HycoHyco/1.0")
-        }.build()
-        okHttpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: $url")
-            return resp.body.bytes()
-        }
-    }
-
     fun getDownloadDir(videoId: String): File {
         val baseDir = context.getExternalFilesDir("downloads") ?: File(context.filesDir, "downloads")
         return getDownloadDir(baseDir, videoId)
@@ -286,9 +272,8 @@ class OfflineDownloader(
     }
 
     internal companion object {
-        private val VIDEO_ID_PATTERN = Regex("^[a-zA-Z0-9_-]{1,32}$")
         fun getDownloadDir(baseDir: File, videoId: String): File {
-            require(videoId.matches(VIDEO_ID_PATTERN)) { "動画 ID の形式が不正です" }
+            require(isStoredNicoVideoId(videoId)) { "動画 ID の形式が不正です" }
             val basePath = baseDir.canonicalFile.toPath()
             val downloadPath = File(baseDir, videoId).canonicalFile.toPath()
             require(downloadPath.startsWith(basePath) && downloadPath == basePath.resolve(videoId)) {

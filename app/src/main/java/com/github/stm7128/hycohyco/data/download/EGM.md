@@ -9,6 +9,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[OfflineDownloadService.kt:OfflineDownloadService]`: Foreground Service として `startDownload()` で保存を開始し、`cancelDownload()` をプロセス内で処理する。
 - `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: 対象 ID の実行中ジョブ、後始末の完了、削除待ちを管理する。
 - `[OfflineDownloader.kt:OfflineDownloader]`: `DownloadResult`, `downloadVideo()`, `getDownloadDir()`, `deleteDownloadedFiles()` を提供する。
+- `[OfflineDownloadHttp.kt:OfflineDownloadHttp]`: HLS とサムネイル取得先を検証し、保存専用クライアントで取得する。
 - `[HlsPlaylistParser.kt:HlsPlaylistParser]`: `EncryptionKeyInfo`, `StreamInfo`, `SegmentItem`, `MediaSegments`, `parseMasterStreams()`, `parseMasterPlaylist()`, `parseMediaPlaylist()`, `resolveUrl()` を提供する。
 - `[HlsSegmentDecryptor.kt:HlsSegmentDecryptor]`: `decrypt()`, `parseIvHex()`, `createSequenceIv()` を提供する。
 - `[LocalHlsPlaylistGenerator.kt:LocalHlsPlaylistGenerator]`: `ByteRangeSegment`, `generateMediaPlaylist()`, `generateMasterPlaylist()` を提供する。
@@ -17,6 +18,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[HlsPlaylistParser.kt:parseMasterStreams]`: 映像ストリームは解像度に `"720"` を含むものを優先し、該当なしの場合は最大 `bandwidth` のストリームを選択する。
 - `[HlsSegmentDecryptor.kt:decrypt]`, `[HlsSegmentDecryptor.kt:createSequenceIv]`: `"AES/CBC/PKCS7Padding"` で復号し、`IV` 未指定時は RFC 8216 準拠で上位 8 バイト `0`・下位 8 バイト Big-Endian シーケンス番号の 16 バイト IV を生成する。
 - `[OfflineDownloader.kt:downloadAndDecryptStream]`: 初期化セグメント（`initSegmentUrl`）は平文のまま先頭へ書き込み、各メディアセグメントの復号後バイト長とオフセットを記録して `[LocalHlsPlaylistGenerator.kt:generateMediaPlaylist]` で `EXT-X-BYTERANGE` 形式 VOD プレイリストを作成する。
+- `[OfflineDownloadHttp.kt:OfflineDownloadHttp]`: HLS 参照を解決した後、各リクエストの URL を公式ドメインの HTTPS に限定する。自動リダイレクトを無効化し、プレイリスト 2 MiB、画像 8 MiB、初期化・メディアセグメント各 64 MiB を上限とする。AES-128 鍵は実データが 16 バイトのときだけ受理する。
 - `[OfflineDownloadService.kt:OfflineDownloadService]`: メインスレッドでキューと実行中の操作を管理し、保存・DB 書き込み・ファイル削除を IO スレッドで行う。実行直前に最新の予約状態と保存種別を DB から取得する。待機中の中止は予約を失敗状態にする。
 - `[OfflineDownloadManager.kt:enqueueDownload]` は IO で予約書き込みとサービス起動を行い、呼び出し側へ成否を返す。サービス起動に失敗した場合は待機中の予約に失敗を記録する。
 - `[OfflineDownloadService.kt:OfflineProgressThrottle]` は保存項目ごとに初期値 0% から始め、増加した進捗を、前回の反映から 500 ms 以上経過、5 ポイント以上の増加、初回の 100% 到達のいずれかで DB と通知に反映する。時刻は `SystemClock.elapsedRealtime()` を使う。

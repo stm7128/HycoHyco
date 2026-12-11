@@ -9,6 +9,7 @@
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]`: `fetchMe()` でログイン中ユーザープロフィールを取得する。
 - `[NicoWatchApiClient.kt:NicoWatchApiClient]`: `fetchWatchData()`（Watch v3 / v3_guest と `nicosid` 取得）および `fetchDomandHlsAccessRight()`（HLS マスターURL と `domand_bid` Cookie 取得）を提供する。
 - `[NicoCommentApiClient.kt:NicoCommentApiClient]`: `fetchThreads()` で nvcomment `/v1/threads` からコメントスレッドを取得する。
+- `[NicoTrustedUrls.kt:parseNicoServiceUrl]` と `[BoundedResponseBody.kt:readBoundedResponse]`: 公式 HTTPS URL の確認と応答のバイト数制限を提供する。
 - `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す。
 - `[NicoVideoApiClient.kt:NicoVideoApiClient]`: `fetchVideoEssential()` で `nvapi.nicovideo.jp/v1/videos` から最新動画の指標を補完取得する。
 - `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos(videoId, userSessionCookie)` および `fetchHomeRecommendFeed()` を提供する。
@@ -28,6 +29,7 @@
 - `[NicoApiCommon.kt:ensureSuccess]`: HTTP 2xx 以外では `[NicoApiCommon.kt:NicoApiException]` をスローする。
 - `[NicoApiCommon.kt:toDomainComments]`: 変換後の `CommentItem` リストは `vposMs` 昇順でソートされる。
 - `[NicoWatchApiClient.kt:fetchWatchData]`: `userSessionCookie` の有無で `v3` と `v3_guest` を切り替え、`Accept: */*` を指定して 406 応答を回避する。
+- `[NicoCommentApiClient.kt:fetchThreads]`: `nicovideo.jp`、`dmc.nico`、`nimg.jp` とそれぞれのサブドメインへの既定ポートの HTTPS URL を検証してから Cookie とスレッドキーを送る。転送応答を追従せず、コメントの応答は申告長と実データの両方を 16 MiB 以下に制限する。
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。
