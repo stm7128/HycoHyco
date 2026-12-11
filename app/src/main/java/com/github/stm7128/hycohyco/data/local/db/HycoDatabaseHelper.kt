@@ -251,12 +251,17 @@ class HycoDatabaseHelper(
         }
     }
 
-    fun getAllSearchHistory(): List<SearchHistoryItem> {
+    fun getAllSearchHistory(): List<SearchHistoryItem> = querySearchHistory(limit = "30")
+
+    fun getAllSearchHistoryForBackup(): List<SearchHistoryItem> = querySearchHistory(limit = null)
+
+    private fun querySearchHistory(limit: String?): List<SearchHistoryItem> {
         val result = mutableListOf<SearchHistoryItem>()
         val cursor = readableDatabase.query(
             TABLE_SEARCH_HISTORY,
             null, null, null, null, null,
-            "is_pinned DESC, searched_at DESC LIMIT 30"
+            "is_pinned DESC, searched_at DESC",
+            limit
         )
         cursor.use {
             while (it.moveToNext()) {

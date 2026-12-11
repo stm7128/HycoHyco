@@ -6,19 +6,14 @@ import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
-import com.github.stm7128.hycohyco.data.local.db.importPlaylistsBatch
-import com.github.stm7128.hycohyco.data.local.db.importSearchHistoryBatch
-import com.github.stm7128.hycohyco.data.local.db.importWatchHistoryBatch
+import com.github.stm7128.hycohyco.data.local.db.importLibraryBackup
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
-import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
-import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
-import com.github.stm7128.hycohyco.domain.model.ThemeSettings
-import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings
@@ -107,14 +102,6 @@ class BackupManager(
                 )
             }
 
-            val search = dbHelper.getAllSearchHistory().map { s ->
-                BackupSearchHistoryDto(
-                    keyword = s.keyword,
-                    isPinned = s.isPinned,
-                    searchedAt = s.searchedAt
-                )
-            }
-
             val root = BackupRootDto(
                 version = 1,
                 exportedAt = System.currentTimeMillis(),
@@ -153,13 +140,12 @@ class BackupManager(
                     ngRegexPatterns = ng.ngRegexes.map { it.pattern }
                 ),
                 playlists = playlists,
-                watchHistory = history,
-                searchHistory = search
+                watchHistory = history
             )
 
-            val jsonString = json.encodeToString(root)
+            val backupBytes = encodeBackupForExport(json, root, dbHelper.getAllSearchHistoryForBackup())
             context.contentResolver.openOutputStream(uri)?.use { os ->
-                os.write(jsonString.toByteArray(Charsets.UTF_8))
+                os.write(backupBytes)
             } ?: throw IllegalStateException("出力ストリームを開けませんでした")
 
             playlists.size + history.size
@@ -222,9 +208,7 @@ class BackupManager(
             )
 
             // 4. プレイリスト・視聴履歴・検索履歴のトランザクション一括復元
-            dbHelper.importPlaylistsBatch(root.playlists)
-            dbHelper.importWatchHistoryBatch(root.watchHistory)
-            dbHelper.importSearchHistoryBatch(root.searchHistory)
+            dbHelper.importLibraryBackup(root.playlists, root.watchHistory, root.searchHistory)
 
             // 7. 復元完了時に Flow 更新シグナルを発火し、全画面に即座に反映
             libraryRepository?.notifyDataChanged()
@@ -237,6 +221,17 @@ class BackupManager(
             )
         }
     }
+}
+
+internal fun encodeBackupForExport(
+    json: Json,
+    root: BackupRootDto,
+    searchHistory: List<SearchHistoryItem>,
+): ByteArray {
+    val search = searchHistory.map { item ->
+        BackupSearchHistoryDto(keyword = item.keyword, isPinned = item.isPinned, searchedAt = item.searchedAt)
+    }
+    return json.encodeToString(root.copy(searchHistory = search)).encodeToByteArray()
 }
 
 internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024

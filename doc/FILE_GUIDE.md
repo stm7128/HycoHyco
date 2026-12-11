@@ -105,14 +105,14 @@
 | `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
 | `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグ・適用方式 (`AppInstallMethod`) を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
-| `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー |
+| `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー。検索履歴はピン留め優先の日時降順で、画面には最大 30 件、バックアップには全件を返す |
 | `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
-| `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップ復元時の大量履歴／プレイリスト向けトランザクション一括挿入拡張 |
+| `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト・収録動画・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する。いずれかの DB 処理が失敗すれば全書き込みを取り消す |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）および復元結果サマリ |
-| `data/backup/BackupManager.kt` | 各種設定・ローカルプレイリスト・視聴履歴・検索履歴・NG 設定の JSON エクスポート／インポート実行マネージャー |
+| `data/backup/BackupManager.kt` | 各種設定・ローカルプレイリスト・視聴履歴・検索履歴・NG 設定の JSON 入出力を担当する。復元は入力検証、DataStore 更新、SQLite 一括復元、変更通知の順で行う。SQLite のロールバック対象は DB 書き込みに限られる |
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
@@ -208,7 +208,7 @@
 | `danmaku/DanmakuConfig.kt` | 16:9 / 9:16 仮想キャンバス座標系・文字サイズ・スクロール時間定数 |
 | `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび時刻・倍速に応じた仮想 X 座標計算ロジック |
 | `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測に基づく衝突回避レーン割り当てエンジン |
-| `danmaku/DanmakuCanvas.kt` | 事前確保 `Paint`/`Typeface` による 120fps ゼロアロケーション弾幕 Canvas レンダラー（黒文字白縁取り対応） |
+| `danmaku/DanmakuCanvas.kt` | 事前確保 `Paint`/`Typeface` による 120fps ゼロアロケーション弾幕 Canvas レンダラー（黒文字白縁取り対応）。時刻順の描画項目を二分探索し、探索範囲に候補がなければ描画用の走査を省く |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |
@@ -332,14 +332,14 @@
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |
 | `LibraryTabContainers.kt` | 履歴統合コンテナおよびマイリスト統合コンテナ |
 | `WatchHistoryViews.kt` | 端末視聴履歴一覧（進捗率・経過時間表示・個別/全削除） |
-| `PlaylistViews.kt` | ローカルプレイリスト一覧・新規作成・削除・共用の改名ダイアログ |
+| `PlaylistViews.kt` | ローカルプレイリスト一覧・新規作成・削除確認・共用の改名ダイアログ。確認画面に対象の名前を表示し、確定時だけ削除する |
 | `PlaylistDetailView.kt` | ローカルプレイリスト詳細（連続再生・シャッフル・ソート・動画削除・手動順編集） |
 | `LocalPlaylistReorderHelper.kt` | 範囲を検査した動画の位置移動と並び順の連番付与 |
 | `MylistEditorDialog.kt` | 公式マイリストの作成と編集で共用する名前・説明・公開設定の入力シート |
 | `BatchDownloadSheet.kt` | 各リストで共用する一括保存の件数確認・保存種別選択シート |
 | `DownloadViews.kt` | オフラインダウンロード一覧の使用容量表示、検索、絞り込み、個別削除 |
 | `DownloadListFilter.kt` | タイトル・投稿者・動画 ID と保存種別・進行状態による純粋な絞り込み |
-| `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・キャンセル/削除カード |
+| `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・削除操作を表示するカード。削除ボタンで対象名を確認し、確定時だけ削除する |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き）・いいね履歴（お礼メッセージ確認・解除）ビュー |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |

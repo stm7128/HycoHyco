@@ -106,7 +106,7 @@ fun DanmakuCanvas(
             val minStartMs = currentPositionMs - maxFlowDuration
             var low = 0
             var high = renderItems.size - 1
-            var startIndex = 0
+            var startIndex = renderItems.size
             while (low <= high) {
                 val mid = (low + high) ushr 1
                 if (renderItems[mid].startMs >= minStartMs) {

@@ -1,17 +1,33 @@
 package com.github.stm7128.hycohyco.data.local.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import android.net.Uri
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistItemDto
+import com.github.stm7128.hycohyco.data.backup.BackupRootDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
+import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -101,8 +117,8 @@ class HycoDatabaseHelperAndroidTest {
 
     @Test
     fun batchImportersPersistHistoryPlaylistsAndPinnedSearchAtomically() {
-        dbHelper.importWatchHistoryBatch(
-            listOf(
+        dbHelper.importLibraryBackup(
+            watchHistory = listOf(
                 BackupWatchHistoryDto(
                     videoId = "sm1",
                     title = "動画1",
@@ -119,10 +135,8 @@ class HycoDatabaseHelperAndroidTest {
                     lastPositionMs = 0L,
                     lastWatchedAt = 0L,
                 ),
-            )
-        )
-        dbHelper.importPlaylistsBatch(
-            listOf(
+            ),
+            playlists = listOf(
                 BackupPlaylistDto(
                     id = "pl_backup",
                     title = "復元プレイリスト",
@@ -138,12 +152,8 @@ class HycoDatabaseHelperAndroidTest {
                         )
                     ),
                 )
-            )
-        )
-        dbHelper.importSearchHistoryBatch(
-            listOf(
-                BackupSearchHistoryDto(keyword = "ボカロ", isPinned = true, searchedAt = 3_000L)
-            )
+            ),
+            searchHistory = listOf(BackupSearchHistoryDto(keyword = "ボカロ", isPinned = true, searchedAt = 3_000L)),
         )
 
         assertEquals(listOf("sm1"), dbHelper.getAllWatchHistory().map { it.videoId })
@@ -151,5 +161,68 @@ class HycoDatabaseHelperAndroidTest {
         val search = dbHelper.getAllSearchHistory().single()
         assertEquals("ボカロ", search.keyword)
         assertTrue(search.isPinned)
+    }
+
+    @Test
+    fun `検索履歴の書き込みが失敗したらプレイリストと視聴履歴も取り消す`() {
+        dbHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER reject_search_history BEFORE INSERT ON ${HycoDatabaseHelper.TABLE_SEARCH_HISTORY}
+            WHEN NEW.keyword = '失敗行'
+            BEGIN
+                SELECT RAISE(ABORT, '検索履歴の書き込み失敗');
+            END
+            """.trimIndent()
+        )
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            dbHelper.importLibraryBackup(
+                playlists = listOf(
+                    BackupPlaylistDto(id = "pl_backup", items = listOf(BackupPlaylistItemDto(videoId = "sm2")))
+                ),
+                watchHistory = listOf(BackupWatchHistoryDto(videoId = "sm1")),
+                searchHistory = listOf(
+                    BackupSearchHistoryDto(keyword = "先に挿入する行"),
+                    BackupSearchHistoryDto(keyword = "失敗行"),
+                ),
+            )
+        }
+
+        assertTrue(dbHelper.getAllPlaylists().isEmpty())
+        assertTrue(dbHelper.getPlaylistVideos("pl_backup").isEmpty())
+        assertTrue(dbHelper.getAllWatchHistory().isEmpty())
+        assertTrue(dbHelper.getAllSearchHistory().isEmpty())
+    }
+
+    @Test
+    fun `一覧が30件でもバックアップには検索履歴が全件入る`() {
+        val history = List(35) { index ->
+            BackupSearchHistoryDto(
+                keyword = "検索履歴 ${index + 1}",
+                isPinned = index < 2,
+                searchedAt = 100L - index,
+            )
+        }
+        dbHelper.importLibraryBackup(emptyList(), emptyList(), history)
+        assertEquals(history.take(30).map { it.keyword }, dbHelper.getAllSearchHistory().map { it.keyword })
+
+        val backupFile = File.createTempFile("hyco-backup-", ".json", context.cacheDir)
+        val preferencesFile = File(context.cacheDir, "$dbName.preferences_pb")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val preferences = PreferenceDataStoreFactory.create(scope = scope) { preferencesFile }
+            val manager = BackupManager(
+                dbHelper,
+                ThemePreferencesDataSource(preferences),
+                PlayerPreferencesDataSource(preferences),
+                NgPreferencesDataSource(preferences),
+            )
+            runBlocking { manager.exportBackup(context, Uri.fromFile(backupFile)).getOrThrow() }
+            assertEquals(history, Json.decodeFromString<BackupRootDto>(backupFile.readText()).searchHistory)
+        } finally {
+            scope.cancel()
+            backupFile.delete()
+            preferencesFile.delete()
+        }
     }
 }

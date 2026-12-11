@@ -7,15 +7,15 @@
 - `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `insertOrUpdate()`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `getDownload()`, `getAllDownloads()`, `delete()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`: `SQLiteOpenHelper` 継承クラス（テスト隔離用任意 `databaseName` 指定可）。視聴履歴 CRUD（`insertOrUpdateWatchProgress`, `getLastPosition`, `getAllWatchHistory`, `deleteWatchHistory`, `clearWatchHistory`）、ローカルプレイリスト CRUD（`insertPlaylist`, `getAllPlaylists`, `deletePlaylist`, `insertPlaylistItem`, `deletePlaylistItem`, `getPlaylistVideos`）、検索履歴 CRUD（`insertOrUpdateSearch`, `togglePinSearch`, `setSearchPinned`, `getAllSearchHistory`, `deleteSearch`, `clearSearchHistory`）を提供する。
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
-- `[HycoDatabaseBatchImporter.kt:importWatchHistoryBatch]`, `[HycoDatabaseBatchImporter.kt:importPlaylistsBatch]`, `[HycoDatabaseBatchImporter.kt:importSearchHistoryBatch]`: `HycoDatabaseHelper` に対するバックアップ復元用バッチインポート拡張関数。
+- `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴をまとめて復元する。
 
 ## Invariants
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `5` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
 - `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、既存レコードのカウンター値を読み出して引き継いでから `CONFLICT_REPLACE` で保存する。
-- `[HycoDatabaseHelper.kt:getAllSearchHistory]`: `is_pinned DESC, searched_at DESC LIMIT 30` で最大 30 件を返却する。
+- `[HycoDatabaseHelper.kt:getAllSearchHistory]` は画面向けに最大 30 件を返す。`[HycoDatabaseHelper.kt:getAllSearchHistoryForBackup]` は書き出し用に全件を返す。どちらも `is_pinned DESC, searched_at DESC` で並べる。
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
-- `[HycoDatabaseBatchImporter.kt:importWatchHistoryBatch]`, `[HycoDatabaseBatchImporter.kt:importPlaylistsBatch]`, `[HycoDatabaseBatchImporter.kt:importSearchHistoryBatch]`: `videoId` や `keyword` が空白の項目を除外し、単一トランザクション内で `CONFLICT_REPLACE` により一括挿入する。
+- `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで `CONFLICT_REPLACE` により書き込む。途中で失敗すると、この呼び出しで行った SQLite の書き込みをすべて取り消す。
 - `[DownloadDao.kt:getTotalSizeBytes]`: `status = DownloadStatus.COMPLETED.name` のレコードのみを対象に `media_size_bytes + comments_size_bytes` を合算する。
 
 ## Side Effects

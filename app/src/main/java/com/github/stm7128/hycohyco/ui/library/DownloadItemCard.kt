@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +32,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -46,6 +51,7 @@ fun DownloadItemCard(
     modifier: Modifier = Modifier
 ) {
     val isAudio = item.downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
+    var showDeleteDialog by remember(item.videoId) { mutableStateOf(false) }
 
     HycoCard(
         modifier = modifier.fillMaxWidth(),
@@ -151,7 +157,7 @@ fun DownloadItemCard(
                 }
 
                 // 削除ボタン
-                HycoIconButton(onClick = onDelete) {
+                HycoIconButton(onClick = { showDeleteDialog = true }) {
                     HycoIcon(
                         imageVector = HycoIcons.DeleteOutline,
                         contentDescription = "削除",
@@ -186,4 +192,20 @@ fun DownloadItemCard(
             }
         }
     }
+
+    HycoAlertDialog(
+        visible = showDeleteDialog,
+        onDismissRequest = { showDeleteDialog = false },
+        title = "ダウンロードを削除",
+        message = "「${item.title}」のダウンロードを削除しますか？この操作は元に戻せません。",
+        confirmText = "削除",
+        dismissText = "キャンセル",
+        isDestructive = true,
+        onConfirm = {
+            if (showDeleteDialog) {
+                showDeleteDialog = false
+                onDelete()
+            }
+        }
+    )
 }

@@ -35,6 +35,7 @@ import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
@@ -63,6 +64,7 @@ fun PlaylistListView(
     var isCreating by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var editingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
+    var deletingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (isCreating) {
@@ -133,7 +135,7 @@ fun PlaylistListView(
                             HycoIconButton(onClick = { editingPlaylist = playlist }) {
                                 HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更", modifier = Modifier.size(18.dp))
                             }
-                            HycoIconButton(onClick = { onDeletePlaylist(playlist.id) }) {
+                            HycoIconButton(onClick = { deletingPlaylist = playlist }) {
                                 HycoIcon(HycoIcons.Delete, contentDescription = "削除", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
                             }
                         }
@@ -152,6 +154,25 @@ fun PlaylistListView(
             onConfirm = {
                 editingPlaylist = null
                 onRenamePlaylist(playlist.id, it)
+            }
+        )
+    }
+
+    HycoAnimatedOverlaySlot(targetState = deletingPlaylist) { visible, playlist, onDismissFinished ->
+        HycoAlertDialog(
+            visible = visible,
+            onDismissRequest = { deletingPlaylist = null },
+            title = "プレイリストを削除",
+            message = "「${playlist.title}」を削除しますか？この操作は元に戻せません。",
+            confirmText = "削除",
+            dismissText = "キャンセル",
+            isDestructive = true,
+            onDismissFinished = onDismissFinished,
+            onConfirm = {
+                if (deletingPlaylist?.id == playlist.id) {
+                    deletingPlaylist = null
+                    onDeletePlaylist(playlist.id)
+                }
             }
         )
     }
