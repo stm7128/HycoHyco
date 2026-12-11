@@ -3,12 +3,12 @@ package com.github.stm7128.hycohyco.ui.shorts
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,8 +36,9 @@ import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
@@ -56,8 +59,8 @@ internal fun ShortPageContent(
     playbackState: PlaybackState,
     exoPlayer: ExoPlayer,
     positionProvider: () -> Long,
-    showPauseFeedback: Boolean,
     onTapSurface: () -> Unit,
+    onRetry: () -> Unit,
     onClose: () -> Unit,
     onToggleDanmaku: () -> Unit,
     onToggleLike: () -> Unit,
@@ -72,13 +75,17 @@ internal fun ShortPageContent(
     onSeekTo: (Long) -> Unit
 ) {
     val activeDetail = if (isCurrentSettled) uiState.activeDetail else null
+    val errorMessage = uiState.errorMessage ?: (playbackState as? PlaybackState.Error)?.message
+        ?.takeIf { activeDetail?.id == item.contentId }
+    val canTogglePlayback = activeDetail?.id == item.contentId &&
+        !uiState.isLoadingCurrentVideo && errorMessage == null && playbackState != PlaybackState.Idle
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(isCurrentSettled) {
-                detectTapGestures(onTap = { if (isCurrentSettled) onTapSurface() })
+            .pointerInput(canTogglePlayback) {
+                if (canTogglePlayback) detectTapGestures(onTap = { onTapSurface() })
             }
     ) {
         HycoAsyncImage(
@@ -122,36 +129,6 @@ internal fun ShortPageContent(
             )
         }
 
-        if (isCurrentSettled && (uiState.isLoadingCurrentVideo || playbackState.isBuffering)) {
-            HycoProgressIndicator(
-                color = HycoTheme.colors.overVideoContent,
-                modifier = Modifier.size(40.dp).align(Alignment.Center)
-            )
-        } else if (isCurrentSettled && uiState.errorMessage != null) {
-            HycoText(
-                text = uiState.errorMessage,
-                color = Color.White,
-                fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.Center).padding(24.dp)
-            )
-        }
-
-        AnimatedVisibility(
-            visible = isCurrentSettled && showPauseFeedback,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
-        ) {
-            HycoSurface(color = Color.Black.copy(alpha = 0.55f), shape = CircleShape) {
-                HycoIcon(
-                    imageVector = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.padding(16.dp).size(36.dp)
-                )
-            }
-        }
-
         val totalMs = playbackState.durationMs.takeIf { it > 0L }
             ?: ((activeDetail?.durationSeconds ?: item.lengthSeconds.toLong()) * 1000L)
 
@@ -184,5 +161,36 @@ internal fun ShortPageContent(
             onOpenBaseVideo = onOpenBaseVideo,
             onSeekTo = onSeekTo
         )
+
+        if (isCurrentSettled) {
+            when {
+                errorMessage != null -> Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HycoText(text = errorMessage, color = Color.White, fontSize = 14.sp)
+                    HycoButton(text = "再試行", onClick = onRetry)
+                }
+                uiState.isLoadingCurrentVideo || playbackState.isBuffering -> HycoProgressIndicator(
+                    color = HycoTheme.colors.overVideoContent,
+                    modifier = Modifier.size(40.dp).align(Alignment.Center)
+                )
+                canTogglePlayback && !playbackState.isPlaying -> HycoSurface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = CircleShape,
+                    modifier = Modifier.align(Alignment.Center)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onTapSurface)
+                ) {
+                    HycoIcon(
+                        imageVector = HycoIcons.PlayArrow,
+                        contentDescription = "再生",
+                        tint = Color.White,
+                        modifier = Modifier.padding(16.dp).size(36.dp)
+                    )
+                }
+            }
+        }
     }
 }

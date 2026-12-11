@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+
+private val OWNER_ACTION_SIZE = 48.dp
+private val FOLLOW_BADGE_SIZE = 20.dp
 
 /**
  * ショートプレイヤー画面のオーバーレイコントロール（右側縦アクション・下部タイトル・ピン留め本編動画誘導・シークバー）
@@ -106,33 +110,47 @@ fun ShortsOverlayControls(
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             if (ownerId > 0L || ownerName.isNotBlank()) {
-                Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.TopCenter) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(OWNER_ACTION_SIZE)
                             .clip(CircleShape)
-                            .border(1.5.dp, Color.White, CircleShape)
-                            .background(Color.DarkGray)
-                            .clickable(enabled = ownerId > 0L) { onOpenOwnerProfile(ownerId, ownerName) }
+                            .clickable(enabled = ownerId > 0L, role = Role.Button) {
+                                onOpenOwnerProfile(ownerId, ownerName)
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        HycoAsyncImage(url = ownerIcon, contentDescription = ownerName, modifier = Modifier.fillMaxSize())
+                        HycoAsyncImage(
+                            url = ownerIcon,
+                            contentDescription = ownerName,
+                            modifier = Modifier.size(44.dp).clip(CircleShape)
+                                .border(1.5.dp, Color.White, CircleShape)
+                                .background(Color.DarkGray)
+                        )
                     }
-                    if (ownerId > 0L) {
+                    if (detail != null && ownerId > 0L) {
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
-                                .align(Alignment.BottomCenter)
+                                .size(OWNER_ACTION_SIZE)
                                 .clip(CircleShape)
-                                .background(if (isOwnerFollowed) Color(0xFF10B981) else Color(0xFFFF2E63))
-                                .clickable { onToggleFollow() },
+                                .clickable(role = Role.Button, onClick = onToggleFollow),
                             contentAlignment = Alignment.Center
                         ) {
-                            HycoIcon(
-                                imageVector = if (isOwnerFollowed) HycoIcons.Check else HycoIcons.Add,
-                                contentDescription = if (isOwnerFollowed) "フォロー中" else "フォローする",
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
-                            )
+                            Box(
+                                modifier = Modifier.size(FOLLOW_BADGE_SIZE)
+                                    .background(
+                                        if (isOwnerFollowed) Color(0xFF10B981) else Color(0xFFFF2E63),
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                HycoIcon(
+                                    imageVector = if (isOwnerFollowed) HycoIcons.Check else HycoIcons.Add,
+                                    contentDescription = if (isOwnerFollowed) "フォロー中" else "フォローする",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                     }
                 }

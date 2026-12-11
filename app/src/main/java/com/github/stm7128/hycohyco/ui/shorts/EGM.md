@@ -10,9 +10,9 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsQueueOperations.kt]` - `internal` `ShortsViewModel` 拡張群（`openShortByIdInternal`, `ensureTabFeedLoadedInternal`, `fetchShortPageData`, `prefetchNextShort`, `extendQueueFromSeed`, `saveHistoryIfNeeded`, `refreshOwnerFollowState`, `refreshActiveCommentsFilter`, `createPlaceholderSummary`）。
 - `[ShortsInteractionOperations.kt]` - インタラクション／シート操作拡張（`toggleLike`, `dismissLikeThanks`, `toggleFollowOwner`, `submitComment`, `toggleNicoru`, `toggleCommentSheet`, `toggleCommentInput`, `toggleShareSheet`, `toggleDetailSheet`, `clearFeedbackMessage`, `downloadActiveShort`, `togglePlaylistSheet`, `addToWatchLater`, `addToMylist`, `addToLocalPlaylist`, `createPlaylistAndAdd`）。
 - `[ShortsTagOperations.kt]` はタグの単発追加・削除・ロック切替、一括編集、大百科の非同期補完を行う。`[ShortsDialogsAndSheets.kt]` が `VideoTagActions` と `tagEditState` を `[ShortsDetailSheet.kt]` へ渡す。
-- `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、`HycoProgressIndicator(overVideoContent)`、一時停止フィードバック、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
-- `[ShortPageContent.kt:ShortPageContent]` - `internal` ページ単位コンポーザブル。分離された `TextureView` ベース `PlayerView` と `DanmakuCanvas` を接続する。
-- `[ShortsOverlayControls.kt:ShortsOverlayControls]` - 上部バー・右側アクション列・左下メタデータ／本編誘導カード・シークバーを表示するオーバーレイ HUD。
+- `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、確定ページへの再試行接続、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
+- `[ShortPageContent.kt:ShortPageContent]` - `internal` ページ単位コンポーザブル。分離された `TextureView` ベース `PlayerView` と `DanmakuCanvas` を接続する。確定ページで再生準備中・失敗時の再試行・一時停止中の再生ボタンを表示する。
+- `[ShortsOverlayControls.kt:ShortsOverlayControls]` - 上部バー・右側アクション列・左下メタデータ／本編誘導カード・シークバーを表示するオーバーレイ HUD。投稿者プロフィールとフォローは個別の 48 dp 操作枠を使う。
 - `[ShortsControlComponents.kt]` - `internal` `ShortsTopBar`、`ShortActionButton`、カスタム `Canvas`+`pointerInput` 実装の極細シークバー `ShortsBottomSeekBar`、および `Locale.ROOT` 対応済み `formatCompactNumber`。
 - `[ShortsDialogsAndSheets.kt:ShortsDialogsAndSheets]` - 詳細・コメント・コメント投稿・プレイリスト（`isLoggedIn` 連携込み）・共有・お礼・ユーザープロフィール全 7 シート／ダイアログを `HycoAnimatedOverlaySlot`／常駐 `visible` でホスト。
 - `[ShortsDetailSheet.kt:ShortsDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で全文タイトル・統計・投稿者・保存カード（`contentPadding = PaddingValues(12.dp)`）・ピン留め本編動画・編集可能タグ・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` を表示。
@@ -23,6 +23,7 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 ## Invariants
 - `[ShortPageContent.kt:ShortPageContent]` - `isCurrentSettled && uiState.errorMessage == null` 時のみ `AndroidView`（`PlayerView`）と `DanmakuCanvas` を接続し、`onRelease` で `pv.keepScreenOn = false; pv.player = null` を設定して隣接ページ間の `TextureView` 暗転・競合を防ぐ。
 - `[ShortsViewModel.kt:ShortsViewModel.onPageSettled]` / `[ShortsViewModel.kt:ShortsViewModel.stopShortsPlayback]` - アクティブな `(index, contentId)` の重複確定を無視し、セッション開始時に `prevRepeatOne` / `prevSpeed` を退避して単曲リピート（`setRepeatOne(true)`）を有効化し、停止時に元へ戻す。
+- `[ShortsViewModel.kt:ShortsViewModel.retryPage]` は読込または再生に失敗した確定ページだけを受け付け、その動画の先読みキャッシュを外して再生セッションを取得し直す。
 - `[ShortsViewModel.kt:ShortsViewModel.getPageCache]` / `putPageCache` - 300,000 ms TTL 失効と最大 20 件上限（最古 `cachedAt` 削除）を強制し、`[ShortsQueueOperations.kt:prefetchNextShort]` は `prefetchingIds` で同時先読みを重複抑止する。
 - `[ShortsQueueOperations.kt:extendQueueFromSeed]` - `extendJob?.isActive == true` で延長処理を直列化し、`contentId` で重複排除する。
 - インタラクションとタグ編集は各送信中フラグで連打を抑止する。`toggleNicoru` は `"temp_"` 仮 ID を無視し、失敗時に楽観 UI をロールバックする。

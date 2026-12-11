@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
@@ -118,12 +119,30 @@ class ShortsViewModel(
 
     /** VerticalPager のページ確定時に該当ページの映像・コメント・弾幕を再生する */
     fun onPageSettled(index: Int, context: Context?) {
+        loadPage(index, context, forceReload = false)
+    }
+
+    /** 失敗した確定ページの再生セッションを取り直す */
+    internal fun retryPage(index: Int, videoId: String, context: Context?) {
+        val state = _uiState.value
+        if (!isShortsSessionActive || state.currentIndex != index ||
+            state.items.getOrNull(index)?.contentId != videoId || state.isLoadingCurrentVideo
+        ) return
+        val hasPlaybackError = state.activeDetail?.id == videoId &&
+            playbackManager.playbackState.value is PlaybackState.Error
+        if (state.errorMessage == null && !hasPlaybackError) return
+
+        pageCache.remove(videoId)
+        loadPage(index, context, forceReload = true)
+    }
+
+    private fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
         val target = _uiState.value.items.getOrNull(index) ?: return
         val isAlreadyActive = isShortsSessionActive &&
             index == lastRequestedIndex &&
             target.contentId == lastRequestedVideoId &&
             (_uiState.value.isLoadingCurrentVideo || _uiState.value.activeDetail?.id == target.contentId)
-        if (isAlreadyActive) return
+        if (isAlreadyActive && !forceReload) return
 
         if (!isShortsSessionActive) {
             prevRepeatOne = playbackManager.isRepeatOne
@@ -156,7 +175,7 @@ class ShortsViewModel(
 
         playLoadJob = viewModelScope.launch {
             playbackManager.setRepeatOne(true)
-            val cached = getPageCache(target.contentId)
+            val cached = if (forceReload) null else getPageCache(target.contentId)
             val pageData = cached ?: fetchShortPageData(target.contentId, context)
             if (pageData == null || pageData.streamSession == null) {
                 _uiState.update {

@@ -36,7 +36,6 @@ import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
@@ -63,7 +62,6 @@ fun ShortsPagerScreen(
     val context = LocalContext.current
 
     var selectedOwner by remember { mutableStateOf<Pair<Long, String>?>(null) }
-    var showPauseFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage ?: return@LaunchedEffect
@@ -93,13 +91,6 @@ fun ShortsPagerScreen(
                     }
                 }
             }
-        }
-    }
-
-    LaunchedEffect(showPauseFeedback) {
-        if (showPauseFeedback) {
-            delay(700L)
-            showPauseFeedback = false
         }
     }
 
@@ -166,7 +157,8 @@ fun ShortsPagerScreen(
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
                     val item = uiState.items[page]
-                    val isCurrentSettled = page == pagerState.currentPage && !pagerState.isScrollInProgress
+                    val isCurrentSettled = page == pagerState.currentPage &&
+                        page == uiState.currentIndex && !pagerState.isScrollInProgress
                     ShortPageContent(
                         item = item,
                         isCurrentSettled = isCurrentSettled,
@@ -175,11 +167,8 @@ fun ShortsPagerScreen(
                         playbackState = playbackState,
                         exoPlayer = exoPlayer,
                         positionProvider = positionProvider,
-                        showPauseFeedback = showPauseFeedback,
-                        onTapSurface = {
-                            viewModel.togglePlayPause()
-                            showPauseFeedback = true
-                        },
+                        onTapSurface = viewModel::togglePlayPause,
+                        onRetry = { viewModel.retryPage(page, item.contentId, context) },
                         onClose = onClose,
                         onToggleDanmaku = viewModel::toggleDanmaku,
                         onToggleLike = viewModel::toggleLike,
