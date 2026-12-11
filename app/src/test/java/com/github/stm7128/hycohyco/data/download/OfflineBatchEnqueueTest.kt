@@ -1,11 +1,9 @@
 package com.github.stm7128.hycohyco.data.download
 
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
-import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineBatchEnqueueTest {
@@ -34,18 +32,15 @@ class OfflineBatchEnqueueTest {
     }
 
     @Test
-    fun `キュー同期は実行中や待機中と重複せず保存種別と中止状態を反映する`() {
-        val audio = OfflineDownloadTask("sm3", "新規", DownloadType.AUDIO_ONLY_AND_DANMAKU)
-        val waiting = OfflineDownloadTask("sm2", "待機中", DownloadType.VIDEO_AND_DANMAKU)
-        val running = OfflineDownloadTask("sm1", "実行中", DownloadType.VIDEO_AND_DANMAKU)
+    fun `キュー同期は既に待機中の項目や入力内の重複を追加しない`() {
+        val fresh = OfflineDownloadTask("sm3", "新規")
+        val waiting = OfflineDownloadTask("sm2", "待機中")
         val queue = ArrayDeque(listOf(waiting))
-        val candidates = listOf(running, waiting, audio, audio)
-        queue.appendUnqueued(candidates, running.videoId, cancelledIds = setOf(audio.videoId))
-        queue.appendUnqueued(candidates, running.videoId)
+        val candidates = listOf(waiting, fresh, fresh)
+        queue.appendUnqueued(candidates)
+        queue.appendUnqueued(candidates)
 
-        assertEquals(listOf("sm2", "sm3"), queue.map { it.videoId })
-        assertEquals(DownloadType.AUDIO_ONLY_AND_DANMAKU, queue.last().downloadType)
-        assertTrue(queue.last().isCancelled)
+        assertEquals(listOf(waiting, fresh), queue.toList())
     }
 
     private fun download(id: String, status: DownloadStatus) =

@@ -7,8 +7,10 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,7 +23,9 @@ class OfflineDownloadManager(
     private val downloadRepository: DownloadRepository,
     private val offlineDownloader: OfflineDownloader
 ) {
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
+        Log.e("OfflineDownloadManager", "オフライン保存の操作に失敗しました", error)
+    })
 
     val allDownloads: Flow<List<DownloadedVideoItem>> = downloadRepository.getAllDownloads()
 
@@ -48,9 +52,9 @@ class OfflineDownloadManager(
             status = DownloadStatus.QUEUED,
             progressPercent = 0
         )
-        if (!downloadRepository.reserveDownload(item)) return false
+        if (!offlineDownloadOperations.reserve(videoId) { downloadRepository.reserveDownload(item) }) return false
         return try {
-            OfflineDownloadService.startDownload(context, videoId, title, downloadType)
+            OfflineDownloadService.startDownload(context, videoId, title)
             true
         } catch (_: RuntimeException) {
             downloadRepository.updateStatus(videoId, DownloadStatus.FAILED, errorMessage = "保存サービスを開始できませんでした")
@@ -77,7 +81,11 @@ class OfflineDownloadManager(
                 downloadType = downloadType
             )
             try {
-                if (downloadRepository.reserveDownload(item)) reservedIds.add(item.videoId) else skippedCount++
+                if (offlineDownloadOperations.reserve(item.videoId) { downloadRepository.reserveDownload(item) }) {
+                    reservedIds.add(item.videoId)
+                } else {
+                    skippedCount++
+                }
             } catch (error: RuntimeException) {
                 Log.w("OfflineDownloadManager", "一括保存を予約できませんでした", error)
                 failedCount++
@@ -102,18 +110,20 @@ class OfflineDownloadManager(
 
     /** ダウンロードを中止する。 */
     fun cancelDownload(videoId: String) {
-        OfflineDownloadService.cancelDownload(context, videoId)
+        scope.launch(Dispatchers.Main.immediate) {
+            OfflineDownloadService.cancelDownload(downloadRepository, videoId)
+        }
     }
 
     /**
      * 保存済みダウンロード（実ファイルおよび DB レコード）を完全削除する
      */
     fun deleteDownload(videoId: String) {
-        scope.launch {
-            // 実ファイル・ディレクトリを削除
-            offlineDownloader.deleteDownloadedFiles(videoId)
-            // DB レコードを削除
-            downloadRepository.deleteDownload(videoId)
+        scope.launch(Dispatchers.Main.immediate) {
+            offlineDownloadOperations.delete(videoId) {
+                offlineDownloader.deleteDownloadedFiles(videoId)
+                downloadRepository.deleteDownload(videoId)
+            }
         }
     }
 

@@ -3,7 +3,6 @@ package com.github.stm7128.hycohyco.data.download
 import android.content.Context
 import android.content.Intent
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
-import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -19,9 +18,7 @@ import kotlinx.coroutines.withContext
 
 internal data class OfflineDownloadTask(
     val videoId: String,
-    val title: String,
-    val downloadType: DownloadType,
-    var isCancelled: Boolean = false
+    val title: String
 )
 
 internal fun requestQueuedDownloadSync(context: Context) {
@@ -33,7 +30,7 @@ internal suspend fun DownloadRepository.readQueuedDownloadTasks(): List<OfflineD
     getAllDownloads().first()
         .filter { it.status == DownloadStatus.QUEUED }
         .sortedBy { it.createdAt }
-        .map { OfflineDownloadTask(it.videoId, it.title, it.downloadType) }
+        .map { OfflineDownloadTask(it.videoId, it.title) }
 }
 
 internal fun DownloadRepository.markQueuedDownloadFailed(videoId: String, message: String) {
@@ -42,17 +39,12 @@ internal fun DownloadRepository.markQueuedDownloadFailed(videoId: String, messag
     }
 }
 
-/** サービスが保持する待機中・実行中の ID を除いて、DB 予約済みの項目を追加する。 */
-internal fun ArrayDeque<OfflineDownloadTask>.appendUnqueued(
-    candidates: List<OfflineDownloadTask>,
-    currentVideoId: String?,
-    cancelledIds: Set<String> = emptySet()
-) {
+/** 待機中の ID を除いて追加し、実行の可否は取り出し時の DB 状態で判断する。 */
+internal fun ArrayDeque<OfflineDownloadTask>.appendUnqueued(candidates: List<OfflineDownloadTask>) {
     val scheduledIds = mapTo(HashSet()) { it.videoId }
-    if (currentVideoId != null) scheduledIds.add(currentVideoId)
     for (candidate in candidates) {
         if (scheduledIds.add(candidate.videoId)) {
-            addLast(candidate.copy(isCancelled = candidate.videoId in cancelledIds))
+            addLast(candidate)
         }
     }
 }

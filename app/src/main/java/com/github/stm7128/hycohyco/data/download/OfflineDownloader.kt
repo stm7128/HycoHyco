@@ -6,8 +6,8 @@ import com.github.stm7128.hycohyco.data.api.NicoWatchApiClient
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.model.DomandAudioTrackDto
 import com.github.stm7128.hycohyco.data.model.DomandVideoTrackDto
-import com.github.stm7128.hycohyco.data.model.NvCommentResponseRootDto
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -228,18 +228,24 @@ class OfflineDownloader(
                     userSessionCookie = userSessionCookie
                 )
             } else null
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) { null }
+        currentCoroutineContext().ensureActive()
         commentsFile.writeText(if (commentsDto != null) json.encodeToString(commentsDto) else "{}")
     }
 
-    private fun saveThumbnail(watchData: com.github.stm7128.hycohyco.data.model.WatchDataDto, thumbnailFile: File): String? {
+    private suspend fun saveThumbnail(watchData: com.github.stm7128.hycohyco.data.model.WatchDataDto, thumbnailFile: File): String? {
         val thumb = watchData.video?.thumbnail
         val url = thumb?.short ?: thumb?.largeUrl ?: thumb?.middleUrl ?: thumb?.url ?: ""
         if (url.isBlank()) return null
         return try {
             val bytes = fetchBytesWithCookie(url, "")
+            currentCoroutineContext().ensureActive()
             thumbnailFile.writeBytes(bytes)
             thumbnailFile.absolutePath
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) { null }
     }
 
@@ -272,11 +278,23 @@ class OfflineDownloader(
 
     fun getDownloadDir(videoId: String): File {
         val baseDir = context.getExternalFilesDir("downloads") ?: File(context.filesDir, "downloads")
-        return File(baseDir, videoId)
+        return getDownloadDir(baseDir, videoId)
     }
 
     fun deleteDownloadedFiles(videoId: String) {
-        val dir = getDownloadDir(videoId)
-        if (dir.exists()) dir.deleteRecursively()
+        if (!getDownloadDir(videoId).deleteRecursively()) throw IOException("保存ディレクトリを削除できませんでした")
+    }
+
+    internal companion object {
+        private val VIDEO_ID_PATTERN = Regex("^[a-zA-Z0-9_-]{1,32}$")
+        fun getDownloadDir(baseDir: File, videoId: String): File {
+            require(videoId.matches(VIDEO_ID_PATTERN)) { "動画 ID の形式が不正です" }
+            val basePath = baseDir.canonicalFile.toPath()
+            val downloadPath = File(baseDir, videoId).canonicalFile.toPath()
+            require(downloadPath.startsWith(basePath) && downloadPath == basePath.resolve(videoId)) {
+                "動画 ID の保存先が不正です"
+            }
+            return downloadPath.toFile()
+        }
     }
 }

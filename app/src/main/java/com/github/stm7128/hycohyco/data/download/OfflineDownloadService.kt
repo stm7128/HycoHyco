@@ -12,7 +12,6 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
-import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.CancellationException
@@ -37,13 +36,10 @@ class OfflineDownloadService : Service() {
     private val serviceJob = SupervisorJob()
     // キューと実行中の項目は、サービスへの操作と同じメインスレッドで管理する。
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
-    private var currentDownloadJob: Job? = null
-    private var currentVideoId: String? = null
 
     private val downloadQueue = ArrayDeque<OfflineDownloadTask>()
     private var queueWorkerJob: Job? = null
     private var queueSyncJob: Job? = null
-    private val cancelledWhileSyncing = mutableSetOf<String>()
 
     private lateinit var notificationManager: NotificationManager
 
@@ -52,35 +48,24 @@ class OfflineDownloadService : Service() {
         const val NOTIFICATION_ID = 4001
 
         const val ACTION_START_DOWNLOAD = "com.github.stm7128.hycohyco.action.START_DOWNLOAD"
-        const val ACTION_CANCEL_DOWNLOAD = "com.github.stm7128.hycohyco.action.CANCEL_DOWNLOAD"
         const val ACTION_SYNC_QUEUED = "com.github.stm7128.hycohyco.action.SYNC_QUEUED"
 
         const val EXTRA_VIDEO_ID = "extra_video_id"
         const val EXTRA_TITLE = "extra_title"
-        const val EXTRA_DOWNLOAD_TYPE = "extra_download_type"
-        fun startDownload(
-            context: Context,
-            videoId: String,
-            title: String,
-            downloadType: DownloadType
-        ) {
+        fun startDownload(context: Context, videoId: String, title: String) {
             val intent = Intent(context, OfflineDownloadService::class.java).apply {
                 action = ACTION_START_DOWNLOAD
                 putExtra(EXTRA_VIDEO_ID, videoId)
                 putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_DOWNLOAD_TYPE, downloadType.name)
             }
             context.startForegroundService(intent)
         }
 
-        fun cancelDownload(context: Context, videoId: String) {
-            val intent = Intent(context, OfflineDownloadService::class.java).apply {
-                action = ACTION_CANCEL_DOWNLOAD
-                putExtra(EXTRA_VIDEO_ID, videoId)
+        internal suspend fun cancelDownload(downloadRepository: DownloadRepository, videoId: String) {
+            offlineDownloadOperations.cancel(videoId) {
+                downloadRepository.markQueuedDownloadFailed(videoId, "ユーザーにより中止")
             }
-            context.startService(intent)
         }
-
     }
 
     override fun onCreate() {
@@ -93,62 +78,59 @@ class OfflineDownloadService : Service() {
         queueWorkerJob = serviceScope.launch {
             while (true) {
                 val task = downloadQueue.removeFirstOrNull() ?: break
-                if (task.isCancelled) {
-                    withContext(Dispatchers.IO) {
-                        reportSideEffect("保存の中止") { downloadRepository.markQueuedDownloadFailed(task.videoId, "ユーザーにより中止") }
-                    }
-                    continue
-                }
-                currentVideoId = task.videoId
-                try {
-                    runOfflineDownloadTask(
-                        onStarted = { currentDownloadJob = it },
-                        onCancelled = { recordFailure(task, "中断されました", notify = false) },
-                        onFailure = { recordFailure(task, it.localizedMessage ?: "ダウンロードエラー", notify = true) },
-                        download = { executeDownload(task) }
-                    )
-                } finally {
-                    currentVideoId = null
-                    currentDownloadJob = null
-                }
+                offlineDownloadOperations.runTask(
+                    videoId = task.videoId,
+                    onCancelled = { recordFailure(task, "中断されました", notify = false) },
+                    onFailure = { recordFailure(task, it.localizedMessage ?: "ダウンロードエラー", notify = true) },
+                    download = { executeDownload(task.videoId) }
+                )
             }
             if (queueSyncJob?.isActive != true) stopForegroundAndSelf()
         }
     }
 
-    private suspend fun executeDownload(task: OfflineDownloadTask) {
-        startForegroundNotification(task.title, 0)
-        val completed = withContext(Dispatchers.IO) {
-            if (downloadRepository.getDownload(task.videoId)?.status != DownloadStatus.QUEUED) return@withContext false
-            downloadRepository.updateStatus(task.videoId, DownloadStatus.DOWNLOADING, 0)
+    private suspend fun executeDownload(videoId: String) {
+        val completedTitle = withContext(Dispatchers.IO) {
+            val item = downloadRepository.getDownload(videoId)
+                ?.takeIf { it.status == DownloadStatus.QUEUED } ?: return@withContext null
+            downloadRepository.updateStatus(videoId, DownloadStatus.DOWNLOADING, 0)
+            notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, 0))
             val result = offlineDownloader.downloadVideo(
-                videoId = task.videoId,
-                downloadType = task.downloadType,
+                videoId = videoId,
+                downloadType = item.downloadType,
                 onProgress = { percent ->
-                    downloadRepository.updateProgress(task.videoId, percent)
-                    notificationManager.notify(NOTIFICATION_ID, buildNotification(task.title, percent))
+                    downloadRepository.updateProgress(videoId, percent)
+                    notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, percent))
                 }
             )
             currentCoroutineContext().ensureActive()
             downloadRepository.markCompleted(
-                videoId = task.videoId,
+                videoId = videoId,
                 mediaPath = result.mediaFilePath,
                 commentsPath = result.commentsFilePath,
                 thumbnailPath = result.thumbnailFilePath,
                 mediaSize = result.mediaSizeBytes,
                 commentsSize = result.commentsSizeBytes
             )
-            true
+            item.title
         }
-        if (completed) reportSideEffect("完了通知") { showCompletionNotification(task.title) }
+        if (completedTitle != null) reportSideEffect("完了通知") { showCompletionNotification(completedTitle) }
     }
 
     private suspend fun recordFailure(task: OfflineDownloadTask, message: String, notify: Boolean) {
-        withContext(Dispatchers.IO) {
-            reportSideEffect("不完全な保存ファイルの削除") { offlineDownloader.deleteDownloadedFiles(task.videoId) }
-            recordFailedStatus(task.videoId, message)
+        val recorded = withContext(Dispatchers.IO) {
+            val status = suspendRunCatching { downloadRepository.getDownload(task.videoId)?.status }.getOrElse {
+                Log.w("OfflineDownloadService", "保存失敗の記録に必要な状態を読み込めませんでした", it)
+                return@withContext false
+            }
+            if (status == DownloadStatus.DOWNLOADING) {
+                reportSideEffect("不完全な保存ファイルの削除") { offlineDownloader.deleteDownloadedFiles(task.videoId) }
+            }
+            val incomplete = status == DownloadStatus.QUEUED || status == DownloadStatus.DOWNLOADING
+            if (incomplete) recordFailedStatus(task.videoId, message)
+            incomplete
         }
-        if (notify) reportSideEffect("失敗通知") { showErrorNotification(task.title, message) }
+        if (recorded && notify) reportSideEffect("失敗通知") { showErrorNotification(task.title, message) }
     }
 
     private fun recordFailedStatus(videoId: String, message: String) {
@@ -174,8 +156,7 @@ class OfflineDownloadService : Service() {
                 Log.w("OfflineDownloadService", "保存キューを読み込めませんでした", it)
                 emptyList()
             }
-            downloadQueue.appendUnqueued(tasks, currentVideoId, cancelledWhileSyncing)
-            cancelledWhileSyncing.clear()
+            downloadQueue.appendUnqueued(tasks)
             if (queueWorkerJob?.isActive != true) startQueueWorker()
         }
     }
@@ -188,33 +169,10 @@ class OfflineDownloadService : Service() {
         }
         val videoId = intent?.getStringExtra(EXTRA_VIDEO_ID) ?: return START_NOT_STICKY
 
-        if (action == ACTION_CANCEL_DOWNLOAD) {
-            if (currentVideoId == videoId) {
-                currentDownloadJob?.cancel()
-            }
-            val queued = downloadQueue.firstOrNull { it.videoId == videoId }
-            queued?.isCancelled = true
-            if (queued == null && currentVideoId != videoId) {
-                if (queueSyncJob?.isActive == true) cancelledWhileSyncing.add(videoId)
-                serviceScope.launch {
-                    withContext(Dispatchers.IO) {
-                        reportSideEffect("保存の中止") {
-                            downloadRepository.markQueuedDownloadFailed(videoId, "ユーザーにより中止")
-                        }
-                    }
-                    if (queueWorkerJob?.isActive != true && queueSyncJob?.isActive != true) stopSelf(startId)
-                }
-            }
-            return START_NOT_STICKY
-        }
-
         if (action == ACTION_START_DOWNLOAD) {
             val title = intent.getStringExtra(EXTRA_TITLE) ?: videoId
-            val typeName = intent.getStringExtra(EXTRA_DOWNLOAD_TYPE)
-            val downloadType = DownloadType.fromName(typeName)
-
             startForegroundNotification(title, 0)
-            downloadQueue.appendUnqueued(listOf(OfflineDownloadTask(videoId, title, downloadType)), currentVideoId)
+            downloadQueue.appendUnqueued(listOf(OfflineDownloadTask(videoId, title)))
             if (queueWorkerJob?.isActive != true) startQueueWorker()
         }
 
