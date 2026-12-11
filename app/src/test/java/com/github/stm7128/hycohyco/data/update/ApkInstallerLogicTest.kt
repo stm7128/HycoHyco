@@ -2,11 +2,20 @@ package com.github.stm7128.hycohyco.data.update
 
 import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ApkInstallerLogicTest {
+
+    @Test
+    fun `pm install-commit は終了コードと成功出力の両方を要求する`() {
+        assertTrue(ShizukuInstallUserService.isCommitSuccessful(0, "SUCCESS\n"))
+        assertFalse(ShizukuInstallUserService.isCommitSuccessful(1, "Success"))
+        assertFalse(ShizukuInstallUserService.isCommitSuccessful(0, "Failure"))
+        assertFalse(ShizukuInstallUserService.isCommitSuccessful(0, ""))
+    }
 
     @Test
     fun `pm install-create の出力からセッションIDを抽出する`() {

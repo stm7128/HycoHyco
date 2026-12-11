@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.update
 
 import android.os.ParcelFileDescriptor
+import java.util.concurrent.FutureTask
 import kotlin.system.exitProcess
 
 /**
@@ -21,42 +22,54 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
             val createResult = runPmCommand(
                 listOf("pm", "install-create", "-S", sizeBytes.toString(), "-r")
             )
+            if (createResult.exitCode != 0) {
+                return@use "$ERROR_PREFIX インストールセッションの作成に失敗しました: ${createResult.output.trim()}"
+            }
             val sessionId = parseInstallSessionId(createResult.output)
                 ?: return@use "$ERROR_PREFIX インストールセッションの作成に失敗しました: ${createResult.output.trim()}"
 
-            val writeProcess = ProcessBuilder(
-                "pm", "install-write", "-S", sizeBytes.toString(), sessionId, "base.apk", "-"
-            )
-                .redirectErrorStream(true)
-                .start()
-
+            var committed = false
             try {
-                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-                    writeProcess.outputStream.use { output ->
-                        input.copyTo(output)
-                        output.flush()
-                    }
+                val writeResult = try {
+                    writeApk(descriptor, sizeBytes, sessionId)
+                } catch (e: Exception) {
+                    return@use "$ERROR_PREFIX APK データの書き込みに失敗しました: ${e.message.orEmpty()}"
                 }
-            } catch (t: Throwable) {
-                writeProcess.destroyForcibly()
-                abandonSessionQuietly(sessionId)
-                return@use "$ERROR_PREFIX APK データの書き込みに失敗しました: ${t.message.orEmpty()}"
-            }
+                if (writeResult.exitCode != 0) {
+                    return@use "$ERROR_PREFIX APK の書き込みに失敗しました (${writeResult.exitCode}): ${writeResult.output.trim()}"
+                }
 
-            val writeExit = writeProcess.waitFor()
-            val writeOutput = writeProcess.inputStream.bufferedReader().readText()
-            if (writeExit != 0) {
-                abandonSessionQuietly(sessionId)
-                return@use "$ERROR_PREFIX APK の書き込みに失敗しました ($writeExit): ${writeOutput.trim()}"
+                val commitResult = runPmCommand(listOf("pm", "install-commit", sessionId))
+                committed = isCommitSuccessful(commitResult.exitCode, commitResult.output)
+                if (committed) RESULT_OK
+                else "$ERROR_PREFIX インストールの確定に失敗しました: ${commitResult.output.trim()}"
+            } finally {
+                if (!committed) abandonSessionQuietly(sessionId)
             }
+        }
+    }
 
-            val commitResult = runPmCommand(listOf("pm", "install-commit", sessionId))
-            if (commitResult.exitCode == 0 || commitResult.output.contains("Success", ignoreCase = true)) {
-                RESULT_OK
-            } else {
-                abandonSessionQuietly(sessionId)
-                "$ERROR_PREFIX インストールの確定に失敗しました: ${commitResult.output.trim()}"
+    private fun writeApk(
+        descriptor: ParcelFileDescriptor,
+        sizeBytes: Long,
+        sessionId: String
+    ): PmCommandResult {
+        val writeProcess = ProcessBuilder(
+            "pm", "install-write", "-S", sizeBytes.toString(), sessionId, "base.apk", "-"
+        ).redirectErrorStream(true).start()
+
+        val readOutput = FutureTask { writeProcess.inputStream.bufferedReader().use { it.readText() } }
+        try {
+            Thread(readOutput, "pm-install-write-output").start()
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                writeProcess.outputStream.use { output -> input.copyTo(output) }
             }
+            val output = readOutput.get()
+            val exitCode = writeProcess.waitFor()
+            return PmCommandResult(exitCode, output)
+        } finally {
+            if (writeProcess.isAlive) writeProcess.destroyForcibly()
+            readOutput.cancel(true)
         }
     }
 
@@ -71,7 +84,7 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
 
     private fun runPmCommand(command: List<String>): PmCommandResult {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
         val exitCode = process.waitFor()
         return PmCommandResult(exitCode = exitCode, output = output)
     }
@@ -83,5 +96,8 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
 
         internal fun parseInstallSessionId(output: String): String? =
             SESSION_ID_REGEX.find(output)?.groupValues?.getOrNull(1)
+
+        internal fun isCommitSuccessful(exitCode: Int, output: String): Boolean =
+            exitCode == 0 && output.contains("Success", ignoreCase = true)
     }
 }
