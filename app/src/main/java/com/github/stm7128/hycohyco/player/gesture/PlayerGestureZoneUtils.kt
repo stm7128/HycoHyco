@@ -21,9 +21,7 @@ internal fun isInsidePlayerGestureSafeZone(
     topDeadZonePx: Float,
     bottomDeadZonePx: Float
 ): Boolean {
-    if (totalHeight <= 0f) return false
-    val upperLimit = (totalHeight - bottomDeadZonePx).coerceAtLeast(topDeadZonePx)
-    return startY >= topDeadZonePx && startY <= upperLimit
+    return startY >= topDeadZonePx && startY < totalHeight - bottomDeadZonePx
 }
 
 /**
@@ -65,8 +63,25 @@ internal fun isBrightnessVolumeDragAllowed(
 }
 
 /**
- * 中央エリアまたは輝度・音量調整無効時の累積垂直ドラッグ量から全画面・最小化アクションを解決する。
+ * 実行可能な方向の移動量を、符号付きのしきい値比で返す。
  */
+internal fun verticalSwipeTravel(
+    isFullscreen: Boolean,
+    accumulatedDragPx: Float,
+    thresholdPx: Float,
+    hasMinimizeHandler: Boolean,
+    hasFullscreenHandler: Boolean
+): Float {
+    if (thresholdPx <= 0f) return 0f
+    val canSwipeDown = if (isFullscreen) hasFullscreenHandler else hasMinimizeHandler
+    return when {
+        accumulatedDragPx < 0f && !isFullscreen && hasFullscreenHandler -> accumulatedDragPx / thresholdPx
+        accumulatedDragPx > 0f && canSwipeDown -> accumulatedDragPx / thresholdPx
+        else -> 0f
+    }
+}
+
+/** 指を離した時点の移動量がしきい値を超えた場合、画面切替を確定する。 */
 internal fun resolveVerticalSwipeAction(
     isFullscreen: Boolean,
     accumulatedDragPx: Float,
@@ -74,18 +89,13 @@ internal fun resolveVerticalSwipeAction(
     hasMinimizeHandler: Boolean,
     hasFullscreenHandler: Boolean
 ): VerticalSwipeAction {
-    if (thresholdPx <= 0f) return VerticalSwipeAction.NONE
-    return if (!isFullscreen) {
-        when {
-            accumulatedDragPx > thresholdPx && hasMinimizeHandler -> VerticalSwipeAction.MINIMIZE_PLAYER
-            accumulatedDragPx < -thresholdPx && hasFullscreenHandler -> VerticalSwipeAction.ENTER_FULLSCREEN
-            else -> VerticalSwipeAction.NONE
-        }
-    } else {
-        if (accumulatedDragPx > thresholdPx && hasFullscreenHandler) {
-            VerticalSwipeAction.EXIT_FULLSCREEN
-        } else {
-            VerticalSwipeAction.NONE
-        }
+    val travel = verticalSwipeTravel(
+        isFullscreen, accumulatedDragPx, thresholdPx, hasMinimizeHandler, hasFullscreenHandler
+    )
+    return when {
+        travel < -1f -> VerticalSwipeAction.ENTER_FULLSCREEN
+        travel > 1f && isFullscreen -> VerticalSwipeAction.EXIT_FULLSCREEN
+        travel > 1f -> VerticalSwipeAction.MINIMIZE_PLAYER
+        else -> VerticalSwipeAction.NONE
     }
 }
