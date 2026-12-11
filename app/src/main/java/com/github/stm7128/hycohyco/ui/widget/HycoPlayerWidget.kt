@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +67,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
             val videoId = prefs[HycoPlayerWidgetKeys.KEY_VIDEO_ID] ?: ""
 
             val openAppAction = actionStartActivity<MainActivity>()
-            val showAppBadge = LocalSize.current.width >= MEDIUM_SIZE.width
+            val isCompact = LocalSize.current.width < MEDIUM_SIZE.width
 
             GlanceTheme(
                 colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -89,7 +90,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // 1. アプリアイコン（幅に余裕がある場合のみ表示・48dp タッチ領域）
-                        if (showAppBadge) {
+                        if (!hasMedia && !isCompact) {
                             Box(
                                 modifier = GlanceModifier
                                     .size(48.dp)
@@ -117,7 +118,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (hasMedia && title.isNotBlank()) title else "動画を再生していません",
+                                text = if (hasMedia) title.ifBlank { "再生中の動画" } else "動画を再生していません",
                                 style = TextStyle(
                                     color = GlanceTheme.colors.onSurface,
                                     fontSize = 13.sp,
@@ -140,28 +141,14 @@ class HycoPlayerWidget : GlanceAppWidget() {
                             )
                         }
 
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-
-                        // 3. メディア操作ボタン群（全ボタン 48dp タッチターゲット確保）
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 10秒巻き戻し
-                            val rewIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
-                                action = HycoPlayerWidgetKeys.ACTION_SEEK_BACKWARD
-                            }
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(48.dp)
-                                    .cornerRadius(24.dp)
-                                    .clickable(actionSendBroadcast(rewIntent)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    provider = ImageProvider(android.R.drawable.ic_media_rew),
-                                    contentDescription = "10秒戻る",
-                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-                                    modifier = GlanceModifier.size(20.dp)
+                        if (hasMedia) {
+                            Spacer(modifier = GlanceModifier.width(6.dp))
+                            if (!isCompact) {
+                                SeekButton(
+                                    context,
+                                    HycoPlayerWidgetKeys.ACTION_SEEK_BACKWARD,
+                                    android.R.drawable.ic_media_rew,
+                                    "10秒戻る"
                                 )
                             }
 
@@ -190,28 +177,39 @@ class HycoPlayerWidget : GlanceAppWidget() {
                                 )
                             }
 
-                            // 10秒早送り
-                            val ffIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
-                                action = HycoPlayerWidgetKeys.ACTION_SEEK_FORWARD
-                            }
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(48.dp)
-                                    .cornerRadius(24.dp)
-                                    .clickable(actionSendBroadcast(ffIntent)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    provider = ImageProvider(android.R.drawable.ic_media_ff),
-                                    contentDescription = "10秒進む",
-                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-                                    modifier = GlanceModifier.size(20.dp)
+                            if (!isCompact) {
+                                SeekButton(
+                                    context,
+                                    HycoPlayerWidgetKeys.ACTION_SEEK_FORWARD,
+                                    android.R.drawable.ic_media_ff,
+                                    "10秒進む"
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun SeekButton(context: Context, seekAction: String, iconRes: Int, label: String) {
+        val intent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
+            action = seekAction
+        }
+        Box(
+            modifier = GlanceModifier
+                .size(48.dp)
+                .cornerRadius(24.dp)
+                .clickable(actionSendBroadcast(intent)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = label,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+                modifier = GlanceModifier.size(20.dp)
+            )
         }
     }
 

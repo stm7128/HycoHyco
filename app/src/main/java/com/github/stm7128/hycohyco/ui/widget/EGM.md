@@ -11,6 +11,7 @@ Android home-screen Glance AppWidget package displaying active playback metadata
 
 ## Invariants
 - `[HycoPlayerWidget.kt:HycoPlayerWidget]` and `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` read and write widget state exclusively through `HycoPlayerWidgetKeys` in `PreferencesGlanceStateDefinition`.
+- `[HycoPlayerWidget.kt:HycoPlayerWidget]` は `LocalSize` で 180 dp 帯と 260 dp 帯を分ける。メディアありでは狭幅に再生／一時停止、広幅には前後 10 秒のシークも表示する。メディアがない場合はアプリ起動を案内する。
 - `[HycoPlayerWidgetReceiver.kt:HycoPlayerWidgetReceiver]` resolves `NicoPlaybackManager` via `GlobalContext.getOrNull()?.get<NicoPlaybackManager>()` and catches exceptions so broadcasts when the app/Koin context is inactive fail safely.
 - `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` returns early when `glanceIds.isEmpty()` and catches exceptions to prevent crashes from widget sync failures.
 
