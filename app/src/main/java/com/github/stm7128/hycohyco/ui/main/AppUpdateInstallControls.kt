@@ -46,11 +46,13 @@ internal fun AppUpdateInstallControls(
     onOpenUnknownAppSourcesSettings: () -> Unit,
 ) {
     val isBusy = updatePhase is AppUpdatePhase.Downloading || updatePhase is AppUpdatePhase.Installing
+    val isWaitingForPermission = updatePhase is AppUpdatePhase.WaitingUnknownAppPermission
+    val selectedAvailability = methodAvailabilities.firstOrNull { it.method == installMethod }
 
-    if (hasDirectApk) {
+    if (hasDirectApk && !isWaitingForPermission) {
         MethodSelectorRow(
             selectedMethod = installMethod,
-            methodAvailabilities = methodAvailabilities,
+            selectedAvailability = selectedAvailability,
             enabled = !isBusy,
             onSelectInstallMethod = onSelectInstallMethod,
         )
@@ -110,6 +112,21 @@ internal fun AppUpdateInstallControls(
                 HycoText(text = "${updatePhase.method.displayName} で適用中…", fontWeight = FontWeight.SemiBold)
             }
         }
+        isWaitingForPermission -> {
+            HycoButton(
+                text = "インストールを再試行",
+                onClick = onFallbackToNativeInstall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        hasDirectApk && selectedAvailability?.isAvailable == false -> {
+            HycoButton(
+                text = "利用状況を再確認",
+                onClick = { onSelectInstallMethod(installMethod) },
+                isOutlined = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         else -> {
             val buttonLabel = if (hasDirectApk) {
                 "ダウンロードして更新 (${installMethod.displayName})"
@@ -135,11 +152,10 @@ internal fun AppUpdateInstallControls(
 @Composable
 private fun MethodSelectorRow(
     selectedMethod: AppInstallMethod,
-    methodAvailabilities: List<InstallMethodAvailability>,
+    selectedAvailability: InstallMethodAvailability?,
     enabled: Boolean,
     onSelectInstallMethod: (AppInstallMethod) -> Unit,
 ) {
-    val selectedAvailability = methodAvailabilities.firstOrNull { it.method == selectedMethod }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -151,8 +167,9 @@ private fun MethodSelectorRow(
             AppInstallMethod.entries.forEach { method ->
                 HycoFilterChip(
                     selected = selectedMethod == method,
-                    onClick = { if (enabled) onSelectInstallMethod(method) },
+                    onClick = { onSelectInstallMethod(method) },
                     label = method.displayName,
+                    enabled = enabled,
                 )
             }
         }
@@ -168,6 +185,13 @@ private fun MethodSelectorRow(
                 style = HycoTheme.typography.bodySmall,
                 color = statusColor,
             )
+            if (!selectedAvailability.isAvailable) {
+                HycoText(
+                    text = "利用できる状態にして再確認するか、別の方式を選んでください",
+                    style = HycoTheme.typography.bodySmall,
+                    color = HycoTheme.colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -209,7 +233,7 @@ private fun UpdatePhaseBanner(
         is AppUpdatePhase.WaitingUnknownAppPermission -> {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HycoText(
-                    text = "「不明なアプリのインストール」を許可すると更新画面へ進みます",
+                    text = "APK をダウンロード済みです。「不明なアプリのインストール」を許可すると更新できます。",
                     style = HycoTheme.typography.bodySmall,
                     color = HycoTheme.colors.primary,
                 )

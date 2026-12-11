@@ -18,6 +18,7 @@
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` は `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl` に対し常に正規 URL `https://www.nicovideo.jp/...` を生成する。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` は URL・要求デコード幅・高さの組で画像を識別する。共有 `LruCache`（`imageMemoryCache`）を `Runtime.getRuntime().maxMemory()` の `1/8` 基準で 16MB〜64MB に制限し、表示開始時にキャッシュ済みの場合は `Crossfade` をスキップする。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` は常駐 `visible` 契約に従い、`HycoModalBottomSheet` 経由で `HycoOverlayHost` へ描画する。
+- `[AppUpdateController.kt:AppUpdateController]` は方式の利用可否をダウンロード前に確認する。標準方式の権限待ちは APK パスを保持し、設定から許可済みで戻ると適用を再開する。キャッシュ再利用時と全方式の適用直前に `ApkPackageVerifier.verifyApkFile()` で検証し、失敗時は理由を通知する。
 
 ## Side Effects
 - `[HycoAsyncImage.kt:HycoAsyncImage]` は独立した `SupervisorJob` と `Dispatchers.IO` 上で `HycoHttpClientProvider.sharedKtorClient` を用いて HTTP GET を共有する。画面のキャンセルはその画面の待機に伝播し、成功画像のキャッシュ登録と完了したインフライトの削除は共有タスクが担う。

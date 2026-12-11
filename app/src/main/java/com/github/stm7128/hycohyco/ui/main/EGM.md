@@ -10,6 +10,7 @@
 - `[MainShellOverlayHelpers.kt]` - `launchPlayStandardOrShort`・`launchShortOpenFromShell`・`launchSearchTagFromShell`・`sanitizeSelectedTab`・`releaseShortsForStandardPlayback` を提供する `internal` ヘルパー。
 - `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）、`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` / `MylistDetailSheet` / `SeriesDetailSheet`・Morphe 風 `AppUpdateSheet` 統合ホスト、および起動時自動アップデートチェック起動を担う。
 - `[AppUpdateSheet.kt:AppUpdateSheet]`, `[AppUpdateInstallControls.kt:AppUpdateInstallControls]`, `[AppUpdateCategoryCard.kt:AppUpdateCategoryCard]`, `[AppUpdateCategoryCard.kt:UpdateTimelineBody]` - タイムライン縦線＋重要お知らせ＋カテゴリ別カード＋方式選択チップ／進捗／再試行・中止操作を備えた Morphe 風更新案内ボトムシート。
+- `[AppUpdateInstallControls.kt:AppUpdateInstallControls]` は利用不可の方式に状況再確認と方式切替を案内する。標準方式の権限待ちでは設定を開く操作とキャッシュ済み APK のインストール再試行を表示する。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` - `PlayerSheetContent`（展開/全画面/PiP、`onOpenShort` キュー配線付き）・`FloatingMiniPlayer`（PiP 遷移時は `ExitTransition.None`）・`PlayerPredictiveBackHandler`（`!hasActiveOverlay` ガード付き）のオーバーレイホスト。
 - `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]`, `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` - `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・汎用 `AddToPlaylistSheet`（未ログイン制御込み）・`HycoUrlShareSheet` および再生キュー（即時再生時は `releaseShortsForStandardPlayback` 経由）／あとで見る／オフライン保存／投稿者遷移を単一ルートで統括するホスト。
 
@@ -21,6 +22,7 @@
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は展開からミニへ移る際に展開側をフェードアウトさせる。PiP 中の退出は即時とし、ミニプレイヤーには `imePadding()` 適用後のホスト制約を渡す。
 - `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
 - `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` は動画カードの単体オフライン保存をコルーチンで予約し、成否が返ってからトーストを表示する。
+- `[AppUpdateSheet.kt:AppUpdateSheet]` はダウンロード・適用中の閉じ要求から進捗を保護する。シートが通知前に隠れるテーマでは、同じ進捗とスクロール位置で再表示する。
 
 ## Side Effects
 - `[MainShellScreen.kt:MainShellScreen]` はホスト `Activity` の `requestedOrientation`（`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` / `UNSPECIFIED`）と `WindowCompat.getInsetsController` によるシステムバー表示状態を変更する。

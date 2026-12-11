@@ -7,23 +7,29 @@ import com.github.stm7128.hycohyco.data.local.AppUpdatePreferencesDataSource
 import com.github.stm7128.hycohyco.data.update.ApkDownloadProgress
 import com.github.stm7128.hycohyco.data.update.ApkInstallCoordinator
 import com.github.stm7128.hycohyco.data.update.ApkInstallOutcome
+import com.github.stm7128.hycohyco.data.update.ApkPackageVerifier
 import com.github.stm7128.hycohyco.data.update.ApkUpdateDownloader
+import com.github.stm7128.hycohyco.data.update.ApkVerificationResult
 import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppUpdatePolicy
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -45,10 +51,9 @@ class AppUpdateController(
     init {
         appUpdatePreferences.state
             .onEach { prefs ->
-                _uiState.value = _uiState.value.copy(
-                    autoCheckEnabled = prefs.autoCheckEnabled,
-                    installMethod = prefs.installMethod,
-                )
+                _uiState.update {
+                    it.copy(autoCheckEnabled = prefs.autoCheckEnabled, installMethod = prefs.installMethod)
+                }
             }
             .launchIn(scope)
     }
@@ -56,7 +61,7 @@ class AppUpdateController(
     /** 端末上の各インストール方式の利用可否・権限状態を最新化する */
     fun refreshInstallAvailability(context: Context) {
         val availabilities = apkInstallCoordinator.inspectAvailability(context.applicationContext)
-        _uiState.value = _uiState.value.copy(methodAvailabilities = availabilities)
+        _uiState.update { it.copy(methodAvailabilities = availabilities) }
     }
 
     /** 設定またはシートからアップデート適用方式を変更して永続化する */
@@ -85,12 +90,12 @@ class AppUpdateController(
             appUpdatePreferences.recordCheckTimestamp(now)
             if (AppUpdatePolicy.shouldShowAutoPrompt(currentVersion, release, prefs.ignoredTag)) {
                 refreshInstallAvailability(appContext)
-                _uiState.value = _uiState.value.copy(
-                    activeRelease = release,
-                    currentVersion = currentVersion,
-                    updatePhase = AppUpdatePhase.Idle,
-                )
-            } else {
+                _uiState.update {
+                    if (it.activeRelease == null) {
+                        it.copy(activeRelease = release, currentVersion = currentVersion, updatePhase = AppUpdatePhase.Idle)
+                    } else it
+                }
+            } else if (_uiState.value.activeRelease == null) {
                 apkUpdateDownloader.cleanupUpdateCache(appContext)
             }
         }
@@ -98,28 +103,32 @@ class AppUpdateController(
 
     /** 設定画面からユーザーが明示的に最新アップデートを確認する */
     fun checkManually(context: Context) {
-        if (_uiState.value.isChecking) return
+        if (_uiState.value.isChecking || _uiState.value.activeRelease != null) return
         val appContext = context.applicationContext
         val currentVersion = resolveInstalledAppVersionName(appContext)
-        _uiState.value = _uiState.value.copy(isChecking = true)
+        _uiState.update { it.copy(isChecking = true) }
         scope.launch {
             val release = appUpdateRepository.fetchLatestRelease().getOrNull()
             if (release == null) {
-                _uiState.value = _uiState.value.copy(isChecking = false)
+                _uiState.update { it.copy(isChecking = false) }
                 Toast.makeText(appContext, "アップデートの確認に失敗しました", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             appUpdatePreferences.recordCheckTimestamp(System.currentTimeMillis())
             if (SemanticVersion.isNewer(currentVersion, release.tagName)) {
                 refreshInstallAvailability(appContext)
-                _uiState.value = _uiState.value.copy(
-                    isChecking = false,
-                    activeRelease = release,
-                    currentVersion = currentVersion,
-                    updatePhase = AppUpdatePhase.Idle,
-                )
+                _uiState.update {
+                    if (it.activeRelease == null) {
+                        it.copy(
+                            isChecking = false,
+                            activeRelease = release,
+                            currentVersion = currentVersion,
+                            updatePhase = AppUpdatePhase.Idle,
+                        )
+                    } else it.copy(isChecking = false)
+                }
             } else {
-                _uiState.value = _uiState.value.copy(isChecking = false)
+                _uiState.update { it.copy(isChecking = false) }
                 val display = SemanticVersion.normalizeDisplay(currentVersion)
                 Toast.makeText(appContext, "最新バージョン ($display) を利用中です", Toast.LENGTH_SHORT).show()
             }
@@ -128,60 +137,60 @@ class AppUpdateController(
 
     /** 表示中リリースの APK をダウンロードし、検証後に選択中方式でインストールを起動する */
     fun startDownloadAndInstall(context: Context) {
-        val release = _uiState.value.activeRelease ?: return
+        val state = _uiState.value
+        val release = state.activeRelease ?: return
+        if (downloadInstallJob?.isCompleted == false || state.updatePhase is AppUpdatePhase.WaitingUnknownAppPermission) {
+            return
+        }
         val appContext = context.applicationContext
-        val method = _uiState.value.installMethod
-        downloadInstallJob?.cancel()
+        val method = state.installMethod
+        refreshInstallAvailability(appContext)
+        if (_uiState.value.availabilityOf(method)?.isAvailable == false) return
         downloadInstallJob = scope.launch {
-            try {
-                _uiState.value = _uiState.value.copy(
-                    updatePhase = AppUpdatePhase.Downloading(ApkDownloadProgress(0L, -1L))
-                )
-                val downloadResult = apkUpdateDownloader.downloadApk(
-                    context = appContext,
-                    tagName = release.tagName,
-                    downloadUrl = release.downloadUrl,
-                    onProgress = { progress ->
-                        _uiState.value = _uiState.value.copy(
-                            updatePhase = AppUpdatePhase.Downloading(progress)
-                        )
+            val downloadContext = currentCoroutineContext()
+            setUpdatePhase(AppUpdatePhase.Downloading(ApkDownloadProgress(0L, -1L)))
+            val downloadResult = apkUpdateDownloader.downloadApk(
+                context = appContext,
+                tagName = release.tagName,
+                downloadUrl = release.downloadUrl,
+                onProgress = { progress ->
+                    _uiState.update {
+                        if (downloadContext.isActive) it.copy(updatePhase = AppUpdatePhase.Downloading(progress)) else it
                     }
-                )
-                val apkFile = downloadResult.getOrElse { error ->
-                    _uiState.value = _uiState.value.copy(
-                        updatePhase = AppUpdatePhase.Error(
-                            message = error.localizedMessage ?: "APK のダウンロードに失敗しました",
-                            canFallbackToNative = false,
-                        )
-                    )
-                    return@launch
                 }
-                executeInstall(appContext, apkFile, method)
-            } catch (ce: CancellationException) {
-                _uiState.value = _uiState.value.copy(updatePhase = AppUpdatePhase.Idle)
-                throw ce
+            )
+            downloadContext.ensureActive()
+            val apkFile = downloadResult.getOrElse { error ->
+                setUpdatePhase(AppUpdatePhase.Error(error.localizedMessage ?: "APK のダウンロードに失敗しました"))
+                return@launch
             }
+            executeInstall(appContext, apkFile, method)
         }
     }
 
-    /** 既にダウンロード・検証済みの APK を標準インストーラーで開き直す */
+    /** キャッシュ済み APK を再検証して標準インストーラーで開き直す */
     fun installCachedWithNative(context: Context) {
+        if (downloadInstallJob?.isCompleted == false) return
         val appContext = context.applicationContext
-        val cachedPath = when (val phase = _uiState.value.updatePhase) {
+        val phase = _uiState.value.updatePhase
+        val cachedPath = when (phase) {
             is AppUpdatePhase.Error -> phase.downloadedApkPath
             is AppUpdatePhase.WaitingUnknownAppPermission -> phase.apkPath
             else -> null
         } ?: return
-        launchCachedNativeInstall(appContext, cachedPath)
+        downloadInstallJob = scope.launch {
+            val file = File(cachedPath)
+            setUpdatePhase(AppUpdatePhase.Installing(AppInstallMethod.NATIVE))
+            if (!verifyInstallApk(appContext, file)) return@launch
+            executeInstall(appContext, file, AppInstallMethod.NATIVE, autoLaunchSettings = phase is AppUpdatePhase.Error)
+        }
     }
 
     /** 「不明なアプリのインストール」設定画面への自動起動を消費済みにする */
     fun markUnknownSourcesPromptLaunched() {
-        val waiting = _uiState.value.updatePhase as? AppUpdatePhase.WaitingUnknownAppPermission ?: return
-        if (waiting.autoLaunchSettings) {
-            _uiState.value = _uiState.value.copy(
-                updatePhase = waiting.copy(autoLaunchSettings = false)
-            )
+        _uiState.update {
+            val waiting = it.updatePhase as? AppUpdatePhase.WaitingUnknownAppPermission
+            if (waiting?.autoLaunchSettings == true) it.copy(updatePhase = waiting.copy(autoLaunchSettings = false)) else it
         }
     }
 
@@ -189,44 +198,40 @@ class AppUpdateController(
     fun onReturnedFromUnknownSourcesSettings(context: Context) {
         val appContext = context.applicationContext
         refreshInstallAvailability(appContext)
-        val waiting = _uiState.value.updatePhase as? AppUpdatePhase.WaitingUnknownAppPermission ?: return
-        if (!appContext.packageManager.canRequestPackageInstalls()) {
-            _uiState.value = _uiState.value.copy(
-                updatePhase = AppUpdatePhase.Error(
-                    message = "「不明なアプリのインストール」が未許可のためインストールを開始できませんでした",
-                    canFallbackToNative = false,
-                    downloadedApkPath = waiting.apkPath,
-                )
-            )
-            return
-        }
-        launchCachedNativeInstall(appContext, waiting.apkPath)
-    }
-
-    private fun launchCachedNativeInstall(appContext: Context, apkPath: String) {
-        val file = File(apkPath)
-        if (!file.exists()) {
-            startDownloadAndInstall(appContext)
-            return
-        }
-        downloadInstallJob?.cancel()
-        downloadInstallJob = scope.launch {
-            executeInstall(appContext, file, AppInstallMethod.NATIVE)
+        if (_uiState.value.updatePhase is AppUpdatePhase.WaitingUnknownAppPermission &&
+            appContext.packageManager.canRequestPackageInstalls()
+        ) {
+            installCachedWithNative(appContext)
         }
     }
 
     fun cancelDownload() {
+        if (_uiState.value.updatePhase !is AppUpdatePhase.Downloading) return
         downloadInstallJob?.cancel()
-        downloadInstallJob = null
-        _uiState.value = _uiState.value.copy(updatePhase = AppUpdatePhase.Idle)
+        setUpdatePhase(AppUpdatePhase.Idle)
+    }
+
+    private fun setUpdatePhase(phase: AppUpdatePhase) {
+        _uiState.update { it.copy(updatePhase = phase) }
+    }
+
+    private suspend fun verifyInstallApk(context: Context, apkFile: File): Boolean {
+        val verification = withContext(Dispatchers.IO) { ApkPackageVerifier.verifyApkFile(context, apkFile) }
+        if (verification is ApkVerificationResult.Invalid) {
+            setUpdatePhase(AppUpdatePhase.Error(verification.reason))
+            return false
+        }
+        return true
     }
 
     private suspend fun executeInstall(
         appContext: Context,
         apkFile: File,
         method: AppInstallMethod,
+        autoLaunchSettings: Boolean = true,
     ) {
-        _uiState.value = _uiState.value.copy(updatePhase = AppUpdatePhase.Installing(method))
+        setUpdatePhase(AppUpdatePhase.Installing(method))
+        if (!verifyInstallApk(appContext, apkFile)) return
         val outcome = apkInstallCoordinator.install(appContext, apkFile, method)
         if (outcome !is ApkInstallOutcome.NeedsUnknownAppSourcesPermission) {
             refreshInstallAvailability(appContext)
@@ -238,7 +243,7 @@ class AppUpdateController(
                 message = "${outcome.method.displayName} によるアップデートを適用しました",
             )
             is ApkInstallOutcome.NeedsUnknownAppSourcesPermission ->
-                AppUpdatePhase.WaitingUnknownAppPermission(apkFile.absolutePath)
+                AppUpdatePhase.WaitingUnknownAppPermission(apkFile.absolutePath, autoLaunchSettings)
             is ApkInstallOutcome.Unavailable -> AppUpdatePhase.Error(
                 message = outcome.reason,
                 canFallbackToNative = outcome.method != AppInstallMethod.NATIVE,
@@ -250,7 +255,7 @@ class AppUpdateController(
                 downloadedApkPath = apkFile.absolutePath,
             )
         }
-        _uiState.value = _uiState.value.copy(updatePhase = nextPhase)
+        setUpdatePhase(nextPhase)
     }
 
     fun setAutoCheckEnabled(enabled: Boolean) {
@@ -258,15 +263,18 @@ class AppUpdateController(
     }
 
     fun dismissSheet() {
-        cancelDownload()
-        _uiState.value = _uiState.value.copy(activeRelease = null)
+        _uiState.update {
+            when (it.updatePhase) {
+                is AppUpdatePhase.Downloading, is AppUpdatePhase.Installing -> it
+                else -> it.copy(activeRelease = null, updatePhase = AppUpdatePhase.Idle)
+            }
+        }
     }
 
     fun skipActiveVersion() {
         val tag = _uiState.value.activeRelease?.tagName.orEmpty()
-        cancelDownload()
-        _uiState.value = _uiState.value.copy(activeRelease = null)
-        if (tag.isNotBlank()) {
+        dismissSheet()
+        if (tag.isNotBlank() && _uiState.value.activeRelease == null) {
             scope.launch { appUpdatePreferences.setIgnoredTag(tag) }
         }
     }
@@ -277,10 +285,13 @@ class AppUpdateController(
         if (!isDebuggable) return
         val appContext = context.applicationContext
         refreshInstallAvailability(appContext)
-        _uiState.value = _uiState.value.copy(
-            activeRelease = createDebugSampleRelease(),
-            currentVersion = resolveInstalledAppVersionName(appContext),
-            updatePhase = AppUpdatePhase.Idle,
-        )
+        val currentVersion = resolveInstalledAppVersionName(appContext)
+        _uiState.update {
+            it.copy(
+                activeRelease = createDebugSampleRelease(),
+                currentVersion = currentVersion,
+                updatePhase = AppUpdatePhase.Idle,
+            )
+        }
     }
 }

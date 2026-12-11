@@ -17,6 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,51 +67,65 @@ fun AppUpdateSheet(
     onFallbackToNativeInstall: () -> Unit = {},
     onOpenUnknownAppSourcesSettings: () -> Unit = {},
 ) {
-    HycoModalBottomSheet(
-        visible = visible,
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
-        title = null,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.86f)
-                .padding(horizontal = 16.dp),
-        ) {
-            UpdateSheetHeader(
-                release = release,
-                currentVersion = currentVersion,
-                onDismissRequest = onDismissRequest,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+    val isBusy = updatePhase is AppUpdatePhase.Downloading || updatePhase is AppUpdatePhase.Installing
+    val timelineScrollState = rememberScrollState()
+    var sheetPresentation by remember { mutableIntStateOf(0) }
 
+    key(sheetPresentation) {
+        HycoModalBottomSheet(
+            visible = visible,
+            onDismissRequest = {
+                if (isBusy) {
+                    // 閉じ要求の通知前にシートが隠れるテーマでも、進捗を引き継いで再表示する。
+                    if (visible) sheetPresentation++
+                } else {
+                    onDismissRequest()
+                }
+            },
+            onDismissFinished = onDismissFinished,
+            title = null,
+        ) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.86f)
+                    .padding(horizontal = 16.dp),
             ) {
-                UpdateTimelineBody(release = release)
+                UpdateSheetHeader(
+                    release = release,
+                    currentVersion = currentVersion,
+                    dismissEnabled = !isBusy,
+                    onDismissRequest = onDismissRequest,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(timelineScrollState),
+                ) {
+                    UpdateTimelineBody(release = release)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                HycoHorizontalDivider(color = HycoTheme.colors.outline.copy(alpha = 0.2f))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                AppUpdateInstallControls(
+                    hasDirectApk = hasDirectApk,
+                    installMethod = installMethod,
+                    methodAvailabilities = methodAvailabilities,
+                    updatePhase = updatePhase,
+                    onSelectInstallMethod = onSelectInstallMethod,
+                    onSkipVersion = onSkipVersion,
+                    onOpenGitHub = onOpenGitHub,
+                    onDownload = onDownload,
+                    onCancelDownload = onCancelDownload,
+                    onFallbackToNativeInstall = onFallbackToNativeInstall,
+                    onOpenUnknownAppSourcesSettings = onOpenUnknownAppSourcesSettings,
+                )
                 Spacer(modifier = Modifier.height(12.dp))
             }
-
-            HycoHorizontalDivider(color = HycoTheme.colors.outline.copy(alpha = 0.2f))
-            Spacer(modifier = Modifier.height(12.dp))
-
-            AppUpdateInstallControls(
-                hasDirectApk = hasDirectApk,
-                installMethod = installMethod,
-                methodAvailabilities = methodAvailabilities,
-                updatePhase = updatePhase,
-                onSelectInstallMethod = onSelectInstallMethod,
-                onSkipVersion = onSkipVersion,
-                onOpenGitHub = onOpenGitHub,
-                onDownload = onDownload,
-                onCancelDownload = onCancelDownload,
-                onFallbackToNativeInstall = onFallbackToNativeInstall,
-                onOpenUnknownAppSourcesSettings = onOpenUnknownAppSourcesSettings,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -115,6 +134,7 @@ fun AppUpdateSheet(
 private fun UpdateSheetHeader(
     release: AppReleaseInfo,
     currentVersion: String,
+    dismissEnabled: Boolean,
     onDismissRequest: () -> Unit,
 ) {
     val currentDisplay = SemanticVersion.normalizeDisplay(currentVersion)
@@ -170,7 +190,7 @@ private fun UpdateSheetHeader(
                 }
             }
         }
-        HycoIconButton(onClick = onDismissRequest) {
+        HycoIconButton(onClick = onDismissRequest, enabled = dismissEnabled) {
             HycoIcon(
                 imageVector = HycoIcons.Close,
                 contentDescription = "閉じる",
