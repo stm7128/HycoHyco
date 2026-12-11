@@ -8,10 +8,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -21,20 +20,23 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,16 +49,21 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
-/**
- * YouTube 公式アプリ準拠の操作体系（左上再生停止 / 右上閉じる / 小窓タップでフル展開）と
- * 156dp × 88dp のコンパクトサイズを備えたドラッグ移動可能フローティング・ミニプレイヤー
- */
+private const val MINI_ASPECT_RATIO = 16f / 9f
+private const val MINI_WIDTH_FRACTION = 0.48f
+private val MiniTopClearance = 32.dp
+private val MiniBottomClearance = 48.dp
+private val MiniInitialBottomMargin = 90.dp
+private val MiniInitialEndMargin = 12.dp
+private val MiniButtonTouchSize = 48.dp
+private val MiniButtonBackgroundSize = 32.dp
+
+/** 再生・閉じる操作とタップによる展開を備えた、ドラッグ移動可能なミニプレイヤー。 */
 @OptIn(UnstableApi::class)
 @Composable
 fun FloatingMiniPlayer(
@@ -68,34 +75,27 @@ fun FloatingMiniPlayer(
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onClose: () -> Unit,
+    containerWidth: Dp,
+    containerHeight: Dp,
     modifier: Modifier = Modifier,
     isSurfaceActive: Boolean = true,
 ) {
-    val windowSize = LocalWindowInfo.current.containerSize
+    // ホストの制約は IME の余白を差し引いた後のサイズ。
     val density = LocalDensity.current
-
-    // 画面幅の約 48% (YouTube 公式キャプチャ準拠の黄金比サイズ)
-    val screenWidthPx = windowSize.width.toFloat()
-    val screenHeightPx = windowSize.height.toFloat()
-    val screenWidthDpVal = with(density) { screenWidthPx.toDp().value }
-    val miniWidthDp = (screenWidthDpVal * 0.48f).coerceIn(180f, 240f).dp
-    val miniHeightDp = miniWidthDp * (9f / 16f)
-    val miniWidthPx = with(density) { miniWidthDp.toPx() }
-    val miniHeightPx = with(density) { miniHeightDp.toPx() }
-
-    // 初期位置: 画面右下 (マージン 12dp、ナビバー上 90dp)
-    var offsetX by remember { mutableFloatStateOf(screenWidthPx - miniWidthPx - with(density) { 12.dp.toPx() }) }
-    var offsetY by remember { mutableFloatStateOf(screenHeightPx - miniHeightPx - with(density) { 90.dp.toPx() }) }
-    var isDragging by remember { mutableStateOf(false) }
-
-    // 画面回転やウィンドウサイズ変化時に位置を安全圏へクランプ (M-05)
-    LaunchedEffect(screenWidthPx, screenHeightPx, miniWidthPx, miniHeightPx) {
-        val maxOffsetX = (screenWidthPx - miniWidthPx).coerceAtLeast(0f)
-        val minOffsetY = with(density) { 32.dp.toPx() }
-        val maxOffsetY = (screenHeightPx - miniHeightPx - with(density) { 48.dp.toPx() }).coerceAtLeast(minOffsetY)
-        offsetX = offsetX.coerceIn(0f, maxOffsetX)
-        offsetY = offsetY.coerceIn(minOffsetY, maxOffsetY)
+    val miniWidth = (containerWidth * MINI_WIDTH_FRACTION).coerceIn(180.dp, 240.dp)
+        .coerceAtMost(minOf(containerWidth, containerHeight * MINI_ASPECT_RATIO))
+    val horizontalTravel = containerWidth - miniWidth
+    val verticalTravel = (containerHeight - miniWidth / MINI_ASPECT_RATIO).coerceAtLeast(0.dp)
+    val minY = minOf(MiniTopClearance, verticalTravel)
+    val maxY = (verticalTravel - MiniBottomClearance).coerceAtLeast(minY)
+    val bounds = with(density) { MiniDragBounds(horizontalTravel.toPx(), minY.toPx(), maxY.toPx()) }
+    val initialOffset = with(density) {
+        Offset((horizontalTravel - MiniInitialEndMargin).toPx(), (verticalTravel - MiniInitialBottomMargin).toPx())
     }
+    val latestBounds by rememberUpdatedState(bounds)
+    val latestInitialOffset by rememberUpdatedState(initialOffset)
+    var draggedOffset by remember { mutableStateOf<Offset?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
 
     // ExoPlayer の実再生位置に 120fps/60fps 完全同期する弾幕位置
     var livePositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
@@ -110,9 +110,12 @@ fun FloatingMiniPlayer(
 
     Box(
         modifier = modifier
-            .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
-            .width(miniWidthDp)
-            .aspectRatio(16f / 9f)
+            .absoluteOffset {
+                val offset = bounds.clamp(draggedOffset ?: initialOffset)
+                IntOffset(offset.x.roundToInt(), offset.y.roundToInt())
+            }
+            .width(miniWidth)
+            .aspectRatio(MINI_ASPECT_RATIO)
             .shadow(8.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(Color.Black)
@@ -124,11 +127,9 @@ fun FloatingMiniPlayer(
                     onDragCancel = { isDragging = false },
                 ) { change, dragAmount ->
                     change.consume()
-                    val maxOffsetX = (screenWidthPx - miniWidthPx).coerceAtLeast(0f)
-                    val minOffsetY = with(density) { 32.dp.toPx() }
-                    val maxOffsetY = (screenHeightPx - miniHeightPx - with(density) { 48.dp.toPx() }).coerceAtLeast(minOffsetY)
-                    offsetX = (offsetX + dragAmount.x).coerceIn(0f, maxOffsetX)
-                    offsetY = (offsetY + dragAmount.y).coerceIn(minOffsetY, maxOffsetY)
+                    val currentBounds = latestBounds
+                    val currentOffset = currentBounds.clamp(draggedOffset ?: latestInitialOffset)
+                    draggedOffset = currentBounds.clamp(currentOffset + dragAmount)
                 }
             }
             .reportPipSourceRect(
@@ -188,41 +189,48 @@ fun FloatingMiniPlayer(
             )
         }
 
-        // 3. YouTube 準拠コントロール (左上: 一時停止/再生、右上: 閉じる)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp)
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable { onTogglePlayPause() },
-            contentAlignment = Alignment.Center
-        ) {
-            HycoIcon(
-                imageVector = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
-                contentDescription = if (playbackState.isPlaying) "一時停止" else "再生",
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        MiniPlayerButton(
+            icon = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
+            description = if (playbackState.isPlaying) "一時停止" else "再生",
+            onClick = onTogglePlayPause,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
+        MiniPlayerButton(
+            icon = HycoIcons.Close,
+            description = "閉じる",
+            onClick = onClose,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
+    }
+}
 
+@Composable
+private fun MiniPlayerButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(MiniButtonTouchSize).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable { onClose() },
-            contentAlignment = Alignment.Center
+                .size(MiniButtonBackgroundSize)
+                .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
             HycoIcon(
-                imageVector = HycoIcons.Close,
-                contentDescription = "閉じる",
+                imageVector = icon,
+                contentDescription = description,
                 tint = Color.White,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         }
     }
+}
+
+private data class MiniDragBounds(val maxX: Float, val minY: Float, val maxY: Float) {
+    fun clamp(offset: Offset): Offset = Offset(offset.x.coerceIn(0f, maxX), offset.y.coerceIn(minY, maxY))
 }

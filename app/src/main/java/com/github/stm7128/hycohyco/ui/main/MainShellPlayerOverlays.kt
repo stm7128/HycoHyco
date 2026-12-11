@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -71,10 +73,10 @@ internal fun MainShellPlayerOverlays(
         visible = (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isInPip) &&
             (playerUiState.isLoading || playerUiState.videoDetail != null || playerUiState.errorMessage != null),
         enter = if (isInPip) EnterTransition.None else slideInVertically { it } + fadeIn(),
-        exit = if (playerUiState.displayMode != PlayerDisplayMode.EXPANDED) {
-            ExitTransition.None
-        } else {
-            slideOutVertically { it } + fadeOut()
+        exit = when {
+            isInPip -> ExitTransition.None
+            playerUiState.displayMode != PlayerDisplayMode.EXPANDED -> fadeOut()
+            else -> slideOutVertically { it } + fadeOut()
         },
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -160,16 +162,20 @@ internal fun MainShellPlayerOverlays(
         enter = fadeIn(),
         exit = if (isInPip) ExitTransition.None else fadeOut()
     ) {
-        FloatingMiniPlayer(
-            exoPlayer = playerViewModel.playbackManager.exoPlayer,
-            playbackState = playerUiState.playbackState,
-            danmakuItems = playerUiState.danmakuRenderItems,
-            danmakuSettings = playerUiState.danmakuSettings,
-            playbackSpeed = playerUiState.playbackSpeed,
-            onExpand = { playerViewModel.expandPlayer() },
-            onTogglePlayPause = { playerViewModel.togglePlayPause() },
-            onClose = { playerViewModel.closePlayer() },
-            isSurfaceActive = !isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI
-        )
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+            FloatingMiniPlayer(
+                exoPlayer = playerViewModel.playbackManager.exoPlayer,
+                playbackState = playerUiState.playbackState,
+                danmakuItems = playerUiState.danmakuRenderItems,
+                danmakuSettings = playerUiState.danmakuSettings,
+                playbackSpeed = playerUiState.playbackSpeed,
+                onExpand = { playerViewModel.expandPlayer() },
+                onTogglePlayPause = { playerViewModel.togglePlayPause() },
+                onClose = { playerViewModel.closePlayer() },
+                containerWidth = maxWidth,
+                containerHeight = maxHeight,
+                isSurfaceActive = !isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI
+            )
+        }
     }
 }

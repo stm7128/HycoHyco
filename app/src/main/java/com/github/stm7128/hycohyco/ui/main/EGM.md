@@ -18,6 +18,7 @@
 - `[MainShellScreen.kt:MainShellScreen]` は `isInPip || isFullscreen` 時に `HycoScaffold` を隠し、`MainTab.SHORTS` 時に `MainShellTopBar` を隠し、`playerUiState.displayMode != PlayerDisplayMode.EXPANDED` で `isFullscreen` を解除する。
 - `[MainShellScreen.kt:MainShellScreen]` は `showShortsBottomTab == false` 時に `visibleTabs` から `MainTab.SHORTS` を除外し、`MainTab.SHORTS` 指定を `MainTab.HOME` へ補正する。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED` 時のみ `PlayerPredictiveBackHandler` を有効化し、PiP 中は `FloatingMiniPlayer` を即非表示とする。
+- `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は展開からミニへ移る際に展開側をフェードアウトさせる。PiP 中の退出は即時とし、ミニプレイヤーには `imePadding()` 適用後のホスト制約を渡す。
 - `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
 - `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` は動画カードの単体オフライン保存をコルーチンで予約し、成否が返ってからトーストを表示する。
 
