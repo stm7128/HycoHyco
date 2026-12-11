@@ -67,6 +67,31 @@ class BackupImportValidationTest {
         }
     }
 
+    @Test
+    fun `動画 ID が不正な項目を除き画像 URL だけが不正なら動画を保持する`() {
+        val root = read(
+            """
+            {
+                "playlists": [{"items": [
+                    {"videoId": "sm9", "thumbnailUrl": "https://nicovideo.cdn.nimg.jp/image.jpg"},
+                    {"videoId": "../sm9", "thumbnailUrl": "https://example.test/image.jpg"},
+                    {"videoId": "so123", "thumbnailUrl": "http://example.test/image.jpg"}
+                ]}],
+                "watchHistory": [
+                    {"videoId": "", "thumbnailUrl": "https://example.test/image.jpg"},
+                    {"videoId": "nm12"},
+                    {"videoId": "123", "thumbnailUrl": "https://user@images.example.test/a"}
+                ]
+            }
+            """.trimIndent(),
+        )
+        val items = root.playlists.single().items
+        assertEquals(listOf("sm9", "so123"), items.map { it.videoId })
+        assertEquals(listOf("https://nicovideo.cdn.nimg.jp/image.jpg", ""), items.map { it.thumbnailUrl })
+        assertEquals(listOf("nm12", "123"), root.watchHistory.map { it.videoId })
+        assertTrue(root.watchHistory.all { it.thumbnailUrl.isEmpty() })
+    }
+
     private fun read(value: String): BackupRootDto {
         val bytes = value.encodeToByteArray()
         return decodeBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }

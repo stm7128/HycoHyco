@@ -160,6 +160,7 @@ class BackupManager(
             val root = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { source ->
                 decodeBackupForImport(json, source.length, source::createInputStream)
             } ?: throw IllegalStateException("入力ストリームを開けませんでした")
+            val ngRegexes = root.ngConfig.ngRegexPatterns.mapNotNull(::compileImportedNgRegex)
 
             // 1. テーマ設定の復元
             val themeMode = runCatching { AppThemeMode.valueOf(root.themeSettings.themeMode) }.getOrDefault(AppThemeMode.HYPER_OS)
@@ -201,7 +202,7 @@ class BackupManager(
                 CommentNgConfig(
                     minScoreThreshold = root.ngConfig.minScoreThreshold,
                     ngWords = root.ngConfig.ngWords,
-                    ngRegexes = root.ngConfig.ngRegexPatterns.mapNotNull { runCatching { Regex(it) }.getOrNull() },
+                    ngRegexes = ngRegexes,
                     ngUserIds = root.ngConfig.ngUserIds,
                     hide184Comments = root.ngConfig.hide184Comments
                 )
@@ -261,5 +262,5 @@ internal fun decodeBackupForImport(json: Json, declaredSize: Long, openInput: ()
     require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴の合計件数が上限を超えています" }
     val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
     require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
-    return root
+    return root.withValidatedVideos()
 }
