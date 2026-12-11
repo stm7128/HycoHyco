@@ -1,5 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -22,6 +25,9 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+
+private const val MAX_TWO_PANE_VIDEO_HEIGHT_FRACTION = 0.75f
+private const val TWO_PANE_VIDEO_ASPECT_RATIO = 16f / 9f
 
 /**
  * 画面幅・向きに応じて2ペイン（横画面・タブレット）または1ペイン（縦画面）レイアウトを選択する
@@ -165,17 +171,21 @@ fun PlayerTwoPaneLayout(
     Row(
         modifier = modifier.fillMaxSize()
     ) {
-        // 左ペイン: 動画再生サーフェス + 概要欄・シリーズ (55%幅)
+        // 左ペインの上に映像を固定し、残りの高さで概要欄・シリーズをスクロールする。
         Column(
             modifier = Modifier
                 .weight(0.55f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
                 .padding(end = 8.dp)
         ) {
-            renderSurface()
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val videoWidth = minOf(maxWidth, maxHeight * MAX_TWO_PANE_VIDEO_HEIGHT_FRACTION * TWO_PANE_VIDEO_ASPECT_RATIO)
+                Box(Modifier.align(Alignment.TopCenter).width(videoWidth)) { renderSurface() }
+            }
 
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)
+            ) {
                 VideoInfoSection(
                     detail = detail,
                     textColor = textColor,

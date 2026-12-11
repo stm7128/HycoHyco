@@ -4,8 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,11 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,9 +41,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
-/**
- * 映像再生サーフェス上に重ねて表示する操作オーバーレイコントロール
- */
+private val TopButtonSize = 48.dp
+private val MinTopActionWidth = 32.dp
+
+/** 映像再生サーフェスに重ねる操作オーバーレイ。 */
 @Composable
 fun VideoPlayerControlsOverlay(
     isVisible: Boolean,
@@ -93,8 +97,15 @@ fun VideoPlayerControlsOverlay(
         }
         val bottomSafePadding = if (isFullscreen) maxOf(20.dp, safeInsets.calculateBottomPadding()) else 10.dp
 
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
-            // 上部ツールバー: 戻る/最小化、自動再生、設定、PiP、コメントトグル
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
+            val topWidth = (maxWidth - topStartPadding - topEndPadding).coerceAtLeast(0.dp)
+            val backWidth = minOf(TopButtonSize, topWidth / 2)
+            val actionCount = if (isFullscreen) 6 else 5
+            val actionStripWidth = topWidth - backWidth
+            val actionWidth = with(LocalDensity.current) {
+                (actionStripWidth.roundToPx() / actionCount).toDp().coerceIn(MinTopActionWidth, TopButtonSize)
+            }
+            val actionModifier = Modifier.size(actionWidth, TopButtonSize)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -105,7 +116,7 @@ fun VideoPlayerControlsOverlay(
             ) {
                 HycoIconButton(
                     onClick = if (isFullscreen) onToggleFullscreen else onMinimize,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(backWidth, TopButtonSize),
                 ) {
                     HycoIcon(
                         imageVector = HycoIcons.KeyboardArrowDown,
@@ -115,9 +126,14 @@ fun VideoPlayerControlsOverlay(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.horizontalScroll(
+                        rememberScrollState(), enabled = actionWidth * actionCount > actionStripWidth,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (isFullscreen) {
-                        HycoIconButton(onClick = onOpenOverviewPanel) {
+                        HycoIconButton(onClick = onOpenOverviewPanel, modifier = actionModifier) {
                             HycoIcon(
                                 imageVector = HycoIcons.Info,
                                 contentDescription = "動画概要",
@@ -126,7 +142,7 @@ fun VideoPlayerControlsOverlay(
                             )
                         }
                     }
-                    HycoIconButton(onClick = onToggleAutoplay) {
+                    HycoIconButton(onClick = onToggleAutoplay, modifier = actionModifier) {
                         HycoIcon(
                             imageVector = HycoIcons.Autorenew,
                             contentDescription = if (isAutoplayEnabled) "自動再生 ON" else "自動再生 OFF",
@@ -134,7 +150,7 @@ fun VideoPlayerControlsOverlay(
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    HycoIconButton(onClick = onOpenQueueSheet) {
+                    HycoIconButton(onClick = onOpenQueueSheet, modifier = actionModifier) {
                         HycoIcon(
                             imageVector = HycoIcons.QueueMusic,
                             contentDescription = if (queueCount > 0) "再生キュー ($queueCount)" else "再生キュー",
@@ -142,13 +158,13 @@ fun VideoPlayerControlsOverlay(
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    HycoIconButton(onClick = onOpenSettings) {
+                    HycoIconButton(onClick = onOpenSettings, modifier = actionModifier) {
                         HycoIcon(HycoIcons.Settings, contentDescription = "再生設定", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
-                    HycoIconButton(onClick = onEnterPip) {
+                    HycoIconButton(onClick = onEnterPip, modifier = actionModifier) {
                         HycoIcon(HycoIcons.PictureInPictureAlt, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
-                    HycoIconButton(onClick = onToggleDanmaku) {
+                    HycoIconButton(onClick = onToggleDanmaku, modifier = actionModifier) {
                         HycoIcon(
                             imageVector = if (isDanmakuEnabled) HycoIcons.Comment else HycoIcons.CommentsDisabled,
                             contentDescription = "コメント切替",
@@ -159,7 +175,6 @@ fun VideoPlayerControlsOverlay(
                 }
             }
 
-            // 中央: 再生 / 一時停止ボタン
             HycoIconButton(
                 onClick = onTogglePlayPause,
                 modifier = Modifier.align(Alignment.Center).size(64.dp),
@@ -172,7 +187,6 @@ fun VideoPlayerControlsOverlay(
                 )
             }
 
-            // 下部: 時間表記（シークバー上）・シークバー・明確な間隔を空けた下部操作行
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,11 +212,8 @@ fun VideoPlayerControlsOverlay(
                         )
                     }
 
-                    Spacer(
-                        modifier = Modifier.height(
-                            if (heatmapDensity != null && heatmapDensity.isNotEmpty()) 2.dp else 4.dp
-                        )
-                    )
+                    val seekBarGap = if (heatmapDensity != null && heatmapDensity.isNotEmpty()) 2.dp else 4.dp
+                    Spacer(modifier = Modifier.height(seekBarGap))
                 }
 
                 HycoVideoSeekBar(
