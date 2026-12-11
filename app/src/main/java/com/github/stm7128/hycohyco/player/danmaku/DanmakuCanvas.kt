@@ -20,14 +20,14 @@ import kotlin.math.roundToInt
  * 事前確保した [Paint] インスタンスを使い回して、黒縁取り＋本体色の 2 パス描画を行う。
  *
  * @param renderItems 事前レイアウト計算済みのコメントアイテム一覧
- * @param currentPositionMs 現在の動画再生位置 (ミリ秒)
+ * @param positionProvider 描画時に現在の動画再生位置 (ミリ秒) を取得する
  * @param settings 弾幕描画設定 (表示有無、不透明度、スケール)
  * @param modifier 修飾子
  */
 @Composable
 fun DanmakuCanvas(
     renderItems: List<DanmakuRenderItem>,
-    currentPositionMs: Long,
+    positionProvider: () -> Long,
     settings: DanmakuDisplaySettings,
     modifier: Modifier = Modifier,
     isPortraitMode: Boolean = false
@@ -67,6 +67,7 @@ fun DanmakuCanvas(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val currentPositionMs = positionProvider()
         val canvasWidth = size.width
         val canvasHeight = size.height
 

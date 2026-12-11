@@ -45,7 +45,6 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuCanvas
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
 import com.github.stm7128.hycohyco.player.model.PlaybackState
-import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import kotlinx.coroutines.delay
@@ -101,10 +100,7 @@ fun FloatingMiniPlayer(
     // ExoPlayer の実再生位置に 120fps/60fps 完全同期する弾幕位置
     var livePositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
     LaunchedEffect(playbackState.isPlaying) {
-        if (!playbackState.isPlaying) {
-            livePositionMs = exoPlayer.currentPosition
-            return@LaunchedEffect
-        }
+        if (!playbackState.isPlaying) return@LaunchedEffect
         while (isActive) {
             withFrameMillis {
                 livePositionMs = exoPlayer.currentPosition
@@ -175,7 +171,7 @@ fun FloatingMiniPlayer(
         if (danmakuSettings.isEnabled) {
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                currentPositionMs = livePositionMs,
+                positionProvider = { danmakuPositionMs(playbackState, livePositionMs) },
                 settings = danmakuSettings,
                 modifier = Modifier.fillMaxSize()
             )

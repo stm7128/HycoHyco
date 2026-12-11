@@ -9,7 +9,7 @@ Virtual-canvas danmaku layout engine and zero-allocation Compose `Canvas` render
 - `[DanmakuConfig.kt:DanmakuDisplaySettings]` - Typealias to `com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings`.
 - `[DanmakuRenderItem.kt:DanmakuRenderItem]` - Pre-computed render item data class storing split lines, display window (`startMs`..`endMs`), virtual typography metrics, `virtualY`, `virtualCanvasWidth`, and `calculateVirtualX(currentMs, speedScale)`.
 - `[DanmakuLayoutEngine.kt:DanmakuLayoutEngine]` - Layout engine object exposing `buildRenderItems(comments, isPortraitMode)` for CA scaling, fixed-comment width auto-fitting, and `NAKA`/`UE`/`SHITA` lane assignment.
-- `[DanmakuCanvas.kt:DanmakuCanvas]` - `@Composable` zero-allocation renderer drawing outline, fill, and self-comment border passes onto `nativeCanvas`.
+- `[DanmakuCanvas.kt:DanmakuCanvas]` は `positionProvider: () -> Long` の位置を `Canvas` の描画フェーズで各描画につき一度だけ読み、`nativeCanvas` に縁取り・文字・自分のコメントの強調枠を描画する。
 
 ## Invariants
 - `[DanmakuLayoutEngine.kt:buildRenderItems]` requires input `comments` sorted in ascending `vposMs` order; `[DanmakuCanvas.kt:DanmakuCanvas]` binary-searches `renderItems` by `startMs` and breaks when `item.startMs > currentPositionMs`, requiring `renderItems` to remain ordered by non-decreasing `startMs`.

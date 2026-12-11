@@ -51,7 +51,7 @@ fun ShortsOverlayControls(
     isOwnerFollowed: Boolean,
     commentCount: Long,
     downloadItem: DownloadedVideoItem?,
-    currentPositionMs: Long,
+    positionProvider: () -> Long,
     durationMs: Long,
     onClose: () -> Unit,
     onToggleDanmaku: () -> Unit,
@@ -252,7 +252,7 @@ fun ShortsOverlayControls(
 
         // 最下部ミニシークバー
         ShortsBottomSeekBar(
-            currentPositionMs = currentPositionMs,
+            positionProvider = positionProvider,
             durationMs = durationMs,
             onSeekTo = onSeekTo,
             modifier = Modifier

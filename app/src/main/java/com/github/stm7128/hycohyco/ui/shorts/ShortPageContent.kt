@@ -55,7 +55,7 @@ internal fun ShortPageContent(
     uiState: ShortsUiState,
     playbackState: PlaybackState,
     exoPlayer: ExoPlayer,
-    animPositionMs: Long,
+    positionProvider: () -> Long,
     showPauseFeedback: Boolean,
     onTapSurface: () -> Unit,
     onClose: () -> Unit,
@@ -115,7 +115,7 @@ internal fun ShortPageContent(
             )
             DanmakuCanvas(
                 renderItems = uiState.danmakuItems,
-                currentPositionMs = animPositionMs,
+                positionProvider = positionProvider,
                 settings = uiState.danmakuSettings,
                 isPortraitMode = true,
                 modifier = Modifier.fillMaxSize()
@@ -169,7 +169,7 @@ internal fun ShortPageContent(
                 item.commentCounter.toLong()
             },
             downloadItem = uiState.downloadsByVideoId[item.contentId],
-            currentPositionMs = if (isCurrentSettled) animPositionMs else 0L,
+            positionProvider = { if (isCurrentSettled) positionProvider() else 0L },
             durationMs = totalMs,
             onClose = onClose,
             onToggleDanmaku = onToggleDanmaku,

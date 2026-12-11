@@ -28,6 +28,7 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - インタラクションとタグ編集は各送信中フラグで連打を抑止する。`toggleNicoru` は `"temp_"` 仮 ID を無視し、失敗時に楽観 UI をロールバックする。
 - タグ編集の確定結果は表示中の詳細とページキャッシュへ反映する。ページ切り替え・再生停止時は送信を中断して編集状態を初期化し、送信中だった動画の詳細キャッシュも破棄する。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - プログラム的なページ移動を `uiState.scrollRequestToken` に限定し、スワイプ操作との競合を防ぐ。
+- `[ShortsPagerScreen.kt:ShortsPagerScreen]` の位置取得ラムダは再生中のフレーム補間と一時停止中の実位置を切り替える。確定ページの弾幕とシークバーが描画時に位置を読み、共有シートはプレイヤーが通知する実位置を使う。
 
 ## Side Effects
 - `[ShortsViewModel.kt:ShortsViewModel]` - `playerPreferencesDataSource`・`ngPreferencesDataSource.ngConfig`・`libraryRepository.getPlaylists()`・`offlineDownloadManager?.allDownloads` を監視し、`toggleDanmaku()` で弾幕設定を保存し、`NicoPlaybackManager` を制御する。

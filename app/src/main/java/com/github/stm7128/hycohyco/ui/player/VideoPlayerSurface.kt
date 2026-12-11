@@ -201,7 +201,7 @@ fun VideoPlayerSurface(
 
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                currentPositionMs = danmakuPositionMs(playbackState, animPositionMs),
+                positionProvider = { danmakuPositionMs(playbackState, animPositionMs) },
                 settings = danmakuSettings,
                 modifier = Modifier.fillMaxSize(),
             )

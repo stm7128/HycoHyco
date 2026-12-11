@@ -166,7 +166,7 @@ internal fun ShortActionButton(
  */
 @Composable
 internal fun ShortsBottomSeekBar(
-    currentPositionMs: Long,
+    positionProvider: () -> Long,
     durationMs: Long,
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -174,12 +174,6 @@ internal fun ShortsBottomSeekBar(
     val safeDuration = durationMs.coerceAtLeast(1L)
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
-    val displayRatio = if (isDragging) {
-        dragRatio
-    } else {
-        (currentPositionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
-    }
-
     Box(
         modifier = modifier
             .height(26.dp)
@@ -209,6 +203,11 @@ internal fun ShortsBottomSeekBar(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(26.dp)) {
+            val displayRatio = if (isDragging) {
+                dragRatio
+            } else {
+                (positionProvider().toFloat() / safeDuration).coerceIn(0f, 1f)
+            }
             val centerY = size.height / 2f
             val trackHeight = if (isDragging) 4.dp.toPx() else 2.5.dp.toPx()
             val radius = trackHeight / 2f

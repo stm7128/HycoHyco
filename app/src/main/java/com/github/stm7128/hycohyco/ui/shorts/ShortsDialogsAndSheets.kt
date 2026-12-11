@@ -22,7 +22,7 @@ internal fun ShortsDialogsAndSheets(
     uiState: ShortsUiState,
     viewModel: ShortsViewModel,
     context: Context,
-    animPositionMs: Long,
+    currentPositionMs: Long,
     selectedOwner: Pair<Long, String>?,
     onOpenOwnerProfile: (Long, String) -> Unit,
     onDismissOwner: () -> Unit,
@@ -98,7 +98,7 @@ internal fun ShortsDialogsAndSheets(
         PlayerShareSheet(
             visible = visible,
             detail = detailForShare,
-            currentPositionMs = animPositionMs,
+            currentPositionMs = currentPositionMs,
             useNicovideoGay = uiState.useNicovideoGay,
             onDismissRequest = { viewModel.toggleShareSheet(false) },
             onDismissFinished = onDismissFinished

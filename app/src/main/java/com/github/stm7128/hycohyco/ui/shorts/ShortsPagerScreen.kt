@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
+private const val DANMAKU_RESYNC_THRESHOLD_MS = 300L
+
 /**
  * ニコニコショート 全画面縦スワイプ (VerticalPager) 視聴画面
  */
@@ -71,15 +73,18 @@ fun ShortsPagerScreen(
 
     var animPositionMs by remember { mutableLongStateOf(0L) }
     val currentPosState by rememberUpdatedState(playbackState.currentPositionMs)
-    LaunchedEffect(playbackState.isPlaying, uiState.currentIndex) {
-        if (playbackState.isPlaying) {
+    val isPlaying = playbackState.isPlaying
+    val positionProvider = { if (isPlaying) animPositionMs else currentPosState }
+    LaunchedEffect(isPlaying, uiState.currentIndex) {
+        if (isPlaying) {
             var basePos = currentPosState
             var baseTime = SystemClock.uptimeMillis()
+            animPositionMs = basePos
             while (isActive) {
                 withFrameMillis {
                     val cur = currentPosState
                     val expected = basePos + (SystemClock.uptimeMillis() - baseTime)
-                    if (kotlin.math.abs(cur - expected) > 300L) {
+                    if (kotlin.math.abs(cur - expected) > DANMAKU_RESYNC_THRESHOLD_MS) {
                         basePos = cur
                         baseTime = SystemClock.uptimeMillis()
                         animPositionMs = cur
@@ -88,8 +93,6 @@ fun ShortsPagerScreen(
                     }
                 }
             }
-        } else {
-            animPositionMs = playbackState.currentPositionMs
         }
     }
 
@@ -171,7 +174,7 @@ fun ShortsPagerScreen(
                         uiState = uiState,
                         playbackState = playbackState,
                         exoPlayer = exoPlayer,
-                        animPositionMs = animPositionMs,
+                        positionProvider = positionProvider,
                         showPauseFeedback = showPauseFeedback,
                         onTapSurface = {
                             viewModel.togglePlayPause()
@@ -198,7 +201,7 @@ fun ShortsPagerScreen(
             uiState = uiState,
             viewModel = viewModel,
             context = context,
-            animPositionMs = animPositionMs,
+            currentPositionMs = playbackState.currentPositionMs,
             selectedOwner = selectedOwner,
             onOpenOwnerProfile = { uid, uname -> selectedOwner = uid to uname },
             onDismissOwner = { selectedOwner = null },
