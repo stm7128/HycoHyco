@@ -2,8 +2,11 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.NicoWatchApiClient
 import com.github.stm7128.hycohyco.data.model.WatchResponseRootDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -14,10 +17,13 @@ import kotlinx.coroutines.withContext
  *
  * ネットワーク通信中に Mutex をロックし続けない非ブロッキングな In-Flight 結合を採用。
  */
-class WatchDataCache(
-    private val apiClient: NicoWatchApiClient,
+class WatchDataCache internal constructor(
+    private val fetchWatchData: suspend (String, String) -> Pair<WatchResponseRootDto, String>,
     private val ttlMs: Long = 15_000L
 ) {
+    constructor(apiClient: NicoWatchApiClient, ttlMs: Long = 15_000L) :
+        this(apiClient::fetchWatchData, ttlMs)
+
     private val stateMutex = Mutex()
     private val inFlightMap = mutableMapOf<String, CompletableDeferred<Pair<WatchResponseRootDto, String>>>()
 
@@ -35,39 +41,41 @@ class WatchDataCache(
         forceRefresh: Boolean = false
     ): Pair<WatchResponseRootDto, String> {
         val cacheKey = "$videoId:$userSessionCookie"
-        val deferredToWait: CompletableDeferred<Pair<WatchResponseRootDto, String>>?
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val deferredToWait = stateMutex.withLock {
+                val currentCached = cachedResult
+                if (!forceRefresh &&
+                    currentCached != null &&
+                    cachedVideoId == videoId &&
+                    cachedCookie == userSessionCookie &&
+                    (System.currentTimeMillis() - cachedTimestamp) < ttlMs
+                ) {
+                    return currentCached
+                }
 
-        stateMutex.withLock {
-            val now = System.currentTimeMillis()
-            val currentCached = cachedResult
-            if (!forceRefresh &&
-                currentCached != null &&
-                cachedVideoId == videoId &&
-                cachedCookie == userSessionCookie &&
-                (now - cachedTimestamp) < ttlMs
-            ) {
-                return currentCached
+                val existing = inFlightMap[cacheKey]
+                if (existing == null) inFlightMap[cacheKey] = CompletableDeferred()
+                existing
             }
-
-            // 同一動画・Cookie の通信がすでに進行中であればその完了を待つ
-            val existingInFlight = inFlightMap[cacheKey]
-            if (existingInFlight != null) {
-                deferredToWait = existingInFlight
-            } else {
-                val newDeferred = CompletableDeferred<Pair<WatchResponseRootDto, String>>()
-                inFlightMap[cacheKey] = newDeferred
-                deferredToWait = null
+            if (deferredToWait == null) return fetchAndPublish(cacheKey, videoId, userSessionCookie)
+            try {
+                return deferredToWait.await()
+            } catch (_: CancellationException) {
+                // 自身がまだ有効なら、先発が解放した共有枠を取り直す。
+                currentCoroutineContext().ensureActive()
             }
         }
+    }
 
-        // 進行中の通信がある場合は Mutex 外で待機
-        if (deferredToWait != null) {
-            return deferredToWait.await()
-        }
-
-        // 自身がイニシエータとして通信を実行 (Mutex 外で非同期通信)
-        return try {
-            val result = apiClient.fetchWatchData(videoId, userSessionCookie)
+    private suspend fun fetchAndPublish(
+        cacheKey: String,
+        videoId: String,
+        userSessionCookie: String
+    ): Pair<WatchResponseRootDto, String> =
+        try {
+            val result = fetchWatchData(videoId, userSessionCookie)
+            currentCoroutineContext().ensureActive()
             stateMutex.withLock {
                 // 有効な動画メタデータが存在する場合のみキャッシュに保存
                 if (result.first.data?.video != null) {
@@ -89,7 +97,6 @@ class WatchDataCache(
             }
             throw e
         }
-    }
 
     /**
      * キャッシュを明示的にクリアする

@@ -24,7 +24,7 @@
 - `[VideoDetailMapper.kt:mapToVideoDetail]`: `rootDto.data?.video == null` の場合は `formatWatchErrorMessage()` を用いて `IllegalStateException` をスローし、`defaultThreadId` は `isDefaultPostTarget` → `forkLabel == "main"` → `nvComment.params.targets` の順で解決する。
 - `[VideoRepositoryImpl.kt:getStreamSession]`: 画質指定または固定画質設定時は選択ペア 1 組のみを `outputs` に要求し、`QualityPreference` が `AUTO` の場合は利用可能な映像×音声トラックの全直積ペアを要求して ABR を有効化する。
 - `[VideoRepositoryImpl.kt:getVideoSummaries]`: スナップショット検索 API で欠落した最新動画 ID 群は `NicoVideoApiClient.fetchVideoEssential()` を並列実行して補完する。
-- `[WatchDataCache.kt:getWatchData]`: `ttlMs`（既定 15,000ms）以内の同一 `(videoId, userSessionCookie)` はキャッシュを返し、進行中の同一キー通信は `inFlightMap` の `CompletableDeferred` で待機して二重通信を防ぐ。`data?.video != null` の結果のみキャッシュへ保存する。
+- `[WatchDataCache.kt:getWatchData]`: `ttlMs`（既定 15,000ms）以内の同一 `(videoId, userSessionCookie)` はキャッシュを返し、進行中の同一キー通信は `inFlightMap` の `CompletableDeferred` で待機して二重通信を防ぐ。`data?.video != null` の結果のみキャッシュへ保存する。先発がキャンセルされた場合は共有枠を削除し、自身がアクティブな後発が取得をやり直す。
 - タグ編集にはログインが必要。`KEY_EXPIRED` が発生した操作は Watch API から新しいキーを取得して 1 回再試行し、残りの操作にも新しいキーを使う。一括削除では最新一覧にあるロック中の対象をスキップする。更新リクエストを開始した場合は処理の終了・中断時に Watch キャッシュを無効化する。
 
 ## Side Effects
