@@ -170,42 +170,38 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
         updateUiState { it.copy(feedbackMessage = "ダウンロード機能が利用できません") }
         return
     }
-    val existing = uiState.value.downloadsByVideoId[detail.id] ?: manager.getDownload(detail.id)
-    when (existing?.status) {
-        DownloadStatus.COMPLETED -> {
-            updateUiState { it.copy(feedbackMessage = "すでにオフライン保存済みです（ライブラリ＞ダウンロード）") }
-            return
-        }
-        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> {
-            updateUiState { it.copy(feedbackMessage = "ダウンロード進行中です (${existing.progressPercent}%)") }
-            return
-        }
-        else -> Unit
-    }
     val itemThumb = uiState.value.items.firstOrNull { it.contentId == detail.id }?.shortThumbnailUrl
         ?.ifBlank { detail.thumbnailUrl }
         ?: detail.thumbnailUrl
-    val accepted = manager.enqueueDownload(
-        videoId = detail.id,
-        title = detail.title,
-        durationMs = detail.durationSeconds * 1000L,
-        ownerName = detail.ownerName,
-        thumbnailUrl = itemThumb,
-        downloadType = downloadType,
-        allowShort = true
-    )
-    if (!accepted) {
-        updateUiState { it.copy(feedbackMessage = "保存を予約できませんでした") }
-        return
-    }
-    updateUiState {
-        it.copy(
-            feedbackMessage = if (downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU) {
-                "音声のオフライン保存を開始しました"
-            } else {
-                "ショートのオフライン保存を開始しました"
+    viewModelScope.launch {
+        val existing = uiState.value.downloadsByVideoId[detail.id]
+            ?: withContext(Dispatchers.IO) { manager.getDownload(detail.id) }
+        when (existing?.status) {
+            DownloadStatus.COMPLETED -> {
+                updateUiState { it.copy(feedbackMessage = "すでにオフライン保存済みです（ライブラリ＞ダウンロード）") }
+                return@launch
             }
+            DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> {
+                updateUiState { it.copy(feedbackMessage = "ダウンロード進行中です (${existing.progressPercent}%)") }
+                return@launch
+            }
+            else -> Unit
+        }
+        val accepted = manager.enqueueDownload(
+            videoId = detail.id,
+            title = detail.title,
+            durationMs = detail.durationSeconds * 1000L,
+            ownerName = detail.ownerName,
+            thumbnailUrl = itemThumb,
+            downloadType = downloadType,
+            allowShort = true
         )
+        val message = when {
+            !accepted -> "保存を予約できませんでした"
+            downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU -> "音声のオフライン保存を開始しました"
+            else -> "ショートのオフライン保存を開始しました"
+        }
+        updateUiState { it.copy(feedbackMessage = message) }
     }
 }
 

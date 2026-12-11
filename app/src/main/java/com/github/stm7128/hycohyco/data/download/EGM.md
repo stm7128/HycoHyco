@@ -4,7 +4,7 @@
 Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とローカル `EXT-X-BYTERANGE` VOD プレイリスト生成、コメント JSON およびサムネイルの保存、ならびに Foreground Service によるキュー実行・進捗通知を統合管理するオフラインダウンロードパッケージ。
 
 ## Interface
-- `[OfflineDownloadManager.kt:OfflineDownloadManager]`: `allDownloads: Flow<List<DownloadedVideoItem>>`, `enqueueDownload()`, `enqueueBatch()`, `cancelDownload()`, `deleteDownload()`, `isDownloaded()`, `getDownload()`, `getDownloadFlow()`, `getTotalSizeBytes()` を提供する。
+- `[OfflineDownloadManager.kt:OfflineDownloadManager]` は `allDownloads: Flow<List<DownloadedVideoItem>>`、`suspend enqueueDownload(): Boolean`、`enqueueBatch()`、`cancelDownload()`、`deleteDownload()`、`isDownloaded()`、`getDownload()`、`getDownloadFlow()`、`getTotalSizeBytes()` を提供する。
 - `[OfflineBatchEnqueueHelper.kt:filterEnqueueableVideos]` が対象を選別する。`[OfflineDownloadQueueSync.kt:readQueuedDownloadTasks]` は DB から待機項目を読み、`[OfflineDownloadQueueSync.kt:appendUnqueued]` が同じ動画 ID をキューに一度だけ追加する。
 - `[OfflineDownloadService.kt:OfflineDownloadService]`: Foreground Service として `startDownload()` で保存を開始し、`cancelDownload()` をプロセス内で処理する。
 - `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: 対象 ID の実行中ジョブ、後始末の完了、削除待ちを管理する。
@@ -18,6 +18,8 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[HlsSegmentDecryptor.kt:decrypt]`, `[HlsSegmentDecryptor.kt:createSequenceIv]`: `"AES/CBC/PKCS7Padding"` で復号し、`IV` 未指定時は RFC 8216 準拠で上位 8 バイト `0`・下位 8 バイト Big-Endian シーケンス番号の 16 バイト IV を生成する。
 - `[OfflineDownloader.kt:downloadAndDecryptStream]`: 初期化セグメント（`initSegmentUrl`）は平文のまま先頭へ書き込み、各メディアセグメントの復号後バイト長とオフセットを記録して `[LocalHlsPlaylistGenerator.kt:generateMediaPlaylist]` で `EXT-X-BYTERANGE` 形式 VOD プレイリストを作成する。
 - `[OfflineDownloadService.kt:OfflineDownloadService]`: メインスレッドでキューと実行中の操作を管理し、保存・DB 書き込み・ファイル削除を IO スレッドで行う。実行直前に最新の予約状態と保存種別を DB から取得する。待機中の中止は予約を失敗状態にする。
+- `[OfflineDownloadManager.kt:enqueueDownload]` は IO で予約書き込みとサービス起動を行い、呼び出し側へ成否を返す。サービス起動に失敗した場合は待機中の予約に失敗を記録する。
+- `[OfflineDownloadService.kt:OfflineProgressThrottle]` は保存項目ごとに初期値 0% から始め、増加した進捗を、前回の反映から 500 ms 以上経過、5 ポイント以上の増加、初回の 100% 到達のいずれかで DB と通知に反映する。時刻は `SystemClock.elapsedRealtime()` を使う。
 - `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: 削除の開始後は同じ動画の再予約を拒否し、開始済みの予約書き込みと実行中の保存・後始末が完了してからファイルと DB を削除する。
 - `[OfflineDownloader.kt:getDownloadDir]`: 英数字・アンダースコア・ハイフン 1〜32 文字の ID を許可し、正規化後も基準ディレクトリ直下の同じ ID に解決されることを確認する。コメント・サムネイル取得のキャンセルは呼び出し側へ伝播する。
 - `[OfflineDownloadQueueSync.kt:runOfflineDownloadTask]`: 項目の例外を `supervisorScope` 内で回収する。失敗時は不完全なファイルの削除、`DownloadStatus.FAILED` の記録、失敗通知を試みて次の予約へ進む。利用者による中止は失敗通知を出さず、サービス停止によるキャンセルは実行中の項目を後始末してから伝播する。

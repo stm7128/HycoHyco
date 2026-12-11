@@ -35,6 +35,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[LibraryTabContainers.kt:HistoryContainer]` / `[LibraryTabContainers.kt:MylistContainer]` - Render `LoginPromptBox` instead of cloud content when `!uiState.isUserLoggedIn`, while keeping `LOCAL` tabs accessible offline.
 - `[LibraryCloudHistoryOperations.kt]` - `loadCloudWatchHistory`, `loadCloudLikeHistory`, `loadNicoruPassiveHistory`, and `loadNicoruActiveHistory` guard against concurrent loads and stop paging when `nextCursor == null` (or `!cloudLikeHasMore`), deduplicating merged lists by `itemId`, `contentId`, or `id`.
 - `[LibraryViewModel.kt:LibraryViewModel.enrichHistoryItems]` / `[LibraryViewModel.kt:LibraryViewModel.enrichPlaylistVideos]` - Only fetch summaries for items with `viewCounter <= 0` absent from `videoSummaryCache`, preserving non-`ID:` owner names.
+- `[LibraryViewModel.kt:LibraryViewModel]` は保存完了項目のメディアとコメントのバイト数を `allDownloads` の受信一覧から集計し、一覧と合計を同じ状態更新で反映する。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - Falls back to `repo.getMylistVideos(mylistId)` if `repo.getMylistDetail(mylistId)` fails before entering the error state.
 
 ## Side Effects

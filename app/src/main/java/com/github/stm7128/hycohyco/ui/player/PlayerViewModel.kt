@@ -198,20 +198,20 @@ class PlayerViewModel(
         PlayerResumeHelper.restoreResumePosition(libraryRepository, playbackManager, detail.id, detail.durationSeconds * 1000L, detail.title, detail.ownerName, detail.thumbnailUrl, initialPositionMs, isResumeEnabled)
         _uiState.update { it.copy(isLoading = false) }
     }
-
     /** オフライン保存を予約・開始する */
     fun downloadCurrentVideo(downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU) {
         val d = _uiState.value.videoDetail?.takeUnless { it.isShort } ?: return
-        offlineDownloadManager?.enqueueDownload(
-            videoId = d.id,
-            title = d.title,
-            durationMs = d.durationSeconds * 1000L,
-            ownerName = d.ownerName,
-            thumbnailUrl = d.thumbnailUrl,
-            downloadType = downloadType
-        )
+        viewModelScope.launch {
+            offlineDownloadManager?.enqueueDownload(
+                videoId = d.id,
+                title = d.title,
+                durationMs = d.durationSeconds * 1000L,
+                ownerName = d.ownerName,
+                thumbnailUrl = d.thumbnailUrl,
+                downloadType = downloadType
+            )
+        }
     }
-
     /** 再生制御 */
     fun togglePlayPause() {
         if (_uiState.value.nextVideoCountdownSeconds != null) {

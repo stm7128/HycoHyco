@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 /**
  * 任意の [VideoSummary] をオフライン保存（動画＋弾幕）として予約する。
  */
-fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
+suspend fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
     if (video.isShort) return false
     val manager = offlineDownloadManager ?: return false
     return manager.enqueueDownload(

@@ -117,11 +117,11 @@
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
-| `data/download/OfflineDownloadManager.kt` | 単体・一括ダウンロードの予約、サービス起動、中止と削除の依頼 |
+| `data/download/OfflineDownloadManager.kt` | IO 上で単体・一括ダウンロードを予約してサービスを起動し、成否を返す。中止と削除の依頼も受け付ける |
 | `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と対象外の除去 |
 | `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、キュー内の重複除外、実行タスクの例外処理 |
 | `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
-| `data/download/OfflineDownloadService.kt` | 進捗通知付きバックグラウンド保存を実行する Foreground Service |
+| `data/download/OfflineDownloadService.kt` | バックグラウンド保存を実行する Foreground Service。500 ms 経過、5 ポイント増加、初回の 100% 到達を条件に進捗を DB と通知に反映する |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
 | `data/update/ApkPackageVerifier.kt` | `PackageManager` による APK パッケージ名・現行署名 SHA-256 一致・非ダウングレード検証 |
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
@@ -327,7 +327,7 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ（端末/視聴/いいね/ニコられた/ニコった）・マイリストサブタブ定義 |
-| `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロード管理と基本状態管理 |
+| `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロードを管理し、監視中の保存一覧から完了項目の合計容量を集計する |
 | `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド各種履歴（取得・ページネーション・削除・いいね解除・ニコる解除）拡張 |
 | `LibraryCloudMylistOperations.kt` | `LibraryViewModel` の公式「あとで見る」「マイリスト」取得・並び替え・削除拡張 |
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |

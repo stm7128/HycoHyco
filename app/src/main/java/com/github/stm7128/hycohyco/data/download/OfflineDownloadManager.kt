@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,7 @@ class OfflineDownloadManager(
     /**
      * ダウンロードを予約してサービスを開始する
      */
-    fun enqueueDownload(
+    suspend fun enqueueDownload(
         videoId: String,
         title: String,
         durationMs: Long,
@@ -52,13 +53,25 @@ class OfflineDownloadManager(
             status = DownloadStatus.QUEUED,
             progressPercent = 0
         )
-        if (!offlineDownloadOperations.reserve(videoId) { downloadRepository.reserveDownload(item) }) return false
-        return try {
-            OfflineDownloadService.startDownload(context, videoId, title)
-            true
-        } catch (_: RuntimeException) {
-            downloadRepository.updateStatus(videoId, DownloadStatus.FAILED, errorMessage = "保存サービスを開始できませんでした")
-            false
+        return withContext(Dispatchers.IO) {
+            try {
+                offlineDownloadOperations.reserve(videoId) {
+                    if (!downloadRepository.reserveDownload(item)) return@reserve false
+                    try {
+                        OfflineDownloadService.startDownload(context, videoId, title)
+                        true
+                    } catch (error: RuntimeException) {
+                        downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
+                        Log.w("OfflineDownloadManager", "保存サービスを開始できませんでした", error)
+                        false
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: RuntimeException) {
+                Log.w("OfflineDownloadManager", "保存予約を処理できませんでした", error)
+                false
+            }
         }
     }
 

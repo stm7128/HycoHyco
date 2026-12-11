@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
@@ -24,6 +25,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+
+private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
+private const val PROGRESS_UPDATE_STEP_PERCENT = 5
+private const val COMPLETE_PERCENT = 100
 
 /**
  * バックグラウンドで動画・音声・弾幕のダウンロードを実行・通知する Foreground Service
@@ -95,12 +100,15 @@ class OfflineDownloadService : Service() {
                 ?.takeIf { it.status == DownloadStatus.QUEUED } ?: return@withContext null
             downloadRepository.updateStatus(videoId, DownloadStatus.DOWNLOADING, 0)
             notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, 0))
+            val progressThrottle = OfflineProgressThrottle(SystemClock.elapsedRealtime())
             val result = offlineDownloader.downloadVideo(
                 videoId = videoId,
                 downloadType = item.downloadType,
                 onProgress = { percent ->
-                    downloadRepository.updateProgress(videoId, percent)
-                    notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, percent))
+                    if (progressThrottle.shouldUpdate(percent, SystemClock.elapsedRealtime())) {
+                        downloadRepository.updateProgress(videoId, percent)
+                        notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, percent))
+                    }
                 }
             )
             currentCoroutineContext().ensureActive()
@@ -204,7 +212,7 @@ class OfflineDownloadService : Service() {
             .setContentTitle("動画・弾幕を保存中")
             .setContentText("$title ($progress%)")
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setProgress(100, progress, false)
+            .setProgress(COMPLETE_PERCENT, progress, false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -252,4 +260,22 @@ class OfflineDownloadService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+}
+
+/** 保存項目ごとに、DB と通知へ進捗を反映するタイミングを決める。 */
+internal class OfflineProgressThrottle(startedAtMs: Long) {
+    private var lastUpdateMs = startedAtMs
+    private var lastPercent = 0
+
+    fun shouldUpdate(percent: Int, nowMs: Long): Boolean {
+        if (percent <= lastPercent) return false
+        if (percent < COMPLETE_PERCENT &&
+            percent - lastPercent < PROGRESS_UPDATE_STEP_PERCENT &&
+            nowMs - lastUpdateMs < PROGRESS_UPDATE_INTERVAL_MS
+        ) return false
+
+        lastUpdateMs = nowMs
+        lastPercent = percent
+        return true
+    }
 }

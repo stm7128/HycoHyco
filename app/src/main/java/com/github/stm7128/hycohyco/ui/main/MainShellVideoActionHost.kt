@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.UserSession
@@ -35,6 +36,7 @@ import com.github.stm7128.hycohyco.ui.player.enqueueOfflineDownload
 import com.github.stm7128.hycohyco.ui.player.QueueActionResult
 import com.github.stm7128.hycohyco.ui.player.queueVideo
 import com.github.stm7128.hycohyco.ui.player.loadUserMylists
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -95,6 +97,7 @@ internal fun MainShellVideoActionHost(
     authRepository: AuthRepository = koinInject(),
 ) {
     val session by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
+    val scope = rememberCoroutineScope()
     var playlistTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
     var shareTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
 
@@ -133,9 +136,11 @@ internal fun MainShellVideoActionHost(
                 playlistTargetVideo = video
             }
             VideoItemStandardAction.DOWNLOAD_OFFLINE -> {
-                val started = playerViewModel.enqueueOfflineDownload(video)
-                val msg = if (started) "オフライン保存を開始しました" else "オフライン保存を開始できませんでした"
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    val started = playerViewModel.enqueueOfflineDownload(video)
+                    val msg = if (started) "オフライン保存を開始しました" else "オフライン保存を開始できませんでした"
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
             }
             VideoItemStandardAction.OPEN_OWNER -> {
                 video.ownerId.toLongOrNull()?.takeIf { it > 0L }?.let { ownerId ->

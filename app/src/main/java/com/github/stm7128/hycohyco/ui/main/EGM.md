@@ -19,6 +19,7 @@
 - `[MainShellScreen.kt:MainShellScreen]` は `showShortsBottomTab == false` 時に `visibleTabs` から `MainTab.SHORTS` を除外し、`MainTab.SHORTS` 指定を `MainTab.HOME` へ補正する。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED` 時のみ `PlayerPredictiveBackHandler` を有効化し、PiP 中は `FloatingMiniPlayer` を即非表示とする。
 - `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
+- `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` は動画カードの単体オフライン保存をコルーチンで予約し、成否が返ってからトーストを表示する。
 
 ## Side Effects
 - `[MainShellScreen.kt:MainShellScreen]` はホスト `Activity` の `requestedOrientation`（`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` / `UNSPECIFIED`）と `WindowCompat.getInsetsController` によるシステムバー表示状態を変更する。

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
@@ -78,7 +79,7 @@ class LibraryViewModel(
         // オフラインダウンロード一覧の購読
         offlineDownloadManager?.allDownloads
             ?.onEach { downloads ->
-                val totalBytes = offlineDownloadManager.getTotalSizeBytes()
+                val totalBytes = downloads.sumOf { if (it.status == DownloadStatus.COMPLETED) it.totalSizeBytes else 0L }
                 _uiState.update {
                     it.copy(downloads = downloads, totalDownloadSizeBytes = totalBytes)
                 }
