@@ -11,17 +11,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
-internal data class BackupValidationReport(
-    val excludedItemCount: Int,
-    val adjustedFieldCount: Int,
-    val exclusionReasons: List<String>,
-)
-
 internal data class PreparedBackupPayload(
     val root: BackupRootDto,
     val compiledNgRegexes: List<Regex>,
     val report: BackupValidationReport,
     val presentSections: BackupImportSections = BackupImportSections(),
+    val sectionReports: BackupSectionReports = BackupSectionReports(),
 )
 
 internal fun BackupRootDto.withValidatedVideos(): BackupRootDto =
@@ -95,20 +90,22 @@ private fun sanitizeBackupPayload(
     root: BackupRootDto,
     presentSections: BackupImportSections = BackupImportSections(),
 ): PreparedBackupPayload {
-    var excludedVideos = 0
+    var excludedPlaylistVideos = 0
+    var excludedHistoryVideos = 0
     var excludedSearches = 0
-    var adjustedUrls = 0
+    var adjustedPlaylistUrls = 0
+    var adjustedHistoryUrls = 0
     var adjustedSettings = 0
 
     val sanitizedPlaylists = root.playlists.map { playlist ->
         val validItems = ArrayList<BackupPlaylistItemDto>(playlist.items.size)
         for (item in playlist.items) {
             if (!isStoredNicoVideoId(item.videoId)) {
-                excludedVideos++
+                excludedPlaylistVideos++
                 continue
             }
             val safeThumb = validatedThumbnailUrl(item.thumbnailUrl)
-            if (safeThumb != item.thumbnailUrl) adjustedUrls++
+            if (safeThumb != item.thumbnailUrl) adjustedPlaylistUrls++
             validItems.add(item.copy(thumbnailUrl = safeThumb))
         }
         playlist.copy(items = validItems)
@@ -117,11 +114,11 @@ private fun sanitizeBackupPayload(
     val sanitizedHistory = ArrayList<BackupWatchHistoryDto>(root.watchHistory.size)
     for (entry in root.watchHistory) {
         if (!isStoredNicoVideoId(entry.videoId)) {
-            excludedVideos++
+            excludedHistoryVideos++
             continue
         }
         val safeThumb = validatedThumbnailUrl(entry.thumbnailUrl)
-        if (safeThumb != entry.thumbnailUrl) adjustedUrls++
+        if (safeThumb != entry.thumbnailUrl) adjustedHistoryUrls++
         sanitizedHistory.add(entry.copy(thumbnailUrl = safeThumb))
     }
 
@@ -151,13 +148,43 @@ private fun sanitizeBackupPayload(
     if (clampedScale != root.danmakuSettings.scale) adjustedSettings++
     if (clampedSpeed != root.danmakuSettings.speedScale) adjustedSettings++
 
-    val reasons = buildList {
-        if (excludedVideos > 0) add("不正な動画ID:${excludedVideos}件")
-        if (excludedSearches > 0) add("空白の検索履歴:${excludedSearches}件")
-        if (excludedRegexes > 0) add("不正または危険なNG正規表現:${excludedRegexes}件")
-        if (adjustedUrls > 0) add("サムネイルURL補正:${adjustedUrls}件")
-        if (adjustedSettings > 0) add("弾幕設定値の範囲補正:${adjustedSettings}件")
-    }
+    val sectionReports = BackupSectionReports(
+        danmakuSettings = BackupValidationReport(
+            adjustedFieldCount = adjustedSettings,
+            exclusionReasons = listOfNotNull(
+                if (adjustedSettings > 0) "弾幕設定値の範囲補正:${adjustedSettings}件" else null,
+            ),
+        ),
+        ngConfig = BackupValidationReport(
+            excludedItemCount = excludedRegexes,
+            exclusionReasons = listOfNotNull(
+                if (excludedRegexes > 0) "不正または危険なNG正規表現:${excludedRegexes}件" else null,
+            ),
+        ),
+        playlists = BackupValidationReport(
+            excludedItemCount = excludedPlaylistVideos,
+            adjustedFieldCount = adjustedPlaylistUrls,
+            exclusionReasons = buildList {
+                if (excludedPlaylistVideos > 0) add("不正な動画ID(プレイリスト):${excludedPlaylistVideos}件")
+                if (adjustedPlaylistUrls > 0) add("サムネイルURL補正(プレイリスト):${adjustedPlaylistUrls}件")
+            },
+        ),
+        watchHistory = BackupValidationReport(
+            excludedItemCount = excludedHistoryVideos,
+            adjustedFieldCount = adjustedHistoryUrls,
+            exclusionReasons = buildList {
+                if (excludedHistoryVideos > 0) add("不正な動画ID(履歴):${excludedHistoryVideos}件")
+                if (adjustedHistoryUrls > 0) add("サムネイルURL補正(履歴):${adjustedHistoryUrls}件")
+            },
+        ),
+        searchHistory = BackupValidationReport(
+            excludedItemCount = excludedSearches,
+            exclusionReasons = listOfNotNull(
+                if (excludedSearches > 0) "空白の検索履歴:${excludedSearches}件" else null,
+            ),
+        ),
+    )
+    val aggregatedReport = sectionReports.aggregateFor(presentSections)
     val sanitizedRoot = root.copy(
         danmakuSettings = root.danmakuSettings.copy(
             alpha = clampedAlpha,
@@ -172,12 +199,9 @@ private fun sanitizeBackupPayload(
     return PreparedBackupPayload(
         root = sanitizedRoot,
         compiledNgRegexes = compiledRegexes,
-        report = BackupValidationReport(
-            excludedItemCount = excludedVideos + excludedSearches + excludedRegexes,
-            adjustedFieldCount = adjustedUrls + adjustedSettings,
-            exclusionReasons = reasons,
-        ),
+        report = aggregatedReport,
         presentSections = presentSections,
+        sectionReports = sectionReports,
     )
 }
 

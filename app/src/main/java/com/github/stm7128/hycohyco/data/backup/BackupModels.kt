@@ -192,6 +192,45 @@ data class BackupImportSections(
 }
 
 /**
+ * バックアップ検証時の除外・補正件数および理由サマリ
+ */
+data class BackupValidationReport(
+    val excludedItemCount: Int = 0,
+    val adjustedFieldCount: Int = 0,
+    val exclusionReasons: List<String> = emptyList(),
+)
+
+/**
+ * バックアップセクション別の検証結果保持モデル
+ */
+data class BackupSectionReports(
+    val themeSettings: BackupValidationReport = BackupValidationReport(),
+    val playerSettings: BackupValidationReport = BackupValidationReport(),
+    val danmakuSettings: BackupValidationReport = BackupValidationReport(),
+    val ngConfig: BackupValidationReport = BackupValidationReport(),
+    val playlists: BackupValidationReport = BackupValidationReport(),
+    val watchHistory: BackupValidationReport = BackupValidationReport(),
+    val searchHistory: BackupValidationReport = BackupValidationReport(),
+) {
+    fun aggregateFor(sections: BackupImportSections): BackupValidationReport {
+        val active = buildList {
+            if (sections.themeSettings) add(themeSettings)
+            if (sections.playerSettings) add(playerSettings)
+            if (sections.danmakuSettings) add(danmakuSettings)
+            if (sections.ngConfig) add(ngConfig)
+            if (sections.playlists) add(playlists)
+            if (sections.watchHistory) add(watchHistory)
+            if (sections.searchHistory) add(searchHistory)
+        }
+        return BackupValidationReport(
+            excludedItemCount = active.sumOf { it.excludedItemCount },
+            adjustedFieldCount = active.sumOf { it.adjustedFieldCount },
+            exclusionReasons = active.flatMap { it.exclusionReasons },
+        )
+    }
+}
+
+/**
  * バックアップ復元確認画面用の事前検証プレビュー
  */
 data class BackupImportPreview(
@@ -203,50 +242,19 @@ data class BackupImportPreview(
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),
     val presentSections: BackupImportSections = BackupImportSections(),
+    val sectionReports: BackupSectionReports = BackupSectionReports(),
     internal val preparedPayload: Any? = null,
-)
-
-/**
- * 確認ダイアログに表示する変更／維持対象・マージ方針・復元件数・除外/補正内容メッセージを生成する
- */
-fun buildBackupImportConfirmMessage(
-    preview: BackupImportPreview,
-    selectedSections: BackupImportSections = preview.presentSections,
-): String = buildString {
-    val effective = preview.presentSections.intersect(selectedSections)
-    val updatedLabels = buildList {
-        if (effective.themeSettings) add("テーマ設定（上書き）")
-        if (effective.playerSettings) add("プレイヤー設定（上書き）")
-        if (effective.danmakuSettings) add("弾幕設定（上書き）")
-        if (effective.ngConfig) add("NG設定 ${preview.ngWordCount} 件（上書き）")
-        if (effective.playlists) add("プレイリスト ${preview.playlistCount} 件（統合）")
-        if (effective.watchHistory) add("視聴履歴 ${preview.watchHistoryCount} 件（統合）")
-        if (effective.searchHistory) add("検索履歴 ${preview.searchHistoryCount} 件（統合）")
-    }
-    val preservedLabels = buildList {
-        if (!effective.themeSettings) add("テーマ設定")
-        if (!effective.playerSettings) add("プレイヤー設定")
-        if (!effective.danmakuSettings) add("弾幕設定")
-        if (!effective.ngConfig) add("NG設定")
-        if (!effective.playlists) add("プレイリスト")
-        if (!effective.watchHistory) add("視聴履歴")
-        if (!effective.searchHistory) add("検索履歴")
-    }
-
-    appendLine("選択したバックアップファイルを復元します。")
-    if (updatedLabels.isNotEmpty()) {
-        appendLine("・変更・統合対象: ${updatedLabels.joinToString(" / ")}")
-    } else {
-        appendLine("・変更・統合対象: なし（1つ以上選択してください）")
-    }
-    if (preservedLabels.isNotEmpty()) {
-        appendLine("・維持対象: ${preservedLabels.joinToString(" / ")}")
-    }
-    if (preview.excludedItemCount > 0 || preview.adjustedFieldCount > 0) {
-        appendLine()
-        append("事前の除外・補正: 除外 ${preview.excludedItemCount} 件 / 補正 ${preview.adjustedFieldCount} 件")
-        if (preview.exclusionReasons.isNotEmpty()) {
-            append(" (${preview.exclusionReasons.joinToString("/")})")
+) {
+    /** 選択中セクションのみを対象とした事前検証の除外・補正サマリを返す */
+    fun validationReportFor(selectedSections: BackupImportSections): BackupValidationReport {
+        val effective = presentSections.intersect(selectedSections)
+        if (sectionReports == BackupSectionReports()) {
+            return if (effective.hasAnySelected) {
+                BackupValidationReport(excludedItemCount, adjustedFieldCount, exclusionReasons)
+            } else {
+                BackupValidationReport()
+            }
         }
+        return sectionReports.aggregateFor(effective)
     }
 }

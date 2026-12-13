@@ -219,10 +219,15 @@ class OfflineDownloadManager internal constructor(
     /** 待機キュー同期を直列化して実行し、サービス側キューへの反映を確認できなかった項目を FAILED へ移行する。 */
     private suspend fun confirmQueueSync(expectedIds: List<String>): Set<String> = syncMutex.withLock {
         val syncResult = syncQueuedAndAwait(expectedIds)
-        val unconfirmedIds = syncResult.fold(
+        val rawUnconfirmedIds = syncResult.fold(
             onSuccess = { confirmedIds -> expectedIds.filterNotTo(mutableSetOf()) { it in confirmedIds } },
             onFailure = { expectedIds.toSet() },
         )
+        // 先行同期がワーカーへ取り込んで既に DOWNLOADING/COMPLETED へ進んだ項目は失敗扱いから除外する
+        val unconfirmedIds = rawUnconfirmedIds.filterNotTo(mutableSetOf()) { videoId ->
+            val currentStatus = runCatching { downloadRepository.getDownload(videoId)?.status }.getOrNull()
+            currentStatus == DownloadStatus.DOWNLOADING || currentStatus == DownloadStatus.COMPLETED
+        }
         unconfirmedIds.forEach { videoId ->
             try {
                 downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")

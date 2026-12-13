@@ -345,3 +345,20 @@ flowchart TD
 - [OfflineDownloadQueueSync.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSync.kt), [OfflineDownloadService.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadService.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
 - [AppUpdateInfo.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/model/AppUpdateInfo.kt), [AppUpdatePreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/AppUpdatePreferencesDataSource.kt), [AppUpdateUiModels.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/AppUpdateUiModels.kt), [AppUpdateController.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/AppUpdateController.kt), [SettingsAppInfoSection.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsAppInfoSection.kt)
 - テスト: [BackupRoundTripAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt), [OfflineCommentOwnershipTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/OfflineCommentOwnershipTest.kt), [PlayerCommentSessionIsolationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentSessionIsolationTest.kt), [OfflineDownloadRecoveryTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt), [AppUpdateInfoTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/domain/model/AppUpdateInfoTest.kt)
+
+---
+
+## Batch M66-6e: 最終軽微改善（バックアップ選択別集計・NG 正規表現件数合算・DL 進行済み保護・確認表示共通化）
+
+### 1. 責務と概要
+
+- **選択項目限定の除外・補正集計**: `BackupSectionReports` にセクション別検証結果を保持し、`BackupImportPreview.validationReportFor` および `BackupManager.applyPreparedPayload` が選択かつファイル含有セクションのみの除外・補正件数／理由を集計するよう修正した。
+- **NG 設定件数への有効正規表現合算**: `BackupManager` のプレビュー・復元結果サマリーの双方で `ngWords.size + ngUserIds.size + prepared.compiledNgRegexes.size` を算出し、正規表現のみ登録された場合でも 0 件表示にならないようにした。
+- **DL 同期確認時の進行済み状態保護**: `OfflineDownloadManager.confirmQueueSync` で未確認 ID の DB 状態を再照合し、`DOWNLOADING` または `COMPLETED` へ進んだ項目を失敗集計対象から除外した。
+- **確認 UI・テスト表示ロジックの共通化**: `BackupImportConfirmation.kt` に `BackupImportSectionKind`・`buildBackupImportConfirmRows`・`buildBackupImportValidationNotice` をまとめ、`SettingsBackupConfirmDialog` と `buildBackupImportConfirmMessage` の双方で同一ロジックを参照させた。
+
+### 2. 変更・新設ファイル一覧
+
+- [BackupModels.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupModels.kt), [BackupImportConfirmation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportConfirmation.kt), [BackupImportValidation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidation.kt), [BackupManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupManager.kt), [SettingsBackupConfirmDialog.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsBackupConfirmDialog.kt)
+- [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
+- テスト: [BackupImportValidationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidationTest.kt), [DownloadEnqueueResultTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/DownloadEnqueueResultTest.kt)

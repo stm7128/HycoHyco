@@ -92,6 +92,52 @@ class BackupImportValidationTest {
         assertTrue(root.watchHistory.all { it.thumbnailUrl.isEmpty() })
     }
 
+    @Test
+    fun `選択項目限定の除外補正サマリと有効NG正規表現合算と確認行モデルが整合する`() {
+        val rawJson =
+            """
+            {
+              "version": 1,
+              "danmakuSettings": { "alpha": 2.5 },
+              "ngConfig": { "ngRegexPatterns": ["valid.*", "(a+)+"] },
+              "playlists": [{ "id": "p1", "title": "P", "items": [{ "videoId": "../bad" }, { "videoId": "sm9" }] }]
+            }
+            """.trimIndent()
+        val prepared = decodePreparedBackupForImport(json, rawJson.length.toLong()) { rawJson.byteInputStream() }
+        val preview = BackupImportPreview(
+            playlistCount = prepared.root.playlists.size,
+            watchHistoryCount = prepared.root.watchHistory.size,
+            searchHistoryCount = prepared.root.searchHistory.size,
+            ngWordCount = prepared.root.ngConfig.ngWords.size +
+                prepared.root.ngConfig.ngUserIds.size +
+                prepared.compiledNgRegexes.size,
+            excludedItemCount = prepared.report.excludedItemCount,
+            adjustedFieldCount = prepared.report.adjustedFieldCount,
+            exclusionReasons = prepared.report.exclusionReasons,
+            presentSections = prepared.presentSections,
+            sectionReports = prepared.sectionReports,
+            preparedPayload = prepared,
+        )
+
+        // 正規表現のみ 1 件有効な場合も 0 件扱いにならず確認行へ反映される
+        assertEquals(1, preview.ngWordCount)
+        val rows = buildBackupImportConfirmRows(preview, preview.presentSections)
+        assertEquals("NG項目 1 件", rows.first { it.kind == BackupImportSectionKind.NG_CONFIG }.detail)
+
+        // プレイリストだけ選択した場合は NG や弾幕の除外/補正理由が混入しない
+        val playlistsOnly = BackupImportSections.NONE.copy(playlists = true)
+        val playlistsReport = preview.validationReportFor(playlistsOnly)
+        assertEquals(1, playlistsReport.excludedItemCount)
+        assertEquals(0, playlistsReport.adjustedFieldCount)
+        val playlistNotice = buildBackupImportValidationNotice(preview, playlistsOnly)!!
+        assertTrue(playlistNotice.contains("不正な動画ID(プレイリスト):1件"))
+        assertFalse(playlistNotice.contains("NG正規表現"))
+        assertFalse(playlistNotice.contains("弾幕"))
+        val confirmMessage = buildBackupImportConfirmMessage(preview, playlistsOnly)
+        assertTrue(confirmMessage.contains("不正な動画ID(プレイリスト):1件"))
+        assertFalse(confirmMessage.contains("NG正規表現"))
+    }
+
     private fun read(value: String): BackupRootDto {
         val bytes = value.encodeToByteArray()
         return decodeBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }

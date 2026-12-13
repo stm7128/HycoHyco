@@ -114,7 +114,8 @@
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
-| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）および書き出し/復元結果サマリ |
+| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
+| `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
 | `data/backup/BackupNgRegexValidator.kt` | インポート対象 NG 正規表現の文字数上限・静的構造検査（ReDoS 耐性）とコンパイルヘルパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |

@@ -89,6 +89,43 @@ class DownloadEnqueueResultTest {
         assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 2, failedCount = 1), batchResult)
     }
 
+    @Test
+    fun `一括保存のキュー同期未確認IDでもDBがDOWNLOADINGやCOMPLETEDなら失敗扱いしない`() = runBlocking {
+        val dbItems = linkedMapOf<String, DownloadedVideoItem>()
+        val repo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = flowOf(emptyList<DownloadedVideoItem>())
+            override fun getDownload(videoId: String) = dbItems[videoId]
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                dbItems[item.videoId] = item
+                return DownloadEnqueueResult.Enqueued
+            }
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+        }
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = {
+                // 同期応答が戻る前に先行ワーカーが sm_dl を実行中、sm_done を完了へ進めた状況
+                dbItems["sm_dl"] = dbItems.getValue("sm_dl").copy(status = DownloadStatus.DOWNLOADING)
+                dbItems["sm_done"] = dbItems.getValue("sm_done").copy(status = DownloadStatus.COMPLETED)
+                Result.success(emptySet())
+            },
+        )
+
+        val result = manager.enqueueBatch(
+            videos = listOf(summary("sm_dl"), summary("sm_done"), summary("sm_miss")),
+            existingDownloads = emptyList(),
+            downloadType = DownloadType.VIDEO_AND_DANMAKU,
+        )
+        assertEquals(BatchEnqueueResult(enqueuedCount = 2, skippedCount = 0, failedCount = 1), result)
+        assertEquals(DownloadStatus.DOWNLOADING, dbItems["sm_dl"]?.status)
+        assertEquals(DownloadStatus.COMPLETED, dbItems["sm_done"]?.status)
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_miss"]?.status)
+    }
+
     private fun summary(id: String) = VideoSummary(
         contentId = id, title = id, viewCounter = 0, commentCounter = 0, likeCounter = 0,
         mylistCounter = 0, lengthSeconds = 30, thumbnailUrl = "", startTime = "",
