@@ -5,7 +5,7 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 
 ## Interface
 - `MainActivity.kt:LocalIsInPipMode` — `staticCompositionLocalOf { false }` exposing current Picture-in-Picture mode state to child Composables.
-- `MainActivity.kt:MainActivity` — `ComponentActivity` host configuring edge-to-edge rendering, `POST_NOTIFICATIONS` permission checks (API 33+), Deep Link / `ACTION_SEND` intent parsing via `NicoUrlParser`, first-launch vs main shell switching under `HycoTheme`, API `< 31` `onUserLeaveHint` 経路と API 31+ `PipAutoEnterCoordinator` (`LocalPipSourceRectReporter` 供給) による自動 PiP 制御, and PiP dismissal cleanup.
+- `MainActivity.kt:MainActivity` — `ComponentActivity` host configuring edge-to-edge rendering, 再生・保存導線向けの機能別説明付き `POST_NOTIFICATIONS` permission checks (`LocalNotificationPermissionRequester`, 起動直後要求は廃止), Deep Link / `ACTION_SEND` intent parsing via `NicoUrlParser`, first-launch vs main shell switching under `HycoTheme`, API `< 31` `onUserLeaveHint` 経路と API 31+ `PipAutoEnterCoordinator` (`LocalPipSourceRectReporter` 供給) による自動 PiP 制御, and PiP dismissal cleanup.
 - `MainViewModel.kt:ThemeUiState` — Sealed UI state (`Loading`, `Success(settings: ThemeSettings)`).
 - `MainViewModel.kt:MainViewModel` — Shared `ViewModel` managing `uiState: StateFlow<ThemeUiState>`, `selectedTab: StateFlow<MainTab>`, `openedUserId`, `openedMylistId`, `openedSeriesId`, `gestureMode`, `showShortsBottomTab`, and asynchronous `ThemeRepository` / `PlayerPreferencesDataSource` updates.
 - `./common/EGM.md` — 共有 URL 生成・クリップボード・`HycoUrlShareSheet`・`HycoAsyncImage`、および `./common/video/EGM.md`（動画共通 UI 部品）。
@@ -30,7 +30,7 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 - `MainViewModel.kt:MainViewModel.openUserPage`, `openMylist`, and `openSeries` ignore non-positive IDs (`<= 0L`).
 
 ## Side Effects
-- `MainActivity.kt:MainActivity` requests `Manifest.permission.POST_NOTIFICATIONS` on Android 13+, invokes `enableEdgeToEdge()`, stops `HycoPlaybackService` in `handlePipDismissed()` (service startup is handled by `NicoPlaybackManager` and `PlayerViewModel`), and mutates Picture-in-Picture state via `PipHelper.enterPip(this)`（API `< 31`／手動 PiP）および `PipAutoEnterCoordinator`（API 31+ `setPictureInPictureParams`）。
+- `MainActivity.kt:MainActivity` invokes `enableEdgeToEdge()`, 再生開始・オフライン保存導線でのみ `[NotificationPermissionCoordinator]` 経由で `Manifest.permission.POST_NOTIFICATIONS`（API 33+）の説明ダイアログ・権限要求を発行（拒否後も閲覧継続可能）, stops `HycoPlaybackService` in `handlePipDismissed()` (service startup is handled by `NicoPlaybackManager` and `PlayerViewModel`), and mutates Picture-in-Picture state via `PipHelper.enterPip(this)`（API `< 31`／手動 PiP）および `PipAutoEnterCoordinator`（API 31+ `setPictureInPictureParams`）。
 - `MainViewModel.kt:MainViewModel` persists theme and gesture preferences to `ThemeRepository` and `PlayerPreferencesDataSource` in `viewModelScope`.
 
 ## Verification

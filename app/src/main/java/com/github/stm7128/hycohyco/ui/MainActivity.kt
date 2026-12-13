@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.ui
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.Intent
 import android.os.Build
@@ -12,7 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,6 +30,12 @@ import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
+import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
+import com.github.stm7128.hycohyco.ui.common.LocalNotificationPermissionRequester
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionGateState
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionRationaleDialog
+import com.github.stm7128.hycohyco.ui.common.hasNotificationPermission
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
 import com.github.stm7128.hycohyco.ui.main.MainShellScreen
@@ -71,21 +75,21 @@ class MainActivity : ComponentActivity() {
         PipAutoEnterCoordinator(this, playerViewModel, shortsViewModel, playbackManager)
     }
 
+    private val notificationPermissionGate = NotificationPermissionGateState()
+    private var pendingNotificationFeature by mutableStateOf<NotificationPermissionFeature?>(null)
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
 
-    private fun checkNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+    private fun requestNotificationPermissionIfNeeded(feature: NotificationPermissionFeature, onProceed: () -> Unit) {
+        onProceed()
+        if (notificationPermissionGate.tryAcquirePrompt(feature, Build.VERSION.SDK_INT, hasNotificationPermission())) {
+            pendingNotificationFeature = feature
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        checkNotificationPermission()
         handleIncomingIntent(intent)
         pipAutoEnterCoordinator.attach()
 
@@ -101,6 +105,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalIsInPipMode provides isInPipMode,
                 LocalPipSourceRectReporter provides pipAutoEnterCoordinator::reportSourceRect,
+                LocalNotificationPermissionRequester provides ::requestNotificationPermissionIfNeeded,
             ) {
                 when (val state = uiState) {
                     is ThemeUiState.Loading -> {
@@ -154,6 +159,15 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                            NotificationPermissionRationaleDialog(
+                                feature = pendingNotificationFeature,
+                                onDismiss = { pendingNotificationFeature = null },
+                                onConfirmRequest = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -168,39 +182,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (intent == null) return
-        val textToParse = when (intent.action) {
+        val text = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data?.toString()
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
-
-        val parsed = NicoUrlParser.parse(textToParse) ?: return
-        when (parsed) {
+        when (val parsed = NicoUrlParser.parse(text) ?: return) {
             is NicoParsedIntent.PlayVideo -> {
                 shortsViewModel.closeOverlay()
-                playerViewModel.playVideo(
-                    videoId = parsed.videoId,
-                    context = this,
-                    initialPositionMs = if (parsed.startPositionMs > 0L) parsed.startPositionMs else null
-                )
+                playerViewModel.playVideo(parsed.videoId, this, initialPositionMs = parsed.startPositionMs.takeIf { it > 0L })
             }
             is NicoParsedIntent.PlayShort -> {
                 playerViewModel.closePlayer()
-                shortsViewModel.openShortById(
-                    videoId = parsed.videoId,
-                    context = this
-                )
+                shortsViewModel.openShortById(parsed.videoId, this)
             }
-            is NicoParsedIntent.OpenUser -> {
-                mainViewModel.openUserPage(parsed.userId)
-            }
-            is NicoParsedIntent.OpenMylist -> {
-                mainViewModel.openMylist(parsed.mylistId)
-            }
-            is NicoParsedIntent.OpenSeries -> {
-                mainViewModel.openSeries(parsed.seriesId)
-            }
+            is NicoParsedIntent.OpenUser -> mainViewModel.openUserPage(parsed.userId)
+            is NicoParsedIntent.OpenMylist -> mainViewModel.openMylist(parsed.mylistId)
+            is NicoParsedIntent.OpenSeries -> mainViewModel.openSeries(parsed.seriesId)
         }
     }
 
@@ -218,15 +216,8 @@ class MainActivity : ComponentActivity() {
                 displayMode = pState.displayMode,
             )
         ) {
-            val (w, h) = PipHelper.resolvePipAspectRatio(
-                isPortraitVideo = pState.videoDetail?.isPortraitVideo == true
-            )
-            PipHelper.enterPip(
-                this,
-                aspectRatioWidth = w,
-                aspectRatioHeight = h,
-                isPlaying = playbackManager.playbackState.value.isActiveOrBuffering,
-            )
+            val (w, h) = PipHelper.resolvePipAspectRatio(pState.videoDetail?.isPortraitVideo == true)
+            PipHelper.enterPip(this, w, h, playbackManager.playbackState.value.isActiveOrBuffering)
         }
     }
 

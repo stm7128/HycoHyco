@@ -69,6 +69,13 @@ fun HycoVideoSeekBar(
         modifier = modifier
             .fillMaxWidth()
             .height(totalHeight)
+            .hycoSeekBarSemantics(
+                positionProvider = {
+                    if (isDragging) (dragRatio * safeDuration).toLong() else currentPositionMs
+                },
+                durationMs = durationMs,
+                onSeekTo = onSeekTo,
+            )
             .pointerInput(safeDuration) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

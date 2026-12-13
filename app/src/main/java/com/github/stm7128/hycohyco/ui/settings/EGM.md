@@ -22,7 +22,7 @@
 ## Invariants
 - `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用の一時 WebView。ファイル・コンテンツ・混在コンテンツへのアクセスを無効化し、トップレベルはニコニコと既知の外部 ID 認証先への HTTPS 遷移に限定する。`shouldOverrideUrlLoading`、`shouldInterceptRequest`、`onPageStarted` で照合する。セッション抽出または画面破棄時は WebView・キャッシュ・フォームデータ・Web Storage・Cookie を消去する。
 - `[NicoWebLoginNavigation.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
-- `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
+- `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを表示しつつ API 31 未満（Android 12 未満）では `[resolveDynamicColorPreferenceUi]` により保存済み設定を維持したままスイッチ無効化＋非対応理由を表示し、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` は不透明度スライダー変更を `alphaDraft` に保持し、`onValueChangeFinished` で `DanmakuDisplaySettings` を確定保存する。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]` は認証 Cookie・ユーザー ID・視聴履歴などの個人情報を一切含めない診断情報のみを扱い、`themeModeOption` は `.github/ISSUE_TEMPLATE/bug_report.yml` の選択肢（`"HyperOS"` / `"Material You"`）と一致させる。

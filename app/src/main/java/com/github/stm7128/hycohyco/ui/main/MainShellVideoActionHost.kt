@@ -16,6 +16,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
 import com.github.stm7128.hycohyco.ui.common.video.LocalVideoItemActionDispatcher
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemActionDispatcher
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemActionRequest
@@ -99,6 +101,7 @@ internal fun MainShellVideoActionHost(
 ) {
     val session by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
     val scope = rememberCoroutineScope()
+    val requestNotificationPermission = rememberNotificationPermissionAction()
     var playlistTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
     var shareTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
 
@@ -137,9 +140,11 @@ internal fun MainShellVideoActionHost(
                 playlistTargetVideo = video
             }
             VideoItemStandardAction.DOWNLOAD_OFFLINE -> {
-                scope.launch {
-                    val result = playerViewModel.enqueueOfflineDownload(video)
-                    Toast.makeText(context, result.feedbackMessage("オフライン保存を開始しました"), Toast.LENGTH_SHORT).show()
+                requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
+                    scope.launch {
+                        val result = playerViewModel.enqueueOfflineDownload(video)
+                        Toast.makeText(context, result.feedbackMessage("オフライン保存を開始しました"), Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             VideoItemStandardAction.OPEN_OWNER -> {

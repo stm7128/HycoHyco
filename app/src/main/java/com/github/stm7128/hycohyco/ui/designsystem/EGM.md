@@ -15,7 +15,7 @@
 
 ## Invariants
 - `[HycoTheme.kt:HycoTheme]`・`[HycoDarkThemeScope.kt:HycoDarkThemeScope]` はテーマや全画面切替時に単一コンポジション構造を維持し、配下の `PlayerView`・`DanmakuCanvas`・画面状態・スクロール位置を破棄しない。
-- `[HycoTheme.kt:HycoTheme]` は `isHyperOs == true` のとき Monet Dynamic Color を無効化し、`effectiveM3Scheme` を `hycoColorScheme`（全13ロール含む）へ整合させて M3 既定紫の露出を防ぐ。
+- `[HycoTheme.kt:HycoTheme]` は `isHyperOs == true` のとき Monet Dynamic Color を無効化し、`effectiveM3Scheme` を `hycoColorScheme`（全13ロール含む）へ整合させて M3 既定紫の露出を防ぐ。HyperOS 塗りボタン背景（`HyperOsFilledButtonBlue` / `HyperOsFilledButtonDestructiveRed`）および明暗エラー文字色（`HyperOsLightErrorRed` / `HyperOsDarkErrorRed`）は通常文字 WCAG AA 4.5:1 以上を満たす値を保つ。
 - `ui/designsystem/` 内から `data/`・`player/`・他 `ui/*` パッケージへの逆依存を一切禁止する（CI で自動検査）。
 
 ## Side Effects

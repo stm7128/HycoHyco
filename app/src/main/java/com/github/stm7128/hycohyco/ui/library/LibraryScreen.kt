@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import org.koin.androidx.compose.koinViewModel
@@ -46,6 +48,7 @@ fun LibraryScreen(
     val context = LocalContext.current
     val bottomPadding = contentPadding.calculateBottomPadding()
     var batchVideos by remember { mutableStateOf<List<VideoSummary>?>(null) }
+    val requestNotificationPermission = rememberNotificationPermissionAction()
 
     LaunchedEffect(uiState.actionMessage) {
         val message = uiState.actionMessage ?: return@LaunchedEffect
@@ -159,7 +162,9 @@ fun LibraryScreen(
             onDismissFinished = onDismissFinished,
             onEnqueue = { type ->
                 batchVideos = null
-                viewModel.enqueueBatchDownloads(videos, type)
+                requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
+                    viewModel.enqueueBatchDownloads(videos, type)
+                }
             }
         )
     }

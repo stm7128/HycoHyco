@@ -249,6 +249,7 @@
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
 | `ui/common/LoginNavigation.kt` | 画面階層を問わずルートの `LoginSheet` を開くための `LocalLoginLauncher` CompositionLocal |
+| `ui/common/NotificationPermissionCoordinator.kt` | 再生・保存導線ごとの `POST_NOTIFICATIONS` 権限説明ダイアログ・セッション内重複抑止コーディネーター |
 | `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |
 | `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
@@ -414,7 +415,8 @@
 | `PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
 | `VideoPlayerStatusOverlay.kt` | プレイヤーサーフェス上のバッファリング／エラー再試行ステータスオーバーレイ |
 | `VideoPlayerControlsOverlay.kt` | 再生/一時停止・シークバー・設定/PiP/弾幕/自動再生・全画面切替・サイドパネル開閉オーバーレイ |
-| `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画に対応したスマート動画シークバー |
+| `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画と `hycoSeekBarSemantics` に対応したスマート動画シークバー |
+| `SeekBarAccessibility.kt` | 3 種のシークバーで共有する TalkBack 用 `progressBarRangeInfo`（1% 量子化）・`setProgress`・長さ未確定ガード |
 | `InteractiveMiniBottomSeekBar.kt` | コントロール非表示時も直接タップ/ドラッグ可能な画面下端 2.dp シークバー |
 | `NextVideoCountdownOverlay.kt` | シリーズ次枠自動再生カウントダウンオーバーレイ |
 | `PlayerFeedbackOverlay.kt` | 共有シートおよび操作フィードバック通知バナーオーバーレイ |

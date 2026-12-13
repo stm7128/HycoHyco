@@ -15,7 +15,11 @@ import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
 internal val HyperOsPrimaryBlue = Color(0xFF007AFF)
-private val AccessibleWidgetBrandBlue = Color(0xFF0066CC)
+internal val HyperOsFilledButtonBlue = Color(0xFF0066CC)
+internal val HyperOsFilledButtonDestructiveRed = Color(0xFFC9241D)
+internal val HyperOsLightErrorRed = Color(0xFFC9241D)
+internal val HyperOsDarkErrorRed = Color(0xFFFF6961)
+private val AccessibleWidgetBrandBlue = HyperOsFilledButtonBlue
 
 /**
  * Glance ウィジェット用の `< API 31` フォールバック M3 ColorProviders を生成する。
@@ -126,7 +130,7 @@ internal fun createHycoColorScheme(
         onSurfaceVariant = onSurfVar,
         surfaceContainer = surfCont,
         outline = if (isDark) Color(0xFF404040) else Color(0xFFD9D9D9),
-        error = Color(0xFFFF3B30),
+        error = if (isDark) HyperOsDarkErrorRed else HyperOsLightErrorRed,
         nicoruAccent = nicoruAccent,
         warningAccent = warningAccent,
         ownerAccent = ownerAccent,

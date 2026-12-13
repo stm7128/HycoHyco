@@ -84,6 +84,13 @@ fun InteractiveMiniBottomSeekBar(
                 .fillMaxWidth()
                 .height(22.dp)
                 .align(Alignment.BottomCenter)
+                .hycoSeekBarSemantics(
+                    positionProvider = {
+                        if (isDragging) (dragRatio * safeDuration).toLong() else currentPositionMs
+                    },
+                    durationMs = durationMs,
+                    onSeekTo = onSeekTo,
+                )
                 .pointerInput(safeDuration) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {

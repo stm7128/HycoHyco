@@ -5,7 +5,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * HyperOS / Material You カラースキーム生成 (`createHycoColorScheme`, `createEffectiveM3Scheme`) の単体テスト。
@@ -105,5 +109,45 @@ class HycoThemeColorsTest {
             m3ColorScheme = customM3Dark
         )
         assertEquals(Color.White, hyperOsDarkScheme.onPrimary)
+    }
+
+    @Test
+    fun `HyperOS塗りボタンとエラー通常文字は明暗ともにWCAG_AAの4_5対1以上を満たす`() {
+        assertTrue(contrastRatio(Color.White, HyperOsFilledButtonBlue) >= 4.5)
+        assertTrue(contrastRatio(Color.White, HyperOsFilledButtonDestructiveRed) >= 4.5)
+
+        val lightScheme = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = false,
+            m3ColorScheme = lightColorScheme()
+        )
+        assertTrue(contrastRatio(lightScheme.error, lightScheme.surface) >= 4.5)
+        assertTrue(contrastRatio(lightScheme.error, lightScheme.background) >= 4.5)
+
+        val darkScheme = createHycoColorScheme(
+            isHyperOs = true,
+            isDark = true,
+            m3ColorScheme = darkColorScheme()
+        )
+        assertTrue(contrastRatio(darkScheme.error, darkScheme.surface) >= 4.5)
+        assertTrue(contrastRatio(darkScheme.error, darkScheme.background) >= 4.5)
+    }
+
+    private fun contrastRatio(foreground: Color, background: Color): Double {
+        val l1 = relativeLuminance(foreground)
+        val l2 = relativeLuminance(background)
+        val brighter = max(l1, l2)
+        val darker = min(l1, l2)
+        return (brighter + 0.05) / (darker + 0.05)
+    }
+
+    private fun relativeLuminance(color: Color): Double {
+        fun linearize(channel: Float): Double {
+            val c = channel.toDouble()
+            return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * linearize(color.red) +
+            0.7152 * linearize(color.green) +
+            0.0722 * linearize(color.blue)
     }
 }

@@ -46,7 +46,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[FloatingMiniPlayer.kt:FloatingMiniPlayer]`
   - `[PlayerPredictiveBack.kt:PlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:rememberPlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:PlayerPredictiveBackHandler]`, `[PlayerPredictiveBack.kt:playerPredictiveBackGraphics]`
   - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[PlayerGestureHud.kt:PlayerGestureHud]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
-  - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`
+  - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`, `[SeekBarAccessibility.kt:hycoSeekBarSemantics]`（シーク可能時の `progressBarRangeInfo` 1% 量子化 + `setProgress` 公開、長さ未確定時インデターミネート・`setProgress` 無効）
   - `[NextVideoCountdownOverlay.kt:NextVideoCountdownOverlay]`, `[PlayerFeedbackOverlay.kt:PlayerFeedbackOverlay]`
 - **Info, Comments, Recommends & Sheets/Dialogs**:
   - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoDescriptionCard.kt:DescriptionCard]`, `[ContentTreeSection.kt:ContentTreeSection]`, `[ContentTreeSheet.kt:ContentTreeSheet]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`

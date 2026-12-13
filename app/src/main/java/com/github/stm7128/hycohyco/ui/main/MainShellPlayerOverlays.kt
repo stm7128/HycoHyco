@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 import com.github.stm7128.hycohyco.ui.player.*
 
@@ -39,6 +41,12 @@ internal fun MainShellPlayerOverlays(
     onOpenSeries: (Long) -> Unit = {},
     context: Context
 ) {
+    val requestNotificationPermission = rememberNotificationPermissionAction()
+    LaunchedEffect(playerUiState.displayMode) {
+        if (playerUiState.displayMode != PlayerDisplayMode.HIDDEN && !isInPip) {
+            requestNotificationPermission(NotificationPermissionFeature.PLAYBACK) {}
+        }
+    }
     // Android 14/15 予測型戻る（Predictive Back）によるプレイヤー縮小制御
     val predictiveBackState = rememberPlayerPredictiveBackState()
     LaunchedEffect(playerUiState.displayMode, isFullscreen) {
@@ -132,7 +140,11 @@ internal fun MainShellPlayerOverlays(
             onAddToMylist = { playerViewModel.addCurrentVideoToMylist(it) },
             onClearPlaylistMessage = { playerViewModel.clearPlaylistMessage() },
             onGestureModeSelected = { mode -> playerViewModel.setGestureMode(mode) },
-            onDownloadVideo = { type -> playerViewModel.downloadCurrentVideo(type) },
+            onDownloadVideo = { type ->
+                requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
+                    playerViewModel.downloadCurrentVideo(type)
+                }
+            },
             onToggleLike = { playerViewModel.toggleLike() },
             onToggleFollow = { playerViewModel.toggleFollowOwner() },
             onOwnerFollowChanged = { id, followed -> playerViewModel.updateOwnerFollowState(id, followed) },

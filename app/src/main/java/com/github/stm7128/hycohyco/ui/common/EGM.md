@@ -14,6 +14,7 @@
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` - `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で OS 共有・URL コピー・生 ID コピーを提供する共通シート。
 - `[LoginNavigation.kt:LocalLoginLauncher]` - 画面階層を問わずルート上の `[LoginSheet]` を起動するための `CompositionLocal`。
+- `[NotificationPermissionCoordinator.kt:NotificationPermissionFeature]`, `[NotificationPermissionCoordinator.kt:NotificationPermissionGateState]`, `[NotificationPermissionCoordinator.kt:NotificationPermissionRationaleDialog]`, `[NotificationPermissionCoordinator.kt:LocalNotificationPermissionRequester]` - API 33+ 通知権限をアプリ起動時ではなく再生・保存の機能別導線で説明付き要求（同一セッション重複抑止・拒否後も操作/閲覧継続）する調整ヘルパー。
 - `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。
 
 ## Invariants

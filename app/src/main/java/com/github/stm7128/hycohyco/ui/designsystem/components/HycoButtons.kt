@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.ui.designsystem.HyperOsFilledButtonBlue
+import com.github.stm7128.hycohyco.ui.designsystem.HyperOsFilledButtonDestructiveRed
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
@@ -33,14 +35,16 @@ fun HycoButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    isOutlined: Boolean = false
+    isOutlined: Boolean = false,
+    isDestructive: Boolean = false,
 ) {
     val isHyperOs = LocalAppThemeMode.current == AppThemeMode.HYPER_OS
     HycoButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        isOutlined = isOutlined
+        isOutlined = isOutlined,
+        isDestructive = isDestructive,
     ) {
         if (isHyperOs) {
             MiuixText(text = text)
@@ -62,12 +66,13 @@ fun HycoButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isOutlined: Boolean = false,
+    isDestructive: Boolean = false,
     contentPadding: PaddingValues = MaterialButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
 ) {
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            val primary = HycoTheme.colors.primary
+            val primaryFill = if (isDestructive) HyperOsFilledButtonDestructiveRed else HyperOsFilledButtonBlue
             val borderModifier = if (isOutlined) {
                 Modifier.border(
                     width = 1.dp,
@@ -81,19 +86,19 @@ fun HycoButton(
                 MiuixButtonDefaults.buttonColors(
                     color = Color.Transparent,
                     disabledColor = Color.Transparent,
-                    contentColor = HycoTheme.colors.onSurface,
+                    contentColor = if (isDestructive) HycoTheme.colors.error else HycoTheme.colors.onSurface,
                     disabledContentColor = HycoTheme.colors.onSurfaceVariant
                 )
             } else {
                 MiuixButtonDefaults.buttonColorsPrimary(
-                    color = primary,
-                    disabledColor = primary.copy(alpha = 0.38f),
+                    color = primaryFill,
+                    disabledColor = primaryFill.copy(alpha = 0.38f),
                     contentColor = Color.White,
                     disabledContentColor = Color.White.copy(alpha = 0.6f)
                 )
             }
             val fgColor = when {
-                isOutlined && enabled -> HycoTheme.colors.onSurface
+                isOutlined && enabled -> if (isDestructive) HycoTheme.colors.error else HycoTheme.colors.onSurface
                 isOutlined -> HycoTheme.colors.onSurfaceVariant
                 enabled -> Color.White
                 else -> Color.White.copy(alpha = 0.6f)

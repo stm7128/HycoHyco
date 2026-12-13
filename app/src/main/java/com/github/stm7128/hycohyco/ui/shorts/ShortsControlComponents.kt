@@ -40,6 +40,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.player.hycoSeekBarSemantics
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -177,6 +178,13 @@ internal fun ShortsBottomSeekBar(
     Box(
         modifier = modifier
             .height(26.dp)
+            .hycoSeekBarSemantics(
+                positionProvider = {
+                    if (isDragging) (dragRatio * safeDuration).toLong() else positionProvider()
+                },
+                durationMs = durationMs,
+                onSeekTo = onSeekTo,
+            )
             .pointerInput(safeDuration) {
                 detectTapGestures { offset ->
                     val ratio = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)

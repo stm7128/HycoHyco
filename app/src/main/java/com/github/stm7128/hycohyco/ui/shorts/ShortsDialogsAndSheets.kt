@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 import org.koin.compose.koinInject
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
@@ -29,6 +31,7 @@ internal fun ShortsDialogsAndSheets(
     onOpenBaseVideo: (String) -> Unit,
     onSearchShortTag: (String) -> Unit = {}
 ) {
+    val requestNotificationPermission = rememberNotificationPermissionAction()
     HycoAnimatedOverlaySlot(
         targetState = if (uiState.isDetailSheetVisible) uiState.activeDetail else null
     ) { visible, activeDetail, onDismissFinished ->
@@ -48,7 +51,11 @@ internal fun ShortsDialogsAndSheets(
                 }
             },
             onSeekTo = viewModel::seekTo,
-            onDownload = { type -> viewModel.downloadActiveShort(type) },
+            onDownload = { type ->
+                requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
+                    viewModel.downloadActiveShort(type)
+                }
+            },
             tagEditState = uiState.tagEditState,
             tagActions = VideoTagActions(
                 onTagClick = onSearchShortTag,

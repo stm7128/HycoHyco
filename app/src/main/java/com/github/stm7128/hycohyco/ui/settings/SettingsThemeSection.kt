@@ -13,6 +13,34 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreferen
 
 private val DARK_THEME_LABELS = listOf("システム設定に従う", "ライトテーマ", "ダークテーマ")
 
+internal data class DynamicColorPreferenceUiState(
+    val isSupported: Boolean,
+    val checked: Boolean,
+    val enabled: Boolean,
+    val summary: String,
+)
+
+/**
+ * OS バージョンに応じた Dynamic Color スイッチの表示状態を返す。
+ * API 31 未満では設定値を書き換えずにスイッチのみ無効化し、非対応理由を表示する。
+ */
+internal fun resolveDynamicColorPreferenceUi(
+    sdkInt: Int,
+    savedDynamicColorEnabled: Boolean,
+): DynamicColorPreferenceUiState {
+    val supported = sdkInt >= Build.VERSION_CODES.S
+    return DynamicColorPreferenceUiState(
+        isSupported = supported,
+        checked = if (supported) savedDynamicColorEnabled else false,
+        enabled = supported,
+        summary = if (supported) {
+            "壁紙から抽出したカラーをアプリ全体に適用します"
+        } else {
+            "Android 12 以降で利用できます（現在は標準配色を使用）"
+        },
+    )
+}
+
 /**
  * 設定画面の外観・テーマ設定セクション
  */
@@ -47,11 +75,13 @@ fun SettingsThemeSection(
 
         // Dynamic Color (壁紙連動 Monet) - Material You デザイン時のみ表示
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU) {
+            val dynamicUi = resolveDynamicColorPreferenceUi(Build.VERSION.SDK_INT, themeSettings.isDynamicColor)
             HycoSwitchPreference(
                 title = "Dynamic Color (壁紙連動 Monet)",
-                summary = "壁紙から抽出したカラーをアプリ全体に適用します",
-                checked = themeSettings.isDynamicColor,
-                onCheckedChange = onDynamicColorChanged
+                summary = dynamicUi.summary,
+                checked = dynamicUi.checked,
+                onCheckedChange = onDynamicColorChanged,
+                enabled = dynamicUi.enabled,
             )
         }
 

@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
+import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
@@ -62,6 +64,13 @@ fun ShortsPagerScreen(
     val context = LocalContext.current
 
     var selectedOwner by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val requestNotificationPermission = rememberNotificationPermissionAction()
+
+    LaunchedEffect(uiState.activeDetail?.id) {
+        if (uiState.activeDetail != null) {
+            requestNotificationPermission(NotificationPermissionFeature.PLAYBACK) {}
+        }
+    }
 
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage ?: return@LaunchedEffect
@@ -177,7 +186,11 @@ fun ShortsPagerScreen(
                         onOpenPlaylist = { viewModel.togglePlaylistSheet(true) },
                         onOpenShare = { viewModel.toggleShareSheet(true) },
                         onOpenDetail = { viewModel.toggleDetailSheet(true) },
-                        onDownload = { viewModel.downloadActiveShort() },
+                        onDownload = {
+                            requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
+                                viewModel.downloadActiveShort()
+                            }
+                        },
                         onOpenOwnerProfile = { uid, uname -> selectedOwner = uid to uname },
                         onOpenBaseVideo = onOpenBaseVideo,
                         onSeekTo = viewModel::seekTo

@@ -16,7 +16,7 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、確定ページへの再試行接続、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
 - `[ShortPageContent.kt:ShortPageContent]` - `internal` ページ単位コンポーザブル。分離された `TextureView` ベース `PlayerView` と `DanmakuCanvas` を接続する。確定ページで再生準備中・失敗時の再試行・一時停止中の再生ボタンを表示する。
 - `[ShortsOverlayControls.kt:ShortsOverlayControls]` - 上部バー・右側アクション列・左下メタデータ／本編誘導カード・シークバーを表示するオーバーレイ HUD。投稿者プロフィールとフォローは個別の 48 dp 操作枠を使う。
-- `[ShortsControlComponents.kt]` - `internal` `ShortsTopBar`、`ShortActionButton`、カスタム `Canvas`+`pointerInput` 実装の極細シークバー `ShortsBottomSeekBar`、および `Locale.ROOT` 対応済み `formatCompactNumber`。
+- `[ShortsControlComponents.kt]` - `internal` `ShortsTopBar`、`ShortActionButton`、カスタム `Canvas`+`pointerInput`+`hycoSeekBarSemantics` 実装の極細シークバー `ShortsBottomSeekBar`、および `Locale.ROOT` 対応済み `formatCompactNumber`。
 - `[ShortsDialogsAndSheets.kt:ShortsDialogsAndSheets]` - 詳細・コメント・コメント投稿・プレイリスト（`isLoggedIn` 連携込み）・共有・お礼・ユーザープロフィール全 7 シート／ダイアログを `HycoAnimatedOverlaySlot`／常駐 `visible` でホスト。
 - `[ShortsDetailSheet.kt:ShortsDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で全文タイトル・統計・投稿者・保存カード（`contentPadding = PaddingValues(12.dp)`）・ピン留め本編動画・編集可能タグ・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` を表示。
 - `[ShortsCommentSheet.kt:ShortsCommentSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）でコメント一覧・タップシーク・ニコる・投稿導線を表示。
