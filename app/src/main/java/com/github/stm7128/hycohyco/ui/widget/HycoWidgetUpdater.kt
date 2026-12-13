@@ -79,7 +79,7 @@ internal class HycoWidgetSyncEngine(
                 pendingToCancel = drainWaiters() to CancellationException("ウィジェット同期スコープは停止済みです")
                 return@synchronized null
             }
-            if (workerJob?.isActive == true) return@synchronized null
+            if (workerJob?.isCompleted == false) return@synchronized null
             val createdJob = scope.launch(start = CoroutineStart.LAZY) {
                 runWorkerLoop()
             }
@@ -97,7 +97,7 @@ internal class HycoWidgetSyncEngine(
                         waitersToCancel = drainWaiters() to cancelError
                     } else if (hasPendingWork()) {
                         triggerChannel.trySend(Unit)
-                        shouldRestart = workerJob?.isActive != true
+                        shouldRestart = workerJob?.isCompleted != false
                     }
                 }
                 waitersToCancel?.let { (waiters, err) ->

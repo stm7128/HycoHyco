@@ -9,12 +9,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 
 class HycoWidgetUpdaterTest {
@@ -223,6 +226,42 @@ class HycoWidgetUpdaterTest {
         queuedDispatcher.runAllPending()
         assertTrue(syncDeferred.isCompleted)
         assertTrue(syncDeferred.isCancelled)
+    }
+
+    @Test(timeout = 10_000)
+    fun `並行同期要求が重なってもワーカーは二重起動せずpublisherは常に直列実行される`() = runBlocking {
+        repeat(80) { round ->
+            val stateFlow = MutableStateFlow(
+                PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画$round", "投稿者", "sm$round"),
+            )
+            val activePublishers = AtomicInteger(0)
+            val maxConcurrentPublishers = AtomicInteger(0)
+            val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val engine = HycoWidgetSyncEngine(
+                scope = engineScope,
+                snapshotProvider = { stateFlow.value },
+                publisher = {
+                    val current = activePublishers.incrementAndGet()
+                    maxConcurrentPublishers.accumulateAndGet(current, ::maxOf)
+                    try {
+                        yield()
+                        true
+                    } finally {
+                        activePublishers.decrementAndGet()
+                    }
+                },
+            )
+
+            val results = (0 until 8).map {
+                async(Dispatchers.Default) {
+                    engine.requestSyncAndAwait(force = true)
+                }
+            }.awaitAll()
+
+            assertTrue(results.all { it })
+            assertEquals(1, maxConcurrentPublishers.get())
+            engineScope.cancel()
+        }
     }
 
     private class QueuedSyncDispatcher : CoroutineDispatcher() {
