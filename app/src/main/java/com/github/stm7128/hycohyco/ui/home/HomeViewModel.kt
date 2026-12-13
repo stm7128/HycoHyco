@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.ui.common.BoundedSummaryCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
 
 sealed interface HomeRankingUiState {
     data object Loading : HomeRankingUiState
@@ -97,7 +97,7 @@ class HomeViewModel(
     private var followJob: Job? = null
     private var shortsJob: Job? = null
 
-    internal val videoSummaryCache = ConcurrentHashMap<String, VideoSummary>()
+    internal val videoSummaryCache = BoundedSummaryCache<VideoSummary>()
     internal var enrichJob: Job? = null
 
     init {
@@ -131,6 +131,7 @@ class HomeViewModel(
         followJob?.cancel(); followJob = null
         shortsJob?.cancel(); shortsJob = null
         enrichJob?.cancel(); enrichJob = null
+        videoSummaryCache.clear()
         _recommendFeed.value = HomeRecommendFeed()
         _isRecommendLoading.value = false
         _recommendError.value = null

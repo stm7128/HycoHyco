@@ -238,6 +238,7 @@
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
 | `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
+| `ui/common/BoundedSummaryCache.kt` | 最大保持件数 500 件の LRU 動画補完メモリキャッシュ（スレッドセーフ・無効化 API 付き） |
 | `ui/common/HycoAsyncImage.kt` | サムネイル画像のロード・重複リクエスト排除・LRU メモリ容量の取得と削除 |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |

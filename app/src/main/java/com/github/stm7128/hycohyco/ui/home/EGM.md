@@ -26,7 +26,7 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 ## Side Effects
 - `[HomeViewModel.kt:HomeViewModel]` - Collects `themeRepository?.themeSettings` once and observes `sessionTracker.state` continuously in `scope`（セッション切替時は `recommendFeed` / おすすめタグ / `followFeed` / `shortsFeed` と進行中 Job を即座にクリアしてから必要に応じ再取得し、推奨取得に失敗しても旧アカウントの結果を残さない）。
 - `[HomeViewModel.kt:HomeViewModel]` - Executes network requests via `videoRepository` (`getHomeRecommendFeed`, `getRecommendedShorts`, `getGenreRanking`, `getVideoSummaries` with `SessionRequestGuard`) and `cloudLibraryRepository` (`getFollowFeed`).
-- `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `ConcurrentHashMap<String, VideoSummary>` cache, mutates `MutableStateFlow` states, and writes logs via `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogE]`.
+- `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `[BoundedSummaryCache]` (`maxEntries = 500` LRU, cleared on session switch), mutates `MutableStateFlow` states, and writes logs via `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogE]`.
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

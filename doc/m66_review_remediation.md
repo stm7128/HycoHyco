@@ -70,3 +70,17 @@ flowchart TD
 - [CloudHistoryPagingComponents.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudHistoryPagingComponents.kt), [CloudHistoryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudHistoryViews.kt), [CloudNicoruHistoryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudNicoruHistoryViews.kt)
 - [WatchLaterListView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/WatchLaterListView.kt), [CloudLibraryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudLibraryViews.kt), [CloudMylistDetailView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudMylistDetailView.kt), [LibraryTabContainers.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryTabContainers.kt), [LibraryScreen.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryScreen.kt)
 - テスト: [LibraryCloudHistoryAndMylistTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudHistoryAndMylistTest.kt)
+
+---
+
+## Batch M66-1c: 補完キャッシュ上限導入（`R-022`）
+
+### 1. 責務と概要
+
+動画補完用メモリキャッシュを無制限の `ConcurrentHashMap` から最大 500 件のスレッドセーフ LRU キャッシュ (`BoundedSummaryCache`) へ置換し、`LibraryViewModel` の履歴・プレイリスト削除時の対象無効化および `HomeViewModel` のセッション切替時クリアを追加した。
+
+### 2. 変更・新設ファイル一覧
+
+- [BoundedSummaryCache.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/BoundedSummaryCache.kt)
+- [LibraryViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryViewModel.kt), [HomeViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/HomeViewModel.kt)
+- テスト: [BoundedSummaryCacheTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/common/BoundedSummaryCacheTest.kt)

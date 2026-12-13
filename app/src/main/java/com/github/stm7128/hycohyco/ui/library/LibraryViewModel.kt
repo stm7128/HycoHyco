@@ -18,6 +18,7 @@ import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
+import com.github.stm7128.hycohyco.ui.common.BoundedSummaryCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 視聴履歴・ローカルプレイリスト・ダウンロードおよびクラウドライブラリを管理する ViewModel
@@ -56,8 +56,8 @@ class LibraryViewModel(
         _uiState.update(transform)
     }
 
-    // 重複通信を防止する動画詳細メモリキャッシュ
-    private val videoSummaryCache = ConcurrentHashMap<String, VideoSummary>()
+    // 重複通信を防止する上限付き LRU 動画詳細メモリキャッシュ
+    internal val videoSummaryCache = BoundedSummaryCache<VideoSummary>()
 
     // 重複購読・通信を防止する Job 管理
     private var playlistDetailJob: Job? = null
@@ -112,8 +112,14 @@ class LibraryViewModel(
         }
     }
 
-    fun deleteHistoryItem(videoId: String) = scope.launch { libraryRepository.deleteWatchHistory(videoId) }
-    fun clearAllHistory() = scope.launch { libraryRepository.clearAllWatchHistory() }
+    fun deleteHistoryItem(videoId: String) = scope.launch {
+        videoSummaryCache.invalidate(videoId)
+        libraryRepository.deleteWatchHistory(videoId)
+    }
+    fun clearAllHistory() = scope.launch {
+        videoSummaryCache.invalidateAll(_uiState.value.historyItems.map { it.videoId })
+        libraryRepository.clearAllWatchHistory()
+    }
 
     fun openPlaylistDetail(playlist: LocalPlaylist) {
         playlistDetailJob?.cancel()
@@ -280,6 +286,7 @@ class LibraryViewModel(
         if (_uiState.value.activePlaylist?.id == playlistId) closePlaylistDetail()
     }
     fun removeVideoFromPlaylist(playlistId: String, videoId: String) = scope.launch {
+        videoSummaryCache.invalidate(videoId)
         libraryRepository.removeVideoFromPlaylist(playlistId, videoId)
     }
 }
