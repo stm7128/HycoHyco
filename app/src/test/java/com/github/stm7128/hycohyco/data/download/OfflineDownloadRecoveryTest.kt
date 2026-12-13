@@ -69,6 +69,14 @@ class OfflineDownloadRecoveryTest {
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, progressPercent = progressPercent, errorMessage = errorMessage) }
             }
+            override fun updateStatusIfCurrent(
+                videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
+                progressPercent: Int, errorMessage: String?,
+            ): Boolean {
+                val cur = dbItems[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
+            }
         }
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
@@ -97,6 +105,14 @@ class OfflineDownloadRecoveryTest {
             override fun getDownload(videoId: String) = failingRepoDb[videoId]
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 failingRepoDb[videoId]?.let { failingRepoDb[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+            override fun updateStatusIfCurrent(
+                videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
+                progressPercent: Int, errorMessage: String?,
+            ): Boolean {
+                val cur = failingRepoDb[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                failingRepoDb[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
             }
         }
         val failManager = OfflineDownloadManager(
@@ -159,6 +175,14 @@ class OfflineDownloadRecoveryTest {
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, errorMessage = errorMessage) }
             }
+            override fun updateStatusIfCurrent(
+                videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
+                progressPercent: Int, errorMessage: String?,
+            ): Boolean {
+                val cur = dbItems[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
+            }
         }
         val firstSyncEntered = CompletableDeferred<Unit>()
         val allowFirstSyncFinish = CompletableDeferred<Unit>()
@@ -206,6 +230,14 @@ class OfflineDownloadRecoveryTest {
             }
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 batchDb[videoId]?.let { batchDb[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+            override fun updateStatusIfCurrent(
+                videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
+                progressPercent: Int, errorMessage: String?,
+            ): Boolean {
+                val cur = batchDb[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                batchDb[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
             }
         }
         val serialEntered = CompletableDeferred<Unit>()

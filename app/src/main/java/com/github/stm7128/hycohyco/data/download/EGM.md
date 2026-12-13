@@ -27,7 +27,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: 削除の開始後は同じ動画の再予約を拒否し、開始済みの予約書き込みと実行中の保存・後始末が完了してからファイルと DB を削除する。
 - `[OfflineDownloader.kt:getDownloadDir]`: 英数字・アンダースコア・ハイフン 1〜32 文字の ID を許可し、正規化後も基準ディレクトリ直下の同じ ID に解決されることを確認する。コメント・サムネイル取得のキャンセルは呼び出し側へ伝播する。
 - `[OfflineDownloadQueueSync.kt:runOfflineDownloadTask]`: 項目の例外を `supervisorScope` 内で回収する。失敗時は不完全なファイルの削除、`DownloadStatus.FAILED` の記録、失敗通知を試みて次の予約へ進む。利用者による中止は失敗通知を出さず、サービス停止によるキャンセルは実行中の項目を後始末してから伝播する。
-- **一括保存**: ショート、重複、保存済み・進行中を除く。DB 予約を終えてから `ACTION_SYNC_QUEUED` を一回送る。開始できない場合は予約した待機項目に失敗を記録して再試行できるようにする。また同期未確認 ID でも DB 上で既に `DOWNLOADING` / `COMPLETED` へ進んでいる項目は成功として扱い、`FAILED` へ戻さない。
+- **一括保存**: ショート、重複、保存済み・進行中を除く。DB 予約を終えてから `ACTION_SYNC_QUEUED` を一回送る。開始できない場合は予約した待機項目に条件付き更新 (`updateStatusIfCurrent`) で失敗を記録して再試行できるようにする。また同期未確認 ID でも DB 上で既に `DOWNLOADING` / `COMPLETED` へ進んでいる項目（更新直前の競合含む）は成功として扱い、`FAILED` へ戻さない。
 
 ## Side Effects
 - `[OfflineDownloader.kt:downloadVideo]`: Watch / Domand HLS / セグメント / 暗号鍵 / コメント / サムネイル各 URL へ HTTP 通信を行い、`getDownloadDir(videoId)`（`getExternalFilesDir("downloads")/{videoId}` または `filesDir/downloads/{videoId}`）配下に `video.mp4`, `audio.m4a`, `video.m3u8`, `audio.m3u8`, `master.m3u8`, `comments.json`, `thumbnail.jpg` を保存する。

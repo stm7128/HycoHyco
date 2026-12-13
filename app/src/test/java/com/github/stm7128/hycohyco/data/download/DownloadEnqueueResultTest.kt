@@ -50,6 +50,18 @@ class DownloadEnqueueResultTest {
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 if (status == DownloadStatus.FAILED) failedUpdates += videoId to errorMessage
             }
+            override fun updateStatusIfCurrent(
+                videoId: String,
+                expectedStatus: DownloadStatus,
+                newStatus: DownloadStatus,
+                progressPercent: Int,
+                errorMessage: String?,
+            ): Boolean {
+                val current = getDownload(videoId)?.status ?: return false
+                if (current != expectedStatus) return false
+                updateStatus(videoId, newStatus, progressPercent, errorMessage)
+                return true
+            }
         }
         val manager = OfflineDownloadManager(
             downloadRepository = fakeRepo,
@@ -102,6 +114,18 @@ class DownloadEnqueueResultTest {
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, errorMessage = errorMessage) }
             }
+            override fun updateStatusIfCurrent(
+                videoId: String,
+                expectedStatus: DownloadStatus,
+                newStatus: DownloadStatus,
+                progressPercent: Int,
+                errorMessage: String?,
+            ): Boolean {
+                val cur = dbItems[videoId] ?: return false
+                if (cur.status != expectedStatus) return false
+                dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
+            }
         }
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
@@ -124,6 +148,51 @@ class DownloadEnqueueResultTest {
         assertEquals(DownloadStatus.DOWNLOADING, dbItems["sm_dl"]?.status)
         assertEquals(DownloadStatus.COMPLETED, dbItems["sm_done"]?.status)
         assertEquals(DownloadStatus.FAILED, dbItems["sm_miss"]?.status)
+    }
+
+    @Test
+    fun `状態確認とFAILED更新の隙間でServiceがDOWNLOADINGへ進めても上書きせず失敗件数に含めない`() = runBlocking {
+        val dbItems = linkedMapOf<String, DownloadedVideoItem>()
+        val repo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = flowOf(emptyList<DownloadedVideoItem>())
+            override fun getDownload(videoId: String) = dbItems[videoId]
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                dbItems[item.videoId] = item
+                return DownloadEnqueueResult.Enqueued
+            }
+            override fun updateStatusIfCurrent(
+                videoId: String,
+                expectedStatus: DownloadStatus,
+                newStatus: DownloadStatus,
+                progressPercent: Int,
+                errorMessage: String?,
+            ): Boolean {
+                // Manager が getDownload() で QUEUED 確認した直後・原子的更新直前に Service が DOWNLOADING へ遷移する競合を模擬
+                if (videoId == "sm_race" && expectedStatus == DownloadStatus.QUEUED && newStatus == DownloadStatus.FAILED) {
+                    dbItems[videoId] = dbItems.getValue(videoId).copy(status = DownloadStatus.DOWNLOADING)
+                }
+                val cur = dbItems[videoId] ?: return false
+                if (cur.status != expectedStatus) return false
+                dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
+            }
+        }
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = { Result.success(emptySet()) },
+        )
+
+        val result = manager.enqueueBatch(
+            videos = listOf(summary("sm_race")),
+            existingDownloads = emptyList(),
+            downloadType = DownloadType.VIDEO_AND_DANMAKU,
+        )
+        assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 0, failedCount = 0), result)
+        assertEquals(DownloadStatus.DOWNLOADING, dbItems["sm_race"]?.status)
+        // 先に失敗へ遷移済みなら Service 側の QUEUED -> DOWNLOADING 遷移も拒否される
+        assertFalse(repo.updateStatusIfCurrent("sm_other", DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING))
     }
 
     private fun summary(id: String) = VideoSummary(

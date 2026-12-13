@@ -224,20 +224,24 @@ class OfflineDownloadManager internal constructor(
             onFailure = { expectedIds.toSet() },
         )
         // 先行同期がワーカーへ取り込んで既に DOWNLOADING/COMPLETED へ進んだ項目は失敗扱いから除外する
-        val unconfirmedIds = rawUnconfirmedIds.filterNotTo(mutableSetOf()) { videoId ->
-            val currentStatus = runCatching { downloadRepository.getDownload(videoId)?.status }.getOrNull()
-            currentStatus == DownloadStatus.DOWNLOADING || currentStatus == DownloadStatus.COMPLETED
-        }
-        unconfirmedIds.forEach { videoId ->
+        val actualFailedIds = mutableSetOf<String>()
+        rawUnconfirmedIds.forEach { videoId ->
             try {
-                downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")
+                val currentStatus = downloadRepository.getDownload(videoId)?.status
+                if (currentStatus == DownloadStatus.DOWNLOADING || currentStatus == DownloadStatus.COMPLETED) {
+                    return@forEach
+                }
+                if (downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")) {
+                    actualFailedIds += videoId
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (statusError: Exception) {
                 safeLogW("OfflineDownloadManager", "保存失敗を記録できませんでした: $videoId", statusError)
+                actualFailedIds += videoId
             }
         }
-        return@withLock unconfirmedIds
+        return@withLock actualFailedIds
     }
 
     private suspend fun resolveCurrentAccountKey(): String {

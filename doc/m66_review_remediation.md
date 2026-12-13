@@ -362,3 +362,18 @@ flowchart TD
 - [BackupModels.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupModels.kt), [BackupImportConfirmation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportConfirmation.kt), [BackupImportValidation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidation.kt), [BackupManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupManager.kt), [SettingsBackupConfirmDialog.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsBackupConfirmDialog.kt)
 - [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
 - テスト: [BackupImportValidationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidationTest.kt), [DownloadEnqueueResultTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/DownloadEnqueueResultTest.kt)
+
+---
+
+## Batch M66-6f: M66 完了判定前最終是正（DL 状態遷移の原子性確保・NG 件数共通化）
+
+### 1. 責務と概要
+
+- **DL 状態遷移の条件付き原子的更新 & 失敗件数の実結果整合（P1）**: `DownloadDao.updateStatusIfCurrent`（SQLite `WHERE video_id = ? AND status = ?`）・`DownloadRepository.updateStatusIfCurrent` を新設し、`OfflineDownloadService.executeDownload` の `QUEUED → DOWNLOADING` と `OfflineDownloadQueueSync.markQueuedDownloadFailed` の `QUEUED → FAILED` を双方条件付き更新へ統一した。状態確認と更新の間に Service 側が `DOWNLOADING` へ進めた場合も上書きを許さず、`markQueuedDownloadFailed` の戻り値で実際に失敗へ遷移した項目だけを `confirmQueueSync` の `failedIds` へ集計する。
+- **NG 件数・プレビュー生成の本番共通化（P2）**: `BackupImportConfirmation.kt` に `countValidNgEntries` と `buildBackupImportPreview` を共通抽出し、`BackupManager.previewImportBackup`・`applyPreparedPayload` と回帰テスト `BackupImportValidationTest` が同一ロジックを実行する構成にした。
+
+### 2. 変更ファイル一覧
+
+- [DownloadDao.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/DownloadDao.kt), [DownloadRepository.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/repository/DownloadRepository.kt), [DownloadRepositoryImpl.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/DownloadRepositoryImpl.kt), [OfflineDownloadService.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadService.kt), [OfflineDownloadQueueSync.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSync.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
+- [BackupImportConfirmation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportConfirmation.kt), [BackupManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupManager.kt)
+- テスト: [DownloadEnqueueResultTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/DownloadEnqueueResultTest.kt), [OfflineDownloadRecoveryTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt), [DownloadDaoAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/DownloadDaoAndroidTest.kt), [BackupImportValidationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidationTest.kt)

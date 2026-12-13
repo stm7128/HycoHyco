@@ -63,21 +63,7 @@ class BackupManager(
     suspend fun previewImportBackup(context: Context, uri: Uri): Result<BackupImportPreview> =
         withContext(Dispatchers.IO) {
             suspendRunCatching {
-                val prepared = decodePreparedFromUri(context, uri)
-                val root = prepared.root
-                val previewReport = prepared.sectionReports.aggregateFor(prepared.presentSections)
-                BackupImportPreview(
-                    playlistCount = root.playlists.size,
-                    watchHistoryCount = root.watchHistory.size,
-                    searchHistoryCount = root.searchHistory.size,
-                    ngWordCount = root.ngConfig.ngWords.size + root.ngConfig.ngUserIds.size + prepared.compiledNgRegexes.size,
-                    excludedItemCount = previewReport.excludedItemCount,
-                    adjustedFieldCount = previewReport.adjustedFieldCount,
-                    exclusionReasons = previewReport.exclusionReasons,
-                    presentSections = prepared.presentSections,
-                    sectionReports = prepared.sectionReports,
-                    preparedPayload = prepared,
-                )
+                buildBackupImportPreview(decodePreparedFromUri(context, uri))
             }
         }
 
@@ -168,7 +154,7 @@ class BackupManager(
             watchHistoryCount = historyToImport.size,
             searchHistoryCount = searchesToImport.size,
             ngWordCount = if (sections.ngConfig) {
-                validatedRoot.ngConfig.ngWords.size + validatedRoot.ngConfig.ngUserIds.size + prepared.compiledNgRegexes.size
+                countValidNgEntries(validatedRoot.ngConfig, prepared.compiledNgRegexes.size)
             } else {
                 0
             },

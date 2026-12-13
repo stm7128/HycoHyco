@@ -46,6 +46,15 @@ interface DownloadRepository {
         errorMessage: String? = null
     )
 
+    /** 現在のステータスが [expectedStatus] の場合のみ原子的に [newStatus] へ遷移させる。 */
+    fun updateStatusIfCurrent(
+        videoId: String,
+        expectedStatus: DownloadStatus,
+        newStatus: DownloadStatus,
+        progressPercent: Int = 0,
+        errorMessage: String? = null,
+    ): Boolean
+
     /**
      * ダウンロード完了時のパス・ファイル容量を更新
      */

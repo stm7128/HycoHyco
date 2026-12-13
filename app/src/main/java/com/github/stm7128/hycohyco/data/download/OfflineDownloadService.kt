@@ -99,7 +99,9 @@ class OfflineDownloadService : Service() {
         val completedTitle = withContext(Dispatchers.IO) {
             val item = downloadRepository.getDownload(videoId)
                 ?.takeIf { it.status == DownloadStatus.QUEUED } ?: return@withContext null
-            downloadRepository.updateStatus(videoId, DownloadStatus.DOWNLOADING, 0)
+            if (!downloadRepository.updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, 0)) {
+                return@withContext null
+            }
             notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, 0))
             val progressThrottle = OfflineProgressThrottle(SystemClock.elapsedRealtime())
             val result = offlineDownloader.downloadVideo(

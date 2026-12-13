@@ -130,3 +130,25 @@ fun buildBackupImportConfirmMessage(
         append(notice)
     }
 }
+
+/** 有効な NG 登録総件数（NGワード・NGユーザーID・コンパイル済みNG正規表現の合計）を算出する */
+fun countValidNgEntries(ngConfig: BackupNgDto, validRegexCount: Int): Int =
+    ngConfig.ngWords.size + ngConfig.ngUserIds.size + validRegexCount
+
+/** 事前検証済みペイロードから確認ダイアログおよび復元実行と共通のプレビューモデルを構築する */
+internal fun buildBackupImportPreview(prepared: PreparedBackupPayload): BackupImportPreview {
+    val root = prepared.root
+    val previewReport = prepared.sectionReports.aggregateFor(prepared.presentSections)
+    return BackupImportPreview(
+        playlistCount = root.playlists.size,
+        watchHistoryCount = root.watchHistory.size,
+        searchHistoryCount = root.searchHistory.size,
+        ngWordCount = countValidNgEntries(root.ngConfig, prepared.compiledNgRegexes.size),
+        excludedItemCount = previewReport.excludedItemCount,
+        adjustedFieldCount = previewReport.adjustedFieldCount,
+        exclusionReasons = previewReport.exclusionReasons,
+        presentSections = prepared.presentSections,
+        sectionReports = prepared.sectionReports,
+        preparedPayload = prepared,
+    )
+}

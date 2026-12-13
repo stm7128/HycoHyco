@@ -13,6 +13,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +62,26 @@ class DownloadDaoAndroidTest {
 
         assertTrue(dao.reserve(retry) is DownloadEnqueueResult.Enqueued)
         assertEquals(retry, dao.getDownload(item.videoId))
+    }
+
+    @Test
+    fun `条件付き状態遷移は現在状態が一致するときだけ成功し競合上書きを防ぐ`() {
+        assertTrue(dao.reserve(item) is DownloadEnqueueResult.Enqueued)
+        assertTrue(dao.updateStatusIfCurrent(item.videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING))
+        assertFalse(
+            dao.updateStatusIfCurrent(
+                item.videoId,
+                DownloadStatus.QUEUED,
+                DownloadStatus.FAILED,
+                errorMessage = "競合失敗",
+            )
+        )
+        assertEquals(DownloadStatus.DOWNLOADING, dao.getDownload(item.videoId)?.status)
+
+        val second = item.copy(videoId = "sm10")
+        assertTrue(dao.reserve(second) is DownloadEnqueueResult.Enqueued)
+        assertTrue(dao.updateStatusIfCurrent(second.videoId, DownloadStatus.QUEUED, DownloadStatus.FAILED, errorMessage = "中止"))
+        assertFalse(dao.updateStatusIfCurrent(second.videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING))
+        assertEquals(DownloadStatus.FAILED, dao.getDownload(second.videoId)?.status)
     }
 }

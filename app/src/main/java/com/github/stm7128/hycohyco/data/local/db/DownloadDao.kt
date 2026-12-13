@@ -87,6 +87,29 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
+    /** 現在のステータスが [expectedStatus] と一致するときだけ原子的に [newStatus] へ更新する。 */
+    fun updateStatusIfCurrent(
+        videoId: String,
+        expectedStatus: DownloadStatus,
+        newStatus: DownloadStatus,
+        progressPercent: Int = 0,
+        errorMessage: String? = null,
+    ): Boolean {
+        val values = ContentValues().apply {
+            put(COL_STATUS, newStatus.name)
+            put(COL_PROGRESS_PERCENT, progressPercent)
+            put(COL_ERROR_MESSAGE, errorMessage)
+        }
+        val updatedRows = dbHelper.writableDatabase.update(
+            TABLE_NAME,
+            values,
+            "$COL_VIDEO_ID = ? AND $COL_STATUS = ?",
+            arrayOf(videoId, expectedStatus.name),
+        )
+        if (updatedRows > 0) notifyChanged()
+        return updatedRows > 0
+    }
+
     fun markCompleted(
         videoId: String,
         mediaPath: String,

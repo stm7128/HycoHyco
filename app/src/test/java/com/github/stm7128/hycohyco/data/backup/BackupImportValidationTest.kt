@@ -104,22 +104,9 @@ class BackupImportValidationTest {
             }
             """.trimIndent()
         val prepared = decodePreparedBackupForImport(json, rawJson.length.toLong()) { rawJson.byteInputStream() }
-        val preview = BackupImportPreview(
-            playlistCount = prepared.root.playlists.size,
-            watchHistoryCount = prepared.root.watchHistory.size,
-            searchHistoryCount = prepared.root.searchHistory.size,
-            ngWordCount = prepared.root.ngConfig.ngWords.size +
-                prepared.root.ngConfig.ngUserIds.size +
-                prepared.compiledNgRegexes.size,
-            excludedItemCount = prepared.report.excludedItemCount,
-            adjustedFieldCount = prepared.report.adjustedFieldCount,
-            exclusionReasons = prepared.report.exclusionReasons,
-            presentSections = prepared.presentSections,
-            sectionReports = prepared.sectionReports,
-            preparedPayload = prepared,
-        )
+        val preview = buildBackupImportPreview(prepared)
 
-        // 正規表現のみ 1 件有効な場合も 0 件扱いにならず確認行へ反映される
+        // 本番プレビュー構築関数経由で有効な NG 正規表現 1 件が合算され確認行へ反映される
         assertEquals(1, preview.ngWordCount)
         val rows = buildBackupImportConfirmRows(preview, preview.presentSections)
         assertEquals("NG項目 1 件", rows.first { it.kind == BackupImportSectionKind.NG_CONFIG }.detail)

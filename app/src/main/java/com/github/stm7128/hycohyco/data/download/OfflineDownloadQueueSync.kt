@@ -84,10 +84,13 @@ internal suspend fun DownloadRepository.readQueuedDownloadTasks(): List<OfflineD
         .map { OfflineDownloadTask(it.videoId, it.title) }
 }
 
-internal fun DownloadRepository.markQueuedDownloadFailed(videoId: String, message: String) {
-    if (getDownload(videoId)?.status == DownloadStatus.QUEUED) {
-        updateStatus(videoId, DownloadStatus.FAILED, errorMessage = message)
+/** 待機中だけ失敗へ原子的に遷移させ、既に進行中または完了済みへ進んでいた場合は false を返す。 */
+internal fun DownloadRepository.markQueuedDownloadFailed(videoId: String, message: String): Boolean {
+    if (updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.FAILED, errorMessage = message)) {
+        return true
     }
+    val latestStatus = getDownload(videoId)?.status
+    return latestStatus != DownloadStatus.DOWNLOADING && latestStatus != DownloadStatus.COMPLETED
 }
 
 /** 待機中の ID を除いて追加し、実行の可否は取り出し時の DB 状態で判断する。 */
