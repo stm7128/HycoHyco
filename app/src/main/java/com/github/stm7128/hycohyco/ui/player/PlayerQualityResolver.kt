@@ -20,11 +20,16 @@ object PlayerQualityResolver {
      */
     suspend fun resolveQualityPreference(
         context: Context?,
-        preferencesDataSource: PlayerPreferencesDataSource?
+        preferencesDataSource: PlayerPreferencesDataSource?,
+        isWifiConnected: (() -> Boolean)? = null,
     ): QualityPreference {
         if (preferencesDataSource == null) return QualityPreference.AUTO
 
-        val isWifi = context?.let { NetworkHelper.isWifiConnected(it) } ?: true
+        val isWifi = when {
+            context != null -> NetworkHelper.isWifiConnected(context)
+            isWifiConnected != null -> isWifiConnected()
+            else -> true
+        }
         return if (isWifi) {
             preferencesDataSource.defaultQualityWifi.first()
         } else {

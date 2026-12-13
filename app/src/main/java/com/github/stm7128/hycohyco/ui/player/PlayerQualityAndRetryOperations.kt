@@ -50,7 +50,11 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
     syncOwnerFollowStatus(detail.ownerId)
     enrichTagsWithNicodic(detail.id, detail.tags)
 
-    val qualityPref = PlayerQualityResolver.resolveQualityPreference(context, playerPreferencesDataSource)
+    val qualityPref = PlayerQualityResolver.resolveQualityPreference(
+        context = context,
+        preferencesDataSource = playerPreferencesDataSource,
+        isWifiConnected = isWifiConnected,
+    )
     if (!requestCoordinator.isQualityCurrent(ticket)) return
     val sessionResult = videoRepository.getStreamSession(
         videoId = videoId,

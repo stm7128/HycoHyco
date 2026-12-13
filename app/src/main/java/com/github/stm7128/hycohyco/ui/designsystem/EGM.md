@@ -11,7 +11,7 @@
 - `[HycoTheme.kt:HycoTheme]` / `[HycoTheme.kt:ApplyHycoMaterialTheme]` / `[HycoTheme.kt:rememberInitialSplashBackgroundColor]` / `[HycoThemeSchemes.kt]` - `MiuixTheme` と `MaterialExpressiveTheme`（HyperOS 時 `MaterialTheme`）を単一ツリーでホストするルートラッパー（`createMiuixLightColors`, `createMiuixDarkColors`, `resolveM3BaseScheme`, `createHycoColorScheme`, `createEffectiveM3Scheme`, `createHycoWidgetColorProviders` を分離管理）。
 - `[HycoDarkThemeScope.kt:HycoDarkThemeScope]` - `LocalThemeSettings` を引き継いで `enabled` 時のみダーク配色を局所上書きし、システムバー外観（`isAppearanceLightStatusBars / NavigationBars`）を一時同期・復帰する単一ツリースコープ。
 - `./components/EGM.md` - デュアルテーマ共通 UI コンポーネント／基本プリミティブ／単一ウィンドウオーバーレイホスト群（`HycoOverlayHost`, `HycoScaffold`, `HycoModalBottomSheet`, `HycoAlertDialog`, `HycoDatePickerDialog`, `HycoTabRow`, `HycoProgress`, `HycoSlider`, `HycoButton`, `HycoCard`, `HycoInputs`, `HycoText`, `HycoIcon`, `HycoIconButton`, `HycoDivider`, `HycoSurface`）。
-- `./icons/HycoIcons.kt` - アプリ全域向け統合アイコンレジストリ（`MiuixIcons` 収録分 + 内包フォールバック定義）。
+- `./icons/HycoIcons.kt` - アプリ全域向け統合アイコンレジストリ（`MiuixIcons` 収録分 + `SkipPrevious` / `SkipNext` 等の内包フォールバック定義）。
 
 ## Invariants
 - `[HycoTheme.kt:HycoTheme]`・`[HycoDarkThemeScope.kt:HycoDarkThemeScope]` はテーマや全画面切替時に単一コンポジション構造を維持し、配下の `PlayerView`・`DanmakuCanvas`・画面状態・スクロール位置を破棄しない。

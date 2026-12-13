@@ -44,7 +44,7 @@ internal fun PlaybackQueueSheet(
 ) {
     val colors = HycoTheme.colors
     val queue = uiState.playbackQueue
-    val currentVideoId = uiState.videoDetail?.id
+    val currentVideoId = uiState.resolvedCurrentVideoId
     val nav = remember(queue, currentVideoId) {
         resolveQueueNavigation(queue, currentVideoId)
     }

@@ -156,6 +156,8 @@ fun PlayerSheetContent(
             onToggleSidePanel = onToggleSidePanel,
             onOpenOverviewPanel = onOpenOverviewPanel,
             onOpenQueueSheet = queueActions.onOpenQueueSheet,
+            onPlayPreviousInQueue = queueActions.onPlayPreviousInQueue,
+            onPlayNextInQueue = queueActions.onPlayNextInQueue,
             modifier = surfMod
         )
     }

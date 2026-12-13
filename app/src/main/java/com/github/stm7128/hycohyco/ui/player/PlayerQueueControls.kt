@@ -124,13 +124,13 @@ private fun DownloadedVideoItem.toQueueSummary(): VideoSummary = VideoSummary(
 )
 
 fun PlayerViewModel.playPreviousInQueue(context: Context? = null) {
-    val currentId = activeVideoId ?: uiState.value.videoDetail?.id
+    val currentId = uiState.value.resolvedCurrentVideoId
     val prevId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).previousVideoId ?: return
     playQueueVideo(prevId, context)
 }
 
 fun PlayerViewModel.playNextInQueue(context: Context? = null) {
-    val currentId = activeVideoId ?: uiState.value.videoDetail?.id
+    val currentId = uiState.value.resolvedCurrentVideoId
     val nextId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).nextVideoId ?: return
     playQueueVideo(nextId, context)
 }
@@ -150,7 +150,7 @@ fun PlayerViewModel.moveQueueItem(fromIndex: Int, toIndex: Int) {
 }
 
 fun PlayerViewModel.moveQueueItemToNext(index: Int) {
-    val currentId = activeVideoId ?: uiState.value.videoDetail?.id
+    val currentId = uiState.value.resolvedCurrentVideoId
     val current = uiState.value.playbackQueue
     val updated = moveQueueItemToPlayNext(current, index, currentId)
     if (updated != current) {
@@ -159,7 +159,7 @@ fun PlayerViewModel.moveQueueItemToNext(index: Int) {
 }
 
 fun PlayerViewModel.removeQueueItem(index: Int) {
-    val currentId = activeVideoId ?: uiState.value.videoDetail?.id
+    val currentId = uiState.value.resolvedCurrentVideoId
     val current = uiState.value.playbackQueue
     val updated = removePlaybackQueueItem(current, index, currentId)
     if (updated != current) {

@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -73,6 +71,10 @@ fun VideoPlayerControlsOverlay(
     onOpenOverviewPanel: () -> Unit = {},
     queueCount: Int = 0,
     onOpenQueueSheet: () -> Unit = {},
+    hasPreviousInQueue: Boolean = false,
+    hasNextInQueue: Boolean = false,
+    onPlayPreviousInQueue: () -> Unit = {},
+    onPlayNextInQueue: () -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -105,87 +107,40 @@ fun VideoPlayerControlsOverlay(
             val actionWidth = with(LocalDensity.current) {
                 (actionStripWidth.roundToPx() / actionCount).toDp().coerceIn(MinTopActionWidth, TopButtonSize)
             }
-            val actionModifier = Modifier.size(actionWidth, TopButtonSize)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = topStartPadding, end = topEndPadding, top = topVerticalPadding, bottom = 4.dp)
-                    .align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HycoIconButton(
-                    onClick = if (isFullscreen) onToggleFullscreen else onMinimize,
-                    modifier = Modifier.size(backWidth, TopButtonSize),
-                ) {
-                    HycoIcon(
-                        imageVector = HycoIcons.KeyboardArrowDown,
-                        contentDescription = if (isFullscreen) "全画面解除" else "プレイヤーを最小化",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
+            PlayerOverlayTopBar(
+                isFullscreen = isFullscreen,
+                isAutoplayEnabled = isAutoplayEnabled,
+                isDanmakuEnabled = isDanmakuEnabled,
+                isSidePanelOpen = isSidePanelOpen,
+                isOverviewPanelActive = isOverviewPanelActive,
+                queueCount = queueCount,
+                topStartPadding = topStartPadding,
+                topEndPadding = topEndPadding,
+                topVerticalPadding = topVerticalPadding,
+                backWidth = backWidth,
+                actionWidth = actionWidth,
+                actionStripWidth = actionStripWidth,
+                actionCount = actionCount,
+                onToggleFullscreen = onToggleFullscreen,
+                onMinimize = onMinimize,
+                onOpenOverviewPanel = onOpenOverviewPanel,
+                onToggleAutoplay = onToggleAutoplay,
+                onOpenQueueSheet = onOpenQueueSheet,
+                onOpenSettings = onOpenSettings,
+                onEnterPip = onEnterPip,
+                onToggleDanmaku = onToggleDanmaku,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
 
-                Row(
-                    modifier = Modifier.horizontalScroll(
-                        rememberScrollState(), enabled = actionWidth * actionCount > actionStripWidth,
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isFullscreen) {
-                        HycoIconButton(onClick = onOpenOverviewPanel, modifier = actionModifier) {
-                            HycoIcon(
-                                imageVector = HycoIcons.Info,
-                                contentDescription = "動画概要",
-                                tint = if (isSidePanelOpen && isOverviewPanelActive) HycoTheme.colors.primary else Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    HycoIconButton(onClick = onToggleAutoplay, modifier = actionModifier) {
-                        HycoIcon(
-                            imageVector = HycoIcons.Autorenew,
-                            contentDescription = if (isAutoplayEnabled) "自動再生 ON" else "自動再生 OFF",
-                            tint = if (isAutoplayEnabled) Color.White else Color.White.copy(alpha = 0.4f),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    HycoIconButton(onClick = onOpenQueueSheet, modifier = actionModifier) {
-                        HycoIcon(
-                            imageVector = HycoIcons.QueueMusic,
-                            contentDescription = if (queueCount > 0) "再生キュー ($queueCount)" else "再生キュー",
-                            tint = if (queueCount > 0) HycoTheme.colors.primary else Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    HycoIconButton(onClick = onOpenSettings, modifier = actionModifier) {
-                        HycoIcon(HycoIcons.Settings, contentDescription = "再生設定", tint = Color.White, modifier = Modifier.size(22.dp))
-                    }
-                    HycoIconButton(onClick = onEnterPip, modifier = actionModifier) {
-                        HycoIcon(HycoIcons.PictureInPictureAlt, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(22.dp))
-                    }
-                    HycoIconButton(onClick = onToggleDanmaku, modifier = actionModifier) {
-                        HycoIcon(
-                            imageVector = if (isDanmakuEnabled) HycoIcons.Comment else HycoIcons.CommentsDisabled,
-                            contentDescription = "コメント切替",
-                            tint = if (isDanmakuEnabled) Color.White else Color.White.copy(alpha = 0.5f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            HycoIconButton(
-                onClick = onTogglePlayPause,
-                modifier = Modifier.align(Alignment.Center).size(64.dp),
-            ) {
-                HycoIcon(
-                    imageVector = if (isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
-                    contentDescription = if (isPlaying) "一時停止" else "再生",
-                    tint = Color.White,
-                    modifier = Modifier.size(48.dp),
-                )
-            }
+            PlayerOverlayCenterControls(
+                isPlaying = isPlaying,
+                hasPreviousInQueue = hasPreviousInQueue,
+                hasNextInQueue = hasNextInQueue,
+                onTogglePlayPause = onTogglePlayPause,
+                onPlayPreviousInQueue = onPlayPreviousInQueue,
+                onPlayNextInQueue = onPlayNextInQueue,
+                modifier = Modifier.align(Alignment.Center),
+            )
 
             Column(
                 modifier = Modifier

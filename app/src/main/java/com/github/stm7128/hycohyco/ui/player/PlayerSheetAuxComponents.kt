@@ -48,6 +48,8 @@ internal fun PlayerSheetSurfaceSlot(
     onToggleSidePanel: () -> Unit = {},
     onOpenOverviewPanel: () -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    onPlayPreviousInQueue: () -> Unit = {},
+    onPlayNextInQueue: () -> Unit = {},
 ) {
     val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
     val effectiveDurationMs = if (uiState.playbackState.durationMs > 0L) {
@@ -57,6 +59,9 @@ internal fun PlayerSheetSurfaceSlot(
     }
     val heatmapDensity = remember(uiState.comments, effectiveDurationMs) {
         DanmakuHeatmapHelper.calculateHeatmapDensity(uiState.comments, effectiveDurationMs)
+    }
+    val queueNav = remember(uiState.playbackQueue, uiState.resolvedCurrentVideoId) {
+        resolveQueueNavigation(uiState.playbackQueue, uiState.resolvedCurrentVideoId)
     }
 
     VideoPlayerSurface(
@@ -95,6 +100,10 @@ internal fun PlayerSheetSurfaceSlot(
         onOpenOverviewPanel = onOpenOverviewPanel,
         queueCount = uiState.playbackQueue.size,
         onOpenQueueSheet = onOpenQueueSheet,
+        hasPreviousInQueue = queueNav.previousVideoId != null,
+        hasNextInQueue = queueNav.nextVideoId != null,
+        onPlayPreviousInQueue = onPlayPreviousInQueue,
+        onPlayNextInQueue = onPlayNextInQueue,
         modifier = modifier
     )
 }

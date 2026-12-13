@@ -73,6 +73,8 @@ import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Sync
@@ -159,6 +161,8 @@ internal object HycoMaterialIconMap {
     val sentimentSatisfiedAlt: ImageVector get() = Icons.Default.SentimentSatisfiedAlt
     val settings: ImageVector get() = Icons.Default.Settings
     val share: ImageVector get() = Icons.Default.Share
+    val skipNext: ImageVector get() = Icons.Default.SkipNext
+    val skipPrevious: ImageVector get() = Icons.Default.SkipPrevious
     val star: ImageVector get() = Icons.Default.Star
     val swapVert: ImageVector get() = Icons.Default.SwapVert
     val sync: ImageVector get() = Icons.Default.Sync

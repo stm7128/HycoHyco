@@ -51,6 +51,9 @@ data class PlayerUiState(
     /** コメント読み込み中かどうか */
     val isCommentLoading: Boolean = false,
 
+    /** 再生要求開始直後から設定される現在の動画ID */
+    val activeVideoId: String? = null,
+
     /** 再生対象の動画詳細情報 */
     val videoDetail: VideoDetail? = null,
 
@@ -203,4 +206,8 @@ data class PlayerUiState(
 
     /** 現在のアカウント×動画に紐づくコメント下書き */
     val activeCommentDraft: CommentDraft = CommentDraft(),
-)
+) {
+    /** キュー現在位置・前後判定・削除保護で共通利用する現在の動画ID */
+    val resolvedCurrentVideoId: String?
+        get() = activeVideoId ?: videoDetail?.id
+}

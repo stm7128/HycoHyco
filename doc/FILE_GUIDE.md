@@ -431,7 +431,8 @@
 | `VideoPlayerSurface.kt` | Media3 `PlayerView`・120fps `DanmakuCanvas`・`PlayerGestureBox`・`PlayerGestureHud`・`keepScreenOn` を統合した再生サーフェス |
 | `PlayerGestureHud.kt` | 輝度/音量/シークの中央 HUD および長押し 2.0x の画面上部コンパクトピル HUD |
 | `VideoPlayerStatusOverlay.kt` | プレイヤーサーフェス上のバッファリング／エラー再試行ステータスオーバーレイ |
-| `VideoPlayerControlsOverlay.kt` | 再生/一時停止・シークバー・設定/PiP/弾幕/自動再生・全画面切替・サイドパネル開閉オーバーレイ |
+| `VideoPlayerControlsOverlay.kt` | シークバー・下部操作・全画面切替・サイドパネル開閉オーバーレイ |
+| `VideoPlayerOverlayControls.kt` | 映像オーバーレイの上部操作列および中央再生・前後スキップ操作列 |
 | `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画と `hycoSeekBarSemantics` に対応したスマート動画シークバー |
 | `SeekBarAccessibility.kt` | 3 種のシークバーで共有する TalkBack 用 `progressBarRangeInfo`（1% 量子化）・`setProgress`・長さ未確定ガード |
 | `InteractiveMiniBottomSeekBar.kt` | コントロール非表示時も直接タップ/ドラッグ可能な画面下端 2.dp シークバー |

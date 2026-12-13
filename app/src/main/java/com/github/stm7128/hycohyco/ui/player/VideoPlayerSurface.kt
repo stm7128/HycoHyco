@@ -92,6 +92,10 @@ fun VideoPlayerSurface(
     onOpenOverviewPanel: () -> Unit = {},
     queueCount: Int = 0,
     onOpenQueueSheet: () -> Unit = {},
+    hasPreviousInQueue: Boolean = false,
+    hasNextInQueue: Boolean = false,
+    onPlayPreviousInQueue: () -> Unit = {},
+    onPlayNextInQueue: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val playerView = remember {
@@ -242,6 +246,10 @@ fun VideoPlayerSurface(
                 onOpenOverviewPanel = onOpenOverviewPanel,
                 queueCount = queueCount,
                 onOpenQueueSheet = onOpenQueueSheet,
+                hasPreviousInQueue = hasPreviousInQueue,
+                hasNextInQueue = hasNextInQueue,
+                onPlayPreviousInQueue = onPlayPreviousInQueue,
+                onPlayNextInQueue = onPlayNextInQueue,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー

@@ -82,6 +82,8 @@ object HycoIcons {
     val Schedule: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.schedule, HycoMaterialIconMap.schedule)
     val SentimentSatisfied: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.sentimentSatisfied
     val SentimentSatisfiedAlt: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.sentimentSatisfiedAlt
+    val SkipNext: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.skipNext
+    val SkipPrevious: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.skipPrevious
     val Star: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.star
     val ThumbUp: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.thumbUp
     val VideoLibrary: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.videoLibrary, HycoMaterialIconMap.videoLibrary)

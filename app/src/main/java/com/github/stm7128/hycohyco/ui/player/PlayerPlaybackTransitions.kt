@@ -119,7 +119,7 @@ internal fun PlayerViewModel.handlePlaybackStateUpdate(state: PlaybackState) {
     if (state is PlaybackState.Ended) {
         val stoppedBySleep = sleepTimerManager?.consumePendingVideoEndStop() == true
         val latest = uiState.value
-        val currentId = activeVideoId ?: latest.videoDetail?.id
+        val currentId = latest.resolvedCurrentVideoId
         when (
             resolvePlaybackEndAction(
                 sleepTimerStoppedPlayback = stoppedBySleep,

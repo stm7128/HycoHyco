@@ -6,6 +6,8 @@ import com.github.stm7128.hycohyco.ui.library.LibraryViewModel
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.util.NetworkHelper
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -21,6 +23,7 @@ val viewModelModule = module {
     }
 
     viewModel {
+        val appContext = androidContext()
         PlayerViewModel(
             videoRepository = get(),
             playbackManager = get<com.github.stm7128.hycohyco.player.NicoPlaybackManager>(),
@@ -36,6 +39,7 @@ val viewModelModule = module {
             accountSessionTracker = getOrNull(),
             commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
             onClearedSaveScope = getOrNull(org.koin.core.qualifier.named("applicationIoScope")),
+            isWifiConnected = { NetworkHelper.isWifiConnected(appContext) },
         )
     }
 

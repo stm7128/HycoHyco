@@ -5,7 +5,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
 
 ## Interface
 - **State & ViewModel**:
-  - `[PlayerUiState.kt:PlayerUiState]`, `[PlayerUiState.kt:PlayerDisplayMode]`, `[PlayerUiState.kt:PlayerBottomTab]`
+  - `[PlayerUiState.kt:PlayerUiState]` (`activeVideoId`, `resolvedCurrentVideoId`), `[PlayerUiState.kt:PlayerDisplayMode]`, `[PlayerUiState.kt:PlayerBottomTab]`
   - `[PlayerViewModel.kt:PlayerViewModel]` (`uiState`, `playbackManager`, `sleepTimerManager`, `playVideo`, `downloadCurrentVideo`, `togglePlayPause`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setSpeed`, `setRepeatOne`, `toggleSettingsSheet`, `expandPlayer`, `minimizePlayer`, `toggleControlsVisibility`, `closePlayer`, `setBottomTab`, `clearUserFeedbackMessage`)
   - `[PlaybackRequestCoordinator.kt]`（再生開始・再試行・画質変更・`markPreparedByQualityChange`・`isVideoGenerationCurrent` 世代管理と `lastPlayRequest` 保持を担う純粋 Kotlin 調停クラス）
   - `[PlayerQualityAndRetryOperations.kt]`（`playOnlineVideo`, `retryCurrentVideo`, `changeQuality` — 最新位置／`playWhenReady` 維持、未準備中画質変更の準備済み昇格＆レジューム復元・失敗時オフライン/再試行可能エラー遷移、非破壊的失敗通知）
@@ -26,7 +26,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
 - **Helpers & Parsers**:
   - `[PlayerOfflinePlaybackHelper.kt:PlayerOfflinePlaybackHelper]` (`createOfflineVideoDetail`, `buildOfflineDanmaku`, `startOfflinePlayback`, `playOffline` — 所有情報クリア済みコメント適用)
   - `[PlayerPlaylistHelper.kt:PlayerPlaylistHelper]` (`addVideoToPlaylist`, `createAndAdd`, `addVideoSummaryToPlaylist`, `createAndAddSummary`)
-  - `[PlayerQualityResolver.kt:PlayerQualityResolver]` (`resolveQualityPreference`)
+  - `[PlayerQualityResolver.kt:PlayerQualityResolver]` (`resolveQualityPreference` — 非 Activity 時は注入された `isWifiConnected` 判定関数を利用)
   - `[PlayerRecommendOperations.kt:PlayerRecommendOperations]` (`loadRecommendVideos`)
   - `[PlayerContentTreeOperations.kt:PlayerContentTreeOperations]` (`launchAuxiliaryLoads`, `loadPage`, `openExternalUrlWithPip` — `openExternalWebLink` 経由の検証後に PiP 遷移)
   - `[PlayerResumeHelper.kt:PlayerResumeHelper]` (`saveCurrentProgress`, `restoreResumePosition`)
@@ -45,7 +45,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[FullscreenSidePanel.kt:FullscreenSidePanel]`, `[FullscreenSidePanelHeader.kt:SidePanelHeader]`, `[FullscreenRecommendList.kt:SidePanelRecommendList]` (internal・長押し＆右上 `⋮` メニュー対応)
   - `[FloatingMiniPlayer.kt:FloatingMiniPlayer]`
   - `[PlayerPredictiveBack.kt:PlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:rememberPlayerPredictiveBackState]`, `[PlayerPredictiveBack.kt:PlayerPredictiveBackHandler]`, `[PlayerPredictiveBack.kt:playerPredictiveBackGraphics]`
-  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[PlayerGestureHud.kt:PlayerGestureHud]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`
+  - `[VideoPlayerSurface.kt:VideoPlayerSurface]`, `[PlayerGestureHud.kt:PlayerGestureHud]`, `[VideoPlayerStatusOverlay.kt:VideoPlayerStatusOverlay]`, `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]`, `[VideoPlayerOverlayControls.kt:PlayerOverlayTopBar]`, `[VideoPlayerOverlayControls.kt:PlayerOverlayCenterControls]`
   - `[HycoVideoSeekBar.kt:HycoVideoSeekBar]`, `[HycoVideoSeekBar.kt:MiniBottomProgressBar]`, `[HycoVideoSeekBar.kt:formatDuration]`, `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]`, `[SeekBarAccessibility.kt:hycoSeekBarSemantics]`（シーク可能時の `progressBarRangeInfo` 1% 量子化 + `setProgress` 公開、長さ未確定時インデターミネート・`setProgress` 無効）
   - `[NextVideoCountdownOverlay.kt:NextVideoCountdownOverlay]`, `[PlayerFeedbackOverlay.kt:PlayerFeedbackOverlay]`
 - **Info, Comments, Recommends & Sheets/Dialogs**:
@@ -58,7 +58,8 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
 ## Invariants
 - **Stage 1 デザインシステム隔離と単一ツリーオーバーレイ**: すべてのプレイヤー系シート／ダイアログ（`AddToPlaylistSheet`, `PlaybackQueueSheet`, `CommentInputSheet`, `CommentNgSheet`, `CommentDeleteDialog`, `LikeThanksDialog`, `PastCommentDatePickerDialog`, `PlayerSettingsSheet`, `PlayerShareSheet`）は `HycoModalBottomSheet`（動画再生中操作用の長尺シートでは `allowPartialExpand = true`）／`HycoAlertDialog`／`HycoCustomDialog`／`HycoDatePickerDialog` の常駐 `visible` 契約と `HycoAnimatedOverlaySlot` で描画し、`FullscreenSidePanel` 内の入れ子 `HycoTheme` は禁止（`HycoOverlayHost`・`HycoDarkThemeScope` がダーク配色を一元継承する）。また `DescriptionLinkParser`・`DanmakuHeatmapHelper`・`PlayerGestureHud` へは `HycoTheme.colors.primary` を明示注入する。
 - **全画面下部コントロール余白と誤シーク防止**: `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]` は全画面時に `WindowInsets.systemBars.union(WindowInsets.displayCutout)` に基づく安全余白（水平最低 `20.dp`・上部最低 `12.dp`・下部最低 `20.dp`）とシークバー上の時刻配置・シークバー直下 `14.dp` 分離スペース（通常時 `8.dp`）を確保し、`[HycoVideoSeekBar.kt:HycoVideoSeekBar]` との誤タッチを防ぐ。また `[InteractiveMiniBottomSeekBar.kt:InteractiveMiniBottomSeekBar]` は横ドラッグ優先判定により下端ナビバー引き出しの縦スワイプを奪わない。
-- **狭幅時の上部操作列**: `[VideoPlayerControlsOverlay.kt:VideoPlayerControlsOverlay]` は安全余白と最小化・全画面解除ボタンの幅を差し引き、残りの操作ボタンを幅 32〜48 dp に調整する。最小幅でも収まらない場合は右側の操作列を横スクロールできる。
+- **狭幅時の上部操作列と中央キュー前後操作**: `[VideoPlayerOverlayControls.kt:PlayerOverlayTopBar]` は安全余白と最小化・全画面解除ボタンの幅を差し引き、残りの操作ボタンを幅 32〜48 dp に調整する。最小幅でも収まらない場合は右側の操作列を横スクロールできる。`[VideoPlayerOverlayControls.kt:PlayerOverlayCenterControls]` は `hasPreviousInQueue || hasNextInQueue` のときに `[前の動画 (48dp)]` — `28dp` — `[再生/一時停止 (64dp)]` — `28dp` — `[次の動画 (48dp)]` を配置し、無効方向の透過は `HycoIconButton(enabled = false)` に委ねる。
+- **キュー現在動画 ID の単一 UI 状態化**: `[PlayerUiState.kt:PlayerUiState.resolvedCurrentVideoId]`（`activeVideoId ?: videoDetail?.id`）を `PlaybackQueueSheet`・`VideoPlayerControlsOverlay`・自動次動画判定・現在項目削除禁止判定で共通利用する。
 - **2 ペインの映像固定**: `[PlayerTwoPaneLayout.kt:PlayerTwoPaneLayout]` は左側の映像スロットを固定し、映像の高さを左ペインの 75% 以内に収める。左側の概要・シリーズ、右側のコメント／関連動画は各表示領域でスクロールする。
 - **ExoPlayer Surface の排他バインド**: `[VideoPlayerSurface.kt:VideoPlayerSurface]` と `[FloatingMiniPlayer.kt:FloatingMiniPlayer]` は `isSurfaceActive` が `true` のときのみ `exoPlayer` を `PlayerView` へ接続し、非アクティブ時または解放時（`onDispose` / `onRelease`）に `view.player = null` を設定する。`[PlayerSheetContent.kt:PlayerSheetContent]` は `isSurfaceActive = isInPip || uiState.displayMode == PlayerDisplayMode.EXPANDED` を、`[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `!isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI` を渡し、ミニプレイヤーからの PiP 遷移時に衝突なく Surface を引き渡す。
 - **ミニプレイヤーの操作範囲**: `[FloatingMiniPlayer.kt:FloatingMiniPlayer]` は IME の余白が適用されたホスト寸法で配置とドラッグの移動範囲を制限する。再生／一時停止と閉じる操作には独立した 48 dp のタップ枠を割り当てる。

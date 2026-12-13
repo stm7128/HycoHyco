@@ -52,6 +52,7 @@ class PlayerViewModel(
     internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
     private val onClearedSaveScope: CoroutineScope? = null,
+    internal val isWifiConnected: (() -> Boolean)? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -139,7 +140,10 @@ class PlayerViewModel(
             _uiState.update { current ->
                 val (nextState, didClear) = buildPlaybackStartUiState(current, queueMode)
                 clearedQueue = didClear
-                nextState.copy(activeCommentDraft = currentCommentDraft(videoId))
+                nextState.copy(
+                    activeVideoId = videoId,
+                    activeCommentDraft = currentCommentDraft(videoId),
+                )
             }
             if (clearedQueue) {
                 queueMetadataJob?.cancel()
@@ -216,7 +220,7 @@ class PlayerViewModel(
         playbackManager.stop()
         _uiState.update {
             it.copy(
-                displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null, selectedQualityId = null,
+                displayMode = PlayerDisplayMode.HIDDEN, activeVideoId = null, videoDetail = null, selectedQualityId = null,
                 comments = emptyList(), danmakuRenderItems = emptyList(),
                 recommendVideos = emptyList(), isRecommendLoading = false,
                 errorMessage = null, isLoading = false, isOfflineMode = false,
