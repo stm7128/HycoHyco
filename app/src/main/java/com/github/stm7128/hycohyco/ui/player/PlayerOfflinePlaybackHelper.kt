@@ -60,7 +60,8 @@ object PlayerOfflinePlaybackHelper {
             title = offline.title,
             artist = offline.ownerName,
             masterPlaylistPath = offline.masterPlaylistPath,
-            durationMs = offline.durationMs
+            durationMs = offline.durationMs,
+            videoId = offline.videoId,
         )
     }
 

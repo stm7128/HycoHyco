@@ -202,9 +202,13 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `NicoPlaybackManager.kt` | Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・再生速度・リピート・AudioFocus 共存・進捗監視・ウィジェット更新を統合制御 |
+| `NicoPlaybackManager.kt` | Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
+| `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
+| `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |
+| `LocalMediaSourceFactory.kt` | ローカル保存 HLS / 動画・音声ファイルから `mediaId` 付き `MediaSource` を構築するヘルパー |
 | `SleepTimerManager.kt` | スリープタイマー（15/30/60 分・動画終了時停止）制御マネージャー |
 | `model/PlaybackState.kt` | 再生状態を表す `PlaybackState` シールドインターフェース（`Idle`, `Buffering`, `Ready`, `Ended`, `Error`） |
+| `model/PlaybackSnapshot.kt` | 外部 UI（ウィジェット等）向けの不変再生状態・メタデータスナップショットモデル |
 | `danmaku/DanmakuAreaMode.kt` | 弾幕表示領域モードのプレイヤー層エイリアス |
 | `danmaku/DanmakuConfig.kt` | 16:9 / 9:16 仮想キャンバス座標系・文字サイズ・スクロール時間定数 |
 | `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび時刻・倍速に応じた仮想 X 座標計算ロジック |
@@ -213,7 +217,7 @@
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |
-| `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知・ウィジェット連携を行う Foreground Service |
+| `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知を提供する Foreground Service（`ui.widget` への逆依存なし） |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
 ---

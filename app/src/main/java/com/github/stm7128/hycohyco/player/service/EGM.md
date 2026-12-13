@@ -1,7 +1,7 @@
 # service
 
 ## Overview
-Media3 foreground `MediaSessionService` and custom `MediaNotification.Provider` enabling background playback, notification controls, HyperOS Super Island metadata injection, and home-screen widget synchronization.
+Media3 foreground `MediaSessionService` and custom `MediaNotification.Provider` enabling background playback, notification controls, and HyperOS Super Island metadata injection.
 
 ## Interface
 - `[HycoMediaNotificationProvider.kt:HycoMediaNotificationProvider]` - `@OptIn(UnstableApi::class)` `MediaNotification.Provider` delegating to `DefaultMediaNotificationProvider`, defining `CHANNEL_ID` (`"hyco_playback_channel"`) and `NOTIFICATION_ID` (`1001`), and implementing `createNotification(...)`, `handleCustomCommand(...)`, and `getNotificationChannelInfo()` (Media3 1.11.1+ 準拠).
@@ -15,7 +15,7 @@ Media3 foreground `MediaSessionService` and custom `MediaNotification.Provider` 
 ## Side Effects
 - `[HycoMediaNotificationProvider.kt:HycoMediaNotificationProvider.ensureNotificationChannel]` registers `NotificationChannel` (`CHANNEL_ID = "hyco_playback_channel"`, `IMPORTANCE_LOW`) on `NotificationManager` for API 26+ during construction.
 - `[HycoMediaNotificationProvider.kt:HycoMediaNotificationProvider.attachHyperOsSuperIslandExtras]` writes JSON metadata (`param_v2.param_island.shareData`) into `notification.extras` under key `"miui.focus.param.media"`.
-- `[HycoPlaybackService.kt:HycoPlaybackService]` injects `NicoPlaybackManager` via Koin, creates and releases a `MediaSession` backed by `playbackManager.exoPlayer`, attaches/detaches `widgetPlayerListener` on `playbackManager.exoPlayer`, and calls `HycoWidgetUpdater.updatePlaybackState(...)` on lifecycle and player-state events.
+- `[HycoPlaybackService.kt:HycoPlaybackService]` injects `NicoPlaybackManager` via Koin and creates and releases a `MediaSession` backed by `playbackManager.exoPlayer` without directly depending on `ui.widget`.
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

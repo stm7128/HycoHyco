@@ -18,7 +18,6 @@ import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
-import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,8 +133,8 @@ class PlayerViewModel(
                 )
             }
 
-            context?.let { ctx ->
-                try { ctx.startService(Intent(ctx, HycoPlaybackService::class.java)) } catch (_: Exception) {}
+            if (context != null) {
+                playbackManager.ensurePlaybackServiceStarted()
             }
 
             if (forceOffline) {

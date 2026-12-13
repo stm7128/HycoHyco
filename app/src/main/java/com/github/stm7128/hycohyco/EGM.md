@@ -14,7 +14,7 @@ Root Kotlin application package (`com.github.stm7128.hycohyco`) housing the Andr
 
 ## Invariants
 - `HycoHycoApp.kt:HycoHycoApp.onCreate` starts Koin once at process startup using `Level.ERROR` logging and both `appModule` and `viewModelModule`.
-- Architecture dependencies center on `domain`: `data` implements `domain/repository` without depending on `ui/Compose` and `di` assembles concrete implementations, while `player` depends on `domain` (with `HycoPlaybackService` referencing `ui.MainActivity` and `ui.widget.HycoWidgetUpdater`) and `ui` coordinates `domain`, `player`, and select `data` helpers (`PlayerPreferencesDataSource`, `NgPreferencesDataSource`, `OfflineDownloadManager`, `BackupManager`, `HycoHttpClientProvider`).
+- Architecture dependencies center on `domain`: `data` implements `domain/repository` without depending on `ui/Compose` and `di` assembles concrete implementations, while `player` depends on `domain` (with `HycoPlaybackService` referencing `ui.MainActivity` as its `sessionActivity`) and `ui` coordinates `domain`, `player`, and select `data` helpers (`PlayerPreferencesDataSource`, `NgPreferencesDataSource`, `OfflineDownloadManager`, `BackupManager`, `HycoHttpClientProvider`).
 
 ## Side Effects
 - `HycoHycoApp.kt:HycoHycoApp.onCreate` initializes the global Koin DI registry bound to `HycoHycoApp` application context.

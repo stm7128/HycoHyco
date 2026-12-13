@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.player
 
 import android.content.Context
-import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -9,16 +8,12 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
-import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,13 +24,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
  * ニコニコ動画 (Domand HLS / ローカル HLS) の再生を制御するマネージャークラス
  */
 @OptIn(UnstableApi::class)
-class NicoPlaybackManager(private val context: Context) {
+class NicoPlaybackManager(
+    private val context: Context,
+    private val snapshotStore: PlaybackSnapshotStore? = null,
+) {
     companion object {
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 HycoHyco/1.0"
         private const val POSITION_POLL_INTERVAL_MS = 200L
@@ -62,6 +59,11 @@ class NicoPlaybackManager(private val context: Context) {
             updateState()
             if (isPlaying) startPositionPolling() else stopPositionPolling()
         }
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (PlaybackSnapshotStore.hasSnapshotAffectingEvent(events)) {
+                snapshotStore?.updateFromPlayer(player)
+            }
+        }
         override fun onPlayerError(error: PlaybackException) {
             stopPositionPolling()
             _playbackState.value = PlaybackState.Error(error.localizedMessage ?: "再生エラーが発生しました")
@@ -72,6 +74,9 @@ class NicoPlaybackManager(private val context: Context) {
         exoPlayer.addListener(playerListener)
         setAudioCoexistence(false)
     }
+
+    /** 再生サービスを安全に起動し、失敗時は警告ログを記録する。 */
+    fun ensurePlaybackServiceStarted(): Boolean = startHycoPlaybackServiceSafely(context)
 
     /**
      * 他アプリの音声と共存（同時再生）するかどうかを設定する
@@ -97,7 +102,7 @@ class NicoPlaybackManager(private val context: Context) {
     ) {
         fallbackDurationMs = 0L
         _playbackState.value = PlaybackState.Buffering()
-        try { context.startService(Intent(context, HycoPlaybackService::class.java)) } catch (_: Exception) {}
+        ensurePlaybackServiceStarted()
 
         val requestHeaders = mutableMapOf<String, String>()
         if (session.domandBidCookie.isNotEmpty()) requestHeaders["Cookie"] = session.domandBidCookie
@@ -138,44 +143,24 @@ class NicoPlaybackManager(private val context: Context) {
         title: String,
         artist: String = "",
         masterPlaylistPath: String? = null,
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        videoId: String = "",
     ) {
         fallbackDurationMs = durationMs
         _playbackState.value = PlaybackState.Buffering(durationMs = durationMs)
-        try { context.startService(Intent(context, HycoPlaybackService::class.java)) } catch (_: Exception) {}
+        ensurePlaybackServiceStarted()
 
-        val metadata = MediaMetadata.Builder()
-            .setTitle(title)
-            .setDisplayTitle(title)
-            .setArtist(artist)
-            .setIsPlayable(true)
-            .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
-            .build()
-        val dataSourceFactory = DefaultDataSource.Factory(context)
+        val source = LocalMediaSourceFactory.build(
+            context = context,
+            videoFilePath = videoFilePath,
+            audioFilePath = audioFilePath,
+            title = title,
+            artist = artist,
+            masterPlaylistPath = masterPlaylistPath,
+            videoId = videoId,
+        ) ?: return
 
-        // 1. master.m3u8 によるネイティブ HLS VOD 再生 (シーク完全対応)
-        if (!masterPlaylistPath.isNullOrBlank() && File(masterPlaylistPath).exists()) {
-            val item = MediaItem.Builder().setUri(android.net.Uri.fromFile(File(masterPlaylistPath))).setMediaMetadata(metadata).build()
-            val hlsSource = HlsMediaSource.Factory(dataSourceFactory).setAllowChunklessPreparation(true).createMediaSource(item)
-            exoPlayer.setMediaSource(hlsSource)
-            exoPlayer.prepare()
-            exoPlayer.play()
-            return
-        }
-
-        // 2. レガシー環境向けフォールバック (MergingMediaSource)
-        val progressiveFactory = ProgressiveMediaSource.Factory(dataSourceFactory)
-        val videoSource = videoFilePath?.let { progressiveFactory.createMediaSource(MediaItem.Builder().setUri(android.net.Uri.fromFile(File(it))).setMediaMetadata(metadata).build()) }
-        val audioSource = audioFilePath?.let { progressiveFactory.createMediaSource(MediaItem.Builder().setUri(android.net.Uri.fromFile(File(it))).setMediaMetadata(metadata).build()) }
-
-        val finalSource = when {
-            videoSource != null && audioSource != null -> MergingMediaSource(videoSource, audioSource)
-            videoSource != null -> videoSource
-            audioSource != null -> audioSource
-            else -> return
-        }
-
-        exoPlayer.setMediaSource(finalSource)
+        exoPlayer.setMediaSource(source)
         exoPlayer.prepare()
         exoPlayer.play()
     }
@@ -226,6 +211,7 @@ class NicoPlaybackManager(private val context: Context) {
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         _playbackState.value = PlaybackState.Idle
+        snapshotStore?.updateFromPlayer(exoPlayer)
     }
 
     fun release() {
@@ -233,6 +219,7 @@ class NicoPlaybackManager(private val context: Context) {
         exoPlayer.removeListener(playerListener)
         exoPlayer.release()
         _playbackState.value = PlaybackState.Idle
+        snapshotStore?.reset()
     }
 
     private fun getResolvedDuration(): Long {

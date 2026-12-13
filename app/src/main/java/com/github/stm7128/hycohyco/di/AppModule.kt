@@ -238,9 +238,24 @@ val appModule = module {
         )
     }
 
-    // 再生マネージャー (Media3 ExoPlayer)
+    // 再生状態スナップショット・再生マネージャー・コマンドディスパッチャ
     single {
-        NicoPlaybackManager(context = androidContext())
+        com.github.stm7128.hycohyco.player.PlaybackSnapshotStore()
+    }
+
+    single {
+        NicoPlaybackManager(
+            context = androidContext(),
+            snapshotStore = get(),
+        )
+    }
+
+    single {
+        com.github.stm7128.hycohyco.player.PlaybackCommandDispatcher(
+            context = androidContext(),
+            playbackManager = get(),
+            snapshotStore = get(),
+        )
     }
 
     // スリープタイマーマネージャー
