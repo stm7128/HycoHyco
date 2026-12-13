@@ -12,9 +12,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -29,10 +28,7 @@ internal class HycoWidgetSyncEngine(
     private val snapshotProvider: () -> PlaybackSnapshot,
     private val publisher: suspend (PlaybackSnapshot) -> Boolean,
 ) {
-    private val triggerFlow = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
     private val forceRequested = AtomicBoolean(false)
     private val observerStarted = AtomicBoolean(false)
     private val workerStarted = AtomicBoolean(false)
@@ -45,7 +41,7 @@ internal class HycoWidgetSyncEngine(
         ensureWorkerStarted()
         if (!observerStarted.compareAndSet(false, true)) return
         snapshotFlow
-            .onEach { triggerFlow.tryEmit(Unit) }
+            .onEach { triggerChannel.trySend(Unit) }
             .launchIn(scope)
     }
 
@@ -59,20 +55,20 @@ internal class HycoWidgetSyncEngine(
         if (force) {
             forceRequested.set(true)
         }
-        triggerFlow.tryEmit(Unit)
+        triggerChannel.trySend(Unit)
         return waiter.await()
     }
 
     private fun ensureWorkerStarted() {
         if (!workerStarted.compareAndSet(false, true)) return
         scope.launch {
-            triggerFlow.collect {
+            for (ignored in triggerChannel) {
                 val waiters = drainWaiters()
                 val force = forceRequested.getAndSet(false)
                 val latest = snapshotProvider()
                 if (!force && latest == lastPublishedSnapshot) {
                     waiters.forEach { it.complete(true) }
-                    return@collect
+                    continue
                 }
                 val succeeded = try {
                     publisher(latest)
@@ -143,8 +139,8 @@ object HycoWidgetUpdater {
         return syncEngine.requestSyncAndAwait(force = force)
     }
 
-    /** Receiver (`onUpdate` 等) の `goAsync()` 完了通知付きで非同期強制同期を実行する。 */
-    fun launchForceSyncFromReceiver(context: Context, onFinished: () -> Unit) {
+    /** Receiver (`onUpdate` 等) から `goAsync()` を重複呼び出しせずに非同期強制同期を起動する。 */
+    fun launchForceSync(context: Context) {
         val appContext = context.applicationContext
         appContextOrNull = appContext
         scope.launch {
@@ -154,8 +150,6 @@ object HycoWidgetUpdater {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Receiver 経由のウィジェット同期に失敗しました: ${e.message}", e)
-            } finally {
-                onFinished()
             }
         }
     }

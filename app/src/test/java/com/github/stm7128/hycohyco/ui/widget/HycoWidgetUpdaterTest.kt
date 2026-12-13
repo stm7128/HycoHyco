@@ -4,15 +4,18 @@ import androidx.media3.common.Player
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 
 class HycoWidgetUpdaterTest {
 
@@ -124,5 +127,55 @@ class HycoWidgetUpdaterTest {
         }
         assertTrue(caughtCancel)
         cancelScope.cancel()
+    }
+
+    @Test(timeout = 5_000)
+    fun `ワーカー起動前に発行された初回同期要求とフロー通知が消失せず完了する`() = runBlocking {
+        val queuedDispatcher = QueuedSyncDispatcher()
+        val videoA = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画A", "投稿者A", "sm11")
+        val stateFlow = MutableStateFlow(PlaybackSnapshot.Empty)
+        val published = mutableListOf<PlaybackSnapshot>()
+        val engineScope = CoroutineScope(SupervisorJob() + queuedDispatcher)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { snap ->
+                published.add(snap)
+                true
+            },
+        )
+
+        // ワーカーコルーチンがまだ 1 ステップも動いていない状態で購読開始・状態変化・同期待機を先に発火させる。
+        engine.startObserving(stateFlow)
+        stateFlow.value = videoA
+        val syncDeferred = async(Dispatchers.Unconfined) {
+            engine.requestSyncAndAwait(force = true)
+        }
+
+        // ここでワーカーのキューを実行したとき、Channel(CONFLATED) 上のトリガーが失われず完了すること。
+        queuedDispatcher.runAllPending()
+        assertTrue(syncDeferred.isCompleted)
+        assertTrue(syncDeferred.await())
+        assertEquals(videoA, published.last())
+        engineScope.cancel()
+    }
+
+    private class QueuedSyncDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            synchronized(queue) {
+                queue.addLast(block)
+            }
+        }
+
+        fun runAllPending() {
+            while (true) {
+                val next = synchronized(queue) {
+                    if (queue.isEmpty()) null else queue.removeFirst()
+                } ?: break
+                next.run()
+            }
+        }
     }
 }

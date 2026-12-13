@@ -36,10 +36,7 @@ class HycoPlayerWidgetReceiver : GlanceAppWidgetReceiver() {
     ) {
         Log.i(TAG, "onUpdate 実行 (ids=${appWidgetIds.joinToString(",")})")
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        val pendingResult = goAsync()
-        HycoWidgetUpdater.launchForceSyncFromReceiver(context) {
-            pendingResult.finish()
-        }
+        HycoWidgetUpdater.launchForceSync(context)
     }
 
     private companion object {

@@ -23,9 +23,32 @@ import kotlin.coroutines.resumeWithException
 /** ウィジェット等の外部操作から返却する実行結果。 */
 data class WidgetCommandResult(
     val executed: Boolean,
-    val snapshot: PlaybackSnapshot,
     val shouldOpenApp: Boolean = false,
+    val shouldResetWidget: Boolean = false,
 )
+
+/** 操作結果とメディア/サービス状態に応じたウィジェット後処理方針を純粋判定する。 */
+internal fun resolveWidgetCommandOutcome(
+    mediaItemCount: Int,
+    serviceStarted: Boolean,
+    executed: Boolean,
+): WidgetCommandResult = when {
+    mediaItemCount <= 0 -> WidgetCommandResult(
+        executed = false,
+        shouldOpenApp = true,
+        shouldResetWidget = true,
+    )
+    !serviceStarted -> WidgetCommandResult(
+        executed = false,
+        shouldOpenApp = true,
+        shouldResetWidget = false,
+    )
+    else -> WidgetCommandResult(
+        executed = executed,
+        shouldOpenApp = !executed,
+        shouldResetWidget = false,
+    )
+}
 
 /** 再生/一時停止トグル時に実行すべき操作種別。 */
 internal enum class PlaybackToggleAction {
@@ -176,33 +199,42 @@ class PlaybackCommandDispatcher(
 
         try {
             if (controller != null) {
-                if (controller.mediaItemCount <= 0) {
-                    val empty = snapshotStore.updateFromPlayer(playbackManager.exoPlayer)
-                    Log.i(TAG, "メディア不在のため $actionLabel を実行せず未再生表示へ補正しました")
-                    return WidgetCommandResult(executed = false, snapshot = empty, shouldOpenApp = true)
+                val itemCount = controller.mediaItemCount
+                if (itemCount <= 0) {
+                    Log.i(TAG, "メディア不在のため $actionLabel を実行せず未再生表示・アプリ起動へ案内します")
+                    return resolveWidgetCommandOutcome(mediaItemCount = 0, serviceStarted = true, executed = false)
                 }
                 val didExecute = block(controller)
-                val synced = snapshotStore.updateFromPlayer(playbackManager.exoPlayer)
-                Log.i(TAG, "MediaController 経由で $actionLabel を実行しました (executed=$didExecute, isPlaying=${synced.isPlaying})")
-                return WidgetCommandResult(executed = didExecute, snapshot = synced)
+                Log.i(TAG, "MediaController 経由で $actionLabel を要求しました (executed=$didExecute)")
+                return resolveWidgetCommandOutcome(
+                    mediaItemCount = itemCount,
+                    serviceStarted = true,
+                    executed = didExecute,
+                )
             }
 
             // MediaController が取得できなかった場合は、サービス起動できたときのみ直接操作する。
             val localPlayer = playbackManager.exoPlayer
-            if (localPlayer.mediaItemCount <= 0) {
-                val empty = snapshotStore.updateFromPlayer(localPlayer)
+            val localItemCount = localPlayer.mediaItemCount
+            if (localItemCount <= 0) {
                 Log.i(TAG, "メディア不在のため $actionLabel を中止しました")
-                return WidgetCommandResult(executed = false, snapshot = empty, shouldOpenApp = true)
+                return resolveWidgetCommandOutcome(mediaItemCount = 0, serviceStarted = true, executed = false)
             }
             if (!ensurePlaybackServiceStarted()) {
-                val synced = snapshotStore.updateFromPlayer(localPlayer)
                 Log.w(TAG, "再生サービスを起動できないためバックグラウンド $actionLabel を中断しました")
-                return WidgetCommandResult(executed = false, snapshot = synced, shouldOpenApp = true)
+                return resolveWidgetCommandOutcome(
+                    mediaItemCount = localItemCount,
+                    serviceStarted = false,
+                    executed = false,
+                )
             }
             val didExecute = block(localPlayer)
-            val synced = snapshotStore.updateFromPlayer(localPlayer)
-            Log.i(TAG, "フォールバック経路で $actionLabel を実行しました (executed=$didExecute)")
-            return WidgetCommandResult(executed = didExecute, snapshot = synced)
+            Log.i(TAG, "フォールバック経路で $actionLabel を要求しました (executed=$didExecute)")
+            return resolveWidgetCommandOutcome(
+                mediaItemCount = localItemCount,
+                serviceStarted = true,
+                executed = didExecute,
+            )
         } finally {
             if (controller != null) {
                 controller.release()

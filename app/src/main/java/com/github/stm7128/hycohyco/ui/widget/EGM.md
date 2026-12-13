@@ -6,9 +6,9 @@ Android home-screen Glance AppWidget package displaying active playback metadata
 ## Interface
 - `[HycoPlayerWidget.kt:HycoPlayerWidget]` - `GlanceAppWidget`（`SizeMode.Responsive`・`appWidgetBackground`・`ColorFilter.tint`・48dp タッチターゲット・非 Adaptive `R.drawable.ic_hyco_widget_icon`・`< API 31` 用 `createHycoWidgetColorProviders()`・`onCompositionError` フォールバック対応） rendering media metadata and control buttons backed by `PreferencesGlanceStateDefinition`.
 - `[HycoPlayerWidgetKeys.kt:HycoPlayerWidgetKeys]` - Shared DataStore preference keys (`KEY_IS_PLAYING`, `KEY_HAS_MEDIA`, `KEY_TITLE`, `KEY_ARTIST`, `KEY_VIDEO_ID`).
-- `[HycoPlayerWidgetActions.kt:HycoWidgetPlaybackAction]` - `public`・引数なしコンストラクタの Glance `ActionCallback`。クリック時に `PlaybackSnapshotStore.isPlayerAttached` と `PlaybackCommandDispatcher` 経由で `MediaController` 操作および実状態補正を実行する。
-- `[HycoPlayerWidgetReceiver.kt:HycoPlayerWidgetReceiver]` - 公開 `GlanceAppWidgetReceiver`。配置/更新 (`onUpdate`) および `ACTION_MY_PACKAGE_REPLACED` 時に `HycoWidgetUpdater.launchForceSyncFromReceiver` で強制同期を行う。
-- `[HycoWidgetUpdater.kt:HycoWidgetSyncEngine]` / `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` - `PlaybackSnapshotStore.snapshot` を単一コルーチン上で直列購読し、重複排除・配置時強制同期・複数ウィジェット個別失敗処理（`CancellationException` 再送出）を行う更新基盤。
+- `[HycoPlayerWidgetActions.kt:HycoWidgetPlaybackAction]` - `public`・引数なしコンストラクタの Glance `ActionCallback`。クリック時に `PlaybackSnapshotStore.isPlayerAttached` と `PlaybackCommandDispatcher` 経由で `MediaController` 操作を実行し、メディア不在・起動不能時は未再生表示への補正とアプリ画面起動を行う。
+- `[HycoPlayerWidgetReceiver.kt:HycoPlayerWidgetReceiver]` - 公開 `GlanceAppWidgetReceiver`。`super.onUpdate` 側の標準 `goAsync()` のみを生かし、追加の `goAsync()` を呼ばずに `HycoWidgetUpdater.launchForceSync` で配置/更新・`ACTION_MY_PACKAGE_REPLACED` 時の強制同期を起動する。
+- `[HycoWidgetUpdater.kt:HycoWidgetSyncEngine]` / `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` - `Channel(Channel.CONFLATED)` と単一ワーカーにより購読開始前の初期通知も取りこぼさず直列配信し、重複排除・配置時強制同期・複数ウィジェット個別失敗処理（`CancellationException` 再送出）を行う更新基盤。
 
 ## Invariants
 - `[HycoPlayerWidget.kt:HycoPlayerWidget]` and `[HycoWidgetUpdater.kt:HycoWidgetUpdater]` read and write widget state exclusively through `HycoPlayerWidgetKeys` in `PreferencesGlanceStateDefinition`.
@@ -18,7 +18,7 @@ Android home-screen Glance AppWidget package displaying active playback metadata
 
 ## Side Effects
 - `[HycoHycoApp.kt:HycoHycoApp.onCreate]` が `[HycoWidgetUpdater.kt:HycoWidgetUpdater.startObserving]` を起動し、`PlaybackSnapshotStore.snapshot` を継続同期する。
-- `[HycoPlayerWidgetActions.kt:HycoWidgetPlaybackAction]` は `PlaybackCommandDispatcher` 経由で `MediaController` / `HycoPlaybackService` に再生・一時停止・±10 秒シークを発行し、`HycoWidgetUpdater.applySnapshotDirect` で DataStore と Glance `RemoteViews` を即時再描画する。
+- `[HycoPlayerWidgetActions.kt:HycoWidgetPlaybackAction]` は `PlaybackCommandDispatcher` 経由で `MediaController` / `HycoPlaybackService` に再生・一時停止・±10 秒シークを要求し、通常成功時の状態確定は `Player.Listener.onEvents` 経路へ委ねる。メディア不在・起動不能（`shouldResetWidget` / `shouldOpenApp`）時のみ `HycoWidgetUpdater.applySnapshotDirect(..., PlaybackSnapshot.Empty)` と安全な `MainActivity` 起動を試行する。
 
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest :app:assembleRelease`

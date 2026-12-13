@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,10 +27,16 @@ enum class SleepTimerMode(val label: String, val minutes: Int?) {
 /**
  * スリープタイマー管理マネージャー
  */
-class SleepTimerManager(
-    private val playbackManager: NicoPlaybackManager
+class SleepTimerManager internal constructor(
+    private val pausePlaybackAction: () -> Unit,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) {
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    constructor(playbackManager: NicoPlaybackManager) : this(
+        pausePlaybackAction = { playbackManager.pause() },
+        mainDispatcher = Dispatchers.Main,
+    )
+
+    private val scope = CoroutineScope(mainDispatcher + SupervisorJob())
     private var timerJob: Job? = null
 
     private val _currentMode = MutableStateFlow(SleepTimerMode.OFF)
@@ -61,7 +68,7 @@ class SleepTimerManager(
                 currentSec--
                 _remainingSeconds.value = currentSec
             }
-            playbackManager.pause()
+            pausePlaybackAction()
             _currentMode.value = SleepTimerMode.OFF
             _remainingSeconds.value = null
         }
@@ -73,7 +80,22 @@ class SleepTimerManager(
     fun onVideoEnded() {
         if (_currentMode.value == SleepTimerMode.END_OF_VIDEO) {
             pendingVideoEndStop.set(true)
-            playbackManager.pause()
+            pausePlaybackAction()
+            _currentMode.value = SleepTimerMode.OFF
+            _remainingSeconds.value = null
+        }
+    }
+
+    /**
+     * 単曲リピート (`REPEAT_MODE_ONE`) の周回境界で呼ばれるフック。
+     *
+     * リピート中は `Player.STATE_ENDED` へ遷移しないため、
+     * `END_OF_VIDEO` が有効な場合は周回終端で再生を停止し、未消費フラグを残さない。
+     */
+    fun onRepeatCycleEnded() {
+        if (_currentMode.value == SleepTimerMode.END_OF_VIDEO) {
+            pendingVideoEndStop.set(false)
+            pausePlaybackAction()
             _currentMode.value = SleepTimerMode.OFF
             _remainingSeconds.value = null
         }

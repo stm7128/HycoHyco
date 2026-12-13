@@ -122,4 +122,27 @@ class PlaybackSnapshotStoreTest {
         assertEquals("sm42", LocalMediaSourceFactory.normalizeMediaId(" sm42 "))
         assertNull(LocalMediaSourceFactory.normalizeMediaId("   "))
     }
+
+    @Test
+    fun resolveWidgetCommandOutcomeReflectsNoMediaServiceFailureAndExecutedStates() {
+        val noMedia = resolveWidgetCommandOutcome(mediaItemCount = 0, serviceStarted = true, executed = false)
+        assertFalse(noMedia.executed)
+        assertTrue(noMedia.shouldOpenApp)
+        assertTrue(noMedia.shouldResetWidget)
+
+        val serviceBlocked = resolveWidgetCommandOutcome(mediaItemCount = 1, serviceStarted = false, executed = false)
+        assertFalse(serviceBlocked.executed)
+        assertTrue(serviceBlocked.shouldOpenApp)
+        assertFalse(serviceBlocked.shouldResetWidget)
+
+        val succeeded = resolveWidgetCommandOutcome(mediaItemCount = 1, serviceStarted = true, executed = true)
+        assertTrue(succeeded.executed)
+        assertFalse(succeeded.shouldOpenApp)
+        assertFalse(succeeded.shouldResetWidget)
+
+        val skipped = resolveWidgetCommandOutcome(mediaItemCount = 1, serviceStarted = true, executed = false)
+        assertFalse(skipped.executed)
+        assertTrue(skipped.shouldOpenApp)
+        assertFalse(skipped.shouldResetWidget)
+    }
 }

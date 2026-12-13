@@ -25,6 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** メディア遷移理由が単曲リピート周回（終了時スリープタイマー停止対象）か判定する。 */
+internal fun shouldNotifyRepeatSleepTimer(reason: Int): Boolean =
+    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+
 /**
  * ニコニコ動画 (Domand HLS / ローカル HLS) の再生を制御するマネージャークラス
  */
@@ -53,6 +57,11 @@ class NicoPlaybackManager(
             updateState()
             if (state == Player.STATE_ENDED) {
                 sleepTimerManager?.onVideoEnded()
+            }
+        }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (shouldNotifyRepeatSleepTimer(reason)) {
+                sleepTimerManager?.onRepeatCycleEnded()
             }
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
