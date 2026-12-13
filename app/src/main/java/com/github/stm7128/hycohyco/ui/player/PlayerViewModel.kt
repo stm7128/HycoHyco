@@ -49,6 +49,7 @@ class PlayerViewModel(
     internal val cloudLibraryRepository: com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository? = null,
     val sleepTimerManager: com.github.stm7128.hycohyco.player.SleepTimerManager? = null,
     accountSessionTracker: AccountSessionTracker? = null,
+    internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
 ) : ViewModel() {
 
@@ -135,7 +136,7 @@ class PlayerViewModel(
             _uiState.update { current ->
                 val (nextState, didClear) = buildPlaybackStartUiState(current, queueMode)
                 clearedQueue = didClear
-                nextState
+                nextState.copy(activeCommentDraft = currentCommentDraft(videoId))
             }
             if (clearedQueue) {
                 queueMetadataJob?.cancel()
@@ -218,7 +219,8 @@ class PlayerViewModel(
                 errorMessage = null, isLoading = false, isOfflineMode = false,
                 isLiked = false, likeCount = 0L, isLikeSubmitting = false, likeThanksMessage = null,
                 isOwnerFollowed = false, isSelfOwner = false, isFollowSubmitting = false,
-                isCommentSubmitting = false, playlistMessage = null,
+                isCommentSubmitting = false, isCommentInputSheetVisible = false,
+                activeCommentDraft = CommentDraft(), playlistMessage = null,
                 tagEditState = VideoTagEditState(),
                 playbackQueue = emptyList(), queueOrigin = PlaybackQueueOrigin.NONE,
                 queueVideoSummaries = emptyMap(), nextVideoCountdownSeconds = null,

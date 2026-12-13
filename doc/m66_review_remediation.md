@@ -228,3 +228,24 @@ flowchart TD
 - [ApkPackageVerifier.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/update/ApkPackageVerifier.kt)
 - [release.yml](../.github/workflows/release.yml), [android-ci.yml](../.github/workflows/android-ci.yml), [gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)
 - テスト: [ApkPackageVerifierTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/update/ApkPackageVerifierTest.kt), [test_supply_chain_pinning.py](../.github/scripts/test_supply_chain_pinning.py)
+
+---
+
+## Batch M66-5a: 検索直開き修正・タグ削除確認・コメント下書き＆事前ログイン導線（`R-012`, `R-015`, `R-030`）
+
+### 1. 責務と概要
+
+- **検索 IME 単独一致のみ直開き（`R-012`）**: `NicoUrlParser.parseDirectSearchInput` を新設し、`SearchScreen` の IME 検索確定時は入力全体が単独の URL または ID（`sm9` 等）に一致した場合のみ直開きし、`sm9 解説` や投稿者名検索は通常検索へ進める。一方で `DirectVideoJumpCard` と外部共有インテント向け `NicoUrlParser.parse` は従来仕様を維持した。
+- **一括タグ削除の対象確認と全ロック時無効化（`R-015`）**: `VideoTagEditOperations.buildBatchTagDeletePlan` で削除対象件数・ロック中除外件数・実行可否を算出し、`VideoTagEditSheet` では全ロック時に「まとめて削除」を無効化、タップ時は `TagBatchDeleteConfirmDialog` で件数・対象プレビュー・ロック除外数を確認してから送信するよう改めた（個別 1 タップ削除は維持）。
+- **アカウント×動画別コメント下書きと事前ログイン導線（`R-030` / `UX-10`）**: `CommentDraftStore` を DI シングルトンとして導入し、通常・ショートとも `(accountKey, videoId)` 単位で下書きを保持・分離し、投稿成功時のみ対象動画の下書きを消去し失敗時は保持して再送信できるようにした。あわせて `MainShellScreen` へルート `LoginSheet` ＋ `LocalLoginLauncher` を配置し、`CommentInputSheet`・`LibraryTabContainers`・`HomeFollowFeedView` の未ログイン画面から直接ログインできるようにした。
+
+### 2. 変更・新設ファイル一覧
+
+- [NicoUrlParser.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/util/NicoUrlParser.kt), [SearchScreen.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/search/SearchScreen.kt)
+- [VideoTagEditOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/video/VideoTagEditOperations.kt), [VideoTagEditSheet.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/video/VideoTagEditSheet.kt), [VideoTagDialogs.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/video/VideoTagDialogs.kt)
+- [LoginNavigation.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/LoginNavigation.kt), [CommentDraftStore.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/CommentDraftStore.kt), [CommentInputSheet.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/CommentInputSheet.kt)
+- [AppModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/AppModule.kt), [ViewModelModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/ViewModelModule.kt), [MainShellScreen.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/MainShellScreen.kt), [MainShellPlayerOverlays.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/MainShellPlayerOverlays.kt)
+- [PlayerUiState.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerUiState.kt), [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerSessionOperations.kt), [PlayerCommentOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentOperations.kt), [PlayerDialogsAndSheets.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerDialogsAndSheets.kt)
+- [ShortsUiState.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsUiState.kt), [ShortsViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsViewModel.kt), [ShortsSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt), [ShortsPageLoadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageLoadOperations.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt), [ShortsDialogsAndSheets.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsDialogsAndSheets.kt)
+- [LibraryTabContainers.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryTabContainers.kt), [HomeFollowFeedView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/HomeFollowFeedView.kt)
+- テスト: [SearchDirectOpenRuleTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/search/SearchDirectOpenRuleTest.kt), [VideoTagMutationHelperTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/repository/VideoTagMutationHelperTest.kt), [CommentDraftStateTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/CommentDraftStateTest.kt)

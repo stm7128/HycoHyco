@@ -15,9 +15,11 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
@@ -206,7 +208,10 @@ class InteractionRaceAndRollbackTest {
             override suspend fun getLastPosition(videoId: String) = 0L
             override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
         }
-        return PlayerViewModel(videoRepo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), libraryRepo, interactionRepository = interactionRepo, requestScope = scope)
+        val tracker = AccountSessionTracker().apply {
+            bindSessionFlow(MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "user_session=test")), scope)
+        }
+        return PlayerViewModel(videoRepo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), libraryRepo, interactionRepository = interactionRepo, accountSessionTracker = tracker, requestScope = scope)
     }
 
     private fun createShortsViewModel(scope: CoroutineScope, videoRepo: VideoRepository, interactionRepo: InteractionRepository): ShortsViewModel {
@@ -214,7 +219,10 @@ class InteractionRaceAndRollbackTest {
             override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()
             override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
         }
-        return ShortsViewModel(videoRepo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), PlayerPreferencesDataSource(inMemoryStore()), libraryRepo, interactionRepo, requestScope = scope)
+        val tracker = AccountSessionTracker().apply {
+            bindSessionFlow(MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "user_session=test")), scope)
+        }
+        return ShortsViewModel(videoRepo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), PlayerPreferencesDataSource(inMemoryStore()), libraryRepo, interactionRepo, accountSessionTracker = tracker, requestScope = scope)
     }
 
     private class FakeInteractionVideoRepo : VideoRepository by unusedProxy() {

@@ -200,4 +200,7 @@ data class PlayerUiState(
 
     /** コンテンツツリー取得エラーメッセージ */
     val contentTreeError: String? = null,
+
+    /** 現在のアカウント×動画に紐づくコメント下書き */
+    val activeCommentDraft: CommentDraft = CommentDraft(),
 )

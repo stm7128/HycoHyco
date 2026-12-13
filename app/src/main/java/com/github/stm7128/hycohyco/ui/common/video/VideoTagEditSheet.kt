@@ -59,12 +59,16 @@ internal fun VideoTagEditSheet(
     var input by remember { mutableStateOf("") }
     var selectedNames by remember { mutableStateOf(emptySet<String>()) }
     var pendingAdd by remember { mutableStateOf<PendingTagAddition?>(null) }
+    var pendingDeletePlan by remember { mutableStateOf<BatchTagDeletePlan?>(null) }
     val names = remember(tags) { tags.mapTo(mutableSetOf()) { it.name } }
     val selected = tags.filter { it.name in selectedNames }
     val allSelected = tags.isNotEmpty() && selected.size == tags.size
     val enabled = !editState.isSubmitting && pendingAdd == null
 
-    LaunchedEffect(names) { selectedNames = selectedNames.intersect(names) }
+    LaunchedEffect(names) {
+        selectedNames = selectedNames.intersect(names)
+        pendingDeletePlan = null
+    }
     LaunchedEffect(editState, pendingAdd) {
         val pending = pendingAdd ?: return@LaunchedEffect
         if (!editState.isSubmitting && editState.submissionToken !== pending.previousSubmission) {
@@ -82,6 +86,7 @@ internal fun VideoTagEditSheet(
             input = ""
             selectedNames = emptySet()
             pendingAdd = null
+            pendingDeletePlan = null
         },
         title = "タグを編集 (${tags.size} 件)",
         allowPartialExpand = true
@@ -133,7 +138,13 @@ internal fun VideoTagEditSheet(
                         )
                     }
                     if (selected.isNotEmpty()) {
-                        TagBatchActions(selected, canLockTags, enabled, onBatchOperations)
+                        TagBatchActions(
+                            selected = selected,
+                            canLockTags = canLockTags,
+                            enabled = enabled,
+                            onRequestBatchDelete = { pendingDeletePlan = it },
+                            onBatchOperations = onBatchOperations,
+                        )
                     }
                 }
             }
@@ -151,6 +162,19 @@ internal fun VideoTagEditSheet(
             }
         }
     }
+
+    TagBatchDeleteConfirmDialog(
+        plan = pendingDeletePlan,
+        confirmEnabled = enabled,
+        onDismiss = { pendingDeletePlan = null },
+        onConfirm = { plan ->
+            pendingDeletePlan = null
+            onBatchOperations(
+                plan.targetTags.map { TagMutationOperation.Delete(it.name) },
+                "${plan.deletableCount} 件のタグを削除しました",
+            )
+        },
+    )
 }
 
 private data class PendingTagAddition(val tags: List<String>, val previousSubmission: Any?)
@@ -177,18 +201,17 @@ private fun TagBatchActions(
     selected: List<VideoTag>,
     canLockTags: Boolean,
     enabled: Boolean,
+    onRequestBatchDelete: (BatchTagDeletePlan) -> Unit,
     onBatchOperations: (List<TagMutationOperation>, String) -> Unit
 ) {
+    val deletePlan = buildBatchTagDeletePlan(selected)
     val (locked, unlocked) = selected.partition { it.isLocked }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         HycoTextButton(
             text = "まとめて削除",
             contentColor = HycoTheme.colors.error,
-            enabled = enabled,
-            onClick = {
-                // ロック中のタグは送信せず、リポジトリがスキップ件数に含める。
-                onBatchOperations(selected.map { TagMutationOperation.Delete(it.name) }, "${unlocked.size} 件のタグを削除しました")
-            }
+            enabled = enabled && deletePlan.canExecute,
+            onClick = { onRequestBatchDelete(deletePlan) }
         )
         if (canLockTags) {
             HycoTextButton(

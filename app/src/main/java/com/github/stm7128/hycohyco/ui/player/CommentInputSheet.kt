@@ -31,12 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 private enum class PositionChoice(val label: String, val command: String?) {
@@ -66,22 +69,28 @@ fun CommentInputSheet(
     isSubmitting: Boolean,
     modifier: Modifier = Modifier,
     sessionKey: Long = 0L,
+    videoId: String = "",
+    isLoggedIn: Boolean = true,
+    draft: CommentDraft = CommentDraft(),
+    onDraftChange: ((CommentDraft) -> Unit)? = null,
+    onRequestLogin: (() -> Unit)? = null,
     onDismissFinished: () -> Unit = {}
 ) {
-    var text by remember(sessionKey) { mutableStateOf("") }
-    var is184 by remember(sessionKey) { mutableStateOf(true) }
-    var selectedPosition by remember(sessionKey) { mutableStateOf(PositionChoice.NAKA) }
-    var selectedSize by remember(sessionKey) { mutableStateOf(SizeChoice.MEDIUM) }
-    var selectedColor by remember(sessionKey) { mutableStateOf(ColorChoice.WHITE) }
+    val loginLauncher = onRequestLogin ?: LocalLoginLauncher.current
+    var localDraft by remember(sessionKey, videoId) { mutableStateOf(draft) }
+    val activeDraft = if (onDraftChange != null) draft else localDraft
+    val updateDraft: (CommentDraft) -> Unit = { next ->
+        if (onDraftChange != null) onDraftChange(next) else localDraft = next
+    }
+    val text = activeDraft.body
+    val is184 = activeDraft.is184
+    val selectedPosition = PositionChoice.values().firstOrNull { it.command == activeDraft.positionCommand } ?: PositionChoice.NAKA
+    val selectedSize = SizeChoice.values().firstOrNull { it.command == activeDraft.sizeCommand } ?: SizeChoice.MEDIUM
+    val selectedColor = ColorChoice.values().firstOrNull { it.command == activeDraft.colorCommand } ?: ColorChoice.WHITE
 
     val handleSend = {
-        if (text.isNotBlank() && !isSubmitting) {
-            val commands = mutableListOf<String>()
-            if (is184) commands.add("184")
-            selectedPosition.command?.let { commands.add(it) }
-            selectedSize.command?.let { commands.add(it) }
-            selectedColor.command?.let { commands.add(it) }
-            onSubmitComment(text.trim(), commands)
+        if (isLoggedIn && text.isNotBlank() && !isSubmitting) {
+            onSubmitComment(text.trim(), activeDraft.toCommands())
         }
     }
 
@@ -93,6 +102,35 @@ fun CommentInputSheet(
         onDismissFinished = onDismissFinished,
         modifier = modifier
     ) {
+        if (!isLoggedIn) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                HycoText(
+                    text = "コメントを投稿するにはニコニコアカウントへのログインが必要です",
+                    color = HycoTheme.colors.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HycoTextButton(text = "閉じる", onClick = onDismissRequest)
+                    if (loginLauncher != null) {
+                        HycoButton(
+                            text = "ログインする",
+                            onClick = {
+                                onDismissRequest()
+                                loginLauncher()
+                            },
+                        )
+                    }
+                }
+            }
+            return@HycoModalBottomSheet
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -164,7 +202,7 @@ fun CommentInputSheet(
                 }
                 HycoSwitch(
                     checked = is184,
-                    onCheckedChange = { is184 = it }
+                    onCheckedChange = { updateDraft(activeDraft.copy(is184 = it)) }
                 )
             }
 
@@ -178,7 +216,11 @@ fun CommentInputSheet(
             ) {
                 HycoText("位置", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
                 PositionChoice.values().forEach { pos ->
-                    HycoFilterChip(selected = selectedPosition == pos, onClick = { selectedPosition = pos }, label = pos.label)
+                    HycoFilterChip(
+                        selected = selectedPosition == pos,
+                        onClick = { updateDraft(activeDraft.copy(positionCommand = pos.command)) },
+                        label = pos.label,
+                    )
                 }
             }
 
@@ -192,7 +234,11 @@ fun CommentInputSheet(
             ) {
                 HycoText("サイズ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.width(36.dp))
                 SizeChoice.values().forEach { sz ->
-                    HycoFilterChip(selected = selectedSize == sz, onClick = { selectedSize = sz }, label = sz.label)
+                    HycoFilterChip(
+                        selected = selectedSize == sz,
+                        onClick = { updateDraft(activeDraft.copy(sizeCommand = sz.command)) },
+                        label = sz.label,
+                    )
                 }
             }
 
@@ -216,7 +262,7 @@ fun CommentInputSheet(
                                 color = if (isSelected) HycoTheme.colors.primary else Color.Gray.copy(alpha = 0.5f),
                                 shape = CircleShape
                             )
-                            .clickable { selectedColor = col },
+                            .clickable { updateDraft(activeDraft.copy(colorCommand = col.command)) },
                         contentAlignment = Alignment.Center
                     ) {
                         if (isSelected) {
@@ -238,7 +284,7 @@ fun CommentInputSheet(
             CommentInputBar(
                 text = text,
                 isSubmitting = isSubmitting,
-                onTextChange = { text = it },
+                onTextChange = { updateDraft(activeDraft.copy(body = it)) },
                 onSend = handleSend
             )
         }

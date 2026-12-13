@@ -234,3 +234,44 @@ internal fun AddVideoTagDialog(
         }
     )
 }
+
+/** 一括タグ削除の対象件数とロック除外件数を表示する確認ダイアログ */
+@Composable
+internal fun TagBatchDeleteConfirmDialog(
+    plan: BatchTagDeletePlan?,
+    confirmEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (BatchTagDeletePlan) -> Unit,
+) {
+    HycoAlertDialog(
+        visible = plan != null,
+        onDismissRequest = onDismiss,
+        title = "タグを一括削除しますか？",
+        confirmText = if (plan != null) "削除 (${plan.deletableCount}件)" else "削除",
+        confirmEnabled = confirmEnabled && plan?.canExecute == true,
+        isDestructive = true,
+        onConfirm = {
+            if (plan != null && plan.canExecute) {
+                onConfirm(plan)
+            }
+        },
+        dismissText = "キャンセル",
+        onDismiss = onDismiss,
+        bodyContent = {
+            if (plan != null) {
+                val preview = plan.targetTags.take(5).joinToString("、") { it.name }
+                val suffix = if (plan.deletableCount > 5) " ほか ${plan.deletableCount - 5} 件" else ""
+                val msg = buildString {
+                    append("選択 ${plan.selectedCount} 件のうち、${plan.deletableCount} 件のタグを削除します。")
+                    if (preview.isNotBlank()) {
+                        append("\n対象: $preview$suffix")
+                    }
+                    if (plan.lockedExcludedCount > 0) {
+                        append("\n（ロック中のタグ ${plan.lockedExcludedCount} 件は対象から除外されます）")
+                    }
+                }
+                HycoText(msg, fontSize = 14.sp, color = HycoTheme.colors.onSurface)
+            }
+        },
+    )
+}

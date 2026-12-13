@@ -92,7 +92,7 @@ fun SearchScreen(
             keyboardActions = KeyboardActions(
                 onSearch = {
                     focusManager.clearFocus()
-                    when (val parsed = NicoUrlParser.parse(query)) {
+                    when (val parsed = NicoUrlParser.parseDirectSearchInput(query)) {
                         is NicoParsedIntent.PlayShort -> onOpenShort(parsed.videoId, emptyList())
                         is NicoParsedIntent.PlayVideo -> onPlayVideo(parsed.videoId)
                         is NicoParsedIntent.OpenUser -> selectedUser = Pair(parsed.userId, "")

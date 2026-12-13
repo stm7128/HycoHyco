@@ -29,6 +29,7 @@ fun PlayerDialogsAndSheets(
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onDismissLikeThanks: () -> Unit = {},
     onCloseCommentInput: () -> Unit = {},
+    onCommentDraftChange: (CommentDraft) -> Unit = {},
     onSubmitComment: (String, List<String>) -> Unit = { _, _ -> },
     onAutoplayToggle: (Boolean) -> Unit = {},
     onResumePlaybackToggle: (Boolean) -> Unit = {},
@@ -137,6 +138,10 @@ fun PlayerDialogsAndSheets(
         onSubmitComment = onSubmitComment,
         isSubmitting = uiState.isCommentSubmitting,
         sessionKey = uiState.sessionGeneration,
+        videoId = uiState.videoDetail?.id.orEmpty(),
+        isLoggedIn = uiState.isLoggedIn,
+        draft = uiState.activeCommentDraft,
+        onDraftChange = onCommentDraftChange,
     )
 
     // 6. コンテンツツリー（親作品・子作品）全一覧シート

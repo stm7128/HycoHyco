@@ -63,10 +63,15 @@ sealed interface NicoParsedIntent {
 object NicoUrlParser {
 
     private val URL_REGEX = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s]+""")
+    private val EXACT_URL_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9+.-]*://\S+$""")
     private val VIDEO_ID_REGEX = Regex("""(?i)\b(sm\d+|so\d+|nm\d+|ss\d+)\b""")
+    private val EXACT_VIDEO_ID_REGEX = Regex("""(?i)^(sm\d+|so\d+|nm\d+|ss\d+)$""")
     private val USER_ID_REGEX = Regex("""(?i)\buser/(\d+)\b""")
+    private val EXACT_USER_ID_REGEX = Regex("""(?i)^user/(\d+)$""")
     private val MYLIST_ID_REGEX = Regex("""(?i)\bmylist/(\d+)\b""")
+    private val EXACT_MYLIST_ID_REGEX = Regex("""(?i)^mylist/(\d+)$""")
     private val SERIES_ID_REGEX = Regex("""(?i)\bseries/(\d+)\b""")
+    private val EXACT_SERIES_ID_REGEX = Regex("""(?i)^series/(\d+)$""")
 
     private fun buildVideoIntent(
         videoId: String,
@@ -79,6 +84,27 @@ object NicoUrlParser {
         } else {
             NicoParsedIntent.PlayVideo(normalized, startPositionMs)
         }
+    }
+
+    /**
+     * 検索バー IME 送信向けに、入力全体が単独の URL または ID 形式に完全一致する場合のみ [NicoParsedIntent] を返す。
+     */
+    fun parseDirectSearchInput(query: String?): NicoParsedIntent? {
+        val trimmed = query?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (EXACT_URL_REGEX.matches(trimmed)) {
+            return parseUrlString(trimmed)
+        }
+        EXACT_VIDEO_ID_REGEX.matchEntire(trimmed)?.let { return buildVideoIntent(it.value) }
+        EXACT_USER_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+            return NicoParsedIntent.OpenUser(it)
+        }
+        EXACT_MYLIST_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+            return NicoParsedIntent.OpenMylist(it)
+        }
+        EXACT_SERIES_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+            return NicoParsedIntent.OpenSeries(it)
+        }
+        return null
     }
 
     /**

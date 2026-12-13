@@ -17,6 +17,12 @@ internal fun PlayerViewModel.currentSessionGuard(): SessionRequestGuard =
 internal fun PlayerViewModel.isSessionCurrent(guard: SessionRequestGuard): Boolean =
     sessionTracker.matches(guard)
 
+internal fun PlayerViewModel.currentCommentAccountKey(): String =
+    resolveCommentAccountKey(currentSessionGuard())
+
+internal fun PlayerViewModel.currentCommentDraft(videoId: String): CommentDraft =
+    commentDraftStore.getDraft(currentCommentAccountKey(), videoId)
+
 internal fun PlayerViewModel.observeAccountSession() {
     sessionTracker.state
         .onEach { sessionState ->
@@ -35,6 +41,7 @@ internal fun PlayerViewModel.observeAccountSession() {
                     it.copy(
                         isLoggedIn = isLoggedIn,
                         sessionGeneration = sessionState.generation,
+                        activeCommentDraft = activeVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
                     )
                 }
             }
@@ -93,6 +100,7 @@ private fun PlayerViewModel.resetSessionBoundState(
             likeThanksMessage = null,
             playlistMessage = null,
             tagEditState = VideoTagEditState(),
+            activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
         )
     }

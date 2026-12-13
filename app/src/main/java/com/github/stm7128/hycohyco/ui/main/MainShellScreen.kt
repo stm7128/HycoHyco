@@ -20,7 +20,9 @@ import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
+import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
 import com.github.stm7128.hycohyco.ui.designsystem.HycoDarkThemeScope
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoBottomBar
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoBottomBarItem
@@ -32,10 +34,12 @@ import com.github.stm7128.hycohyco.ui.player.PlayerDisplayMode
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchScreen
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
+import com.github.stm7128.hycohyco.ui.settings.LoginSheet
 import com.github.stm7128.hycohyco.ui.settings.SettingsScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /**
  * メイン画面骨格コンポーザブル
@@ -77,6 +81,8 @@ fun MainShellScreen(
     val shortsUiState by shortsViewModel.uiState.collectAsStateWithLifecycle()
 
     var isFullscreen by remember { mutableStateOf(false) }
+    var isGlobalLoginSheetVisible by remember { mutableStateOf(false) }
+    val shellAuthRepository: AuthRepository = koinInject()
     val activity = context as? Activity
     val isPortraitVideo = playerUiState.videoDetail?.isPortraitVideo == true
 
@@ -127,7 +133,10 @@ fun MainShellScreen(
         if (showShortsBottomTab) MainTab.entries else MainTab.entries.filter { it != MainTab.SHORTS }
     }
 
-    CompositionLocalProvider(LocalCollectionQueuePlayHandler provides actions.playCollectionItem) {
+    CompositionLocalProvider(
+        LocalCollectionQueuePlayHandler provides actions.playCollectionItem,
+        LocalLoginLauncher provides { isGlobalLoginSheetVisible = true },
+    ) {
     HycoOverlayHost(
         isFullscreen = isFullscreen,
         modifier = modifier.fillMaxSize()
@@ -266,6 +275,12 @@ fun MainShellScreen(
                 onOpenSeries = onOpenSeries, context = context
             )
         }
+        LoginSheet(
+            visible = isGlobalLoginSheetVisible,
+            authRepository = shellAuthRepository,
+            onDismissRequest = { isGlobalLoginSheetVisible = false },
+            onLoginSuccess = { isGlobalLoginSheetVisible = false },
+        )
     }
     }
     }

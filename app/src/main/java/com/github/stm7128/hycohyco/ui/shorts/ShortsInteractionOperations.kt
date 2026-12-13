@@ -8,6 +8,8 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.ui.player.CommentDraft
+import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,6 +120,14 @@ fun ShortsViewModel.toggleFollowOwner() {
     }
 }
 
+fun ShortsViewModel.updateCommentDraft(draft: CommentDraft) {
+    val videoId = uiState.value.activeDetail?.id ?: return
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    commentDraftStore.saveDraft(resolveCommentAccountKey(guard), videoId, draft)
+    updateUiState { it.copy(activeCommentDraft = draft) }
+}
+
 fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
     val detail = uiState.value.activeDetail ?: return
     val threadId = detail.defaultThreadId ?: return
@@ -127,6 +137,11 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
     val targetVideoId = detail.id
     val shortGen = activeShortGeneration
     val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) {
+        updateUiState { it.copy(feedbackMessage = "コメントを投稿するにはログインが必要です") }
+        return
+    }
+    val accountKey = resolveCommentAccountKey(guard)
     commentSubmitJob?.cancel()
     commentSubmitJob = scope.launch {
         updateUiState { it.copy(isCommentSubmitting = true) }
@@ -145,12 +160,14 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
                     DanmakuLayoutEngine.buildRenderItems(filtered, isPortraitMode = true)
                 }
                 if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@launch
+                commentDraftStore.clearDraft(accountKey, targetVideoId)
                 pageCache[targetVideoId]?.let { pageCache[targetVideoId] = it.copy(rawComments = updatedRaw) }
                 updateUiState { state ->
                     if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@updateUiState state
                     state.copy(
                         isCommentSubmitting = false,
                         isCommentInputVisible = false,
+                        activeCommentDraft = CommentDraft(),
                         comments = filtered,
                         danmakuItems = danmaku,
                         feedbackMessage = "コメントを投稿しました",

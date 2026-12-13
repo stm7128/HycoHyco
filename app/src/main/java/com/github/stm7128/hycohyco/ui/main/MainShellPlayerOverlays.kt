@@ -139,6 +139,7 @@ internal fun MainShellPlayerOverlays(
             onDismissLikeThanks = { playerViewModel.dismissLikeThanksMessage() },
             onOpenCommentInput = { playerViewModel.toggleCommentInputSheet(true) },
             onCloseCommentInput = { playerViewModel.toggleCommentInputSheet(false) },
+            onCommentDraftChange = { draft -> playerViewModel.updateCommentDraft(draft) },
             onSubmitComment = { body, commands -> playerViewModel.submitComment(body, commands) },
             onToggleAutoplay = { playerViewModel.toggleAutoplay() },
             onAutoplayToggle = { enabled -> playerViewModel.setAutoplayEnabled(enabled) },

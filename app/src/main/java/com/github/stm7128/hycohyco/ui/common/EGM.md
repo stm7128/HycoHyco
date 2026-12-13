@@ -13,6 +13,7 @@
 - `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
 - `[HycoUrlShareSheet.kt:HycoShareUtils]` - `videoUrl`・`userUrl`・`mylistUrl`・`seriesUrl`・`shareText`・`copyToClipboard` を提供するシングルトンヘルパー。
 - `[HycoUrlShareSheet.kt:HycoUrlShareSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約）で OS 共有・URL コピー・生 ID コピーを提供する共通シート。
+- `[LoginNavigation.kt:LocalLoginLauncher]` - 画面階層を問わずルート上の `[LoginSheet]` を起動するための `CompositionLocal`。
 - `./video/EGM.md` - 共有動画カード・ソートバー・タグチップ／ダイアログ群（`VideoItemCard`, `VideoSortSelector`, `VideoTagChipGroup`, `VideoTagDialogs`）。
 
 ## Invariants

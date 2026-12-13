@@ -11,7 +11,22 @@ import kotlinx.coroutines.withContext
 
 /** コメント入力ボトムシートの表示/非表示を切り替える */
 fun PlayerViewModel.toggleCommentInputSheet(visible: Boolean) {
-    updatePlayerUiState { it.copy(isCommentInputSheetVisible = visible) }
+    updatePlayerUiState {
+        val draft = activeVideoId?.let(::currentCommentDraft) ?: it.activeCommentDraft
+        it.copy(
+            isCommentInputSheetVisible = visible,
+            activeCommentDraft = if (visible) draft else it.activeCommentDraft,
+        )
+    }
+}
+
+/** 現在のアカウント×動画の下書きを更新して永続化する */
+fun PlayerViewModel.updateCommentDraft(draft: CommentDraft) {
+    val videoId = activeVideoId ?: return
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    commentDraftStore.saveDraft(resolveCommentAccountKey(guard), videoId, draft)
+    updatePlayerUiState { it.copy(activeCommentDraft = draft) }
 }
 
 /**
@@ -26,9 +41,14 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
     val serverUrl = detail.nvCommentServer ?: "https://public.nvcomment.nicovideo.jp"
     if (body.isBlank() || uiState.value.isCommentSubmitting) return
 
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) {
+        updatePlayerUiState { it.copy(userFeedbackMessage = "コメントを投稿するにはログインが必要です") }
+        return
+    }
+    val accountKey = resolveCommentAccountKey(guard)
     val targetVideoId = detail.id
     val playGen = requestCoordinator.playbackGeneration
-    val guard = currentSessionGuard()
     val currentVpos = uiState.value.playbackState.currentPositionMs
     val tempId = "temp_my_${System.currentTimeMillis()}"
     val parsed = CommentCommandParser.parse(commands)
@@ -58,7 +78,6 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                 isPortraitMode = targetVideoId.startsWith("ss", true),
             ),
             isCommentSubmitting = true,
-            isCommentInputSheetVisible = false,
         )
     }
 
@@ -96,6 +115,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                     )
                 }
                 if (!isStillCurrent()) return@launch
+                commentDraftStore.clearDraft(accountKey, targetVideoId)
                 updatePlayerUiState { current ->
                     if (!isStillCurrent()) return@updatePlayerUiState current
                     val latestList = current.comments.map {
@@ -113,6 +133,8 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                         comments = latestList,
                         danmakuRenderItems = latestRender,
                         isCommentSubmitting = false,
+                        isCommentInputSheetVisible = false,
+                        activeCommentDraft = CommentDraft(),
                     )
                 }
             }.onFailure { error ->

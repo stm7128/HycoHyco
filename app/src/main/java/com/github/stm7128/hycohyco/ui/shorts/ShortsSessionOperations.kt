@@ -2,6 +2,8 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import com.github.stm7128.hycohyco.ui.player.CommentDraft
+import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -14,17 +16,31 @@ internal fun ShortsViewModel.currentSessionGuard(): SessionRequestGuard =
 internal fun ShortsViewModel.isSessionCurrent(guard: SessionRequestGuard): Boolean =
     sessionTracker.matches(guard)
 
+internal fun ShortsViewModel.currentCommentAccountKey(): String =
+    resolveCommentAccountKey(currentSessionGuard())
+
+internal fun ShortsViewModel.currentCommentDraft(videoId: String): CommentDraft =
+    commentDraftStore.getDraft(currentCommentAccountKey(), videoId)
+
 internal fun ShortsViewModel.observeAccountSession() {
     sessionTracker.state
         .onEach { sessionState ->
             val prevGen = lastSessionGeneration
             lastSessionGeneration = sessionState.generation
             val sessionChanged = prevGen != null && prevGen != sessionState.generation
+            val loggedIn = sessionState.session.isLoggedIn
 
             if (sessionChanged) {
-                resetSessionBoundState(sessionState.generation)
+                resetSessionBoundState(sessionState.generation, loggedIn)
             } else {
-                updateUiState { it.copy(sessionGeneration = sessionState.generation) }
+                val activeVideoId = uiState.value.activeDetail?.id ?: lastRequestedVideoId
+                updateUiState {
+                    it.copy(
+                        isLoggedIn = loggedIn,
+                        sessionGeneration = sessionState.generation,
+                        activeCommentDraft = activeVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
+                    )
+                }
             }
         }
         .launchIn(scope)
@@ -53,7 +69,10 @@ internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
         ?.launchIn(scope)
 }
 
-internal fun ShortsViewModel.resetSessionBoundState(generation: Long) {
+internal fun ShortsViewModel.resetSessionBoundState(
+    generation: Long,
+    isLoggedIn: Boolean = sessionTracker.currentState.session.isLoggedIn,
+) {
     activeShortGeneration++
     playLoadJob?.cancel(); playLoadJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
@@ -78,6 +97,7 @@ internal fun ShortsViewModel.resetSessionBoundState(generation: Long) {
 
     updateUiState { state ->
         state.copy(
+            isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
             items = if (shouldClearTabFeed) emptyList() else state.items,
             currentIndex = if (shouldClearTabFeed) 0 else state.currentIndex,
@@ -92,6 +112,11 @@ internal fun ShortsViewModel.resetSessionBoundState(generation: Long) {
             isLikeSubmitting = false,
             isFollowSubmitting = false,
             isCommentSubmitting = false,
+            activeCommentDraft = if (shouldClearTabFeed || activeId == null) {
+                CommentDraft()
+            } else {
+                currentCommentDraft(activeId)
+            },
             likeThanksMessage = null,
             tagEditState = VideoTagEditState(),
         )

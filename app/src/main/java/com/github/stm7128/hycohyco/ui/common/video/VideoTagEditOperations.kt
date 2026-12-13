@@ -7,6 +7,25 @@ import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 
+internal data class BatchTagDeletePlan(
+    val selectedCount: Int,
+    val targetTags: List<VideoTag>,
+    val lockedExcludedCount: Int,
+) {
+    val deletableCount: Int get() = targetTags.size
+    val canExecute: Boolean get() = targetTags.isNotEmpty()
+}
+
+/** 選択されたタグ一覧から一括削除の実行対象とロック済み除外数を算出する。 */
+internal fun buildBatchTagDeletePlan(selected: List<VideoTag>): BatchTagDeletePlan {
+    val (locked, unlocked) = selected.partition { it.isLocked }
+    return BatchTagDeletePlan(
+        selectedCount = selected.size,
+        targetTags = unlocked,
+        lockedExcludedCount = locked.size,
+    )
+}
+
 internal fun VideoDetail.startTagEdit(
     operations: List<TagMutationOperation>,
     isOfflineMode: Boolean = false

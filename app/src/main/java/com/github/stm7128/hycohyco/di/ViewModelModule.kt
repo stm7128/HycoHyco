@@ -34,6 +34,7 @@ val viewModelModule = module {
             cloudLibraryRepository = getOrNull(),
             sleepTimerManager = getOrNull(),
             accountSessionTracker = getOrNull(),
+            commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
         )
     }
 
@@ -78,6 +79,7 @@ val viewModelModule = module {
             offlineDownloadManager = getOrNull(),
             authRepository = getOrNull(),
             accountSessionTracker = getOrNull(),
+            commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
         )
     }
 }

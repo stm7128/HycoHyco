@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import com.github.stm7128.hycohyco.ui.player.CommentDraft
 
 /**
  * ショートページのプリフェッチキャッシュ情報
@@ -28,6 +29,7 @@ data class ShortPageCache(
  * ニコニコショート連続視聴画面 (VerticalPager) の UI 状態
  */
 data class ShortsUiState(
+    val isLoggedIn: Boolean = false,
     val sessionGeneration: Long = 0L,
     val isActiveOverlay: Boolean = false,
     val items: List<VideoSummary> = emptyList(),
@@ -49,6 +51,7 @@ data class ShortsUiState(
     val isFollowSubmitting: Boolean = false,
     val isCommentSheetVisible: Boolean = false,
     val isCommentInputVisible: Boolean = false,
+    val activeCommentDraft: CommentDraft = CommentDraft(),
     val isCommentSubmitting: Boolean = false,
     val isShareSheetVisible: Boolean = false,
     val isPlaylistSheetVisible: Boolean = false,

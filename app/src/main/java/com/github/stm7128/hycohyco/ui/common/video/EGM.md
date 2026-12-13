@@ -9,8 +9,8 @@
 - `[VideoItemActionSheet.kt:VideoItemActionSheet]` - 動画ミニプレビューヘッダー・標準アクション一覧・画面固有破壊的アクションを描画する `HycoModalBottomSheet` ベース共通アクションシート。
 - `[VideoSortSelector.kt:VideoSortBar]`, `[VideoSortSelector.kt:VideoSortBottomSheet]` - `VideoSortOrder` 配列を切り替えるソートバーおよび常駐 `HycoModalBottomSheet` ソート選択シート。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` はタグチップを並べ、`[VideoTagChips.kt]` のロック鍵・大百科「百」バッジ・追加チップを使う。編集可能なときは「編集」ボタンも表示する。
-- `[VideoTagDialogs.kt:VideoTagActionDialog]` は検索・大百科・投稿者向けロック切替・削除確認を表示する。`[VideoTagDialogs.kt:AddVideoTagDialog]` はタグの単発追加を受け付ける。
-- `[VideoTagActions.kt:VideoTagActions]` と `[VideoTagActions.kt:VideoTagEditState]` に画面間で共有する操作と送信状態を定義する。`[VideoTagEditOperations.kt:submitTagEdit]` はリポジトリを呼び出して進捗・部分成功・エラーを画面へ返す。
+- `[VideoTagDialogs.kt:VideoTagActionDialog]` / `[VideoTagDialogs.kt:TagBatchDeleteConfirmDialog]` は検索・大百科・投稿者向けロック切替・削除確認・一括削除時の対象/ロック除外数確認を表示する。`[VideoTagDialogs.kt:AddVideoTagDialog]` はタグの単発追加を受け付ける。
+- `[VideoTagActions.kt:VideoTagActions]` と `[VideoTagActions.kt:VideoTagEditState]` に画面間で共有する操作と送信状態を定義する。`[VideoTagEditOperations.kt:buildBatchTagDeletePlan]` で一括削除プランを算出し、`[VideoTagEditOperations.kt:submitTagEdit]` はリポジトリを呼び出して進捗・部分成功・エラーを画面へ返す。
 - `[VideoTagEditSheet.kt:VideoTagEditSheet]` は部分展開、複数行の連続追加、行単位の操作、複数選択による一括操作を提供する。
 
 ## Invariants
@@ -18,7 +18,7 @@
 - `[VideoItemCard.kt:VideoItemCard]` は `showActionMenu && LocalVideoItemActionDispatcher.current != null` のとき自動的に右上 `⋮` ボタンと長押し（Haptic 付き）を有効化する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は大百科ボタン／タグ長押し時に共通の `[ExternalWebLink.kt:openExternalWebLink]` で URL を検証して外部ブラウザを起動する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は `tags.isEmpty() && !isEditable` の場合何も描画せず、`[VideoTagDialogs.kt:VideoTagActionDialog]` は `isEditable && !tag.isLocked` 時のみ削除を許可する。
-- 編集シートは改行でタグを区切り、空行を除外してタグ名内の空白を保持する。途中失敗時は入力欄に未処理の行を残す。送信中は選択と送信操作を無効化し、確定済みのタグとスキップ件数を表示する。
+- 編集シートは改行でタグを区切り、空行を除外してタグ名内の空白を保持する。途中失敗時は入力欄に未処理の行を残す。一括削除ではロック中タグを除外した対象件数を確認ダイアログで確認してから実行し、全ロック時は操作を無効化する（個別削除の 1 タップ導線は維持）。送信中は選択と送信操作を無効化し、確定済みのタグとスキップ件数を表示する。
 
 ## Side Effects
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は大百科ボタン／タグ長押し時に `openExternalWebLink`（`https://dic.nicovideo.jp/a/...`）で外部ブラウザを起動する。

@@ -75,6 +75,10 @@ internal fun ShortsDialogsAndSheets(
         visible = uiState.isCommentInputVisible,
         isSubmitting = uiState.isCommentSubmitting,
         sessionKey = uiState.sessionGeneration,
+        videoId = uiState.activeDetail?.id.orEmpty(),
+        isLoggedIn = uiState.isLoggedIn,
+        draft = uiState.activeCommentDraft,
+        onDraftChange = viewModel::updateCommentDraft,
         onSubmitComment = { body, cmds -> viewModel.submitComment(body, cmds) },
         onDismissRequest = { viewModel.toggleCommentInput(false) }
     )

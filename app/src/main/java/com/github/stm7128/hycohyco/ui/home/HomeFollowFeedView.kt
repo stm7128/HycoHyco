@@ -17,11 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
@@ -82,13 +85,23 @@ fun HomeFollowFeedView(
     val colors = HycoTheme.colors
 
     if (!isUserLoggedIn) {
+        val loginLauncher = LocalLoginLauncher.current
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            HycoText(
-                text = "設定画面からログインすると、フォロー中の投稿者の新着動画タイムラインが表示されます",
-                color = colors.onBackgroundVariant,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(24.dp)
-            )
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                HycoText(
+                    text = "ログインすると、フォロー中の投稿者の新着動画タイムラインが表示されます",
+                    color = colors.onBackgroundVariant,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
+                if (loginLauncher != null) {
+                    HycoButton(text = "ログインする", onClick = loginLauncher)
+                }
+            }
         }
         return
     }

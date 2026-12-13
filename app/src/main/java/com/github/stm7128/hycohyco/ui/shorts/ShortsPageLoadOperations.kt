@@ -57,6 +57,7 @@ internal fun ShortsViewModel.loadPageInternal(
             isCommentSubmitting = false,
             isCommentSheetVisible = false,
             isCommentInputVisible = false,
+            activeCommentDraft = currentCommentDraft(target.contentId),
             isShareSheetVisible = false,
             isPlaylistSheetVisible = false,
             isDetailSheetVisible = false,

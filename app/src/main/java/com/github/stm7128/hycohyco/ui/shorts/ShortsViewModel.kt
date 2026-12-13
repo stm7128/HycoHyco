@@ -17,6 +17,7 @@ import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import com.github.stm7128.hycohyco.ui.player.CommentDraftStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ class ShortsViewModel(
     internal val offlineDownloadManager: OfflineDownloadManager? = null,
     internal val authRepository: AuthRepository? = null,
     accountSessionTracker: AccountSessionTracker? = null,
+    internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
 ) : ViewModel() {
 

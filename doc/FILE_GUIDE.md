@@ -201,7 +201,7 @@
 | `domain/session/AccountSessionTracker.kt` | アカウント交代・ログアウト・再ログインの世代追跡と送信前セッションガード (`SessionRequestGuard`, `SessionMismatchException`) |
 | `domain/usecase/OfflinePlaybackResolver.kt` | ローカル保存済み映像・音声・ローカル HLS・コメント JSON を解決して再生データ化する UseCase |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
-| `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）の統一パーサー |
+| `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
 
 ---
@@ -248,6 +248,7 @@
 | `ui/common/HycoImageDownloadGuard.kt` | 画像読込の HTTPS 検証・8 MiB サイズ制限（申告長＋実読込長）・同時取得セマフォ上限（6並列）ガード |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
+| `ui/common/LoginNavigation.kt` | 画面階層を問わずルートの `LoginSheet` を開くための `LocalLoginLauncher` CompositionLocal |
 | `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |
 | `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
@@ -445,7 +446,8 @@
 | `DanmakuHeatmapHelper.kt` | コメント密度を 60 バケットに集計・平滑化するヒートマップ計算ヘルパー |
 | `DanmakuSettingsPanel.kt` | プレイヤー内で展開する弾幕カスタマイズ＆簡易 NG 設定パネル |
 | `CommentInputBar.kt` | コメント一覧下部に配置するコンパクトなコメント入力起動バー |
-| `CommentInputSheet.kt` | 184・色・位置・サイズコマンド選択付きコメント投稿ボトムシート |
+| `CommentDraftStore.kt` | `(accountKey, videoId)` 単位のコメント下書きストア（送信成功時のみ消去・失敗時保持） |
+| `CommentInputSheet.kt` | 未ログイン時の事前ログイン導線とアカウント×動画別下書きを備えたコメント投稿ボトムシート |
 | `CommentNgSheet.kt` | コメント長押し時の NG ユーザー/NG ワード登録シート |
 | `CommentDeleteDialog.kt` | 自コメント削除確認ダイアログ |
 | `PastCommentDatePickerDialog.kt` | 過去ログ日時選択ダイアログおよび過去ログ表示中バナー |

@@ -200,6 +200,7 @@ val appModule = module {
     }
 
     single { com.github.stm7128.hycohyco.domain.session.AccountSessionTracker() }
+    single { com.github.stm7128.hycohyco.ui.player.CommentDraftStore() }
 
     single<InteractionRepository> {
         InteractionRepositoryImpl(

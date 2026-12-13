@@ -6,7 +6,7 @@ Implements video, tag, short, and user search for HycoHyco, including local sear
 ## Interface
 - `[SearchViewModel.kt:SearchUiState]` - 履歴、読込中、結果、空、初回エラーを表す。動画とユーザーの結果には、一覧を保持したまま表示する更新・次ページのエラーを含む。
 - `[SearchViewModel.kt:SearchViewModel]` - ViewModel exposing `query`, `target`, `sort`, `isShortsTagSearch`, `uiState`, `isRefreshing`, `searchHistory`, and actions `onQueryChange`, `onTargetChange`, `onSortChange`, `search`, `refresh`, `loadNextPage`, `searchTag`, `togglePinSearch`, `deleteSearchHistory`, `clearSearchHistory`.
-- `[SearchScreen.kt:SearchScreen]` - 検索バー・`DirectVideoJumpCard`・`SearchTarget` チップ行・独立した右寄せ配置の並び替えバー行（`SearchSortSelectorButton`、ラベルなし・ユーザー検索時非表示）・`SearchResultsContent`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` を統合する検索ルート画面。
+- `[SearchScreen.kt:SearchScreen]` - 検索バー・`DirectVideoJumpCard`・`SearchTarget` チップ行・独立した右寄せ配置の並び替えバー行（`SearchSortSelectorButton`、ラベルなし・ユーザー検索時非表示）・`SearchResultsContent`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` を統合する検索ルート画面。IME 検索確定時は `[NicoUrlParser.parseDirectSearchInput]` が単独の URL / ID と一致する場合のみ直接遷移し、複合キーワード検索は通常検索へ進める。
 - `[DirectVideoJumpCard.kt:DirectVideoJumpCard]` - Conditional direct navigation card powered by `NicoUrlParser.parse(query)` for video, short, user, mylist, and series inputs.
 - `[SearchHistorySection.kt:POPULAR_TAGS]` / `[SearchHistorySection.kt:SearchHistorySection]` - Pinned/recent search history chips and preset popular tags displayed when `SearchUiState.Idle`.
 - `[SearchSortSelector.kt:SearchSortSelectorButton]` / `[SearchSortSelector.kt:SearchSortBottomSheet]` - 並び替え選択ピルと常駐 `HycoModalBottomSheet`（`visible` 契約）による `SearchSort.entries` セレクター。

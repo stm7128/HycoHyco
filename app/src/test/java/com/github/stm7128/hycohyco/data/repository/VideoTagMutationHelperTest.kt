@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.data.model.WatchVideoViewerDto
 import com.github.stm7128.hycohyco.domain.model.TagBatchMutationResult
 import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.ui.common.video.buildBatchTagDeletePlan
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +88,30 @@ class VideoTagMutationHelperTest {
         assertTrue(mapOwner(WatchVideoViewerDto(isOwner = true)))
         assertFalse(mapOwner(WatchVideoViewerDto(isOwner = false)))
         assertFalse(mapOwner(null))
+    }
+
+    @Test
+    fun `一括削除確認プランは選択件数とロック除外件数を算出し全ロック時は無効化する`() {
+        val mixed = buildBatchTagDeletePlan(
+            listOf(
+                VideoTag("ロック済み", isLocked = true),
+                VideoTag("一般A", isLocked = false),
+                VideoTag("一般B", isLocked = false),
+            )
+        )
+        assertEquals(3, mixed.selectedCount)
+        assertEquals(2, mixed.deletableCount)
+        assertEquals(1, mixed.lockedExcludedCount)
+        assertTrue(mixed.canExecute)
+        assertEquals(listOf("一般A", "一般B"), mixed.targetTags.map { it.name })
+
+        val lockedOnly = buildBatchTagDeletePlan(
+            listOf(VideoTag("ロックA", isLocked = true), VideoTag("ロックB", isLocked = true))
+        )
+        assertEquals(2, lockedOnly.selectedCount)
+        assertEquals(0, lockedOnly.deletableCount)
+        assertEquals(2, lockedOnly.lockedExcludedCount)
+        assertFalse(lockedOnly.canExecute)
     }
 
     private fun watchWithKey(key: String) =
