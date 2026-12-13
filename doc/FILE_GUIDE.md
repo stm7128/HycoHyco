@@ -131,7 +131,8 @@
 | `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` による予約成功/スキップ/失敗/削除更新済みの集計 |
 | `data/download/OfflineDownloadQueueSync.kt` | 非空 `reservationId` 待機項目の読み込み、`DownloadReservationKey` 単位のキュー反映通知・重複除外、実行タスクの例外処理 |
 | `data/download/OfflineDownloadSyncCoordinator.kt` | 同期 9 状態の `confirmed` / `failed` / `obsolete` 3 分類および 2 フェーズ再読込・waiter 全解放コントローラ |
-| `data/download/OfflineDownloadOperations.kt` | `reservationLock` 一元管理下での中止・復旧・実行・後始末・削除の動画 ID 単位調停 |
+| `data/download/OfflineDownloadBatchDelete.kt` | 予約識別子一致確認を伴う単体／一括ダウンロード削除調停と結果集計 |
+| `data/download/OfflineDownloadOperations.kt` | `reservationLock` 一元管理下での中止・復旧・実行・後始末・7 段階予約一致削除の動画 ID 単位調停 |
 | `data/download/OfflineDownloadService.kt` | `reservationId` 完全一致に基づくバックグラウンド保存実行・進捗/完了/失敗遷移を行う Foreground Service |
 | `data/download/OfflineDownloadServiceNotifications.kt` | ダウンロード通知チャネル・ビルダーおよび `OfflineProgressThrottle` 進捗スロットリング |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
@@ -175,6 +176,7 @@
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
 | `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
 | `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）およびカスタマイズ設定 |
+| `DownloadDeleteModels.kt` | 予約単位削除の対象モデル (`DownloadDeleteTarget`)・判定結果 (`DownloadDeleteOutcome`)・集計結果 (`BatchDownloadDeleteResult`) |
 | `DownloadEnqueueResult.kt` | オフライン保存予約結果（5 状態シールド型）と共通通知メッセージ整形 |
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
 | `DownloadType.kt` | 保存種別 Enum（動画＋弾幕 / 音声＋弾幕） |
@@ -357,7 +359,10 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ（端末/視聴/いいね/ニコられた/ニコった）・マイリストサブタブ・一覧/追加読込エラー状態定義 |
+| `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ・マイリストサブタブ・共通選択状態 (`selectionState`)・エラー状態定義 |
+| `LibrarySelectionState.kt` | ライブラリ共通の選択対象スコープ (`LibrarySelectionScope`) と `selectedKeys ⊆ visibleKeys` 不変条件管理 |
+| `LibrarySelectionBar.kt` | ライブラリ共通の選択モード操作バーと確認ダイアログコンポーネント |
+| `LibraryBatchDeleteOperations.kt` | 選択状態遷移・一括削除実行 (`deleteSelectedDownloads`)・UI 完了メッセージ整形拡張 |
 | `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロードを管理し、監視中の保存一覧から完了項目の合計容量を集計する |
 | `LibrarySessionOperations.kt` | 大分類タブ切替・セッション切替時の進行中クラウド Job キャンセル・クラウド状態初期化拡張（ローカル資産維持） |
 | `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド視聴/いいね履歴・要求世代照合・同期キャンセル解除・追加読込手動再試行拡張 |

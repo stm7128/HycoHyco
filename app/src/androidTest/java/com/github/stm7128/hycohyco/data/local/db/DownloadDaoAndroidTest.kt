@@ -139,5 +139,9 @@ class DownloadDaoAndroidTest {
         assertTrue(dao.assignReservationIdIfEmpty("sm_legacy", "uuid-1"))
         assertFalse(dao.assignReservationIdIfEmpty("sm_legacy", "uuid-2"))
         assertEquals("uuid-1", dao.getDownload("sm_legacy")?.reservationId)
+
+        assertEquals(0, dao.deleteIfCurrent("sm_legacy", "uuid-wrong"))
+        assertEquals(1, dao.deleteIfCurrent("sm_legacy", "uuid-1"))
+        assertEquals(null, dao.getDownload("sm_legacy"))
     }
 }

@@ -4,7 +4,8 @@
 Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とローカル `EXT-X-BYTERANGE` VOD プレイリスト生成、コメント JSON およびサムネイルの保存、ならびに Foreground Service によるキュー実行・進捗通知を統合管理するオフラインダウンロードパッケージ。
 
 ## Interface
-- `[OfflineDownloadManager.kt:OfflineDownloadManager]` は `allDownloads: Flow<List<DownloadedVideoItem>>`、`recoverInterruptedDownloadsAsync()`, `recoverInterruptedDownloads()`, `suspend enqueueDownload(): DownloadEnqueueResult`、`enqueueBatch()`、`cancelDownload()`、`deleteDownload()`、`isDownloaded()`、`getDownload()`、`getDownloadFlow()`、`getTotalSizeBytes()` を提供する。
+- `[OfflineDownloadManager.kt:OfflineDownloadManager]` は `allDownloads: Flow<List<DownloadedVideoItem>>`、`recoverInterruptedDownloadsAsync()`, `recoverInterruptedDownloads()`, `suspend enqueueDownload(): DownloadEnqueueResult`、`enqueueBatch()`、`cancelDownload()`、`deleteDownload()`、`suspend deleteDownloadTarget(): DownloadDeleteOutcome`、`suspend deleteDownloads(): BatchDownloadDeleteResult`、`isDownloaded()`、`getDownload()`、`getDownloadFlow()`、`getTotalSizeBytes()` を提供する。
+- `[OfflineDownloadBatchDelete.kt:deleteSingleDownloadTarget]`, `[OfflineDownloadBatchDelete.kt:deleteDownloadTargetsBatch]` が予約識別子一致を検証した単体／一括削除調停と結果集計を担う。
 - `[OfflineDownloadRecovery.kt:resolveStartupDownloadRecoveryPlan]`, `[OfflineDownloadRecovery.kt:verifySessionForDownload]` が起動時 DL 復旧計画および DL 実行直前アカウント照合を担う。
 - `[OfflineBatchEnqueueHelper.kt:filterEnqueueableVideos]`, `[OfflineBatchEnqueueHelper.kt:BatchEnqueueAccumulator]` が対象を選別し、`AlreadyRegistered` をスキップ・削除中や開始失敗等を失敗件数へ集計する。`[OfflineDownloadQueueSync.kt:readQueuedDownloadTasks]` は非空 `reservationId` の待機項目を読み、`[OfflineDownloadQueueSync.kt:DownloadReservationKey]`・`[OfflineDownloadQueueSync.kt:OfflineDownloadQueueSyncNotifier]`・`[OfflineDownloadQueueSync.kt:appendUnqueued]` が `(videoId, reservationId)` 単位の通知と重複除外を行う。
 - `[OfflineDownloadSyncCoordinator.kt:confirmExpectedReservations]` が同期結果を `confirmed` / `failed` / `obsolete` の互いに素な 3 集合へ分類し、`[OfflineDownloadSyncCoordinator.kt:ServiceQueueSyncController]` が実行中タスクキー保持・2 フェーズ再読込・停止時 waiter 解放を制御する。
@@ -28,7 +29,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[OfflineDownloadDownloader]` 記述の前に位置する既定処理:
 - `[OfflineDownloader.kt:downloadVideo]` は通信前に `resolveVerifiedDownloadCookie` で `ownerAccountKey` と現在セッションの一致を検証し、不一致・`UNKNOWN` 時は `DownloadAccountMismatchException` で通信前に中断する。開始時は既存一時ディレクトリを初期化し、残骸混入を防ぐ。
 - `[OfflineDownloadServiceNotifications.kt:OfflineProgressThrottle]` は保存項目ごとに初期値 0% から始め、増加した進捗を、前回の反映から 500 ms 以上経過、5 ポイント以上の増加、初回の 100% 到達（かつ `updateProgressIfCurrent` 成功時のみ通知更新）のいずれかで DB と通知に反映する。時刻は `SystemClock.elapsedRealtime()` を使う。
-- `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: `running` / `reserving` / `deleting` 全マップの参照・更新を `reservationLock` 保護下へ統一し（ロック内で I/O・suspend を行わない）、予約・実行・キャンセル・復旧・削除を動画 ID 単位で調停する。
+- `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: `running` / `reserving` / `deleting` 全マップの参照・更新を `reservationLock` 保護下へ統一し（ロック内で I/O・suspend を行わない）、`delete()` は 1. 削除中フラグ設定 → 2. 先行予約待機 → 3. `shouldProceedDelete`（予約識別子一致確認）→ 4. 一致時のみ Worker キャンセル待機 → 5. ファイル削除 → 6. 条件付き DB 削除 → 7. finally 解除の順序で `DownloadDeleteOutcome` を返す。
 - `[OfflineDownloader.kt:getDownloadDir]`: 英数字・アンダースコア・ハイフン 1〜32 文字の ID を許可し、正規化後も基準ディレクトリ直下の同じ ID に解決されることを確認する。コメント・サムネイル取得のキャンセルは呼び出し側へ伝播する。
 - `[OfflineDownloadQueueSync.kt:runOfflineDownloadTask]`: 項目の例外を `supervisorScope` 内で回収する。失敗時は不完全なファイルの削除、`DownloadStatus.FAILED` の記録、失敗通知を試みて次の予約へ進む。利用者による中止は失敗通知を出さず、サービス停止によるキャンセルは実行中の項目を後始末してから伝播する。
 - **一括保存**: ショート、重複、保存済み・進行中を除く。各予約へ一意な `reservationId` を付与して DB 予約を終えてから `ACTION_SYNC_QUEUED` を一回送る。開始できない場合・同期未確認時は `updateStatusIfCurrent(..., expectedReservationId)` で同一予約かつ `QUEUED` の場合のみ `FAILED` に遷移させ、削除後の再予約や既に `DOWNLOADING` / `COMPLETED` へ進んだ項目を上書き・誤集計しない。

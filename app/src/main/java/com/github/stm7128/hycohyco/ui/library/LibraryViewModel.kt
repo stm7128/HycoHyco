@@ -37,7 +37,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class LibraryViewModel(
     private val libraryRepository: LibraryRepository,
-    private val offlineDownloadManager: OfflineDownloadManager? = null,
+    internal val offlineDownloadManager: OfflineDownloadManager? = null,
     private val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: CloudLibraryRepository? = null,
     private val videoRepository: VideoRepository? = null,
@@ -123,6 +123,7 @@ class LibraryViewModel(
 
     fun openPlaylistDetail(playlist: LocalPlaylist) {
         playlistDetailJob?.cancel()
+        if (_uiState.value.activePlaylist?.id != playlist.id) resetSelectionIfIdle()
         _uiState.update { state ->
             state.copy(
                 activePlaylist = playlist,
@@ -226,6 +227,7 @@ class LibraryViewModel(
         playlistDetailJob = null
         enrichPlaylistJob?.cancel()
         enrichPlaylistJob = null
+        resetSelectionIfIdle()
         _uiState.update { it.copy(activePlaylist = null, activePlaylistVideos = emptyList()) }
     }
     fun createPlaylist(title: String) = scope.launch { libraryRepository.createPlaylist(title) }

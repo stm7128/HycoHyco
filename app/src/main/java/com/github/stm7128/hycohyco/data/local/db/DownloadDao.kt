@@ -218,6 +218,17 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
+    /** 予約識別子が一致する場合のみ DB レコードを削除し、削除件数を返す。 */
+    fun deleteIfCurrent(videoId: String, expectedReservationId: String): Int {
+        val deletedRows = dbHelper.writableDatabase.delete(
+            TABLE_NAME,
+            "$COL_VIDEO_ID = ? AND $COL_RESERVATION_ID = ?",
+            arrayOf(videoId, expectedReservationId),
+        )
+        if (deletedRows > 0) notifyChanged()
+        return deletedRows
+    }
+
     fun getTotalSizeBytes(): Long {
         val cursor = dbHelper.readableDatabase.rawQuery(
             "SELECT SUM($COL_MEDIA_SIZE_BYTES + $COL_COMMENTS_SIZE_BYTES) FROM $TABLE_NAME WHERE $COL_STATUS = ?",

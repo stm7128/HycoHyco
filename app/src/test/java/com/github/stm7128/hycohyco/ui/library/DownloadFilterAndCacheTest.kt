@@ -47,6 +47,10 @@ class DownloadFilterAndCacheTest {
         assertEquals(listOf(video, queued, failed, paused), filterDownloadedVideos(items, "共通", DownloadFilterType.VIDEO_ONLY))
         assertEquals(listOf(queued, failed), filterDownloadedVideos(items, "共通", DownloadFilterType.IN_PROGRESS_OR_FAILED))
         assertEquals(listOf(queued, downloading, failed), filterDownloadedVideos(items, "", DownloadFilterType.IN_PROGRESS_OR_FAILED))
+        // L01: ダウンロード済み絞り込みは COMPLETED のみを返し、検索語と AND 結合・PAUSED は既存互換で除外する
+        assertEquals(listOf(video, audio), filterDownloadedVideos(items, "共通", DownloadFilterType.COMPLETED))
+        assertEquals(listOf(video, audio), filterDownloadedVideos(items, "", DownloadFilterType.COMPLETED))
+        assertEquals(emptyList<DownloadedVideoItem>(), filterDownloadedVideos(listOf(paused), "", DownloadFilterType.COMPLETED))
     }
 
     @Test

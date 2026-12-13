@@ -2,6 +2,9 @@ package com.github.stm7128.hycohyco.data.download
 
 import android.content.Context
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
+import com.github.stm7128.hycohyco.domain.model.BatchDownloadDeleteResult
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteOutcome
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
@@ -247,12 +250,27 @@ class OfflineDownloadManager internal constructor(
 
     fun deleteDownload(videoId: String) {
         scope.launch(Dispatchers.Main.immediate) {
-            offlineDownloadOperations.delete(videoId) {
-                offlineDownloader?.deleteDownloadedFiles(videoId)
-                downloadRepository.deleteDownload(videoId)
-            }
+            val current = withContext(Dispatchers.IO) { downloadRepository.getDownload(videoId) }
+                ?: return@launch
+            deleteDownloadTarget(DownloadDeleteTarget(videoId = videoId, reservationId = current.reservationId))
         }
     }
+
+    /** 確認時の予約 ID に一致する場合のみ単一ダウンロードを削除する。 */
+    suspend fun deleteDownloadTarget(target: DownloadDeleteTarget): DownloadDeleteOutcome =
+        deleteSingleDownloadTarget(
+            target = target,
+            downloadRepository = downloadRepository,
+            deleteFiles = offlineDownloader?.let { downloader ->
+                { videoId -> downloader.deleteDownloadedFiles(videoId) }
+            },
+        )
+
+    /** 確認時に固定した複数の削除対象を予約単位で安全に一括削除する。 */
+    suspend fun deleteDownloads(targets: List<DownloadDeleteTarget>): BatchDownloadDeleteResult =
+        deleteDownloadTargetsBatch(targets) { target ->
+            deleteDownloadTarget(target)
+        }
 
     fun isDownloaded(videoId: String): Boolean =
         downloadRepository.getDownload(videoId)?.status == DownloadStatus.COMPLETED

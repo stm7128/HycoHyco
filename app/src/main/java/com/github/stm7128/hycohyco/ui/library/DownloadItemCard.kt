@@ -23,6 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,13 +35,14 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCheckbox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoLinearProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -48,58 +54,81 @@ fun DownloadItemCard(
     item: DownloadedVideoItem,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val isAudio = item.downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
     var showDeleteDialog by remember(item.videoId) { mutableStateOf(false) }
 
+    val cardModifier = if (isSelectionMode) {
+        modifier
+            .fillMaxWidth()
+            .semantics {
+                role = Role.Checkbox
+                toggleableState = ToggleableState(isSelected)
+            }
+    } else {
+        modifier.fillMaxWidth()
+    }
+
     HycoCard(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
-        contentPadding = PaddingValues(12.dp)
+        modifier = cardModifier,
+        onClick = if (isSelectionMode) onToggleSelect else onClick,
+        onLongClick = if (isSelectionMode) null else onLongClick,
+        contentPadding = PaddingValues(12.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (isSelectionMode) {
+                    HycoCheckbox(
+                        checked = isSelected,
+                        onCheckedChange = null,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
                 // サムネイル / アイコン
                 Box(
                     modifier = Modifier
                         .size(width = 88.dp, height = 56.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(HycoTheme.colors.surfaceContainer),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (item.thumbnailUrl.isNotBlank()) {
                         HycoAsyncImage(
                             url = item.thumbnailUrl,
                             contentDescription = item.title,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
                         )
                     } else {
                         HycoIcon(
                             imageVector = if (isAudio) HycoIcons.MusicNote else HycoIcons.Videocam,
                             contentDescription = null,
                             tint = HycoTheme.colors.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(28.dp),
                         )
                     }
 
-                    // 再生時間バッジ
                     if (item.durationMs > 0L) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(3.dp)
                                 .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
                         ) {
                             HycoText(
                                 text = item.formattedDuration,
                                 color = Color.White,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -107,7 +136,6 @@ fun DownloadItemCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // タイトル & メタデータ
                 Column(modifier = Modifier.weight(1f)) {
                     HycoText(
                         text = item.title,
@@ -115,63 +143,61 @@ fun DownloadItemCard(
                         fontWeight = FontWeight.SemiBold,
                         color = HycoTheme.colors.onSurface,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 種別バッジ
                         Box(
                             modifier = Modifier
                                 .background(
                                     HycoTheme.colors.primary.copy(alpha = 0.15f),
-                                    RoundedCornerShape(4.dp)
+                                    RoundedCornerShape(4.dp),
                                 )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         ) {
                             HycoText(
                                 text = if (isAudio) "音声+弾幕" else "動画+弾幕",
                                 fontSize = 10.sp,
                                 color = HycoTheme.colors.primary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                         }
 
-                        // ステータスまたは容量
                         if (item.status == DownloadStatus.COMPLETED) {
                             HycoText(
                                 text = item.formattedTotalSize,
                                 fontSize = 11.sp,
-                                color = HycoTheme.colors.onSurfaceVariant
+                                color = HycoTheme.colors.onSurfaceVariant,
                             )
                         } else {
                             HycoText(
                                 text = item.status.displayName,
                                 fontSize = 11.sp,
-                                color = if (item.status == DownloadStatus.FAILED) HycoTheme.colors.error else HycoTheme.colors.onSurfaceVariant
+                                color = if (item.status == DownloadStatus.FAILED) HycoTheme.colors.error else HycoTheme.colors.onSurfaceVariant,
                             )
                         }
                     }
                 }
 
-                // 削除ボタン
-                HycoIconButton(onClick = { showDeleteDialog = true }) {
-                    HycoIcon(
-                        imageVector = HycoIcons.DeleteOutline,
-                        contentDescription = "削除",
-                        tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                if (!isSelectionMode) {
+                    HycoIconButton(onClick = { showDeleteDialog = true }) {
+                        HycoIcon(
+                            imageVector = HycoIcons.DeleteOutline,
+                            contentDescription = "削除",
+                            tint = HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
                 }
             }
 
-            // ダウンロード中の進捗バー
             if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.QUEUED) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HycoLinearProgressIndicator(
                         progress = { (item.progressPercent.coerceIn(0, 100)) / 100f },
@@ -179,14 +205,14 @@ fun DownloadItemCard(
                             .weight(1f)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp)),
-                        color = HycoTheme.colors.primary
+                        color = HycoTheme.colors.primary,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     HycoText(
                         text = "${item.progressPercent}%",
                         fontSize = 11.sp,
                         color = HycoTheme.colors.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -206,6 +232,6 @@ fun DownloadItemCard(
                 showDeleteDialog = false
                 onDelete()
             }
-        }
+        },
     )
 }

@@ -101,5 +101,6 @@ data class LibraryUiState(
     val isNicoruActiveLoadingMore: Boolean = false,
     val nicoruActiveError: String? = null,
     val nicoruActiveLoadMoreError: String? = null,
+    val selectionState: LibrarySelectionState = LibrarySelectionState(),
     val actionMessage: String? = null,
 )

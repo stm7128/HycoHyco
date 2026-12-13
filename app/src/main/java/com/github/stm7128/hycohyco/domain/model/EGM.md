@@ -13,6 +13,7 @@
 - `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
 - `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - 弾幕表示領域モード Enum（`fromName`）とカスタマイズ設定。
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット・`ownerAccountKey`・`reservationId` 予約識別子および `ACCOUNT_KEY_GUEST`/`ACCOUNT_KEY_UNKNOWN` 判定付き）。
+- `[DownloadDeleteModels.kt:DownloadDeleteTarget]`, `[DownloadDeleteModels.kt:DownloadDeleteOutcome]`, `[DownloadDeleteModels.kt:BatchDownloadDeleteResult]` - 予約識別子付きのダウンロード削除対象、単体判定結果（`DELETED`/`OBSOLETE`/`ALREADY_DELETING`/`FAILED`）、一括削除結果集計。
 - `[DownloadEnqueueResult.kt:DownloadEnqueueResult]`, `[DownloadEnqueueResult.kt:feedbackMessage]` - オフライン保存予約結果（`Enqueued`, `AlreadyRegistered`, `DeletingInProgress`, `ServiceStartFailed`, `Failed`）および共通日本語メッセージ整形。
 - `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（`fromName`）およびパーソナライズ推薦フィードモデル。
 - `[InteractionModels.kt:LikeResult]` - いいね操作結果および投稿者お礼メッセージモデル。

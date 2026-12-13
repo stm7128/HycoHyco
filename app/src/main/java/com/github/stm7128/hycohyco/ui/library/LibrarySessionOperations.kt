@@ -14,17 +14,24 @@ internal fun LibraryViewModel.isSessionCurrent(guard: SessionRequestGuard): Bool
     sessionTracker.matches(guard)
 
 internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
-    if (uiState.value.selectedSubTab != tab) {
+    val tabChanged = uiState.value.selectedSubTab != tab
+    if (tabChanged) {
         cancelCloudHistoryRequests()
         cancelCloudMylistRequests()
     }
     updateUiState {
+        val nextSelection = if (tabChanged && !it.selectionState.isBusy) {
+            LibrarySelectionState()
+        } else {
+            it.selectionState
+        }
         it.copy(
             selectedSubTab = tab,
             activePlaylist = null,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
-            cloudMylistDetailError = null
+            cloudMylistDetailError = null,
+            selectionState = nextSelection,
         )
     }
     if (tab == LibrarySubTab.MYLIST && uiState.value.isUserLoggedIn) {
@@ -113,6 +120,7 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
             isNicoruActiveLoadingMore = false,
             nicoruActiveError = null,
             nicoruActiveLoadMoreError = null,
+            selectionState = if (it.selectionState.isBusy) it.selectionState else LibrarySelectionState(),
         )
     }
 }

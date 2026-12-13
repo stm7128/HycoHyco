@@ -20,6 +20,7 @@ internal fun LibraryViewModel.cancelCloudMylistRequests() {
 fun LibraryViewModel.selectMylistSubTab(tab: MylistSubTab) {
     if (uiState.value.selectedMylistSubTab != tab) {
         cancelCloudMylistRequests()
+        resetSelectionIfIdle()
     }
     updateUiState {
         it.copy(
@@ -116,6 +117,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
     if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
+    if (uiState.value.activeCloudMylist?.id != mylist.id) resetSelectionIfIdle()
     updateUiState { state ->
         val switchingMylist = state.activeCloudMylist?.id != mylist.id
         state.copy(
@@ -162,6 +164,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
 
 fun LibraryViewModel.closeCloudMylist() {
     cancelCloudMylistRequests()
+    resetSelectionIfIdle()
     updateUiState {
         it.copy(
             activeCloudMylist = null,

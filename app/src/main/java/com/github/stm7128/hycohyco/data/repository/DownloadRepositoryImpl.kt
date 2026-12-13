@@ -124,6 +124,9 @@ class DownloadRepositoryImpl(
         downloadDao.delete(videoId)
     }
 
+    override fun deleteDownloadIfCurrent(videoId: String, expectedReservationId: String): Int =
+        downloadDao.deleteIfCurrent(videoId, expectedReservationId)
+
     override fun getTotalDownloadSizeBytes(): Long {
         return downloadDao.getTotalSizeBytes()
     }

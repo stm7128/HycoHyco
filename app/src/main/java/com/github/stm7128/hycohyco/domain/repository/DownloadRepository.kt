@@ -92,6 +92,9 @@ interface DownloadRepository {
      */
     fun deleteDownload(videoId: String)
 
+    /** 予約識別子が一致する場合のみダウンロード情報を削除し、実削除行数を返す。 */
+    fun deleteDownloadIfCurrent(videoId: String, expectedReservationId: String): Int
+
     /**
      * 保存済みダウンロードの合計消費容量 (バイト) を取得
      */

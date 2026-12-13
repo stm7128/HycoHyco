@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,12 @@ fun LibraryScreen(
     val context = LocalContext.current
     val bottomPadding = contentPadding.calculateBottomPadding()
     var batchVideos by remember { mutableStateOf<List<VideoSummary>?>(null) }
+    var hasInnerBatchDialog by remember { mutableStateOf(false) }
     val requestNotificationPermission = rememberNotificationPermissionAction()
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.resetSelectionIfIdle() }
+    }
 
     LaunchedEffect(uiState.actionMessage) {
         val message = uiState.actionMessage ?: return@LaunchedEffect
@@ -57,10 +63,14 @@ fun LibraryScreen(
     }
 
     val isBackEnabled = !isPlayerExpanded && !hasActiveOverlay
-    if (uiState.activePlaylist != null) {
-        BackHandler(enabled = isBackEnabled) { viewModel.closePlaylistDetail() }
-    } else if (uiState.activeCloudMylist != null) {
-        BackHandler(enabled = isBackEnabled) { viewModel.closeCloudMylist() }
+    val hasDialogOpen = batchVideos != null || hasInnerBatchDialog
+    when {
+        batchVideos != null -> BackHandler(enabled = isBackEnabled) { batchVideos = null }
+        uiState.selectionState.isActive -> BackHandler(enabled = isBackEnabled && !hasDialogOpen && !uiState.selectionState.isBusy) {
+            viewModel.exitSelectionMode()
+        }
+        uiState.activePlaylist != null -> BackHandler(enabled = isBackEnabled && !hasDialogOpen) { viewModel.closePlaylistDetail() }
+        uiState.activeCloudMylist != null -> BackHandler(enabled = isBackEnabled && !hasDialogOpen) { viewModel.closeCloudMylist() }
     }
 
     Column(
@@ -146,7 +156,23 @@ fun LibraryScreen(
                     totalSizeBytes = uiState.totalDownloadSizeBytes,
                     onPlayVideo = onPlayDownloadedVideo,
                     onDeleteDownload = { viewModel.deleteDownload(it) },
-                    bottomPadding = bottomPadding
+                    bottomPadding = bottomPadding,
+                    selectionState = uiState.selectionState,
+                    onEnterSelection = { visibleKeys, initialKey ->
+                        viewModel.enterSelectionMode(
+                            scope = LibrarySelectionScope.DOWNLOADS,
+                            visibleKeys = visibleKeys,
+                            initialKey = initialKey,
+                        )
+                    },
+                    onToggleSelect = { key, visibleKeys -> viewModel.toggleSelectionKey(key, visibleKeys) },
+                    onToggleSelectAll = { visibleKeys -> viewModel.toggleSelectAllOrClear(visibleKeys) },
+                    onPruneSelection = { visibleKeys ->
+                        viewModel.pruneSelection(LibrarySelectionScope.DOWNLOADS, visibleKeys)
+                    },
+                    onExitSelection = { viewModel.exitSelectionMode() },
+                    onBatchDeleteTargets = { targets -> viewModel.deleteSelectedDownloads(targets) },
+                    onDialogVisibilityChanged = { hasInnerBatchDialog = it },
                 )
             }
         }

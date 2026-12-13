@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.download
 
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteOutcome
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
@@ -39,8 +40,17 @@ class OfflineDownloadOperationsTest {
             )
         }
         writing.await()
+        val deleteOutcome = CompletableDeferred<DownloadDeleteOutcome>()
         val deletion = launch(start = CoroutineStart.UNDISPATCHED) {
-            operations.delete("sm9") { deleted.set(true) }
+            deleteOutcome.complete(
+                operations.delete(
+                    videoId = "sm9",
+                    shouldProceedDelete = { true },
+                ) {
+                    deleted.set(true)
+                    1
+                }
+            )
         }
 
         stopped.await()
@@ -55,6 +65,7 @@ class OfflineDownloadOperationsTest {
         deletion.join()
         worker.join()
         assertTrue(deleted.get())
+        assertEquals(DownloadDeleteOutcome.DELETED, deleteOutcome.await())
         assertEquals(DownloadEnqueueResult.Enqueued, operations.reserve("sm9") { DownloadEnqueueResult.Enqueued })
     }
 }

@@ -62,10 +62,18 @@ internal fun <P> LibraryViewModel.launchCloudHistoryRequest(
 }
 
 fun LibraryViewModel.selectHistorySubTab(subTab: HistorySubTab) {
-    if (uiState.value.selectedHistorySubTab != subTab) {
+    val tabChanged = uiState.value.selectedHistorySubTab != subTab
+    if (tabChanged) {
         cancelCloudHistoryRequests()
     }
-    updateUiState { it.copy(selectedHistorySubTab = subTab) }
+    updateUiState {
+        val nextSelection = if (tabChanged && !it.selectionState.isBusy) {
+            LibrarySelectionState()
+        } else {
+            it.selectionState
+        }
+        it.copy(selectedHistorySubTab = subTab, selectionState = nextSelection)
+    }
     if (uiState.value.isUserLoggedIn) {
         loadHistoryTabIfNeeded(subTab)
     }

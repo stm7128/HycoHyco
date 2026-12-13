@@ -1,6 +1,9 @@
 package com.github.stm7128.hycohyco.data.download
 
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteOutcome
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
+import com.github.stm7128.hycohyco.util.safeLogW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,23 +84,56 @@ internal class OfflineDownloadOperations {
         }
     }
 
-    suspend fun delete(videoId: String, deleteFilesAndRecord: () -> Unit) {
+    /**
+     * 動画 ID 排他と予約 ID 一致確認の下で安全に削除を実行する（ロック保持中は I/O・suspend を行わない）。
+     *
+     * 1. 削除中フラグ設定 → 2. 先行予約待機 → 3. 対象 `reservationId` 一致確認 →
+     * 4. Worker キャンセル待機 → 5. ファイル削除 → 6. 条件付き DB 削除 → 7. finally 解除
+     */
+    suspend fun delete(
+        videoId: String,
+        shouldProceedDelete: () -> Boolean,
+        deleteFilesAndRecord: () -> Int,
+    ): DownloadDeleteOutcome {
         val deletion = CompletableDeferred<Unit>()
-        var previousReservations: List<CompletableDeferred<Unit>> = emptyList()
-        var activeOperation: Operation? = null
+        val previousReservations: List<CompletableDeferred<Unit>>
         synchronized(reservationLock) {
-            if (videoId in deleting) return
+            if (videoId in deleting) return DownloadDeleteOutcome.ALREADY_DELETING
             deleting[videoId] = deletion
             previousReservations = reserving[videoId]?.toList().orEmpty()
-            activeOperation = running[videoId]?.also { it.cancelRequested = true }
         }
         try {
+            previousReservations.forEach { it.await() }
+
+            val shouldProceed = try {
+                withContext(Dispatchers.IO) { shouldProceedDelete() }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("OfflineDownloadOps", "削除対象の予約確認に失敗しました: $videoId", e)
+                return DownloadDeleteOutcome.FAILED
+            }
+            if (!shouldProceed) {
+                return DownloadDeleteOutcome.OBSOLETE
+            }
+
+            val activeOperation = synchronized(reservationLock) {
+                running[videoId]?.also { it.cancelRequested = true }
+            }
             activeOperation?.let { operation ->
                 operation.downloadJob?.cancel()
                 operation.finished.await()
             }
-            previousReservations.forEach { it.await() }
-            withContext(Dispatchers.IO) { deleteFilesAndRecord() }
+
+            return try {
+                val deletedRows = withContext(Dispatchers.IO) { deleteFilesAndRecord() }
+                if (deletedRows > 0) DownloadDeleteOutcome.DELETED else DownloadDeleteOutcome.OBSOLETE
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("OfflineDownloadOps", "ダウンロードの削除に失敗しました: $videoId", e)
+                DownloadDeleteOutcome.FAILED
+            }
         } finally {
             synchronized(reservationLock) { deleting.remove(videoId) }
             deletion.complete(Unit)
