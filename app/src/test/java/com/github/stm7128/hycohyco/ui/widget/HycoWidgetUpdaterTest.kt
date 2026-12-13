@@ -1,0 +1,128 @@
+package com.github.stm7128.hycohyco.ui.widget
+
+import androidx.media3.common.Player
+import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HycoWidgetUpdaterTest {
+
+    @Test(timeout = 5_000)
+    fun `高速遷移時は途中の状態に上書きされず最終停止状態が配信される`() = runBlocking {
+        val stateFlow = MutableStateFlow(PlaybackSnapshot.Empty)
+        val firstStarted = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        val published = mutableListOf<PlaybackSnapshot>()
+
+        val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { snap ->
+                published.add(snap)
+                if (published.size == 1) {
+                    firstStarted.complete(Unit)
+                    releaseFirst.await()
+                }
+                true
+            },
+        )
+
+        engine.startObserving(stateFlow)
+        firstStarted.await()
+
+        val videoA = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画A", "投稿者A", "sm1")
+        val videoB = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画B", "投稿者B", "sm2")
+        stateFlow.value = videoA
+        stateFlow.value = videoB
+        stateFlow.value = PlaybackSnapshot.Empty
+
+        releaseFirst.complete(Unit)
+        assertTrue(engine.requestSyncAndAwait(force = false))
+
+        assertEquals(PlaybackSnapshot.Empty, published.last())
+        engineScope.cancel()
+    }
+
+    @Test(timeout = 5_000)
+    fun `同一スナップショットは重複排除されforce要求時のみ再描画される`() = runBlocking {
+        val stateFlow = MutableStateFlow(PlaybackSnapshot.Empty)
+        val published = mutableListOf<PlaybackSnapshot>()
+        val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { snap ->
+                published.add(snap)
+                true
+            },
+        )
+
+        engine.startObserving(stateFlow)
+        assertTrue(engine.requestSyncAndAwait(force = false))
+        assertEquals(1, published.size)
+
+        // 同一スナップショット・force=false はスキップされる。
+        assertTrue(engine.requestSyncAndAwait(force = false))
+        assertEquals(1, published.size)
+
+        // 新規配置等の force=true は重複排除をバイパスする。
+        assertTrue(engine.requestSyncAndAwait(force = true))
+        assertEquals(2, published.size)
+        engineScope.cancel()
+    }
+
+    @Test(timeout = 5_000)
+    fun `一部失敗時は確定せず再送可能でCancellationExceptionは再送出される`() = runBlocking {
+        val video = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画", "投稿者", "sm3")
+        val stateFlow = MutableStateFlow(video)
+        var shouldFail = true
+        var callCount = 0
+
+        val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = {
+                callCount++
+                !shouldFail
+            },
+        )
+
+        engine.startObserving(stateFlow)
+        assertEquals(1, callCount)
+
+        // 前回失敗しているため lastPublished に確定されず、force=false でも再試行される。
+        shouldFail = false
+        assertTrue(engine.requestSyncAndAwait(force = false))
+        assertEquals(2, callCount)
+        assertTrue(engine.requestSyncAndAwait(force = false))
+        assertEquals(2, callCount)
+        engineScope.cancel()
+
+        // CancellationException が握りつぶされないこと。
+        var caughtCancel = false
+        val cancelScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val cancelEngine = HycoWidgetSyncEngine(
+            scope = cancelScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { throw CancellationException("キャンセルテスト") },
+        )
+        try {
+            cancelEngine.requestSyncAndAwait(force = true)
+        } catch (_: CancellationException) {
+            caughtCancel = true
+        }
+        assertTrue(caughtCancel)
+        cancelScope.cancel()
+    }
+}

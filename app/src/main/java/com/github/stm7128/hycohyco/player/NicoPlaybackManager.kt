@@ -73,6 +73,7 @@ class NicoPlaybackManager(
     init {
         exoPlayer.addListener(playerListener)
         setAudioCoexistence(false)
+        snapshotStore?.markPlayerAttached()
     }
 
     /** 再生サービスを安全に起動し、失敗時は警告ログを記録する。 */

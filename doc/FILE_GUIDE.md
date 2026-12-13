@@ -481,8 +481,8 @@
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・サポート＆フィードバック導線（不具合報告／機能要望／環境情報コピー／Issues 一覧）セクション |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
-| `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キーおよび操作インテント定数 |
-| `ui/widget/HycoPlayerWidget.kt` | Jetpack Compose Glance 製ホーム画面再生コントローラーウィジェット |
-| `ui/widget/HycoPlayerWidgetReceiver.kt` | ランチャーから配置・更新を受け取る公開の Glance レシーバー。アプリ更新時に既設ウィジェットを再描画して操作先を切り替える |
-| `ui/widget/HycoPlayerWidgetActionReceiver.kt` | ウィジェットから再生・一時停止・前後10秒シークを受け取る非公開レシーバー |
-| `ui/widget/HycoWidgetUpdater.kt` | 再生状態・動画情報の変化をウィジェットへ非同期配信・再描画するユーティリティ |
+| `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |
+| `ui/widget/HycoPlayerWidget.kt` | Jetpack Compose Glance 製ホーム画面再生コントローラーウィジェット（`ActionCallback`・Vector アイコン使用） |
+| `ui/widget/HycoPlayerWidgetReceiver.kt` | ランチャーから配置・更新・パッケージ置換を受け取り強制同期を実行する公開 Glance レシーバー |
+| `ui/widget/HycoPlayerWidgetActions.kt` | 再生/一時停止・前後10秒シークを `PlaybackCommandDispatcher` へ中継する公開 `ActionCallback` |
+| `ui/widget/HycoWidgetUpdater.kt` | `PlaybackSnapshotStore` を単一コルーチンで直列購読し重複排除・配置時強制同期を行うウィジェット更新エンジン |

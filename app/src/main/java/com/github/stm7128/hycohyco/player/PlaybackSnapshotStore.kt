@@ -17,6 +17,15 @@ class PlaybackSnapshotStore {
     private val _snapshot = MutableStateFlow(PlaybackSnapshot.Empty)
     val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
+    @Volatile
+    var isPlayerAttached: Boolean = false
+        private set
+
+    /** プレイヤー実体が初期化されたことを記録し、現在状態でスナップショットを同期する。 */
+    fun markPlayerAttached() {
+        isPlayerAttached = true
+    }
+
     /** 指定したスナップショットで現在値を更新する。 */
     fun update(snapshot: PlaybackSnapshot) {
         _snapshot.value = snapshot
@@ -29,8 +38,9 @@ class PlaybackSnapshotStore {
         return next
     }
 
-    /** 既知の最終スナップショットを空状態へ戻す。 */
+    /** 既知の最終スナップショットを空状態へ戻し、未アタッチ状態にする。 */
     fun reset() {
+        isPlayerAttached = false
         _snapshot.value = PlaybackSnapshot.Empty
     }
 

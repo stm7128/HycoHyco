@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.ui.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.RemoteViews
@@ -18,11 +17,12 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionSendBroadcast
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -58,6 +58,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(RESPONSIVE_BUCKETS)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        Log.d(TAG, "provideGlance 構成開始 (glanceId=$id)")
         provideContent {
             val prefs = currentState<Preferences>()
             val isPlaying = prefs[HycoPlayerWidgetKeys.KEY_IS_PLAYING] ?: false
@@ -65,127 +66,135 @@ class HycoPlayerWidget : GlanceAppWidget() {
             val title = prefs[HycoPlayerWidgetKeys.KEY_TITLE] ?: ""
             val artist = prefs[HycoPlayerWidgetKeys.KEY_ARTIST] ?: ""
             val videoId = prefs[HycoPlayerWidgetKeys.KEY_VIDEO_ID] ?: ""
-
-            val openAppAction = actionStartActivity<MainActivity>()
             val isCompact = LocalSize.current.width < MEDIUM_SIZE.width
 
-            GlanceTheme(
-                colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    GlanceTheme.colors
-                } else {
-                    createHycoWidgetColorProviders()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                GlanceTheme {
+                    WidgetBody(isPlaying, hasMedia, title, artist, videoId, isCompact)
                 }
+            } else {
+                GlanceTheme(colors = createHycoWidgetColorProviders()) {
+                    WidgetBody(isPlaying, hasMedia, title, artist, videoId, isCompact)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun WidgetBody(
+        isPlaying: Boolean,
+        hasMedia: Boolean,
+        title: String,
+        artist: String,
+        videoId: String,
+        isCompact: Boolean,
+    ) {
+        val openAppAction = actionStartActivity<MainActivity>()
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .background(GlanceTheme.colors.widgetBackground)
+                .cornerRadius(16.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxSize()
-                        .appWidgetBackground()
-                        .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius(16.dp)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        modifier = GlanceModifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically
+                if (!hasMedia && !isCompact) {
+                    Box(
+                        modifier = GlanceModifier
+                            .size(48.dp)
+                            .cornerRadius(12.dp)
+                            .background(GlanceTheme.colors.primaryContainer)
+                            .clickable(openAppAction),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        // 1. アプリアイコン（幅に余裕がある場合のみ表示・48dp タッチ領域）
-                        if (!hasMedia && !isCompact) {
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(48.dp)
-                                    .cornerRadius(12.dp)
-                                    .background(GlanceTheme.colors.primaryContainer)
-                                    .clickable(openAppAction),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    provider = ImageProvider(R.mipmap.ic_launcher),
-                                    contentDescription = "HycoHyco",
-                                    modifier = GlanceModifier.size(36.dp)
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_hyco_widget_icon),
+                            contentDescription = "HycoHyco",
+                            modifier = GlanceModifier.size(36.dp),
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.width(10.dp))
+                }
+
+                Column(
+                    modifier = GlanceModifier
+                        .defaultWeight()
+                        .fillMaxHeight()
+                        .clickable(openAppAction),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (hasMedia) title.ifBlank { "再生中の動画" } else "動画を再生していません",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    Text(
+                        text = if (hasMedia) {
+                            artist.ifBlank { videoId.ifBlank { "再生中" } }
+                        } else {
+                            "タップして HycoHyco を開く"
+                        },
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 11.sp,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+
+                if (hasMedia) {
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    if (!isCompact) {
+                        SeekButton(
+                            command = HycoWidgetPlaybackAction.CMD_SEEK_BACKWARD,
+                            iconRes = android.R.drawable.ic_media_rew,
+                            label = "10秒戻る",
+                        )
+                    }
+
+                    val playPauseIconRes = if (isPlaying) {
+                        android.R.drawable.ic_media_pause
+                    } else {
+                        android.R.drawable.ic_media_play
+                    }
+                    Box(
+                        modifier = GlanceModifier
+                            .size(48.dp)
+                            .cornerRadius(24.dp)
+                            .background(GlanceTheme.colors.primary)
+                            .clickable(
+                                actionRunCallback<HycoWidgetPlaybackAction>(
+                                    actionParametersOf(
+                                        HycoWidgetPlaybackAction.KEY_COMMAND to HycoWidgetPlaybackAction.CMD_TOGGLE_PLAY_PAUSE
+                                    )
                                 )
-                            }
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            provider = ImageProvider(playPauseIconRes),
+                            contentDescription = if (isPlaying) "一時停止" else "再生",
+                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+                            modifier = GlanceModifier.size(22.dp),
+                        )
+                    }
 
-                            Spacer(modifier = GlanceModifier.width(10.dp))
-                        }
-
-                        // 2. 動画情報エリア（タップでアプリ復帰）
-                        Column(
-                            modifier = GlanceModifier
-                                .defaultWeight()
-                                .fillMaxHeight()
-                                .clickable(openAppAction),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (hasMedia) title.ifBlank { "再生中の動画" } else "動画を再生していません",
-                                style = TextStyle(
-                                    color = GlanceTheme.colors.onSurface,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
-                            Spacer(modifier = GlanceModifier.height(2.dp))
-                            Text(
-                                text = if (hasMedia) {
-                                    if (artist.isNotBlank()) artist else (if (videoId.isNotBlank()) videoId else "再生中")
-                                } else {
-                                    "タップして HycoHyco を開く"
-                                },
-                                style = TextStyle(
-                                    color = GlanceTheme.colors.onSurfaceVariant,
-                                    fontSize = 11.sp
-                                ),
-                                maxLines = 1
-                            )
-                        }
-
-                        if (hasMedia) {
-                            Spacer(modifier = GlanceModifier.width(6.dp))
-                            if (!isCompact) {
-                                SeekButton(
-                                    context,
-                                    HycoPlayerWidgetKeys.ACTION_SEEK_BACKWARD,
-                                    android.R.drawable.ic_media_rew,
-                                    "10秒戻る"
-                                )
-                            }
-
-                            // 再生 / 一時停止
-                            val toggleIntent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
-                                action = HycoPlayerWidgetKeys.ACTION_TOGGLE_PLAY_PAUSE
-                            }
-                            val playPauseIconRes = if (isPlaying) {
-                                android.R.drawable.ic_media_pause
-                            } else {
-                                android.R.drawable.ic_media_play
-                            }
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(48.dp)
-                                    .cornerRadius(24.dp)
-                                    .background(GlanceTheme.colors.primary)
-                                    .clickable(actionSendBroadcast(toggleIntent)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    provider = ImageProvider(playPauseIconRes),
-                                    contentDescription = if (isPlaying) "一時停止" else "再生",
-                                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
-                                    modifier = GlanceModifier.size(22.dp)
-                                )
-                            }
-
-                            if (!isCompact) {
-                                SeekButton(
-                                    context,
-                                    HycoPlayerWidgetKeys.ACTION_SEEK_FORWARD,
-                                    android.R.drawable.ic_media_ff,
-                                    "10秒進む"
-                                )
-                            }
-                        }
+                    if (!isCompact) {
+                        SeekButton(
+                            command = HycoWidgetPlaybackAction.CMD_SEEK_FORWARD,
+                            iconRes = android.R.drawable.ic_media_ff,
+                            label = "10秒進む",
+                        )
                     }
                 }
             }
@@ -193,22 +202,23 @@ class HycoPlayerWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun SeekButton(context: Context, seekAction: String, iconRes: Int, label: String) {
-        val intent = Intent(context, HycoPlayerWidgetActionReceiver::class.java).apply {
-            action = seekAction
-        }
+    private fun SeekButton(command: String, iconRes: Int, label: String) {
         Box(
             modifier = GlanceModifier
                 .size(48.dp)
                 .cornerRadius(24.dp)
-                .clickable(actionSendBroadcast(intent)),
-            contentAlignment = Alignment.Center
+                .clickable(
+                    actionRunCallback<HycoWidgetPlaybackAction>(
+                        actionParametersOf(HycoWidgetPlaybackAction.KEY_COMMAND to command)
+                    )
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             Image(
                 provider = ImageProvider(iconRes),
                 contentDescription = label,
                 colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-                modifier = GlanceModifier.size(20.dp)
+                modifier = GlanceModifier.size(20.dp),
             )
         }
     }

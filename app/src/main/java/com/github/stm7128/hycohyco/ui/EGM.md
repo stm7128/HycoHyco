@@ -20,7 +20,7 @@ Presentation root package hosting Android Activity entry point (`MainActivity`),
 - `./setup/EGM.md` — First-launch `ThemeSetupScreen`.
 - `./shorts/EGM.md` — Full-screen `VerticalPager` Niconico Shorts viewer (`ShortsPagerScreen`, `ShortsViewModel`).
 - `./user/EGM.md` — Creator profile `UserDetailSheet` with uploaded videos, series/mylists, and followee/follower tabs.
-- `./widget/EGM.md` — Glance `HycoPlayerWidget` and playback control `BroadcastReceiver`.
+- `./widget/EGM.md` — Glance `HycoPlayerWidget`, `HycoWidgetUpdater`, and `HycoWidgetPlaybackAction` (`ActionCallback`).
 
 ## Invariants
 - `MainActivity.kt:MainActivity` は API 31+ で `PipAutoEnterCoordinator`（`LocalPipSourceRectReporter` を供給）に OS 側の自動 PiP パラメータ同期を集約し、`onUserLeaveHint` 内の `PipHelper.enterPip` 呼び出しを `Build.VERSION.SDK_INT < Build.VERSION_CODES.S` に限定して二重発火を防止する。両経路とも `PipHelper.shouldAutoEnterPip(...)`（`shortsViewModel.uiState.value.isActiveOverlay` 時は無効、`playbackManager.exoPlayer.isPlaying`・`pState.isAutoEnterPip`・`EXPANDED`/`MINI` 時に有効）を共通使用する。
