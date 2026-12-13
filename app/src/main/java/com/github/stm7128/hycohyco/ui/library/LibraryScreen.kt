@@ -99,7 +99,18 @@ fun LibraryScreen(
                 onRenamePlaylist = { viewModel.renamePlaylist(uiState.activePlaylist!!.id, it) },
                 onMoveItem = { from, to -> viewModel.movePlaylistVideo(uiState.activePlaylist!!.id, from, to) },
                 onBatchDownload = { batchVideos = uiState.activePlaylistVideos.map { it.toVideoSummary() } },
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                playlistId = uiState.activePlaylist!!.id,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial ->
+                    viewModel.enterSelectionMode(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, detailId = uiState.activePlaylist!!.id, initialKey = initial)
+                },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, expectedDetailId = uiState.activePlaylist!!.id) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onBatchRemove = { ids -> viewModel.removeSelectedPlaylistVideos(uiState.activePlaylist!!.id, ids) },
+                onDialogVisibilityChanged = { hasInnerBatchDialog = it },
             )
         } else if (uiState.activeCloudMylist != null) {
             val active = uiState.activeCloudMylist!!
@@ -138,7 +149,8 @@ fun LibraryScreen(
                     onPlayVideo = onPlayVideo,
                     onPlayVideoAtPosition = onPlayVideoAtPosition,
                     viewModel = viewModel,
-                    bottomPadding = bottomPadding
+                    bottomPadding = bottomPadding,
+                    onDialogVisibilityChanged = { hasInnerBatchDialog = it },
                 )
 
                 LibrarySubTab.MYLIST -> MylistContainer(
@@ -148,7 +160,8 @@ fun LibraryScreen(
                     viewModel = viewModel,
                     onBatchDownloadWatchLater = { batchVideos = uiState.watchLaterVideos },
                     onVideoClickWithQueue = onPlayCollectionItem,
-                    bottomPadding = bottomPadding
+                    bottomPadding = bottomPadding,
+                    onDialogVisibilityChanged = { hasInnerBatchDialog = it },
                 )
 
                 LibrarySubTab.DOWNLOADS -> DownloadListView(

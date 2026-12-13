@@ -29,7 +29,8 @@ internal fun HistoryContainer(
     onPlayVideo: (String) -> Unit,
     onPlayVideoAtPosition: (String, Long?) -> Unit,
     viewModel: LibraryViewModel,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         HycoTabRow(
@@ -50,7 +51,15 @@ internal fun HistoryContainer(
                 onPlayVideo = onPlayVideo,
                 onDeleteHistory = { viewModel.deleteHistoryItem(it) },
                 onClearAll = { viewModel.clearAllHistory() },
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.LOCAL_HISTORY, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.LOCAL_HISTORY, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onBatchDelete = { ids -> viewModel.deleteSelectedWatchHistories(ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
             return
         }
@@ -132,7 +141,8 @@ internal fun MylistContainer(
     viewModel: LibraryViewModel,
     onBatchDownloadWatchLater: () -> Unit,
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         HycoTabRow(
@@ -154,7 +164,15 @@ internal fun MylistContainer(
                 onCreatePlaylist = { viewModel.createPlaylist(it) },
                 onDeletePlaylist = { viewModel.deletePlaylist(it) },
                 onRenamePlaylist = viewModel::renamePlaylist,
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.LOCAL_PLAYLISTS, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.LOCAL_PLAYLISTS, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onBatchDelete = { ids -> viewModel.deleteSelectedPlaylists(ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
             return
         }

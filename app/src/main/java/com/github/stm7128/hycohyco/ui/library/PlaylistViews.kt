@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import com.github.stm7128.hycohyco.ui.player.formatDuration
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -59,15 +61,45 @@ fun PlaylistListView(
     onDeletePlaylist: (String) -> Unit,
     onRenamePlaylist: (String, String) -> Unit,
     modifier: Modifier = Modifier,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onBatchDelete: (List<String>) -> Unit = {},
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var isCreating by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var editingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
     var deletingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
+    var pendingDeleteIds by remember { mutableStateOf<List<String>?>(null) }
+    val visibleKeys = remember(playlists) { playlists.map { it.id }.toSet() }
+    val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_PLAYLISTS
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
+    }
+    LaunchedEffect(isSelectionActive, visibleKeys) {
+        if (isSelectionActive) onPruneSelection(visibleKeys)
+    }
+    LaunchedEffect(editingPlaylist != null, deletingPlaylist != null, pendingDeleteIds != null) {
+        onDialogVisibilityChanged(editingPlaylist != null || deletingPlaylist != null || pendingDeleteIds != null)
+    }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        if (isCreating) {
+        if (isSelectionActive) {
+            LibrarySelectionBar(
+                selectedCount = effectiveSelected.size,
+                totalVisibleCount = visibleKeys.size,
+                onClose = onExitSelection,
+                onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                onConfirmAction = { pendingDeleteIds = effectiveSelected.toList() },
+                isBusy = selectionState.isBusy,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        } else if (isCreating) {
             HycoCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     HycoText(
@@ -97,7 +129,13 @@ fun PlaylistListView(
             }
             Spacer(modifier = Modifier.height(12.dp))
         } else {
-            HycoButton(text = "＋ 新しいプレイリストを作成", onClick = { isCreating = true }, modifier = Modifier.fillMaxWidth())
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                HycoButton(text = "＋ 新しいプレイリストを作成", onClick = { isCreating = true }, modifier = Modifier.weight(1f))
+                if (playlists.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
 
@@ -115,9 +153,21 @@ fun PlaylistListView(
                 contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
                 items(playlists, key = { it.id }) { playlist ->
-                    HycoCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), onClick = { onOpenPlaylist(playlist) }) {
+                    val isSelected = playlist.id in effectiveSelected
+                    HycoCard(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        onClick = {
+                            if (isSelectionActive) onToggleSelect(playlist.id, visibleKeys) else onOpenPlaylist(playlist)
+                        },
+                        onLongClick = if (!isSelectionActive) ({ onEnterSelection(visibleKeys, playlist.id) }) else null,
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            HycoIcon(HycoIcons.PlaylistPlay, contentDescription = null, tint = HycoTheme.colors.primary, modifier = Modifier.size(28.dp))
+                            HycoIcon(
+                                imageVector = if (isSelectionActive && isSelected) HycoIcons.CheckCircle else HycoIcons.PlaylistPlay,
+                                contentDescription = null,
+                                tint = if (isSelectionActive && !isSelected) HycoTheme.colors.onSurfaceVariant else HycoTheme.colors.primary,
+                                modifier = Modifier.size(28.dp),
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 HycoText(
@@ -132,11 +182,13 @@ fun PlaylistListView(
                                     color = HycoTheme.colors.onSurfaceVariant
                                 )
                             }
-                            HycoIconButton(onClick = { editingPlaylist = playlist }) {
-                                HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更", modifier = Modifier.size(18.dp))
-                            }
-                            HycoIconButton(onClick = { deletingPlaylist = playlist }) {
-                                HycoIcon(HycoIcons.Delete, contentDescription = "削除", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
+                            if (!isSelectionActive) {
+                                HycoIconButton(onClick = { editingPlaylist = playlist }) {
+                                    HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更", modifier = Modifier.size(18.dp))
+                                }
+                                HycoIconButton(onClick = { deletingPlaylist = playlist }) {
+                                    HycoIcon(HycoIcons.Delete, contentDescription = "削除", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
@@ -144,6 +196,19 @@ fun PlaylistListView(
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingDeleteIds != null,
+        title = "プレイリストを削除",
+        message = "選択した ${pendingDeleteIds?.size ?: 0} 件のプレイリストを削除しますか？この操作は元に戻せません。",
+        confirmText = "削除",
+        onDismissRequest = { pendingDeleteIds = null },
+        onConfirm = {
+            val targets = pendingDeleteIds ?: return@LibraryBatchActionConfirmDialog
+            pendingDeleteIds = null
+            onBatchDelete(targets)
+        },
+    )
 
     HycoAnimatedOverlaySlot(targetState = editingPlaylist) { visible, playlist, onDismissFinished ->
         PlaylistRenameDialog(

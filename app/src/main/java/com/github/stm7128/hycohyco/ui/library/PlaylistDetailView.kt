@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -62,68 +64,70 @@ fun PlaylistDetailView(
     onMoveItem: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     onBatchDownload: (() -> Unit)? = null,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    playlistId: String = "",
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onBatchRemove: (List<String>) -> Unit = {},
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
     var isReorderMode by remember { mutableStateOf(false) }
     var isRenaming by remember { mutableStateOf(false) }
+    var pendingRemoveIds by remember { mutableStateOf<List<String>?>(null) }
 
-    // PlaylistVideoItem を VideoSummary に変換しつつ画面表示順でソート（保存済み手動順は維持）
-    val summaryList = remember(videos) {
-        videos.map { it.toVideoSummary() }
+    val summaryList = remember(videos) { videos.map { it.toVideoSummary() } }
+    val sortedSummaries = remember(summaryList, selectedSort) { summaryList.applySort(selectedSort) }
+    val displayedVideoIds = remember(sortedSummaries) { sortedSummaries.map { it.contentId } }
+    val visibleKeys = remember(displayedVideoIds) { displayedVideoIds.toSet() }
+    val isSelectionActive = selectionState.isActive &&
+        selectionState.scope == LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL &&
+        selectionState.detailId == playlistId
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
     }
-    val sortedSummaries = remember(summaryList, selectedSort) {
-        summaryList.applySort(selectedSort)
-    }
-    val displayedVideoIds = remember(sortedSummaries) {
-        sortedSummaries.map { it.contentId }
-    }
+    LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
+    LaunchedEffect(isSelectionActive) { if (isSelectionActive) isReorderMode = false }
+    LaunchedEffect(isRenaming, pendingRemoveIds != null) { onDialogVisibilityChanged(isRenaming || pendingRemoveIds != null) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // トップバー
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HycoIconButton(onClick = onBack) {
-                HycoIcon(
-                    imageVector = HycoIcons.ArrowBack,
-                    contentDescription = "戻る",
-                    tint = HycoTheme.colors.onBackground
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                HycoText(
-                    text = playlistTitle,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                HycoText(
-                    text = "${videos.size} 件の動画",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onBackgroundVariant
-                )
-            }
-            HycoIconButton(onClick = { isRenaming = true }) {
-                HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更")
-            }
-            if (onBatchDownload != null && !isReorderMode && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload)
-            HycoIconButton(onClick = { isReorderMode = !isReorderMode }, enabled = isReorderMode || videos.size > 1) {
-                HycoIcon(
-                    if (isReorderMode) HycoIcons.Check else HycoIcons.SwapVert,
-                    contentDescription = if (isReorderMode) "並び替えを完了" else "手動で並び替え"
-                )
+        if (isSelectionActive) {
+            LibrarySelectionBar(
+                selectedCount = effectiveSelected.size,
+                totalVisibleCount = visibleKeys.size,
+                onClose = onExitSelection,
+                onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                onConfirmAction = { pendingRemoveIds = effectiveSelected.toList() },
+                isBusy = selectionState.isBusy,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HycoIconButton(onClick = onBack) {
+                    HycoIcon(HycoIcons.ArrowBack, contentDescription = "戻る", tint = HycoTheme.colors.onBackground)
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    HycoText(playlistTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = HycoTheme.colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    HycoText("${videos.size} 件の動画", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                }
+                if (!isReorderMode && videos.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                HycoIconButton(onClick = { isRenaming = true }) { HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更") }
+                if (onBatchDownload != null && !isReorderMode && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload)
+                HycoIconButton(onClick = { isReorderMode = !isReorderMode }, enabled = isReorderMode || videos.size > 1) {
+                    HycoIcon(if (isReorderMode) HycoIcons.Check else HycoIcons.SwapVert, contentDescription = if (isReorderMode) "並び替えを完了" else "手動で並び替え")
+                }
             }
         }
 
-        // 再生コントロールボタン (全曲連続再生 / シャッフル再生)
-        if (!isReorderMode && videos.isNotEmpty()) {
+        if (!isReorderMode && !isSelectionActive && videos.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,17 +178,38 @@ fun PlaylistDetailView(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         contextActions = listOf(
                             VideoCardContextAction(
+                                id = "select_playlist_item",
+                                label = "選択して削除",
+                                onClick = { onEnterSelection(visibleKeys, video.contentId) },
+                            ),
+                            VideoCardContextAction(
                                 id = "remove_playlist_item",
                                 label = "プレイリストから削除",
                                 isDestructive = true,
                                 onClick = { onRemoveItem(video.contentId) }
                             )
-                        )
+                        ),
+                        isSelectionMode = isSelectionActive,
+                        isSelected = video.contentId in effectiveSelected,
+                        onToggleSelect = { onToggleSelect(video.contentId, visibleKeys) },
                     )
                 }
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingRemoveIds != null,
+        title = "プレイリストから削除",
+        message = "選択した ${pendingRemoveIds?.size ?: 0} 件の動画を削除しますか？",
+        confirmText = "削除",
+        onDismissRequest = { pendingRemoveIds = null },
+        onConfirm = {
+            val targets = pendingRemoveIds ?: return@LibraryBatchActionConfirmDialog
+            pendingRemoveIds = null
+            onBatchRemove(targets)
+        },
+    )
 
     HycoAnimatedOverlaySlot(targetState = playlistTitle.takeIf { isRenaming }) { visible, title, onDismissFinished ->
         PlaylistRenameDialog(

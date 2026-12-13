@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.github.stm7128.hycohyco.ui.player.formatDuration
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -44,9 +46,29 @@ fun HistoryListView(
     onDeleteHistory: (String) -> Unit,
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onBatchDelete: (List<String>) -> Unit = {},
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var pendingDeleteIds by remember { mutableStateOf<List<String>?>(null) }
+    val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
+    val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
+    }
+    LaunchedEffect(isSelectionActive, visibleKeys) {
+        if (isSelectionActive) onPruneSelection(visibleKeys)
+    }
+    LaunchedEffect(showClearDialog, pendingDeleteIds != null) {
+        onDialogVisibilityChanged(showClearDialog || pendingDeleteIds != null)
+    }
 
     if (historyItems.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -58,21 +80,39 @@ fun HistoryListView(
         }
     } else {
         Column(modifier = modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = { showClearDialog = true }) {
-                    HycoIcon(
-                        imageVector = HycoIcons.DeleteOutline,
-                        contentDescription = "全消去",
-                        tint = HycoTheme.colors.error,
-                        modifier = Modifier.size(18.dp)
-                    )
+            if (isSelectionActive) {
+                LibrarySelectionBar(
+                    selectedCount = effectiveSelected.size,
+                    totalVisibleCount = visibleKeys.size,
+                    onClose = onExitSelection,
+                    onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                    onConfirmAction = { pendingDeleteIds = effectiveSelected.toList() },
+                    isBusy = selectionState.isBusy,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HycoTextButton(
+                            text = "選択",
+                            onClick = { onEnterSelection(visibleKeys, null) },
+                        )
+                        HycoIconButton(onClick = { showClearDialog = true }) {
+                            HycoIcon(
+                                imageVector = HycoIcons.DeleteOutline,
+                                contentDescription = "全消去",
+                                tint = HycoTheme.colors.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -89,17 +129,38 @@ fun HistoryListView(
                         progressDurationText = "${formatDuration(item.lastPositionMs)} / ${formatDuration(item.durationMs)}",
                         contextActions = listOf(
                             VideoCardContextAction(
+                                id = "select_local_history",
+                                label = "選択して削除",
+                                onClick = { onEnterSelection(visibleKeys, item.videoId) },
+                            ),
+                            VideoCardContextAction(
                                 id = "delete_local_history",
                                 label = "視聴履歴から削除",
                                 isDestructive = true,
                                 onClick = { onDeleteHistory(item.videoId) }
                             )
-                        )
+                        ),
+                        isSelectionMode = isSelectionActive,
+                        isSelected = item.videoId in effectiveSelected,
+                        onToggleSelect = { onToggleSelect(item.videoId, visibleKeys) },
                     )
                 }
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingDeleteIds != null,
+        title = "視聴履歴を削除",
+        message = "選択した ${pendingDeleteIds?.size ?: 0} 件の視聴履歴を削除しますか？",
+        confirmText = "削除",
+        onDismissRequest = { pendingDeleteIds = null },
+        onConfirm = {
+            val targets = pendingDeleteIds ?: return@LibraryBatchActionConfirmDialog
+            pendingDeleteIds = null
+            onBatchDelete(targets)
+        },
+    )
 
     HycoAlertDialog(
         visible = showClearDialog,

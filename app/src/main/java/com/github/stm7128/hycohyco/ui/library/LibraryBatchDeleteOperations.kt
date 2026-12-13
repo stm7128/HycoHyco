@@ -4,6 +4,7 @@ import com.github.stm7128.hycohyco.domain.model.BatchDownloadDeleteResult
 import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [LibraryViewModel] の選択モード状態遷移・リセットおよびローカル／ダウンロード一括削除操作。
@@ -125,5 +126,125 @@ internal fun buildBatchDownloadDeleteMessage(result: BatchDownloadDeleteResult):
         parts.isEmpty() -> "削除できるダウンロードはありませんでした"
         result.deletedCount > 0 && parts.size > 1 -> "${parts.first()}（${parts.drop(1).joinToString("・")}）"
         else -> parts.joinToString("・")
+    }
+}
+
+/** 選択された端末視聴履歴を単一トランザクションで一括削除する。 */
+fun LibraryViewModel.deleteSelectedWatchHistories(videoIds: Collection<String>) {
+    val distinctIds = videoIds.filter { it.isNotBlank() }.distinct()
+    if (distinctIds.isEmpty()) { exitSelectionMode(); return }
+    var started = false
+    updateUiState { state ->
+        if (state.selectionState.isBusy) return@updateUiState state
+        started = true
+        state.copy(selectionState = state.selectionState.copy(isBusy = true))
+    }
+    if (!started) return
+
+    scope.launch {
+        try {
+            val deleted = libraryRepository.deleteWatchHistories(distinctIds)
+            enrichHistoryJob?.cancel(); enrichHistoryJob = null
+            enrichHistoryGeneration++
+            videoSummaryCache.invalidateAll(distinctIds)
+            updateUiState {
+                it.copy(
+                    selectionState = LibrarySelectionState(),
+                    actionMessage = "${deleted}件の視聴履歴を削除しました",
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            updateUiState {
+                it.copy(
+                    selectionState = it.selectionState.copy(isBusy = false),
+                    actionMessage = "視聴履歴の一括削除に失敗しました",
+                )
+            }
+        }
+    }
+}
+
+/** 選択されたローカルプレイリストを `playlistEdits` 排他下で一括削除する。 */
+fun LibraryViewModel.deleteSelectedPlaylists(playlistIds: Collection<String>) {
+    val distinctIds = playlistIds.filter { it.isNotBlank() }.distinct()
+    if (distinctIds.isEmpty()) { exitSelectionMode(); return }
+    var started = false
+    updateUiState { state ->
+        if (state.selectionState.isBusy) return@updateUiState state
+        started = true
+        state.copy(selectionState = state.selectionState.copy(isBusy = true))
+    }
+    if (!started) return
+
+    scope.launch {
+        try {
+            val deleted = playlistEdits.withLock {
+                val count = libraryRepository.deletePlaylists(distinctIds)
+                distinctIds.forEach { pendingPlaylistOrders.remove(it) }
+                count
+            }
+            if (uiState.value.activePlaylist?.id in distinctIds) {
+                videoSummaryCache.invalidateAll(uiState.value.activePlaylistVideos.map { it.videoId })
+                closePlaylistDetail()
+            }
+            updateUiState {
+                it.copy(
+                    selectionState = LibrarySelectionState(),
+                    actionMessage = "${deleted}件のプレイリストを削除しました",
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            updateUiState {
+                it.copy(
+                    selectionState = it.selectionState.copy(isBusy = false),
+                    actionMessage = "プレイリストの一括削除に失敗しました",
+                )
+            }
+        }
+    }
+}
+
+/** 選択されたローカルプレイリスト内動画を `playlistEdits` 排他下で一括削除・順序正規化する。 */
+fun LibraryViewModel.removeSelectedPlaylistVideos(playlistId: String, videoIds: Collection<String>) {
+    val distinctIds = videoIds.filter { it.isNotBlank() }.distinct()
+    if (playlistId.isBlank() || distinctIds.isEmpty()) { exitSelectionMode(); return }
+    var started = false
+    updateUiState { state ->
+        if (state.selectionState.isBusy) return@updateUiState state
+        started = true
+        state.copy(selectionState = state.selectionState.copy(isBusy = true))
+    }
+    if (!started) return
+
+    scope.launch {
+        try {
+            val deleted = playlistEdits.withLock {
+                val count = libraryRepository.removeVideosFromPlaylist(playlistId, distinctIds)
+                pendingPlaylistOrders.remove(playlistId)
+                count
+            }
+            enrichPlaylistJob?.cancel(); enrichPlaylistJob = null
+            enrichPlaylistGeneration++
+            videoSummaryCache.invalidateAll(distinctIds)
+            updateUiState {
+                it.copy(
+                    selectionState = LibrarySelectionState(),
+                    actionMessage = "${deleted}件の動画をプレイリストから削除しました",
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            updateUiState {
+                it.copy(
+                    selectionState = it.selectionState.copy(isBusy = false),
+                    actionMessage = "プレイリスト動画の一括削除に失敗しました",
+                )
+            }
+        }
     }
 }

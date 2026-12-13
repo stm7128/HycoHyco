@@ -2,6 +2,9 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
 import com.github.stm7128.hycohyco.data.local.db.appendOrUpdatePlaylistItem
+import com.github.stm7128.hycohyco.data.local.db.deletePlaylistItemsAndNormalize
+import com.github.stm7128.hycohyco.data.local.db.deletePlaylists as dbDeletePlaylists
+import com.github.stm7128.hycohyco.data.local.db.deleteWatchHistories as dbDeleteWatchHistories
 import com.github.stm7128.hycohyco.data.local.db.renamePlaylist
 import com.github.stm7128.hycohyco.data.local.db.reorderPlaylistItems
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
@@ -67,6 +70,12 @@ class LibraryRepositoryImpl(
         historyUpdateSignal.emit(Unit)
     }
 
+    override suspend fun deleteWatchHistories(videoIds: Collection<String>): Int = withContext(Dispatchers.IO) {
+        val deleted = dbHelper.dbDeleteWatchHistories(videoIds)
+        if (deleted > 0) historyUpdateSignal.emit(Unit)
+        deleted
+    }
+
     override suspend fun clearAllWatchHistory() = withContext(Dispatchers.IO) {
         dbHelper.clearWatchHistory()
         historyUpdateSignal.emit(Unit)
@@ -91,6 +100,12 @@ class LibraryRepositoryImpl(
     override suspend fun deletePlaylist(playlistId: String) = withContext(Dispatchers.IO) {
         dbHelper.deletePlaylist(playlistId)
         playlistUpdateSignal.emit(Unit)
+    }
+
+    override suspend fun deletePlaylists(playlistIds: Collection<String>): Int = withContext(Dispatchers.IO) {
+        val deleted = dbHelper.dbDeletePlaylists(playlistIds)
+        if (deleted > 0) playlistUpdateSignal.emit(Unit)
+        deleted
     }
 
     override suspend fun renamePlaylist(playlistId: String, newTitle: String) = withContext(Dispatchers.IO) {
@@ -141,6 +156,12 @@ class LibraryRepositoryImpl(
     override suspend fun removeVideoFromPlaylist(playlistId: String, videoId: String) = withContext(Dispatchers.IO) {
         dbHelper.deletePlaylistItem(playlistId, videoId)
         playlistUpdateSignal.emit(Unit)
+    }
+
+    override suspend fun removeVideosFromPlaylist(playlistId: String, videoIds: Collection<String>): Int = withContext(Dispatchers.IO) {
+        val deleted = dbHelper.deletePlaylistItemsAndNormalize(playlistId, videoIds)
+        if (deleted > 0) playlistUpdateSignal.emit(Unit)
+        deleted
     }
 
     // --- 検索履歴 & ピン留めタグ ---

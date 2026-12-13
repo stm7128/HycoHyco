@@ -27,6 +27,12 @@ interface LibraryRepository {
 
     suspend fun deleteWatchHistory(videoId: String)
 
+    /** 指定動画 ID 群の視聴履歴を一括削除し、削除件数を返す。 */
+    suspend fun deleteWatchHistories(videoIds: Collection<String>): Int {
+        videoIds.distinct().forEach { deleteWatchHistory(it) }
+        return videoIds.distinct().size
+    }
+
     suspend fun clearAllWatchHistory()
 
     // --- ローカルプレイリスト ---
@@ -35,6 +41,12 @@ interface LibraryRepository {
     suspend fun createPlaylist(title: String): String
 
     suspend fun deletePlaylist(playlistId: String)
+
+    /** 指定プレイリスト ID 群を一括削除し、削除件数を返す。 */
+    suspend fun deletePlaylists(playlistIds: Collection<String>): Int {
+        playlistIds.distinct().forEach { deletePlaylist(it) }
+        return playlistIds.distinct().size
+    }
 
     /** ローカルプレイリストの名前を変更する。 */
     suspend fun renamePlaylist(playlistId: String, newTitle: String)
@@ -58,6 +70,12 @@ interface LibraryRepository {
     )
 
     suspend fun removeVideoFromPlaylist(playlistId: String, videoId: String)
+
+    /** 指定プレイリストから複数動画を一括削除して順序正規化し、削除件数を返す。 */
+    suspend fun removeVideosFromPlaylist(playlistId: String, videoIds: Collection<String>): Int {
+        videoIds.distinct().forEach { removeVideoFromPlaylist(playlistId, it) }
+        return videoIds.distinct().size
+    }
 
     // --- 検索履歴 & ピン留めタグ ---
     fun getSearchHistory(): Flow<List<SearchHistoryItem>>

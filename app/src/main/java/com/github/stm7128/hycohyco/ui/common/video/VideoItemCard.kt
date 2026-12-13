@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,13 +52,15 @@ fun VideoItemCard(
     hideWatchLaterAction: Boolean = false,
     showActionMenu: Boolean = true,
     contextActions: List<VideoCardContextAction> = emptyList(),
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null,
     trailingAction: @Composable (() -> Unit)? = null
 ) {
-    val thumbnailCornerRadius = 10.dp
     val titleColor = HycoTheme.colors.onSurface
     val subtitleColor = HycoTheme.colors.onSurfaceVariant
     val actionDispatcher = LocalVideoItemActionDispatcher.current
-    val openActionMenu: (() -> Unit)? = if (showActionMenu && actionDispatcher != null) {
+    val openActionMenu: (() -> Unit)? = if (!isSelectionMode && showActionMenu && actionDispatcher != null) {
         {
             actionDispatcher.open(
                 VideoItemActionRequest(
@@ -67,10 +73,23 @@ fun VideoItemCard(
     } else {
         null
     }
+    val cardClick: () -> Unit = if (isSelectionMode) {
+        { onToggleSelect?.invoke() }
+    } else {
+        onClick
+    }
+    val cardModifier = if (isSelectionMode) {
+        modifier.fillMaxWidth().semantics {
+            role = Role.Checkbox
+            selected = isSelected
+        }
+    } else {
+        modifier.fillMaxWidth()
+    }
 
     HycoCard(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
+        modifier = cardModifier,
+        onClick = cardClick,
         onLongClick = openActionMenu,
         contentPadding = PaddingValues(10.dp)
     ) {
@@ -78,53 +97,12 @@ fun VideoItemCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .width(136.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(thumbnailCornerRadius))
-            ) {
-                HycoAsyncImage(
-                    url = video.thumbnailUrl,
-                    contentDescription = video.title,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (video.lengthSeconds > 0) {
-                    val badgeShape = RoundedCornerShape(6.dp)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .background(color = HycoTheme.colors.overVideoScrim, shape = badgeShape)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        HycoText(
-                            text = video.formattedDuration,
-                            color = HycoTheme.colors.overVideoContent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                if (progressFraction != null && progressFraction > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color.Black.copy(alpha = 0.5f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                                .height(3.dp)
-                                .background(Color(0xFFE53935))
-                        )
-                    }
-                }
-            }
+            VideoItemThumbnail(
+                video = video,
+                progressFraction = progressFraction,
+                isSelectionMode = isSelectionMode,
+                isSelected = isSelected,
+            )
 
             Spacer(modifier = Modifier.width(10.dp))
 
@@ -262,13 +240,15 @@ fun VideoItemCard(
                 }
             }
 
-            trailingAction?.let { action ->
-                Spacer(modifier = Modifier.width(4.dp))
-                Box(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    contentAlignment = Alignment.Center
-                ) {
-                    action()
+            if (!isSelectionMode) {
+                trailingAction?.let { action ->
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        action()
+                    }
                 }
             }
         }

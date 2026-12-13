@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
  * 視聴履歴・ローカルプレイリスト・ダウンロードおよびクラウドライブラリを管理する ViewModel
  */
 class LibraryViewModel(
-    private val libraryRepository: LibraryRepository,
+    internal val libraryRepository: LibraryRepository,
     internal val offlineDownloadManager: OfflineDownloadManager? = null,
     private val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: CloudLibraryRepository? = null,
@@ -61,10 +61,12 @@ class LibraryViewModel(
 
     // 重複購読・通信を防止する Job 管理
     private var playlistDetailJob: Job? = null
-    private val playlistEdits = Mutex()
-    private val pendingPlaylistOrders = mutableMapOf<String, List<String>>()
-    private var enrichHistoryJob: Job? = null
-    private var enrichPlaylistJob: Job? = null
+    internal val playlistEdits = Mutex()
+    internal val pendingPlaylistOrders = mutableMapOf<String, List<String>>()
+    internal var enrichHistoryJob: Job? = null
+    internal var enrichHistoryGeneration: Long = 0L
+    internal var enrichPlaylistJob: Job? = null
+    internal var enrichPlaylistGeneration: Long = 0L
     internal var cloudHistoryJob: Job? = null
     internal var cloudHistoryRequestId: Long = 0L
     internal var cloudMylistJob: Job? = null
@@ -161,9 +163,11 @@ class LibraryViewModel(
         if (targets.isEmpty()) return
 
         enrichHistoryJob?.cancel()
+        val generation = ++enrichHistoryGeneration
         enrichHistoryJob = scope.launch {
             videoRepository.getVideoSummaries(targets.map { it.videoId })
                 .onSuccess { summaries ->
+                    if (generation != enrichHistoryGeneration) return@onSuccess
                     safeLogD("LibraryViewModel", "履歴スナップショット一括補完成功: ${summaries.size}件取得")
                     summaries.forEach { s -> videoSummaryCache[s.contentId] = s }
                     _uiState.update { state ->
@@ -202,9 +206,11 @@ class LibraryViewModel(
         if (targets.isEmpty()) return
 
         enrichPlaylistJob?.cancel()
+        val generation = ++enrichPlaylistGeneration
         enrichPlaylistJob = scope.launch {
             videoRepository.getVideoSummaries(targets.map { it.videoId })
                 .onSuccess { summaries ->
+                    if (generation != enrichPlaylistGeneration) return@onSuccess
                     safeLogD("LibraryViewModel", "プレイリストスナップショット一括補完成功: ${summaries.size}件取得")
                     summaries.forEach { s -> videoSummaryCache[s.contentId] = s }
                     _uiState.update { state ->

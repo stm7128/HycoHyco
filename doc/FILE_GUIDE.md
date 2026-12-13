@@ -113,6 +113,7 @@
 | `data/local/db/HycoDatabasePlaylistOps.kt` | ローカルプレイリスト動画追加時の最大 `order_index` 採番・挿入を単一トランザクションで直列化 |
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
+| `data/local/db/HycoDatabaseBatchDeleteOps.kt` | 端末履歴・ローカルプレイリスト・詳細動画のチャンク分割単一トランザクション一括削除および順序正規化 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO（`reservationId` 条件付き進捗・完了・状態遷移・UUID 補完対応） |
 | `data/local/db/DownloadDaoSchema.kt` | `downloaded_videos` テーブル定義 SQL・`ContentValues`・`Cursor` マッパー |
@@ -273,6 +274,7 @@
 | `ui/common/NotificationPermissionCoordinator.kt` | 再生・保存導線ごとの `POST_NOTIFICATIONS` 権限説明ダイアログ・セッション内重複抑止コーディネーター |
 | `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |
 | `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
+| `ui/common/video/VideoItemThumbnail.kt` | `VideoItemCard` 用のサムネイル・再生時間・進捗バー・選択チェック表示 |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
 | `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
 | `ui/common/video/VideoTagChipGroup.kt` | 通常・全画面・ショート共通のタグ欄と、長押しメニュー・単発追加・編集シートの起動 |
