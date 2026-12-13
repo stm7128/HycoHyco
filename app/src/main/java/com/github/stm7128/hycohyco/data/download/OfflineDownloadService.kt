@@ -10,11 +10,11 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +129,7 @@ class OfflineDownloadService : Service() {
     private suspend fun recordFailure(task: OfflineDownloadTask, message: String, notify: Boolean) {
         val recorded = withContext(Dispatchers.IO) {
             val status = suspendRunCatching { downloadRepository.getDownload(task.videoId)?.status }.getOrElse {
-                Log.w("OfflineDownloadService", "保存失敗の記録に必要な状態を読み込めませんでした", it)
+                safeLogW("OfflineDownloadService", "保存失敗の記録に必要な状態を読み込めませんでした", it)
                 return@withContext false
             }
             if (status == DownloadStatus.DOWNLOADING) {
@@ -154,7 +154,7 @@ class OfflineDownloadService : Service() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("OfflineDownloadService", "${operation}に失敗しました", e)
+            safeLogW("OfflineDownloadService", "${operation}に失敗しました", e)
         }
     }
     private fun syncQueue() {
@@ -168,7 +168,7 @@ class OfflineDownloadService : Service() {
                     if (queueWorkerJob?.isActive != true) startQueueWorker()
                 }
                 .onFailure { error ->
-                    Log.w("OfflineDownloadService", "保存キューを読み込めませんでした", error)
+                    safeLogW("OfflineDownloadService", "保存キューを読み込めませんでした", error)
                     OfflineDownloadQueueSyncNotifier.notifyFailure(error)
                     if (queueWorkerJob?.isActive != true) stopForegroundAndSelf()
                 }

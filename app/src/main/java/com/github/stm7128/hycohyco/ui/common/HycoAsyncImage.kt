@@ -27,8 +27,6 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -61,8 +59,12 @@ fun clearThumbnailMemoryCache() = imageMemoryCache.evictAll()
 private val imageRequestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 private val inFlightRequests = ConcurrentHashMap<ImageCacheKey, Deferred<ImageBitmap?>>()
 
-private val imageHttpClient: HttpClient
-    get() = HycoHttpClientProvider.sharedKtorClient
+private val imageHttpClient: HttpClient by lazy {
+    HycoHttpClientProvider.sharedKtorClient.config {
+        followRedirects = false
+    }
+}
+private val imageDownloadGuard = HycoImageDownloadGuard()
 
 /**
  * 外部ライブラリ非依存の軽量・高速・低メモリ非同期画像 Composable
@@ -173,8 +175,8 @@ private suspend fun fetchAndDecodeImage(cacheKey: ImageCacheKey): ImageBitmap? {
 }
 
 private suspend fun loadImage(cacheKey: ImageCacheKey): ImageBitmap? {
+    val bytes = imageDownloadGuard.downloadImageBytes(cacheKey.url, imageHttpClient) ?: return null
     return try {
-        val bytes = imageHttpClient.get(cacheKey.url).readRawBytes()
         decodeSampledBitmap(bytes, cacheKey.width, cacheKey.height)
     } catch (ce: CancellationException) {
         throw ce

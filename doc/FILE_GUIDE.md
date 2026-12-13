@@ -44,7 +44,7 @@
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
-| `util/SafeLog.kt` | JVM 単体テスト環境で `android.util.Log` 未モック時の例外を安全に抑止するログ出力ヘルパー |
+| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、Cookie・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
 | `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
 
 ---
@@ -63,7 +63,7 @@
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
 | `NicoCommonsApiClient.kt` | コンテンツツリー API（`public-api.commons.nicovideo.jp/v1/tree/`）から親作品・子作品を取得 |
 | `NicoDicApiClient.kt` | ニコニコ大百科 API（`api.dic.nicovideo.jp`）照会クライアント（タグ「百」記事有無・要約補完） |
-| `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿 `postKey` 取得＆投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
+| `NicoInteractionApiClient.kt` | 双方向操作クライアント（いいね送信/解除、コメント投稿/削除キー取得＆検証済み URL＋非転送クライアントでの投稿・削除、ニコる送信/解除、投稿者フォロー/解除） |
 | `NicoRecommendApiClient.kt` | レコメンド API（`/v1/recommend`）から動画の関連動画・ホーム「おすすめ」フィードを取得 |
 | `NicoSearchApiClient.kt` | スナップショット検索 API v2 による動画・タグ検索、投稿日時・動画時間・再生数の境界条件送信、`contentId` 指定の一括補完 |
 | `NicoMylistMutationApiClient.kt` | 公式マイリストの作成・更新・削除、既定順の引き継ぎ、フォームへのフォールバック |
@@ -245,6 +245,7 @@
 | `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
 | `ui/common/BoundedSummaryCache.kt` | 最大保持件数 500 件の LRU 動画補完メモリキャッシュ（スレッドセーフ・無効化 API 付き） |
 | `ui/common/HycoAsyncImage.kt` | サムネイル画像のロード・重複リクエスト排除・LRU メモリ容量の取得と削除 |
+| `ui/common/HycoImageDownloadGuard.kt` | 画像読込の HTTPS 検証・8 MiB サイズ制限（申告長＋実読込長）・同時取得セマフォ上限（6並列）ガード |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
 | `ui/common/HycoUrlShareSheet.kt` | 動画・ショート・ユーザー・マイリスト・シリーズのネイティブ共有シート＆クリップボードコピー機能（`?from=` / `nicovideo.gay` 置換対応） |
 | `ui/common/video/VideoItemActionContract.kt` | 動画カード共通アクションシートの契約（`VideoCardContextAction`, `VideoItemActionRequest`, `LocalVideoItemActionDispatcher`）および標準アクション解決純粋関数 |

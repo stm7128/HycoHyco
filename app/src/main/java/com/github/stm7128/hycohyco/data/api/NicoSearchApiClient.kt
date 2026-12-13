@@ -4,6 +4,7 @@ import com.github.stm7128.hycohyco.data.model.SnapshotSearchResponseDto
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.util.safeLogE
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -98,7 +99,7 @@ class NicoSearchApiClient(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                android.util.Log.e("NicoSearchApiClient", "動画メタデータ一括取得失敗: ${chunk.take(3)}...", e)
+                safeLogE("NicoSearchApiClient", "動画メタデータ一括取得失敗", e)
             }
         }
         return results

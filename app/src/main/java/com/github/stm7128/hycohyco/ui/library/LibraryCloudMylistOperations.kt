@@ -60,7 +60,7 @@ private fun LibraryViewModel.loadWatchLater() {
                 updateUiState { it.copy(watchLaterVideos = videos, isCloudLoading = false, watchLaterError = null) }
             }.onFailure { error ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
-                safeLogE("LibraryViewModel", "loadWatchLater失敗: ${error.message}", error)
+                safeLogE("LibraryViewModel", "loadWatchLater失敗", error)
                 val message = error.localizedMessage ?: "「あとで見る」の取得に失敗しました"
                 updateUiState { state ->
                     state.copy(
@@ -92,7 +92,7 @@ private fun LibraryViewModel.loadCloudMylists() {
                 updateUiState { it.copy(cloudMylists = mylists, isCloudLoading = false, cloudMylistsError = null) }
             }.onFailure { error ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
-                safeLogE("LibraryViewModel", "loadCloudMylists失敗: ${error.message}", error)
+                safeLogE("LibraryViewModel", "loadCloudMylists失敗", error)
                 val message = error.localizedMessage ?: "公式マイリストの取得に失敗しました"
                 updateUiState { state ->
                     state.copy(
@@ -142,7 +142,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
                     return@onFailure
                 }
-                safeLogE("LibraryViewModel", "openCloudMylist失敗: ${error.message}", error)
+                safeLogE("LibraryViewModel", "openCloudMylist失敗", error)
                 val message = error.localizedMessage ?: "マイリストの取得に失敗しました"
                 updateUiState { state ->
                     state.copy(
@@ -252,7 +252,7 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
             }
             ?.onFailure { error ->
                 if (!isSessionCurrent(guard)) return@launch
-                safeLogE("LibraryViewModel", "あとで見る削除失敗: ${error.message}", error)
+                safeLogE("LibraryViewModel", "あとで見る削除失敗", error)
                 updateUiState {
                     it.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
                 }
@@ -280,7 +280,7 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
             }
             ?.onFailure { error ->
                 if (!isSessionCurrent(guard)) return@launch
-                safeLogE("LibraryViewModel", "マイリスト内動画削除失敗: ${error.message}", error)
+                safeLogE("LibraryViewModel", "マイリスト内動画削除失敗", error)
                 updateUiState {
                     it.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
                 }

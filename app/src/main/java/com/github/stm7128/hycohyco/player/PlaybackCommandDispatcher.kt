@@ -3,13 +3,14 @@ package com.github.stm7128.hycohyco.player
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
+import com.github.stm7128.hycohyco.util.safeLogI
+import com.github.stm7128.hycohyco.util.safeLogW
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -99,7 +100,7 @@ internal fun startHycoPlaybackServiceSafely(context: Context): Boolean {
         context.startService(Intent(context, HycoPlaybackService::class.java))
         true
     } catch (e: Exception) {
-        Log.w(TAG, "再生サービスの起動に失敗しました: ${e.message}", e)
+        safeLogW(TAG, "再生サービスの起動に失敗しました", e)
         false
     }
 }
@@ -128,7 +129,7 @@ class PlaybackCommandDispatcher(
     /** Main スレッド上で現在のプレイヤー実状態を読み取り、[PlaybackSnapshotStore] を更新する。 */
     suspend fun syncSnapshotFromPlayer(): PlaybackSnapshot = withContext(mainDispatcher) {
         val snapshot = snapshotStore.updateFromPlayer(playbackManager.exoPlayer)
-        Log.i(TAG, "プレイヤー実状態を同期しました (hasMedia=${snapshot.hasMedia}, isPlaying=${snapshot.isPlaying})")
+        safeLogI(TAG, "プレイヤー実状態を同期しました (hasMedia=${snapshot.hasMedia}, isPlaying=${snapshot.isPlaying})")
         snapshot
     }
 
@@ -193,7 +194,7 @@ class PlaybackCommandDispatcher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "MediaController 接続に失敗したためフォールバック判定へ移ります: ${e.message}", e)
+            safeLogW(TAG, "MediaController 接続に失敗したためフォールバック判定へ移ります", e)
             null
         }
 
@@ -201,11 +202,11 @@ class PlaybackCommandDispatcher(
             if (controller != null) {
                 val itemCount = controller.mediaItemCount
                 if (itemCount <= 0) {
-                    Log.i(TAG, "メディア不在のため $actionLabel を実行せず未再生表示・アプリ起動へ案内します")
+                    safeLogI(TAG, "メディア不在のため $actionLabel を実行せず未再生表示・アプリ起動へ案内します")
                     return resolveWidgetCommandOutcome(mediaItemCount = 0, serviceStarted = true, executed = false)
                 }
                 val didExecute = block(controller)
-                Log.i(TAG, "MediaController 経由で $actionLabel を要求しました (executed=$didExecute)")
+                safeLogI(TAG, "MediaController 経由で $actionLabel を要求しました (executed=$didExecute)")
                 return resolveWidgetCommandOutcome(
                     mediaItemCount = itemCount,
                     serviceStarted = true,
@@ -217,11 +218,11 @@ class PlaybackCommandDispatcher(
             val localPlayer = playbackManager.exoPlayer
             val localItemCount = localPlayer.mediaItemCount
             if (localItemCount <= 0) {
-                Log.i(TAG, "メディア不在のため $actionLabel を中止しました")
+                safeLogI(TAG, "メディア不在のため $actionLabel を中止しました")
                 return resolveWidgetCommandOutcome(mediaItemCount = 0, serviceStarted = true, executed = false)
             }
             if (!ensurePlaybackServiceStarted()) {
-                Log.w(TAG, "再生サービスを起動できないためバックグラウンド $actionLabel を中断しました")
+                safeLogW(TAG, "再生サービスを起動できないためバックグラウンド $actionLabel を中断しました")
                 return resolveWidgetCommandOutcome(
                     mediaItemCount = localItemCount,
                     serviceStarted = false,
@@ -229,7 +230,7 @@ class PlaybackCommandDispatcher(
                 )
             }
             val didExecute = block(localPlayer)
-            Log.i(TAG, "フォールバック経路で $actionLabel を要求しました (executed=$didExecute)")
+            safeLogI(TAG, "フォールバック経路で $actionLabel を要求しました (executed=$didExecute)")
             return resolveWidgetCommandOutcome(
                 mediaItemCount = localItemCount,
                 serviceStarted = true,

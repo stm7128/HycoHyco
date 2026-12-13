@@ -1,6 +1,6 @@
 package com.github.stm7128.hycohyco.util
 
-import android.util.Log
+import com.github.stm7128.hycohyco.util.safeLogW
 import android.webkit.CookieManager
 
 /** WebView の Cookie の削除結果を受け取ってから保存する。 */
@@ -12,13 +12,13 @@ internal fun clearWebLoginCookies() {
             try {
                 cookies.flush()
                 if (hadCookies && !removed && cookies.hasCookies()) {
-                    Log.w("WebLoginCookies", "ログイン用 Cookie を消去できませんでした")
+                    safeLogW("WebLoginCookies", "ログイン用 Cookie を消去できませんでした")
                 }
             } catch (_: RuntimeException) {
-                Log.w("WebLoginCookies", "Cookie の消去結果を保存できませんでした")
+                safeLogW("WebLoginCookies", "Cookie の消去結果を保存できませんでした")
             }
         }
     } catch (_: RuntimeException) {
-        Log.w("WebLoginCookies", "ログイン用 Cookie の消去を開始できませんでした")
+        safeLogW("WebLoginCookies", "ログイン用 Cookie の消去を開始できませんでした")
     }
 }

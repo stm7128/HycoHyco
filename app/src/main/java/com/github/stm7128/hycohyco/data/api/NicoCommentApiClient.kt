@@ -15,7 +15,6 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.IOException
 
 /**
  * ニコニコ nvcomment API (/v1/threads) クライアント
@@ -79,11 +78,5 @@ class NicoCommentApiClient(
 
 private const val MAX_COMMENT_RESPONSE_BYTES = 16 * 1024 * 1024
 
-internal fun nicoCommentThreadsUrl(server: String): String {
-    val url = parseNicoServiceUrl(server)?.takeIf { it.query == null && it.fragment == null }
-        ?: throw IOException("コメントサーバー URL の接続先を許可できません")
-    return url.newBuilder()
-        .encodedPath("${url.encodedPath.trimEnd('/')}/v1/threads")
-        .build()
-        .toString()
-}
+internal fun nicoCommentThreadsUrl(server: String): String =
+    nicoCommentEndpointUrl(server, "v1/threads")

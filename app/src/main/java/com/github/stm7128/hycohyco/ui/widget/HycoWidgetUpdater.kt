@@ -1,12 +1,14 @@
 package com.github.stm7128.hycohyco.ui.widget
 
 import android.content.Context
-import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.github.stm7128.hycohyco.player.PlaybackCommandDispatcher
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
+import com.github.stm7128.hycohyco.util.safeLogD
+import com.github.stm7128.hycohyco.util.safeLogI
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -178,7 +180,7 @@ object HycoWidgetUpdater {
                 observedStore = snapshotStore
             }
         }
-        Log.i(TAG, "ウィジェット再生状態ストアの監視を開始しました")
+        safeLogI(TAG, "ウィジェット再生状態ストアの監視を開始しました")
         syncEngine.startObserving(snapshotStore.snapshot)
     }
 
@@ -206,7 +208,7 @@ object HycoWidgetUpdater {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Receiver 経由のウィジェット同期に失敗しました: ${e.message}", e)
+                safeLogW(TAG, "Receiver 経由のウィジェット同期に失敗しました", e)
             }
         }
     }
@@ -231,11 +233,11 @@ object HycoWidgetUpdater {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "配置済みウィジェット ID の取得に失敗しました: ${e.message}", e)
+            safeLogW(TAG, "配置済みウィジェット ID の取得に失敗しました", e)
             return false
         }
         if (glanceIds.isEmpty()) {
-            Log.d(TAG, "配置済みウィジェットが存在しないため更新をスキップしました")
+            safeLogD(TAG, "配置済みウィジェットが存在しないため更新をスキップしました")
             return true
         }
 
@@ -254,10 +256,10 @@ object HycoWidgetUpdater {
                 throw e
             } catch (e: Exception) {
                 allSucceeded = false
-                Log.w(TAG, "個別ウィジェット更新に失敗しました (glanceId=$glanceId): ${e.message}", e)
+                safeLogW(TAG, "個別ウィジェット更新に失敗しました (glanceId=$glanceId)", e)
             }
         }
-        Log.i(TAG, "ウィジェット状態配信完了 (件数=${glanceIds.size}, allSucceeded=$allSucceeded, hasMedia=${snapshot.hasMedia}, isPlaying=${snapshot.isActiveOrBuffering})")
+        safeLogI(TAG, "ウィジェット状態配信完了 (件数=${glanceIds.size}, allSucceeded=$allSucceeded, hasMedia=${snapshot.hasMedia}, isPlaying=${snapshot.isActiveOrBuffering})")
         return allSucceeded
     }
 }

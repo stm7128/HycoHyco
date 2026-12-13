@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.NicoInteractionApiClient
+import com.github.stm7128.hycohyco.data.api.nicoCommentEndpointUrl
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.LikeResult
@@ -74,6 +75,7 @@ class InteractionRepositoryImpl(
         vposMs: Long,
         expectedSession: SessionRequestGuard?,
     ): Result<CommentItem> {
+        runCatching { nicoCommentEndpointUrl(serverUrl) }.onFailure { return Result.failure(it) }
         val keyCookie = verifyCookie(expectedSession, loginRequiredMessage = "コメントを投稿するにはログインが必要です")
             .getOrElse { return Result.failure(it) }
         val postKey = interactionApiClient.getPostKey(threadId, keyCookie)
@@ -101,6 +103,7 @@ class InteractionRepositoryImpl(
         commentNo: Long,
         expectedSession: SessionRequestGuard?,
     ): Result<Unit> {
+        runCatching { nicoCommentEndpointUrl(serverUrl) }.onFailure { return Result.failure(it) }
         val keyCookie = verifyCookie(expectedSession, loginRequiredMessage = "コメントを削除するにはログインが必要です")
             .getOrElse { return Result.failure(it) }
         val deleteKey = interactionApiClient.getDeleteKey(threadId, keyCookie)
@@ -128,6 +131,7 @@ class InteractionRepositoryImpl(
         fork: String,
         expectedSession: SessionRequestGuard?,
     ): Result<Pair<String, Int>> {
+        runCatching { nicoCommentEndpointUrl(serverUrl) }.onFailure { return Result.failure(it) }
         val keyCookie = verifyCookie(expectedSession, loginRequiredMessage = "ニコるにはログインが必要です")
             .getOrElse { return Result.failure(it) }
         val nicoruKey = interactionApiClient.getNicoruKey(threadId, keyCookie, fork)

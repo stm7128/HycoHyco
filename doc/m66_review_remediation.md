@@ -195,3 +195,21 @@ flowchart TD
 
 - [HycoDatabasePlaylistOps.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabasePlaylistOps.kt), [LibraryRepositoryImpl.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryImpl.kt)
 - テスト: [HycoDatabasePlaylistOpsAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabasePlaylistOpsAndroidTest.kt)
+
+---
+
+## Batch M66-4a: 画像メモリ予算・コメント変更系 URL 検証・リリースログ整理（`R-007`, `R-011`, `R-029`）
+
+### 1. 責務と概要
+
+- **画像受信メモリ予算と並列制限（`R-007`）**: `HycoImageDownloadGuard` を新設し、非同期画像取得に `parseHttpsUrl` 検証・`Semaphore(MAX_CONCURRENT_IMAGE_FETCHES = 6)`・`readBoundedResponse(MAX_ASYNC_IMAGE_BYTES = 8 MiB)` を導入。`HycoAsyncImage` からは `followRedirects = false` 派生クライアント越しに呼び出し、申告超過・チャンク超過・不正 URL 時も代替 UI に安全フォールバックする。
+- **コメント変更系サーバー URL 共通検証（`R-011`）**: `NicoTrustedUrls.nicoCommentEndpointUrl` を新設して `NicoCommentApiClient` と `NicoInteractionApiClient`（`postComment` / `deleteComment` / `postNicoru`）の接続先検証を統一し、`NicoInteractionApiClient` へ `followRedirects = false` 派生クライアントを適用。さらに `InteractionRepositoryImpl` ではキー取得 API（`getPostKey` / `getDeleteKey` / `getNicoruKey`）呼び出し前に `serverUrl` を事前拒否する。
+- **リリースログ整理と依存削除（`R-029`）**: 未使用だった `libs.ktor.client.logging` 依存を `app/build.gradle.kts` から削除。`SafeLog` へ `SafeLogConfig.isDebugBuild`（`HycoHycoApp.onCreate` で `FLAG_DEBUGGABLE` から設定）と `sanitizeLogText` を導入し、Release 時は `safeLogD` を抑止、`safeLogW`/`safeLogE` はサニタイズ済み要約＋`[例外クラス名]` のみ出力して `Throwable` や生メッセージ・認証情報を出力しない構成へ統一し、全 `android.util.Log` 直接呼び出しと `.message` 文字列補間を移行した。
+
+### 2. 変更・新設ファイル一覧
+
+- [HycoImageDownloadGuard.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/HycoImageDownloadGuard.kt), [HycoAsyncImage.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/HycoAsyncImage.kt), [ExternalWebLink.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/ExternalWebLink.kt)
+- [NicoTrustedUrls.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/api/NicoTrustedUrls.kt), [NicoCommentApiClient.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/api/NicoCommentApiClient.kt), [NicoInteractionApiClient.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/api/NicoInteractionApiClient.kt), [InteractionRepositoryImpl.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/InteractionRepositoryImpl.kt)
+- [SafeLog.kt](../app/src/main/java/com/github/stm7128/hycohyco/util/SafeLog.kt), [WebLoginCookies.kt](../app/src/main/java/com/github/stm7128/hycohyco/util/WebLoginCookies.kt), [HycoHycoApp.kt](../app/src/main/java/com/github/stm7128/hycohyco/HycoHycoApp.kt), [build.gradle.kts](../app/build.gradle.kts)
+- ログ移行先: `NicoAuthApiClient.kt`, `NicoSearchApiClient.kt`, `NicoWatchApiClient.kt`, `AuthPreferencesDataSource.kt`, `AuthStoreMigration.kt`, `OfflineDownloadService.kt`, `PlaybackCommandDispatcher.kt`, `HycoPlayerWidget.kt`, `HycoPlayerWidgetActions.kt`, `HycoPlayerWidgetReceiver.kt`, `HycoWidgetUpdater.kt`, `HomeSessionOperations.kt`, `LibraryCloudHistoryOperations.kt`, `LibraryCloudMylistOperations.kt`, `LibraryCloudNicoruHistoryOperations.kt`
+- テスト: [HycoImageDownloadGuardTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/common/HycoImageDownloadGuardTest.kt), [NicoInteractionApiClientTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/api/NicoInteractionApiClientTest.kt), [ReleaseLogSanitizationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/util/ReleaseLogSanitizationTest.kt)

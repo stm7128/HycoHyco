@@ -1,13 +1,14 @@
 package com.github.stm7128.hycohyco.ui.widget
 
 import android.content.Context
-import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import com.github.stm7128.hycohyco.player.PlaybackCommandDispatcher
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
+import com.github.stm7128.hycohyco.util.safeLogI
+import com.github.stm7128.hycohyco.util.safeLogW
 import org.koin.core.context.GlobalContext
 
 /**
@@ -23,24 +24,24 @@ class HycoWidgetPlaybackAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val command = parameters[KEY_COMMAND].orEmpty()
-        Log.i(TAG, "ウィジェット操作を受信しました (glanceId=$glanceId, command=$command)")
+        safeLogI(TAG, "ウィジェット操作を受信しました (glanceId=$glanceId, command=$command)")
 
         if (command !in SUPPORTED_COMMANDS) {
-            Log.w(TAG, "未定義のウィジェット操作コマンドを無視しました: $command")
+            safeLogW(TAG, "未定義のウィジェット操作コマンドを無視しました: $command")
             return
         }
 
         val koin = GlobalContext.getOrNull()
         val snapshotStore = koin?.getOrNull<PlaybackSnapshotStore>()
         if (snapshotStore == null || !snapshotStore.isPlayerAttached) {
-            Log.i(TAG, "稼働中プレイヤーが存在しないためウィジェット表示を未再生へ補正します")
+            safeLogI(TAG, "稼働中プレイヤーが存在しないためウィジェット表示を未再生へ補正します")
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
             return
         }
 
         val dispatcher = koin.getOrNull<PlaybackCommandDispatcher>()
         if (dispatcher == null) {
-            Log.w(TAG, "PlaybackCommandDispatcher を取得できないため未再生表示へ補正します")
+            safeLogW(TAG, "PlaybackCommandDispatcher を取得できないため未再生表示へ補正します")
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
             return
         }
@@ -51,7 +52,7 @@ class HycoWidgetPlaybackAction : ActionCallback {
             CMD_SEEK_FORWARD -> dispatcher.seekByFromWidget(SEEK_INTERVAL_MS)
             else -> return
         }
-        Log.i(
+        safeLogI(
             TAG,
             "ウィジェット再生操作要求完了 (command=$command, executed=${result.executed}, shouldReset=${result.shouldResetWidget}, shouldOpenApp=${result.shouldOpenApp})",
         )

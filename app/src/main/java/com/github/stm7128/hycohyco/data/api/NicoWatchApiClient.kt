@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.api
 import com.github.stm7128.hycohyco.data.model.DomandAccessRightRequestDto
 import com.github.stm7128.hycohyco.data.model.DomandAccessRightResponseDto
 import com.github.stm7128.hycohyco.data.model.WatchResponseRootDto
+import com.github.stm7128.hycohyco.util.safeLogE
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -56,7 +57,7 @@ class NicoWatchApiClient(
         val responseBody: WatchResponseRootDto = try {
             NicoApiConstants.sharedJsonParser.decodeFromString(rawText)
         } catch (e: Exception) {
-            android.util.Log.e("NicoWatchApiClient", "WatchResponseRootDto デコード失敗: $videoId", e)
+            safeLogE("NicoWatchApiClient", "WatchResponseRootDto デコード失敗: $videoId", e)
             throw IllegalStateException("動画情報の解析に失敗しました ($videoId)", e)
         }
         return Pair(responseBody, nicosid)

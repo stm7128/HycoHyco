@@ -1,6 +1,6 @@
 package com.github.stm7128.hycohyco.data.api
 
-import android.util.Log
+import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.data.model.UsersMeResponseDto
 import com.github.stm7128.hycohyco.domain.model.NicoUserProfile
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -34,7 +34,7 @@ class NicoAuthApiClient(
             val dto: UsersMeResponseDto = try {
                 NicoApiConstants.sharedJsonParser.decodeFromString(rawBody)
             } catch (e: Exception) {
-                Log.e(TAG, "JSONデコードエラー: ${e.message}", e)
+                safeLogE(TAG, "JSONデコードエラー", e)
                 throw e
             }
 
@@ -59,7 +59,7 @@ class NicoAuthApiClient(
                 isPremium = resolvedPremium
             )
         }.onFailure { e ->
-            Log.e(TAG, "fetchMe 失敗: ${e.message}", e)
+            safeLogE(TAG, "fetchMe 失敗", e)
         }
     }
 }

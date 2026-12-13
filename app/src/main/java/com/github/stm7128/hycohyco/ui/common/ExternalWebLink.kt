@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import android.content.Context
-import android.util.Log
+import com.github.stm7128.hycohyco.util.safeLogW
 import android.widget.Toast
 import androidx.compose.ui.platform.UriHandler
 import java.net.URI
@@ -25,7 +25,7 @@ internal fun openExternalWebLink(
     try {
         uriHandler.openUri(url)
     } catch (_: RuntimeException) {
-        Log.w("ExternalWebLink", "外部リンクを開けませんでした")
+        safeLogW("ExternalWebLink", "外部リンクを開けませんでした")
         Toast.makeText(context, "リンクを開けませんでした", Toast.LENGTH_SHORT).show()
         return
     }

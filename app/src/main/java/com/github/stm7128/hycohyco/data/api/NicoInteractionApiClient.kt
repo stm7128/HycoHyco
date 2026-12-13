@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.data.api
 
-import android.util.Log
 import com.github.stm7128.hycohyco.data.model.DeleteCommentRequestDto
 import com.github.stm7128.hycohyco.data.model.DeleteCommentTargetDto
 import com.github.stm7128.hycohyco.data.model.LikeResponseDto
@@ -35,6 +34,7 @@ class NicoInteractionApiClient(
     private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient,
     private val json: Json = NicoApiConstants.sharedJsonParser
 ) {
+    private val commentMutationClient = httpClient.config { followRedirects = false }
 
     /** 動画に「いいね！」を送信する */
     suspend fun likeVideo(videoId: String, userSessionCookie: String): Result<LikeResult> = suspendRunCatching {
@@ -112,10 +112,9 @@ class NicoInteractionApiClient(
         postKey: String,
         userSessionCookie: String = ""
     ): Result<CommentItem> = suspendRunCatching {
-        val baseUrl = serverUrl.trimEnd('/')
-        val url = "$baseUrl/v1/threads/$threadId/comments"
+        val url = nicoCommentEndpointUrl(serverUrl, "v1/threads/$threadId/comments")
         val payload = PostCommentRequestDto(videoId = videoId, body = body, commands = commands, vposMs = vposMs, postKey = postKey)
-        val response = httpClient.post(url) {
+        val response = commentMutationClient.post(url) {
             applyNicoHeaders(userSessionCookie)
             contentType(ContentType.Application.Json)
             setBody(payload)
@@ -161,8 +160,7 @@ class NicoInteractionApiClient(
         deleteKey: String,
         userSessionCookie: String
     ): Result<Unit> = suspendRunCatching {
-        val baseUrl = serverUrl.trimEnd('/')
-        val url = "$baseUrl/v1/threads/$threadId/comment-comment-owner-deletions"
+        val url = nicoCommentEndpointUrl(serverUrl, "v1/threads/$threadId/comment-comment-owner-deletions")
         val payload = DeleteCommentRequestDto(
             videoId = videoId,
             targets = listOf(DeleteCommentTargetDto(no = commentNo, operation = "DELETE")),
@@ -171,7 +169,7 @@ class NicoInteractionApiClient(
             deleteKey = deleteKey
         )
         val jsonPayload = json.encodeToString(DeleteCommentRequestDto.serializer(), payload)
-        val response = httpClient.put(url) {
+        val response = commentMutationClient.put(url) {
             applyNicoHeaders(userSessionCookie)
             header("Referer", "https://www.nicovideo.jp/watch/$videoId")
             contentType(ContentType.Application.Json)
@@ -202,8 +200,7 @@ class NicoInteractionApiClient(
         nicoruKey: String,
         fork: String = "main"
     ): Result<Pair<String, Int>> = suspendRunCatching {
-        val baseUrl = serverUrl.trimEnd('/')
-        val url = "$baseUrl/v1/threads/$threadId/nicorus"
+        val url = nicoCommentEndpointUrl(serverUrl, "v1/threads/$threadId/nicorus")
         val payload = NicoruRequestDto(
             videoId = videoId,
             fork = fork,
@@ -212,7 +209,7 @@ class NicoInteractionApiClient(
             nicoruKey = nicoruKey
         )
         val jsonPayload = json.encodeToString(NicoruRequestDto.serializer(), payload)
-        val response = httpClient.post(url) {
+        val response = commentMutationClient.post(url) {
             applyNicoHeaders(null)
             parameter("pc", 1)
             header("X-Client-Os-Type", "others")

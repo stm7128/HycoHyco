@@ -3,7 +3,6 @@ package com.github.stm7128.hycohyco.ui.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
-import android.util.Log
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
@@ -47,6 +46,9 @@ import androidx.glance.text.TextStyle
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.ui.MainActivity
 import com.github.stm7128.hycohyco.ui.designsystem.createHycoWidgetColorProviders
+import com.github.stm7128.hycohyco.util.safeLogD
+import com.github.stm7128.hycohyco.util.safeLogE
+import com.github.stm7128.hycohyco.util.safeLogW
 
 /**
  * ホーム画面から再生中の動画情報確認および再生/一時停止・10秒スキップ操作を行う Glance ウィジェット
@@ -58,7 +60,7 @@ class HycoPlayerWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(RESPONSIVE_BUCKETS)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        Log.d(TAG, "provideGlance 構成開始 (glanceId=$id)")
+        safeLogD(TAG, "provideGlance 構成開始 (glanceId=$id)")
         provideContent {
             val prefs = currentState<Preferences>()
             val isPlaying = prefs[HycoPlayerWidgetKeys.KEY_IS_PLAYING] ?: false
@@ -229,14 +231,14 @@ class HycoPlayerWidget : GlanceAppWidget() {
         appWidgetId: Int,
         throwable: Throwable,
     ) {
-        Log.e(TAG, "ウィジェット描画中にエラーが発生しました (id=$appWidgetId)", throwable)
+        safeLogE(TAG, "ウィジェット描画中にエラーが発生しました (id=$appWidgetId)", throwable)
         try {
             val fallback = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply {
                 setTextViewText(android.R.id.text1, "HycoHyco ウィジェットを読み込めませんでした")
             }
             AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, fallback)
         } catch (fallbackError: Throwable) {
-            Log.w(TAG, "フォールバックウィジェット更新に失敗しました", fallbackError)
+            safeLogW(TAG, "フォールバックウィジェット更新に失敗しました", fallbackError)
         }
     }
 

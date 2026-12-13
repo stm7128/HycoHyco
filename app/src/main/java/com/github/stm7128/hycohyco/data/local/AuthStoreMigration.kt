@@ -1,6 +1,6 @@
 package com.github.stm7128.hycohyco.data.local
 
-import android.util.Log
+import com.github.stm7128.hycohyco.util.safeLogW
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -92,11 +92,7 @@ internal class AuthStoreMigration(
     }
 
     private fun logWarning(message: String, error: Throwable) {
-        try {
-            Log.w(TAG, message, error)
-        } catch (_: Throwable) {
-            // JVM 単体テスト環境で android.util.Log が未モックの場合は無視
-        }
+        safeLogW(TAG, message, error)
     }
 
     internal companion object {

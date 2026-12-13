@@ -9,7 +9,7 @@
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]`: `fetchMe()` でログイン中ユーザープロフィールを取得する。
 - `[NicoWatchApiClient.kt:NicoWatchApiClient]`: `fetchWatchData()`（Watch v3 / v3_guest と `nicosid` 取得）および `fetchDomandHlsAccessRight()`（HLS マスターURL と `domand_bid` Cookie 取得）を提供する。
 - `[NicoCommentApiClient.kt:NicoCommentApiClient]`: `fetchThreads()` で nvcomment `/v1/threads` からコメントスレッドを取得する。
-- `[NicoTrustedUrls.kt:parseNicoServiceUrl]` と `[BoundedResponseBody.kt:readBoundedResponse]`: 公式 HTTPS URL の確認と応答のバイト数制限を提供する。
+- `[NicoTrustedUrls.kt:parseNicoServiceUrl]`, `[NicoTrustedUrls.kt:nicoCommentEndpointUrl]` と `[BoundedResponseBody.kt:readBoundedResponse]`: 公式 HTTPS URL の確認・コメント系エンドポイント URL 組み立て・応答のバイト数制限を提供する。
 - `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す。
 - `[NicoVideoApiClient.kt:NicoVideoApiClient]`: `fetchVideoEssential()` で `nvapi.nicovideo.jp/v1/videos` から最新動画の指標を補完取得する。
 - `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos(videoId, userSessionCookie)` および `fetchHomeRecommendFeed()` を提供する。
@@ -29,7 +29,7 @@
 - `[NicoApiCommon.kt:ensureSuccess]`: HTTP 2xx 以外では `[NicoApiCommon.kt:NicoApiException]` をスローする。
 - `[NicoApiCommon.kt:toDomainComments]`: 変換後の `CommentItem` リストは `vposMs` 昇順でソートされる。
 - `[NicoWatchApiClient.kt:fetchWatchData]`: `userSessionCookie` の有無で `v3` と `v3_guest` を切り替え、`Accept: */*` を指定して 406 応答を回避する。
-- `[NicoCommentApiClient.kt:fetchThreads]`: `nicovideo.jp`、`dmc.nico`、`nimg.jp` とそれぞれのサブドメインへの既定ポートの HTTPS URL を検証してから Cookie とスレッドキーを送る。転送応答を追従せず、コメントの応答は申告長と実データの両方を 16 MiB 以下に制限する。
+- `[NicoCommentApiClient.kt:fetchThreads]` および `[NicoInteractionApiClient.kt]` のコメント変更系（`postComment`, `deleteComment`, `postNicoru`）: 共通の `nicoCommentEndpointUrl` で `nicovideo.jp`、`dmc.nico`、`nimg.jp` と各サブドメインの既定ポート 443 HTTPS（クエリ・フラグメント・ユーザー情報なし）を検証し、`followRedirects = false` の派生クライアントで送信する。`fetchThreads` の応答は申告長と実データの両方を 16 MiB 以下に制限する。
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。
@@ -38,7 +38,7 @@
 ## Side Effects
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]` 〜 `[NicoWatchApiClient.kt:NicoWatchApiClient]`: ニコニコ各外部 HTTPS エンドポイントに対して HTTP GET/POST/PUT/DELETE 通信を実行し、いいね・コメント投稿/削除・ニコる・フォロー・タグ編集・あとで見る/マイリスト/視聴履歴の変更を伴う。
 - `[NicoDicApiClient.kt:articleCache]`: インメモリ `LruCache` を `synchronized` ブロック内で読み書きする。
-- `[NicoAuthApiClient.kt:fetchMe]`, `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`, `[NicoWatchApiClient.kt:fetchWatchData]`: デコード/通信エラー時に `android.util.Log` へエラーログを出力する。
+- `[NicoAuthApiClient.kt:fetchMe]`, `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`, `[NicoWatchApiClient.kt:fetchWatchData]`: デコード/通信エラー時に `[SafeLog.kt:safeLogE]` へ例外種別付きサニタイズ要約ログを出力する。
 
 ## Verification
 - Run: `./gradlew assembleDebug`

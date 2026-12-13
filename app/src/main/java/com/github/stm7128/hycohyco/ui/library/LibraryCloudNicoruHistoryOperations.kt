@@ -110,7 +110,7 @@ fun LibraryViewModel.deleteNicoruSendHistory(nicoruId: String) {
         updateUiState { s -> s.copy(nicoruActiveItems = s.nicoruActiveItems.filterNot { it.id == nicoruId }) }
         repo.deleteNicoruSendItem(nicoruId, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "ニコる解除失敗: ${err.message}", err)
+            safeLogE("LibraryCloudHistory", "ニコる解除失敗", err)
             cancelCloudHistoryRequests()
             loadNicoruActiveHistory(reset = true)
         }

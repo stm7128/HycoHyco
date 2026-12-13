@@ -49,7 +49,7 @@ internal fun <P> LibraryViewModel.launchCloudHistoryRequest(
                 updateUiState { state -> onSuccessState(state, page) }
             }.onFailure { err ->
                 if (cloudHistoryRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
-                safeLogE("LibraryCloudHistory", "$errorLabel: ${err.message}", err)
+                safeLogE("LibraryCloudHistory", errorLabel, err)
                 val message = err.localizedMessage ?: defaultErrorMessage
                 updateUiState { state -> onFailureState(state, message) }
             }
@@ -140,7 +140,7 @@ fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String) {
         updateUiState { s -> s.copy(cloudWatchItems = s.cloudWatchItems.filterNot { it.video.contentId == videoId }) }
         repo.deleteCloudWatchHistory(videoId, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "クラウド視聴履歴削除失敗: ${err.message}", err)
+            safeLogE("LibraryCloudHistory", "クラウド視聴履歴削除失敗", err)
             cancelCloudHistoryRequests()
             loadCloudWatchHistory(reset = true)
         }
@@ -155,7 +155,7 @@ fun LibraryViewModel.clearAllCloudWatchHistory() {
         updateUiState { it.copy(cloudWatchItems = emptyList(), cloudWatchNextCursor = null) }
         repo.deleteCloudWatchHistory(null, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "クラウド視聴履歴全消去失敗: ${err.message}", err)
+            safeLogE("LibraryCloudHistory", "クラウド視聴履歴全消去失敗", err)
             cancelCloudHistoryRequests()
             loadCloudWatchHistory(reset = true)
         }
@@ -211,7 +211,7 @@ fun LibraryViewModel.unlikeHistoryVideo(videoId: String) {
         updateUiState { s -> s.copy(cloudLikeItems = s.cloudLikeItems.filterNot { it.video.contentId == videoId }) }
         repo.unlikeCloudVideo(videoId, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "いいね！解除失敗: ${err.message}", err)
+            safeLogE("LibraryCloudHistory", "いいね！解除失敗", err)
             cancelCloudHistoryRequests()
             loadCloudLikeHistory(reset = true)
         }

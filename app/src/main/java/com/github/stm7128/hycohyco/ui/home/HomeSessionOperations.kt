@@ -60,7 +60,7 @@ internal fun HomeViewModel.enrichFollowFeedInternal(videos: List<VideoSummary>) 
                 }
             }
             .onFailure { error ->
-                safeLogE("HomeViewModel", "スナップショット一括補完失敗: ${error.message}", error)
+                safeLogE("HomeViewModel", "スナップショット一括補完失敗", error)
             }
     }
 }
