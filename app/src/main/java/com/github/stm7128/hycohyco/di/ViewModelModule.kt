@@ -35,6 +35,7 @@ val viewModelModule = module {
             sleepTimerManager = getOrNull(),
             accountSessionTracker = getOrNull(),
             commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
+            onClearedSaveScope = getOrNull(org.koin.core.qualifier.named("applicationIoScope")),
         )
     }
 

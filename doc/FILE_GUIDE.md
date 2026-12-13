@@ -57,6 +57,8 @@
 | :--- | :--- |
 | `HycoHttpClientProvider.kt` | アプリ共通の単一 `OkHttpClient` および Ktor `HttpClient` インスタンスを一元提供（コネクションプール共有・JSON 設定） |
 | `NicoApiCommon.kt` | ニコニコ各 API 共通定数（`NicoApiConstants`）・標準ヘッダー適用ヘルパー・共通 `Json` パーサー |
+| `BoundedResponseBody.kt` | HTTP 応答の申告長と実ストリーム読み取り量を上限バイト数以内に制限する読み取りヘルパー |
+| `NicoTrustedUrls.kt` | 公式ドメイン（`nicovideo.jp`・`dmc.nico`・`nimg.jp`）の HTTPS 検証およびコメント API URL ビルダー |
 | `NicoAuthApiClient.kt` | ログイン中のアカウントプロフィール（`/v1/users/me`）取得・セッション検証クライアント |
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（あとで見る・マイリスト一覧/詳細・フォロー新着タイムライン）取得・追加・削除クライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
@@ -120,6 +122,7 @@
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
+| `data/download/OfflineDownloadHttp.kt` | リダイレクト無効・公式 HTTPS 限定・応答サイズ上限および AES-128 鍵長（16 バイト）検証付きオフライン DL HTTP ヘルパー |
 | `data/download/OfflineDownloadManager.kt` | `Mutex` 下での起動時 DL 復旧、IO 上でのアカウント識別付き単体・一括予約、サービス起動およびキュー反映確認を行う |
 | `data/download/OfflineDownloadRecovery.kt` | 起動時 DL 復旧計画（`COMPLETED`/`DOWNLOADING`/同別アカウント `QUEUED`/`UNKNOWN` 分類）および DL 実行直前のセッション照合ロジック |
 | `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` によるスキップ/失敗の分離集計 |
@@ -163,6 +166,7 @@
 | `CloudHistoryModels.kt` | クラウド視聴履歴・いいね履歴・ニコる履歴・ページネーションコンテナモデル |
 | `CommentCommandParser.kt` | ニコニココメントコマンド（位置・サイズ・色・フォント・184 等）のパーサー |
 | `CommentItem.kt` | コメント位置・サイズ・フォント・色および個別コメントモデル `CommentItem` |
+| `CommentListFilter.kt` | コメント一覧の並び順 (`CommentSortOrder`)・絞り込み条件 (`CommentListFilterOption`) と自動追従可否判定 |
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
 | `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
 | `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）およびカスタマイズ設定 |
@@ -202,6 +206,7 @@
 | `domain/usecase/OfflinePlaybackResolver.kt` | ローカル保存済み映像・音声・ローカル HLS・コメント JSON を解決して再生データ化する UseCase |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
+| `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
 
 ---
@@ -504,6 +509,7 @@
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
 | `ui/settings/LoginSheet.kt` | WebView 自動認証および `user_session` 手動入力を切り替えるログインシート |
 | `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（Cookie 抽出後即破棄・2FA/reCAPTCHA 対応） |
+| `ui/settings/NicoWebLoginNavigation.kt` | ログイン WebView の許可 HTTPS 遷移先・サブリソーススキーム・公式 Cookie 抽出オリジン定義 |
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
 | `ui/settings/SettingsGeneralSection.kt` | 初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・自動再生・レジューム再生・自動 PiP・音声共存・共有設定セクション |
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |

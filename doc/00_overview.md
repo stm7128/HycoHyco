@@ -22,8 +22,9 @@ graph TD
 
     subgraph Player ["player/ (Media3 & 弾幕 & ジェスチャー)"]
         PlaybackMgr["NicoPlaybackManager (ExoPlayer / AudioFocus / Repeat)"]
+        Timer["SleepTimerManager (プロセス寿命 / リピート終了連携)"]
         Service["HycoPlaybackService & HycoMediaNotificationProvider"]
-        Danmaku["DanmakuCanvas / DanmakuLayoutEngine (120fps CA描画)"]
+        Danmaku["DanmakuCanvas / DanmakuLayoutEngine / Pipeline (CA・倍率統一)"]
         Gesture["PlayerGestureBox / PlayerGestureHud"]
     end
 
@@ -53,7 +54,7 @@ graph TD
 | **ネイティブ主義** | 一覧・プレイヤー・コメント・マイリスト等はすべて Jetpack Compose ネイティブ実装（公式アカウント認証時の 2FA / reCAPTCHA 通過のみ一時的 WebView を使用し、`user_session` 抽出後に即破棄） |
 | **ハイブリッド利用** | ログインなしでも動画視聴・コメント閲覧・検索・ローカルプレイリスト・オフライン保存が利用可能。ログインするとフォロー新着・マイリスト・いいね・コメント投稿・ニコる・クラウド履歴を利用可能 |
 | **デュアル・デザインシステム** | `ui/designsystem/` の `HycoTheme` と共通 UI コンポーネント（`HycoCard`, `HycoScaffold`, `HycoPullToRefreshBox` 等）により、HyperOS (`miuix`) と Material You (`Material 3`) を設定画面から即座に切替可能 |
-| **弾幕描画エンジン** | 16:9（ショート時 9:16）仮想座標系と事前確保 `Paint`/`Typeface` によるゼロアロケーション Compose `Canvas` 描画、黒コメント自動白縁取り、CA（コメントアート）対応 |
+| **弾幕描画エンジン** | 16:9（ショート時 9:16）仮想座標系と `DanmakuScaleMetrics`/`DanmakuRenderPipeline` による倍率統一レイアウト、および事前確保 `Paint`/`Typeface` によるゼロアロケーション Compose `Canvas` 描画 |
 | **ファイル分割規約** | 1 Kotlin ソースファイル **300 行以内** を維持し、責務ごとの小ファイル分割を徹底 |
 
 ---

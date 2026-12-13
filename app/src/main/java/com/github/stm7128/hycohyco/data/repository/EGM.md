@@ -5,6 +5,7 @@
 
 ## Interface
 - `[AuthRepositoryImpl.kt:AuthRepositoryImpl]`: `AuthRepository` 実装。`userSession`, `importSessionCookie()`, `refreshProfile()`, `logout()` を提供し、`AccountSessionTracker` と連携してログイン／ログアウト境界の世代を進める。
+- `[SessionCookieInput.kt:normalizeSessionCookie]`: 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値検証・正規化純粋関数。
 - `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` 変換を行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド視聴/いいね/ニコる履歴 CRUD を提供する。
 - `[DomandStreamSelection.kt:resolveDomandStreamPlan]`: Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定画質／ABR 出力組を解決する純粋ヘルパー。

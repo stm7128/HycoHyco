@@ -54,9 +54,9 @@ fun PlaylistDetailView(
     playlistTitle: String,
     videos: List<PlaylistVideoItem>,
     onBack: () -> Unit,
-    onPlayAll: () -> Unit,
+    onPlayAll: (List<String>) -> Unit,
     onPlayShuffle: () -> Unit,
-    onPlayItem: (Int) -> Unit,
+    onPlayItem: (List<String>, Int) -> Unit,
     onRemoveItem: (String) -> Unit,
     onRenamePlaylist: (String) -> Unit,
     onMoveItem: (Int, Int) -> Unit,
@@ -68,12 +68,15 @@ fun PlaylistDetailView(
     var isReorderMode by remember { mutableStateOf(false) }
     var isRenaming by remember { mutableStateOf(false) }
 
-    // PlaylistVideoItem を VideoSummary に変換しつつソート適用
+    // PlaylistVideoItem を VideoSummary に変換しつつ画面表示順でソート（保存済み手動順は維持）
     val summaryList = remember(videos) {
         videos.map { it.toVideoSummary() }
     }
     val sortedSummaries = remember(summaryList, selectedSort) {
         summaryList.applySort(selectedSort)
+    }
+    val displayedVideoIds = remember(sortedSummaries) {
+        sortedSummaries.map { it.contentId }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -127,7 +130,7 @@ fun PlaylistDetailView(
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                HycoButton(text = "▶ 全曲再生", onClick = onPlayAll, modifier = Modifier.weight(1f))
+                HycoButton(text = "▶ 全曲再生", onClick = { onPlayAll(displayedVideoIds) }, modifier = Modifier.weight(1f))
                 HycoButton(text = "🔀 シャッフル", onClick = onPlayShuffle, modifier = Modifier.weight(1f))
             }
 
@@ -164,11 +167,10 @@ fun PlaylistDetailView(
                             onMoveDown = { onMoveItem(index, index + 1) }
                         )
                     }
-                } else itemsIndexed(sortedSummaries, key = { _, video -> video.contentId }) { _, video ->
-                    val originalIndex = videos.indexOfFirst { it.videoId == video.contentId }.coerceAtLeast(0)
+                } else itemsIndexed(sortedSummaries, key = { _, video -> video.contentId }) { displayIndex, video ->
                     VideoItemCard(
                         video = video,
-                        onClick = { onPlayItem(originalIndex) },
+                        onClick = { onPlayItem(displayedVideoIds, displayIndex) },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         contextActions = listOf(
                             VideoCardContextAction(
@@ -239,3 +241,11 @@ fun PlaylistVideoItem.toVideoSummary(): VideoSummary {
         ownerName = ownerName
     )
 }
+
+/**
+ * 画面表示中のソート順に応じた連続再生用動画 ID 列を算出する（保存済み順は変更しない）
+ */
+fun resolveDisplayedPlaylistVideoIds(
+    videos: List<PlaylistVideoItem>,
+    sortOrder: VideoSortOrder,
+): List<String> = videos.map { it.toVideoSummary() }.applySort(sortOrder).map { it.contentId }

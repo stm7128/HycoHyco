@@ -7,6 +7,7 @@ Pure Kotlin domain utilities free of Android framework dependencies: thread-safe
 - `[DateTimeFormatters.kt:DateTimeFormatters]` - Exposes `formatEpochMillisToDate(millis: Long)` and `formatCurrentForBackup()`.
 - `[NicoUrlParser.kt:NicoParsedIntent]` - Sealed interface (`PlayVideo`, `PlayShort`, `OpenUser`, `OpenMylist`, `OpenSeries`).
 - `[NicoUrlParser.kt:NicoUrlParser]` - Exposes `parse(text: String?)` and `parseUrlString(urlString: String)` to extract `NicoParsedIntent` and start timestamps (`?from=`, `?start=`).
+- `[NicoVideoId.kt:isStoredNicoVideoId]` - Validates local stored/backup video IDs against `[a-zA-Z0-9_-]{1,32}`.
 - `[SuspendCatching.kt:suspendRunCatching]` - Inline `runCatching` replacement for suspend blocks.
 
 ## Invariants

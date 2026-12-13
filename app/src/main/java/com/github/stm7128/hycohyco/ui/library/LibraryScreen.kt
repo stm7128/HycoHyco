@@ -73,17 +73,15 @@ fun LibraryScreen(
                 playlistTitle = uiState.activePlaylist!!.title,
                 videos = uiState.activePlaylistVideos,
                 onBack = { viewModel.closePlaylistDetail() },
-                onPlayAll = {
-                    val ids = uiState.activePlaylistVideos.map { it.videoId }
+                onPlayAll = { ids ->
                     if (ids.isNotEmpty()) onPlayPlaylist(ids, 0)
                 },
                 onPlayShuffle = {
                     val ids = uiState.activePlaylistVideos.map { it.videoId }.shuffled()
                     if (ids.isNotEmpty()) onPlayPlaylist(ids, 0)
                 },
-                onPlayItem = { index ->
-                    val ids = uiState.activePlaylistVideos.map { it.videoId }
-                    onPlayPlaylist(ids, index)
+                onPlayItem = { ids, displayIndex ->
+                    if (ids.isNotEmpty()) onPlayPlaylist(ids, displayIndex.coerceIn(0, ids.lastIndex))
                 },
                 onRemoveItem = { videoId ->
                     viewModel.removeVideoFromPlaylist(uiState.activePlaylist!!.id, videoId)

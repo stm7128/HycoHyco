@@ -19,7 +19,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[CloudHistoryViews.kt:CloudWatchHistoryView]` / `[CloudHistoryViews.kt:CloudLikeHistoryView]` - Paginated cloud watch and like history views.
 - `[CloudNicoruHistoryViews.kt:CloudNicoruHistoryView]` / `[CloudNicoruHistoryCard.kt:NicoruHistoryCard]` - Paginated passive/active nicoru history view and `internal` item card.
 - `[CloudHistoryPagingComponents.kt]` - `internal` `CloudHistoryStateScaffold`, `shouldAutoLoadMore`, `EndlessScrollEffect`（`loadMoreError != null` で自動再要求停止）, `pagingFooterItem`（手動「再試行」表示）, `CloudEmptyErrorState`, and `CloudInlineErrorBanner`.
-- `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` - Local playlist management, sorting, and sequential/shuffle playback views.
+- `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` / `[PlaylistDetailView.kt:resolveDisplayedPlaylistVideoIds]` - Local playlist management, sorting, and display-ordered sequential/shuffle playback views.
 - `[PlaylistViews.kt:PlaylistRenameDialog]` を一覧と詳細で共用する。`[LocalPlaylistReorderHelper.kt:movePlaylistItem]` で位置と連番を更新し、`[LibraryViewModel.kt:LibraryViewModel.movePlaylistVideo]` が順序を即時表示して保存し、失敗時は保存済み順へ戻す。
 - `[MylistEditorDialog.kt:MylistEditorDialog]` が公式マイリストの名前・説明・公開設定を編集する。`[LibraryCloudMylistOperations.kt]` は操作成功時に一覧・詳細を更新して再取得し、削除した一覧を表示中なら詳細を閉じる。
 - `[BatchDownloadSheet.kt:BatchDownloadSheet]` はローカルプレイリスト・あとで見る・公式マイリストで共用する。対象件数・スキップ件数を表示し、選択した保存種別で一括予約して結果を通知する。
@@ -38,7 +38,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[LibraryCloudHistoryOperations.kt]` / `[LibraryCloudNicoruHistoryOperations.kt]` - Guard against concurrent loads, match `cloudHistoryRequestId` + `SessionRequestGuard` before state/finally cleanup, preserve existing items & cursor while exposing `*LoadMoreError` on append failures (`EndlessScrollEffect` stops automatic retries until manual retry), and deduplicate merged lists by `itemId`, `contentId`, or `id`.
 - `[LibraryViewModel.kt:LibraryViewModel.enrichHistoryItems]` / `[LibraryViewModel.kt:LibraryViewModel.enrichPlaylistVideos]` - Only fetch summaries for items with `viewCounter <= 0` absent from `videoSummaryCache` (`[BoundedSummaryCache.kt:BoundedSummaryCache]`, LRU max 500 entries; invalidates entries on `deleteHistoryItem` / `clearAllHistory` / `removeVideoFromPlaylist`), preserving non-`ID:` owner names.
 - `[LibraryViewModel.kt:LibraryViewModel]` は保存完了項目のメディアとコメントのバイト数を `allDownloads` の受信一覧から集計し、一覧と合計を同じ状態更新で反映する。
-- `[WatchLaterListView.kt]`・`[CloudMylistDetailView.kt]`・`[MylistDetailSheet.kt]` は動画タップ時に表示済み（ソート後）一覧を `onVideoClickWithQueue` 経由でコレクション再生キューへ渡す。なおローカルプレイリスト (`[PlaylistDetailView.kt:PlaylistDetailView]`) の個別タップ時は既存仕様どおり保存元インデックス基準を維持する。
+- `[WatchLaterListView.kt]`・`[CloudMylistDetailView.kt]`・`[MylistDetailSheet.kt]` は動画タップ時に表示済み（ソート後）一覧を `onVideoClickWithQueue` 経由でコレクション再生キューへ渡す。ローカルプレイリスト (`[PlaylistDetailView.kt:PlaylistDetailView]`) も「全曲再生」・個別動画タップの双方で画面表示中のソート順（`sortedSummaries`）を基準に連続再生し、手動並べ替えで保存された `orderIndex` は破壊しない。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - Falls back to `repo.getMylistVideos(mylistId)` if `repo.getMylistDetail(mylistId)` fails before entering the error state.
 
 ## Side Effects

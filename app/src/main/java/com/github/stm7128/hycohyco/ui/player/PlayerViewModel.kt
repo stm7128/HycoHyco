@@ -18,8 +18,12 @@ import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import com.github.stm7128.hycohyco.util.safeLogW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +51,7 @@ class PlayerViewModel(
     accountSessionTracker: AccountSessionTracker? = null,
     internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
+    private val onClearedSaveScope: CoroutineScope? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -251,21 +256,39 @@ class PlayerViewModel(
     fun toggleControlsVisibility() = _uiState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
 
     internal fun saveCurrentProgress() {
+        val detail = _uiState.value.videoDetail ?: return
+        val state = _uiState.value.playbackState
         scope.launch {
-            PlayerResumeHelper.saveCurrentProgress(libraryRepository, _uiState.value.videoDetail, _uiState.value.playbackState)
+            try {
+                PlayerResumeHelper.saveCurrentProgress(libraryRepository, detail, state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                safeLogW("PlayerViewModel", "再生位置の保存に失敗: videoId=${detail.id}", e)
+            }
         }
     }
 
     fun setBottomTab(tab: PlayerBottomTab) = _uiState.update { it.copy(selectedBottomTab = tab) }
     fun clearUserFeedbackMessage() = _uiState.update { it.copy(userFeedbackMessage = null) }
 
-    override fun onCleared() {
-        val detail = _uiState.value.videoDetail
+    /** ViewModel 破棄後のベストエフォート保存（viewModelScope 終了後のためアプリ寿命 IO スコープへ委譲し失敗時は警告ログのみ） */
+    internal fun persistOnClearedProgress() {
+        val detail = _uiState.value.videoDetail ?: return
         val state = _uiState.value.playbackState
-        if (detail != null) {
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        val saveScope = onClearedSaveScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        saveScope.launch {
+            try {
                 PlayerResumeHelper.saveCurrentProgress(libraryRepository, detail, state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                safeLogW("PlayerViewModel", "終了時の再生位置保存に失敗: videoId=${detail.id}", e)
             }
         }
+    }
+
+    override fun onCleared() {
+        persistOnClearedProgress()
     }
 }

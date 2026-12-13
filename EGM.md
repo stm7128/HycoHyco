@@ -14,10 +14,11 @@ HycoHyco (`com.github.stm7128.hycohyco`) は、`domain`・`data`・`player`・`u
   - `util`: [./app/src/main/java/com/github/stm7128/hycohyco/util/EGM.md](./app/src/main/java/com/github/stm7128/hycohyco/util/EGM.md) — `NetworkHelper`（Wi-Fi/有線判定）および `WebLoginCookies`（Cookie 消去）。
 
 ## Global Invariants
-- 依存方向は原則として `domain` に向かい、`data` は UI/Compose 非依存で `domain/repository` を実装する。`player` 層内の `HycoPlaybackService` のみ通知遷移・ウィジェット連携のため `ui`（`MainActivity`, `HycoWidgetUpdater`）を参照する。
+- 依存方向は原則として `domain` に向かい、`data` は UI/Compose 非依存で `domain/repository` を実装する。`player` 層内の `HycoPlaybackService` のみが通知タップ遷移先として `ui.MainActivity` を参照し、ウィジェット状態同期は `HycoHycoApp.onCreate()` が `PlaybackSnapshotStore` を購読して `HycoWidgetUpdater` を起動する。
 - `HycoHttpClientProvider` が単一の `OkHttpClient` / Ktor `HttpClient` を維持し、`WatchDataCache` が 15,000 ms TTL で Watch v3 同時取得を集約する。
+- `AppModule` のプロセス寿命 `single` である `NicoPlaybackManager` と `SleepTimerManager` は相互接続（`manager.sleepTimerManager = timer`）で単曲リピート終端と再生停止寿命を共有し、`PlayerViewModel.onCleared()` 時のレジューム保存は `applicationIoScope` へ委譲するベストエフォート更新とし例外時は `safeLogW` で記録してクラッシュさせない。
 - 通常 `ExoPlayer` の Surface 接続は `isSurfaceActive` により `VideoPlayerSurface` と `FloatingMiniPlayer` 間で排他制御され、`ShortPageContent` は `isCurrentSettled && uiState.errorMessage == null` 時のみ `PlayerView` を接続する。通常動画と `ShortsViewModel` の再生は常に排他。
-- `NicoWebLoginView` の一時 WebView 認証は `https://account.nicovideo.jp/login?site=niconico` の `http`/`https` 遷移のみを許可し、`user_session` 抽出直後および破棄時に WebView 破棄・キャッシュ削除・`clearWebLoginCookies()` を即実行する。
+- `NicoWebLoginView` の一時 WebView 認証は `NicoWebLoginNavigation` に基づき公式サイトおよび既定の外部 ID プロバイダの既定ポート HTTPS（port 443）遷移のみを許可し、`user_session` 抽出直後および破棄時に WebView 破棄・キャッシュ削除・`clearWebLoginCookies()` を即実行する。
 - `app/src/main/java` 配下のすべての `.kt` ファイルは 300 行以内を維持し、`ui/designsystem/` 外からの `miuix`・禁止 Material 3 API 直接参照は CI ステージ 4 で禁止される。
 
 ## Global Side Effects

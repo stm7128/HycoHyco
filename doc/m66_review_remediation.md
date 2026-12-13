@@ -285,3 +285,23 @@ flowchart TD
 - [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerPlaybackControls.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackControls.kt), [PlayerSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerSessionOperations.kt), [PlayerCommentOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentOperations.kt), [PlayerPastLogOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPastLogOperations.kt), [PlayerOfflinePlaybackHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerOfflinePlaybackHelper.kt)
 - [ShortsViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsViewModel.kt), [ShortsSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt), [ShortsQueueOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsQueueOperations.kt), [ShortsPageLoadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageLoadOperations.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt)
 - テスト: [DanmakuLayoutScaleTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)
+
+---
+
+## Batch M66-6a: 仕様書・アーキテクチャ同期 & 表示順連続再生統一（`R-026` + `D-4`）
+
+### 1. 責務と概要
+
+- **ローカルプレイリストの表示順連続再生（`D-4`）**: `PlaylistDetailView` に `resolveDisplayedPlaylistVideoIds` と表示順 `displayedVideoIds` を導入し、「▶ 全曲再生」および個別動画タップ時の双方で画面上のソート済み順（`sortedSummaries`）と表示インデックスのまま再生キューへ渡すように統一した（手動並べ替えで保存された SQLite `orderIndex` は変更しない）。
+- **終了時保存寿命・タイマー所有整理（`R-026`）**: `AppModule` にプロセス寿命の `named("applicationIoScope")`（`SupervisorJob() + Dispatchers.IO`）とプロセス寿命 `SleepTimerManager` ↔ `NicoPlaybackManager` 接続を明示化し、`ViewModelModule` 経由で `PlayerViewModel.persistOnClearedProgress()` へ注入。`viewModelScope` 終了後のベストエフォート保存失敗時も `CancellationException` 以外を `safeLogW` で記録してクラッシュを防ぐ構成とした。
+- **ルート `EGM.md` / `doc/FILE_GUIDE.md` / `EGM.md` 全体同期（`R-026`）**: `HycoPlaybackService` が `ui` で参照するのは通知タップ先 `MainActivity` のみでウィジェット監視起動は `HycoHycoApp` である点、および `NicoWebLoginNavigation` の認証遷移が HTTPS（port 443）限定である点をルート `EGM.md`・`doc/00_overview.md`・`doc/03_player_service.md` へ反映し、`doc/FILE_GUIDE.md` の未記載 6 ファイルと各パッケージ `EGM.md` の未記載 4 ファイル（＋`di/EGM.md`, `ui/library/EGM.md`, `ui/player/EGM.md`）を完全に同期した。
+
+### 2. 変更・新設ファイル一覧
+
+- [PlaylistDetailView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/PlaylistDetailView.kt), [LibraryScreen.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryScreen.kt)
+- [AppModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/AppModule.kt), [ViewModelModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/ViewModelModule.kt), [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt)
+- ドキュメント: [EGM.md](../EGM.md), [doc/FILE_GUIDE.md](FILE_GUIDE.md), [doc/00_overview.md](00_overview.md), [doc/03_player_service.md](03_player_service.md) ほか関係 `EGM.md`
+- テスト: [PlaylistDisplayOrderPlaybackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/PlaylistDisplayOrderPlaybackTest.kt), [PlayerOnClearedPersistenceTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerOnClearedPersistenceTest.kt)
+
+> [!NOTE]
+> `M66-6b`（`R-023`: ProGuard 広域 keep の 1 ライブラリ単位最適化）は設計判断 `D-1` に基づき本編完了後の別検証枠として保留しています。

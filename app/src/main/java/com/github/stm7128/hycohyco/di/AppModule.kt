@@ -266,7 +266,14 @@ val appModule = module {
         )
     }
 
-    // スリープタイマーマネージャー
+    // 終了時など ViewModel スコープ破棄後のベストエフォート永続化に使うアプリ寿命 IO スコープ
+    single(org.koin.core.qualifier.named("applicationIoScope")) {
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        )
+    }
+
+    // スリープタイマー（プロセス寿命 single。循環依存回避のため生成後に playbackManager へ双方向接続）
     single {
         val manager: NicoPlaybackManager = get()
         val timer = com.github.stm7128.hycohyco.player.SleepTimerManager(playbackManager = manager)
