@@ -16,10 +16,21 @@ interface PlaybackEngine {
     val currentPlaybackSpeed: Float
     val currentPositionMs: Long
     val shouldPlayWhenReady: Boolean get() = true
+    val isTransitioning: Boolean get() = false
     val platformPlayer: ExoPlayer? get() = null
 
     fun ensurePlaybackServiceStarted(): Boolean
     fun setAudioCoexistence(enabled: Boolean)
+    fun beginTransition(
+        transitionToken: Long,
+        targetVideoId: String,
+        targetTitle: String = "",
+        targetArtist: String = "",
+        desiredPlayWhenReady: Boolean = true,
+    ) {}
+    fun abortTransition(transitionToken: Long) {}
+    /** PiP 表示用の `(isPlaying, isControlActive)` を返す。 */
+    fun resolvePipControlState(): Pair<Boolean, Boolean> = false to false
     fun prepareAndPlay(
         session: VideoStreamSession,
         title: String,
@@ -28,7 +39,8 @@ interface PlaybackEngine {
         artworkData: ByteArray? = null,
         initialPositionMs: Long = 0L,
         playWhenReady: Boolean = true,
-    )
+        transitionToken: Long? = null,
+    ): Boolean
 
     fun prepareAndPlayLocal(
         videoFilePath: String?,
@@ -38,7 +50,8 @@ interface PlaybackEngine {
         masterPlaylistPath: String? = null,
         durationMs: Long = 0L,
         videoId: String = "",
-    )
+        transitionToken: Long? = null,
+    ): Boolean
 
     fun play()
     fun pause()

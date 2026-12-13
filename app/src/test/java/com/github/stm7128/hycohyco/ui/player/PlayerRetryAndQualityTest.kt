@@ -184,13 +184,14 @@ class PlayerRetryAndQualityTest {
 
         override fun ensurePlaybackServiceStarted() = true
         override fun setAudioCoexistence(enabled: Boolean) = Unit
-        override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean) {
+        override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean, transitionToken: Long?): Boolean {
             shouldPlayWhenReady = playWhenReady
             livePositionMs = initialPositionMs
             playbackState.value = PlaybackState.Ready(playWhenReady, initialPositionMs, 600_000L, initialPositionMs)
             preparedCalls += PreparedCall(session.videoId, session.selectedVideoQualityId, initialPositionMs, playWhenReady)
+            return true
         }
-        override fun prepareAndPlayLocal(videoFilePath: String?, audioFilePath: String?, title: String, artist: String, masterPlaylistPath: String?, durationMs: Long, videoId: String) = Unit
+        override fun prepareAndPlayLocal(videoFilePath: String?, audioFilePath: String?, title: String, artist: String, masterPlaylistPath: String?, durationMs: Long, videoId: String, transitionToken: Long?) = true
         override fun play() {
             shouldPlayWhenReady = true
             playbackState.value = PlaybackState.Ready(true, livePositionMs, 600_000L, livePositionMs)

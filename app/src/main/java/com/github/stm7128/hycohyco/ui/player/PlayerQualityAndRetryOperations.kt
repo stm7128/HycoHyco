@@ -30,9 +30,15 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
         val offline = offlinePlaybackResolver?.resolve(videoId)
         if (!requestCoordinator.isPlaybackCurrent(ticket)) return
         if (offline != null) {
-            PlayerOfflinePlaybackHelper.playOffline(this, offline, initialPositionMs)
+            PlayerOfflinePlaybackHelper.playOffline(
+                this, offline, initialPositionMs,
+                transitionToken = ticket.playbackGeneration,
+                isStillCurrent = { requestCoordinator.isPlaybackCurrent(ticket) },
+                onPrepared = { requestCoordinator.markInitialVideoPrepared(ticket) },
+            )
             return
         }
+        playbackManager.abortTransition(ticket.playbackGeneration)
         val error = detailResult.exceptionOrNull()
         updatePlayerUiState { it.copy(isLoading = false, errorMessage = error?.localizedMessage ?: "動画取得失敗") }
         return
@@ -66,9 +72,15 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
         val offline = offlinePlaybackResolver?.resolve(videoId)
         if (!requestCoordinator.isQualityCurrent(ticket)) return
         if (offline != null) {
-            PlayerOfflinePlaybackHelper.playOffline(this, offline, initialPositionMs)
+            PlayerOfflinePlaybackHelper.playOffline(
+                this, offline, initialPositionMs,
+                transitionToken = ticket.playbackGeneration,
+                isStillCurrent = { requestCoordinator.isQualityCurrent(ticket) },
+                onPrepared = { requestCoordinator.markInitialVideoPrepared(ticket) },
+            )
             return
         }
+        playbackManager.abortTransition(ticket.playbackGeneration)
         val error = sessionResult.exceptionOrNull()
         updatePlayerUiState { it.copy(isLoading = false, errorMessage = "HLS取得失敗: ${error?.localizedMessage}") }
         return
@@ -78,14 +90,22 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
         session.selectedVideoQualityId.takeIf { it.isNotBlank() }
     } else null
 
-    playbackManager.prepareAndPlay(
+    val prepared = playbackManager.prepareAndPlay(
         session = session,
         title = detail.title,
         artist = detail.ownerName,
         thumbnailUrl = detail.thumbnailUrl,
         initialPositionMs = initialPositionMs ?: 0L,
         playWhenReady = true,
+        transitionToken = ticket.playbackGeneration,
     )
+    if (!prepared) {
+        if (requestCoordinator.isQualityCurrent(ticket)) {
+            playbackManager.abortTransition(ticket.playbackGeneration)
+            updatePlayerUiState { it.copy(isLoading = false, errorMessage = "動画の再生準備に失敗しました") }
+        }
+        return
+    }
     requestCoordinator.markInitialVideoPrepared(ticket)
     updatePlayerUiState { it.copy(selectedQualityId = initialQualityId) }
     val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first() ?: uiState.value.isResumePlaybackEnabled
@@ -142,14 +162,16 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                     ?: initialStartPositionMs?.takeIf { wasInitialPreparation && it > 0L }
                     ?: 0L
                 val shouldPlay = if (wasInitialPreparation) true else playbackManager.shouldPlayWhenReady
-                playbackManager.prepareAndPlay(
+                val prepared = playbackManager.prepareAndPlay(
                     session = session,
                     title = detail.title,
                     artist = detail.ownerName,
                     thumbnailUrl = detail.thumbnailUrl,
                     initialPositionMs = livePositionMs,
                     playWhenReady = shouldPlay,
+                    transitionToken = if (wasInitialPreparation) ticket.playbackGeneration else null,
                 )
+                if (!prepared) return@onSuccess
                 requestCoordinator.markPreparedByQualityChange(ticket)
                 val appliedQualityId = session.selectedVideoQualityId.ifBlank { qualityId }
                 updatePlayerUiState {
@@ -187,9 +209,13 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                             this@changeQuality,
                             offline,
                             requestCoordinator.lastPlayRequest?.initialPositionMs,
+                            transitionToken = ticket.playbackGeneration,
+                            isStillCurrent = { requestCoordinator.isQualityCurrent(ticket) },
+                            onPrepared = { requestCoordinator.markPreparedByQualityChange(ticket) },
                         )
                         return@onFailure
                     }
+                    playbackManager.abortTransition(ticket.playbackGeneration)
                     updatePlayerUiState {
                         it.copy(
                             isLoading = false,

@@ -128,14 +128,18 @@ class PlaybackCommandDispatcher(
 
     /** Main スレッド上で現在のプレイヤー実状態を読み取り、[PlaybackSnapshotStore] を更新する。 */
     suspend fun syncSnapshotFromPlayer(): PlaybackSnapshot = withContext(mainDispatcher) {
-        val snapshot = snapshotStore.updateFromPlayer(playbackManager.exoPlayer)
+        val snapshot = playbackManager.syncSnapshot()
+            ?: snapshotStore.updateFromPlayer(playbackManager.exoPlayer)
         safeLogI(TAG, "プレイヤー実状態を同期しました (hasMedia=${snapshot.hasMedia}, isPlaying=${snapshot.isPlaying})")
         snapshot
     }
 
     /** ウィジェットからの再生/一時停止操作を Main スレッド＋MediaController 優先で実行する。 */
     suspend fun togglePlayPauseFromWidget(): WidgetCommandResult = withContext(mainDispatcher) {
-        executeWidgetPlayerAction("再生/一時停止") { player ->
+        executeWidgetPlayerAction(
+            actionLabel = "再生/一時停止",
+            fallbackAction = { playbackManager.togglePlayPause(); true },
+        ) { player ->
             val action = resolvePlaybackToggleAction(
                 mediaItemCount = player.mediaItemCount,
                 isPlaying = player.isPlaying,
@@ -170,7 +174,10 @@ class PlaybackCommandDispatcher(
 
     /** ウィジェットからのスキップ操作を Main スレッド＋MediaController 優先で実行する。 */
     suspend fun seekByFromWidget(deltaMs: Long): WidgetCommandResult = withContext(mainDispatcher) {
-        executeWidgetPlayerAction("シーク(${deltaMs}ms)") { player ->
+        executeWidgetPlayerAction(
+            actionLabel = "シーク(${deltaMs}ms)",
+            fallbackAction = { playbackManager.seekBy(deltaMs); !playbackManager.isTransitioning },
+        ) { player ->
             val targetMs = resolveSeekTargetMs(
                 mediaItemCount = player.mediaItemCount,
                 currentPositionMs = player.currentPosition,
@@ -184,6 +191,7 @@ class PlaybackCommandDispatcher(
 
     private suspend fun executeWidgetPlayerAction(
         actionLabel: String,
+        fallbackAction: () -> Boolean,
         block: (Player) -> Boolean,
     ): WidgetCommandResult {
         val controllerFuture = connectMediaControllerAsync()
@@ -229,7 +237,7 @@ class PlaybackCommandDispatcher(
                     executed = false,
                 )
             }
-            val didExecute = block(localPlayer)
+            val didExecute = fallbackAction()
             safeLogI(TAG, "フォールバック経路で $actionLabel を要求しました (executed=$didExecute)")
             return resolveWidgetCommandOutcome(
                 mediaItemCount = localItemCount,

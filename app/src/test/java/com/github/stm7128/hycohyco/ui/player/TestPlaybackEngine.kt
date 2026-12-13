@@ -1,0 +1,91 @@
+package com.github.stm7128.hycohyco.ui.player
+
+import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
+import com.github.stm7128.hycohyco.player.PlaybackEngine
+import com.github.stm7128.hycohyco.player.model.PlaybackState
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * プレイヤー系 JVM 単体テストで共通利用できる [PlaybackEngine] テストダブル。
+ */
+internal open class TestPlaybackEngine(
+    initialState: PlaybackState = PlaybackState.Ready(true, 1_000L, 60_000L, 1_000L),
+    var livePositionMs: Long = 1_000L,
+    var nextPrepareResult: Boolean = true,
+) : PlaybackEngine {
+    override val playbackState = MutableStateFlow(initialState)
+    private var repeatOneState: Boolean = false
+    override val isRepeatOne: Boolean get() = repeatOneState
+    override var currentPlaybackSpeed: Float = 1.0f
+    override val currentPositionMs: Long get() = livePositionMs
+    override var shouldPlayWhenReady: Boolean = true
+    override var isTransitioning: Boolean = false
+    var lastTransitionToken: Long? = null
+    var lastAbortedToken: Long? = null
+
+    override fun ensurePlaybackServiceStarted(): Boolean = true
+    override fun setAudioCoexistence(enabled: Boolean) = Unit
+
+    override fun beginTransition(
+        transitionToken: Long,
+        targetVideoId: String,
+        targetTitle: String,
+        targetArtist: String,
+        desiredPlayWhenReady: Boolean,
+    ) {
+        isTransitioning = true
+        lastTransitionToken = transitionToken
+        shouldPlayWhenReady = desiredPlayWhenReady
+    }
+
+    override fun abortTransition(transitionToken: Long) {
+        if (lastTransitionToken == transitionToken) {
+            isTransitioning = false
+            lastAbortedToken = transitionToken
+        }
+    }
+
+    override fun resolvePipControlState(): Pair<Boolean, Boolean> =
+        if (isTransitioning) false to shouldPlayWhenReady else shouldPlayWhenReady to shouldPlayWhenReady
+
+    override fun prepareAndPlay(
+        session: VideoStreamSession,
+        title: String,
+        artist: String,
+        thumbnailUrl: String?,
+        artworkData: ByteArray?,
+        initialPositionMs: Long,
+        playWhenReady: Boolean,
+        transitionToken: Long?,
+    ): Boolean {
+        if (!nextPrepareResult) return false
+        isTransitioning = false
+        shouldPlayWhenReady = playWhenReady
+        livePositionMs = initialPositionMs
+        return true
+    }
+
+    override fun prepareAndPlayLocal(
+        videoFilePath: String?,
+        audioFilePath: String?,
+        title: String,
+        artist: String,
+        masterPlaylistPath: String?,
+        durationMs: Long,
+        videoId: String,
+        transitionToken: Long?,
+    ): Boolean {
+        if (!nextPrepareResult) return false
+        isTransitioning = false
+        return true
+    }
+
+    override fun play() { shouldPlayWhenReady = true }
+    override fun pause() { shouldPlayWhenReady = false }
+    override fun togglePlayPause() { shouldPlayWhenReady = !shouldPlayWhenReady }
+    override fun seekTo(positionMs: Long) { if (!isTransitioning) livePositionMs = positionMs }
+    override fun seekBy(deltaMs: Long) { if (!isTransitioning) livePositionMs = (livePositionMs + deltaMs).coerceAtLeast(0L) }
+    override fun setPlaybackSpeed(speed: Float) { currentPlaybackSpeed = speed }
+    override fun setRepeatOne(enabled: Boolean) { repeatOneState = enabled }
+    override fun stop() { isTransitioning = false }
+}

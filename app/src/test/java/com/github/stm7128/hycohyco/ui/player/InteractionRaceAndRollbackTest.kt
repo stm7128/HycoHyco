@@ -257,18 +257,7 @@ class InteractionRaceAndRollbackTest {
         override suspend fun deleteNicoru(nicoruId: String, expectedSession: SessionRequestGuard?) = Result.success(Unit)
     }
 
-    private class StubPlaybackEngine : PlaybackEngine by unusedProxy() {
-        override val playbackState = MutableStateFlow<PlaybackState>(PlaybackState.Ready(true, 1_000L, 60_000L, 1_000L))
-        override val isRepeatOne = false
-        override val currentPlaybackSpeed = 1.0f
-        override val currentPositionMs = 1_000L
-        override var shouldPlayWhenReady = true
-        override fun setAudioCoexistence(enabled: Boolean) = Unit
-        override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean) = Unit
-        override fun setPlaybackSpeed(speed: Float) = Unit
-        override fun setRepeatOne(enabled: Boolean) = Unit
-        override fun stop() = Unit
-    }
+    private class StubPlaybackEngine : TestPlaybackEngine()
 
     private companion object {
         fun detail(id: String, ownerId: Long) = VideoDetail(

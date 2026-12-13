@@ -4,7 +4,9 @@
 Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS streaming and local HLS/progressive playback, playback state polling, sleep timer scheduling, danmaku layout/rendering, player touch gestures, and background `MediaSessionService` integration.
 
 ## Interface
-- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`playbackState`, `isRepeatOne`, `currentPlaybackSpeed`, `currentPositionMs`, `shouldPlayWhenReady`, `platformPlayer`, `prepareAndPlay(..., playWhenReady)` 等）。
+- `[NicoPlaybackTransitionGuard.kt:NicoPlaybackTransitionGuard]` - 単一 `ExoPlayer` 上での動画切替 `Transitioning` 状態機械（`transitionToken` 世代管理・再生意図予約・切替先スナップショット生成）。
+- `[NicoPlaybackSourceBuilder.kt:NicoPlaybackSourceBuilder]` - Domand HLS 再生用の `HlsMediaSource` ビルダー。
+- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`isTransitioning`, `beginTransition`, `abortTransition`, `resolvePipControlState`, `prepareAndPlay(..., transitionToken): Boolean` 等）。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`, `sleepTimerManager: SleepTimerManager?`, `release()` 等）。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
 - `[PlaybackQueueBridge.kt:PlaybackQueueBridge]` - `player/` と `ui/player/` を疎結合につなぐキュー前後スキップ仲介ブリッジ（`QueueSkipAvailability` 配信）。

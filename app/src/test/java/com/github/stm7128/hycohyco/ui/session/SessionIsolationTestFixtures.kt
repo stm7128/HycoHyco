@@ -157,8 +157,8 @@ internal class FakeSessionPlaybackEngine : PlaybackEngine {
     override val currentPositionMs: Long = 0L
     override fun ensurePlaybackServiceStarted() = true
     override fun setAudioCoexistence(enabled: Boolean) = Unit
-    override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean) = Unit
-    override fun prepareAndPlayLocal(videoFilePath: String?, audioFilePath: String?, title: String, artist: String, masterPlaylistPath: String?, durationMs: Long, videoId: String) = Unit
+    override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean, transitionToken: Long?) = true
+    override fun prepareAndPlayLocal(videoFilePath: String?, audioFilePath: String?, title: String, artist: String, masterPlaylistPath: String?, durationMs: Long, videoId: String, transitionToken: Long?) = true
     override fun play() = Unit
     override fun pause() = Unit
     override fun togglePlayPause() = Unit

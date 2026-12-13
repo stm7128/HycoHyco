@@ -154,14 +154,7 @@ class PipAutoEnterCoordinator(
         if (activity.isFinishing || activity.isDestroyed) return
 
         val pState = playerViewModel.uiState.value
-        val player = playbackManager.exoPlayer
-        val currentIsPlaying = player.isPlaying
-        val currentIsControlActive = PlaybackSnapshot.isPlaybackActiveOrBuffering(
-            isPlaying = currentIsPlaying,
-            playWhenReady = player.playWhenReady,
-            hasMedia = player.mediaItemCount > 0,
-            playbackState = player.playbackState,
-        )
+        val (currentIsPlaying, currentIsControlActive) = playbackManager.resolvePipControlState()
         if (activity.isInPictureInPictureMode) {
             if (lastAppliedInPipPlaying != currentIsControlActive) {
                 val (aspectW, aspectH) = PipHelper.resolvePipAspectRatio(

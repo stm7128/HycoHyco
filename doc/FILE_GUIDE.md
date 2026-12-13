@@ -224,6 +224,8 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
+| `NicoPlaybackSourceBuilder.kt` | Domand HLS 再生用 `HlsMediaSource` ビルダー |
+| `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード |
 | `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
 | `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |

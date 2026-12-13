@@ -102,14 +102,10 @@ class PlayerOnClearedPersistenceTest {
         override suspend fun enrichTagsWithNicodic(tags: List<VideoTag>) = tags
     }
 
-    private class StubPlaybackEngine : PlaybackEngine by unusedProxy() {
-        override val playbackState = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
-        override val currentPositionMs = 25_000L
-        override var shouldPlayWhenReady = true
-        override fun setAudioCoexistence(enabled: Boolean) = Unit
-        override fun prepareAndPlay(session: VideoStreamSession, title: String, artist: String, thumbnailUrl: String?, artworkData: ByteArray?, initialPositionMs: Long, playWhenReady: Boolean) = Unit
-        override fun stop() = Unit
-    }
+    private class StubPlaybackEngine : TestPlaybackEngine(
+        initialState = PlaybackState.Idle,
+        livePositionMs = 25_000L,
+    )
 
     private companion object {
         fun inMemoryStore(): DataStore<Preferences> = object : DataStore<Preferences> {

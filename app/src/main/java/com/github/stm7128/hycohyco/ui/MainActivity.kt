@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
         val isShortsActive = shortsViewModel.uiState.value.isActiveOverlay
         val pState = playerViewModel.uiState.value
-        val isPlayingNow = playbackManager.exoPlayer.isPlaying
+        val (isPlayingNow, _) = playbackManager.resolvePipControlState()
         if (PipHelper.shouldAutoEnterPip(
                 isShortsActive = isShortsActive,
                 isPlaying = isPlayingNow,

@@ -115,6 +115,7 @@ class PlayerViewModel(
     ) {
         cancelPlaybackScopedJobs()
         sleepTimerManager?.clearPendingVideoEndStop()
+        saveCurrentProgress()
         val ticket = requestCoordinator.beginPlayback(
             PlaybackStartRequest(
                 videoId = videoId,
@@ -123,35 +124,38 @@ class PlayerViewModel(
                 queueMode = queueMode,
             )
         )
+        playbackManager.beginTransition(
+            transitionToken = ticket.playbackGeneration,
+            targetVideoId = videoId,
+            targetTitle = _uiState.value.queueVideoSummaries[videoId]?.title.orEmpty(),
+            targetArtist = _uiState.value.queueVideoSummaries[videoId]?.ownerName.orEmpty(),
+            desiredPlayWhenReady = true,
+        )
         playJob = scope.launch {
             seriesCountdownJob?.cancel()
             seriesCountdownJob = null
-            saveCurrentProgress()
-            playbackManager.stop()
 
             var clearedQueue = false
             _uiState.update { current ->
                 val (nextState, didClear) = buildPlaybackStartUiState(current, queueMode)
                 clearedQueue = didClear
-                nextState.copy(
-                    activeVideoId = videoId,
-                    activeCommentDraft = currentCommentDraft(videoId),
-                )
+                nextState.copy(activeVideoId = videoId, activeCommentDraft = currentCommentDraft(videoId))
             }
-            if (clearedQueue) {
-                queueMetadataJob?.cancel()
-                queueMetadataGeneration++
-            }
-
-            if (context != null) {
-                playbackManager.ensurePlaybackServiceStarted()
-            }
+            if (clearedQueue) { queueMetadataJob?.cancel(); queueMetadataGeneration++ }
+            if (context != null) playbackManager.ensurePlaybackServiceStarted()
 
             if (forceOffline) {
                 val offline = offlinePlaybackResolver?.resolve(videoId)
                 if (!requestCoordinator.isPlaybackCurrent(ticket)) return@launch
                 if (offline != null) {
-                    PlayerOfflinePlaybackHelper.playOffline(this@PlayerViewModel, offline, initialPositionMs)
+                    PlayerOfflinePlaybackHelper.playOffline(
+                        this@PlayerViewModel,
+                        offline,
+                        initialPositionMs,
+                        transitionToken = ticket.playbackGeneration,
+                        isStillCurrent = { requestCoordinator.isPlaybackCurrent(ticket) },
+                        onPrepared = { requestCoordinator.markInitialVideoPrepared(ticket) },
+                    )
                     return@launch
                 }
             }
@@ -204,12 +208,12 @@ class PlayerViewModel(
     fun toggleSettingsSheet(visible: Boolean) = _uiState.update { it.copy(isSettingsSheetVisible = visible) }
 
     fun closePlayer() {
+        saveCurrentProgress()
         requestCoordinator.closePlayback()
         seriesCountdownJob?.cancel(); seriesCountdownJob = null
         cancelPlaybackScopedJobs()
         queueMetadataJob?.cancel(); queueMetadataGeneration++
         sleepTimerManager?.clearPendingVideoEndStop()
-        saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {
             it.copy(
@@ -254,6 +258,7 @@ class PlayerViewModel(
 
     internal fun saveCurrentProgress() {
         val detail = _uiState.value.videoDetail ?: return
+        if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
         val state = _uiState.value.playbackState
         scope.launch {
             try {
@@ -272,6 +277,7 @@ class PlayerViewModel(
     /** ViewModel 破棄後のベストエフォート保存（viewModelScope 終了後のためアプリ寿命 IO スコープへ委譲し失敗時は警告ログのみ） */
     internal fun persistOnClearedProgress() {
         val detail = _uiState.value.videoDetail ?: return
+        if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
         val state = _uiState.value.playbackState
         val saveScope = onClearedSaveScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
         saveScope.launch {

@@ -57,18 +57,18 @@ object PlayerOfflinePlaybackHelper {
      */
     suspend fun startOfflinePlayback(
         playbackManager: PlaybackEngine,
-        offline: OfflinePlaybackData
-    ) {
-        playbackManager.prepareAndPlayLocal(
-            videoFilePath = offline.videoFilePath,
-            audioFilePath = offline.audioFilePath,
-            title = offline.title,
-            artist = offline.ownerName,
-            masterPlaylistPath = offline.masterPlaylistPath,
-            durationMs = offline.durationMs,
-            videoId = offline.videoId,
-        )
-    }
+        offline: OfflinePlaybackData,
+        transitionToken: Long? = null,
+    ): Boolean = playbackManager.prepareAndPlayLocal(
+        videoFilePath = offline.videoFilePath,
+        audioFilePath = offline.audioFilePath,
+        title = offline.title,
+        artist = offline.ownerName,
+        masterPlaylistPath = offline.masterPlaylistPath,
+        durationMs = offline.durationMs,
+        videoId = offline.videoId,
+        transitionToken = transitionToken,
+    )
 
     /**
      * オフライン動画再生シーケンスを実行
@@ -76,7 +76,10 @@ object PlayerOfflinePlaybackHelper {
     suspend fun playOffline(
         viewModel: PlayerViewModel,
         offline: OfflinePlaybackData,
-        initialPositionMs: Long? = null
+        initialPositionMs: Long? = null,
+        transitionToken: Long? = null,
+        isStillCurrent: () -> Boolean = { true },
+        onPrepared: () -> Unit = {},
     ) {
         val cleanedComments = offline.comments.map { it.clearAccountOwnership() }
         val sanitizedOffline = offline.copy(comments = cleanedComments)
@@ -84,6 +87,7 @@ object PlayerOfflinePlaybackHelper {
         val ngSnapshot = viewModel.uiState.value.ngConfig
         val settingsSnapshot = viewModel.uiState.value.danmakuSettings
         val renderItems = buildOfflineDanmaku(sanitizedOffline, ngSnapshot, settingsSnapshot)
+        if (!isStillCurrent()) return
         viewModel.tagMutationJob?.cancel()
         viewModel.danmakuRecomputeJob?.cancel(); viewModel.danmakuRecomputeJob = null
         viewModel.danmakuLayoutGeneration++
@@ -109,9 +113,20 @@ object PlayerOfflinePlaybackHelper {
                 isCommentLoading = false,
             )
         }
-        startOfflinePlayback(viewModel.playbackManager, offline)
+        val prepared = startOfflinePlayback(viewModel.playbackManager, offline, transitionToken)
+        if (!prepared) {
+            if (isStillCurrent()) {
+                transitionToken?.let { viewModel.playbackManager.abortTransition(it) }
+                viewModel.updatePlayerUiState {
+                    it.copy(isLoading = false, errorMessage = "オフライン動画の読み込みに失敗しました")
+                }
+            }
+            return
+        }
+        onPrepared()
         val isResumeEnabled = viewModel.playerPreferencesDataSource?.isResumePlaybackEnabled?.first()
             ?: viewModel.uiState.value.isResumePlaybackEnabled
+        if (!isStillCurrent()) return
         PlayerResumeHelper.restoreResumePosition(
             viewModel.libraryRepository,
             viewModel.playbackManager,
@@ -121,8 +136,11 @@ object PlayerOfflinePlaybackHelper {
             offline.ownerName,
             "",
             initialPositionMs,
-            isResumeEnabled
+            isResumeEnabled,
+            canSeek = isStillCurrent,
         )
-        viewModel.updatePlayerUiState { it.copy(isLoading = false) }
+        if (isStillCurrent()) {
+            viewModel.updatePlayerUiState { it.copy(isLoading = false) }
+        }
     }
 }

@@ -83,7 +83,7 @@ class HycoPlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         // ユーザーがタスク一覧からアプリアイコンをスワイプ終了した場合
         val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+        if (player == null || (!playbackManager.isTransitioning && (!player.playWhenReady || player.mediaItemCount == 0))) {
             stopSelf()
         }
     }
