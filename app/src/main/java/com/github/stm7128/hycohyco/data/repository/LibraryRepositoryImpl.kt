@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.appendOrUpdatePlaylistItem
 import com.github.stm7128.hycohyco.data.local.db.renamePlaylist
 import com.github.stm7128.hycohyco.data.local.db.reorderPlaylistItems
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
@@ -122,22 +123,18 @@ class LibraryRepositoryImpl(
         likeCounter: Int,
         mylistCounter: Int
     ) = withContext(Dispatchers.IO) {
-        val currentItems = dbHelper.getPlaylistVideos(playlistId)
-        val nextOrder = (currentItems.maxOfOrNull { it.orderIndex } ?: -1) + 1
-        val item = PlaylistVideoItem(
+        dbHelper.appendOrUpdatePlaylistItem(
             playlistId = playlistId,
             videoId = videoId,
             title = title,
             thumbnailUrl = thumbnailUrl,
             durationMs = durationMs,
-            orderIndex = nextOrder,
             ownerName = ownerName,
             viewCounter = viewCounter,
             commentCounter = commentCounter,
             likeCounter = likeCounter,
-            mylistCounter = mylistCounter
+            mylistCounter = mylistCounter,
         )
-        dbHelper.insertPlaylistItem(item)
         playlistUpdateSignal.emit(Unit)
     }
 

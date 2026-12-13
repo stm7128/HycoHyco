@@ -107,6 +107,7 @@
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー。検索履歴はピン留め優先の日時降順で、画面には最大 30 件、バックアップには全件を返す |
 | `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
+| `data/local/db/HycoDatabasePlaylistOps.kt` | ローカルプレイリスト動画追加時の最大 `order_index` 採番・挿入を単一トランザクションで直列化 |
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |

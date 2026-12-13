@@ -182,3 +182,16 @@ flowchart TD
 - [OfflineDownloadRecovery.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecovery.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt), [OfflineDownloader.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloader.kt), [OfflineDownloadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperations.kt), [OfflineDownloadQueueSync.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSync.kt), [OfflineDownloadService.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadService.kt)
 - [AppModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/AppModule.kt), [HycoHycoApp.kt](../app/src/main/java/com/github/stm7128/hycohyco/HycoHycoApp.kt)
 - テスト: [OfflineDownloadRecoveryTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt), [HycoDatabaseMigrationsAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseMigrationsAndroidTest.kt)
+
+---
+
+## Batch M66-3c: SQLite プレイリスト追加順の単一トランザクション化（`R-020`）
+
+### 1. 責務と概要
+
+`LibraryRepositoryImpl.addVideoToPlaylist` がトランザクション外で `getPlaylistVideos` を読み出してから `insertPlaylistItem` を呼ぶ TOCTOU 競合を解消するため、`HycoDatabasePlaylistOps.kt` (`appendOrUpdatePlaylistItem`) を新設し、既存 `order_index` 照会・`COALESCE(MAX(order_index), -1) + 1` 採番・挿入・`updated_at` 更新を単一の SQLite トランザクション内で完結させた。
+
+### 2. 変更・新設ファイル一覧
+
+- [HycoDatabasePlaylistOps.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabasePlaylistOps.kt), [LibraryRepositoryImpl.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryImpl.kt)
+- テスト: [HycoDatabasePlaylistOpsAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabasePlaylistOpsAndroidTest.kt)

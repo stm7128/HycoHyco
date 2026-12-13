@@ -7,6 +7,7 @@
 - `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `reserve(): DownloadEnqueueResult`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `getDownload()`, `getAllDownloads()`, `delete()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`: `SQLiteOpenHelper` 継承クラス（テスト隔離用任意 `databaseName` 指定可）。視聴履歴 CRUD（`insertOrUpdateWatchProgress`, `getLastPosition`, `getAllWatchHistory`, `deleteWatchHistory`, `clearWatchHistory`）、ローカルプレイリスト CRUD（`insertPlaylist`, `getAllPlaylists`, `deletePlaylist`, `insertPlaylistItem`, `deletePlaylistItem`, `getPlaylistVideos`）、検索履歴 CRUD（`insertOrUpdateSearch`, `togglePinSearch`, `setSearchPinned`, `getAllSearchHistory`, `deleteSearch`, `clearSearchHistory`）を提供する。
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
+- `[HycoDatabasePlaylistOps.kt:appendOrUpdatePlaylistItem]`: プレイリスト追加時の `MAX(order_index) + 1` 採番と挿入を単一 SQLite トランザクションで実行する（既存項目再追加時は既存順序を保持）。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴をまとめて復元する。
 
 ## Invariants
@@ -14,6 +15,7 @@
 - `[HycoDatabaseHelper.kt:onConfigure]` で WAL と外部キー検査を有効化する。`[HycoDatabaseMigrations.kt:onUpgrade]` は未追加のカラムだけを追加し、SQL エラーを `SQLiteOpenHelper` へ伝播させて移行をロールバックする。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
 - `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、同じトランザクションで既存レコードのカウンター値を読み出し、引き継いで保存する。
+- `[HycoDatabasePlaylistOps.kt:appendOrUpdatePlaylistItem]`: 同一トランザクション内で既存行の有無と最大 `order_index` を参照して連番を確定し、並行追加による順序衝突を防ぐ。
 - `[HycoDatabaseHelper.kt:insertPlaylistItem]` は項目の保存とプレイリストの更新日時変更をまとめる。`[HycoDatabaseHelper.kt:insertOrUpdateSearch]` と `[HycoDatabaseHelper.kt:togglePinSearch]` は現在のピン状態を参照して同じトランザクション内で更新する。
 - `[HycoDatabaseHelper.kt:getAllSearchHistory]` は画面向けに最大 30 件を返す。`[HycoDatabaseHelper.kt:getAllSearchHistoryForBackup]` は書き出し用に全件を返す。どちらも `is_pinned DESC, searched_at DESC` で並べる。
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
