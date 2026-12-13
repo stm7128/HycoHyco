@@ -69,7 +69,7 @@ internal fun resolvePlaybackToggleAction(
     durationMs: Long,
 ): PlaybackToggleAction {
     if (mediaItemCount <= 0) return PlaybackToggleAction.NONE_NO_MEDIA
-    if (isPlaying || (playWhenReady && playbackState == Player.STATE_BUFFERING)) {
+    if (PlaybackSnapshot.isPlaybackActiveOrBuffering(isPlaying, playWhenReady, true, playbackState)) {
         return PlaybackToggleAction.PAUSE
     }
     val isAtEnd = playbackState == Player.STATE_ENDED ||

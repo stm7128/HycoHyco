@@ -10,7 +10,8 @@ sealed interface PlaybackState {
     /** 動画・プレイリストの読み込み・バッファリング中 */
     data class Buffering(
         val currentPositionMs: Long = 0L,
-        val durationMs: Long = 0L
+        val durationMs: Long = 0L,
+        val playWhenReady: Boolean = true,
     ) : PlaybackState
 
     /**
@@ -46,6 +47,14 @@ val PlaybackState.isPlaying: Boolean
 /** バッファリング中かどうか */
 val PlaybackState.isBuffering: Boolean
     get() = this is PlaybackState.Buffering
+
+/** 実再生中、または再生意思 (`playWhenReady`) 付きバッファリング中かどうか */
+val PlaybackState.isActiveOrBuffering: Boolean
+    get() = when (this) {
+        is PlaybackState.Ready -> isPlaying
+        is PlaybackState.Buffering -> playWhenReady
+        else -> false
+    }
 
 /** 現在の再生位置 (ミリ秒) */
 val PlaybackState.currentPositionMs: Long

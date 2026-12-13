@@ -104,10 +104,30 @@ class PipAutoEnterPolicyTest {
         val disabledB = PipAutoEnterSpec(false, 16, 9, mainRect)
         assertTrue(disabledA.isEquivalentTo(disabledB))
 
-        // autoEnterEnabled == false の間でも、PiP アクションアイコン追従のため isPlaying の変化は別スペック扱いとなる。
+        // autoEnterEnabled == false の間でも、PiP アクションアイコン追従のため isPlaying / isControlActive の変化は別スペック扱いとなる。
         val pausedDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = false)
         val playingDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = true)
+        val bufferingPausedDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = false, isControlActive = false)
+        val bufferingActiveDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = false, isControlActive = true)
         assertFalse(pausedDisabled.isEquivalentTo(playingDisabled))
+        assertFalse(bufferingPausedDisabled.isEquivalentTo(bufferingActiveDisabled))
+    }
+
+    @Test
+    fun `バッファ中のisControlActiveはPiP操作アイコンに反映されつつ自動PiP突入判定へは干渉しない`() {
+        val bufferingActiveSpec = PipAutoEnterPolicy.resolveSpec(
+            isShortsActive = false,
+            isPlaying = false,
+            isAutoEnterPip = true,
+            displayMode = PlayerDisplayMode.EXPANDED,
+            isPortraitVideo = false,
+            mainRect = mainRect,
+            miniRect = miniRect,
+            isControlActive = true,
+        )
+        assertFalse(bufferingActiveSpec.autoEnterEnabled)
+        assertTrue(bufferingActiveSpec.isControlActive)
+        assertNull(bufferingActiveSpec.sourceRect)
     }
 
     @Test

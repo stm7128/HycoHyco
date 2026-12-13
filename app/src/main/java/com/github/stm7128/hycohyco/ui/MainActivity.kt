@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
@@ -220,7 +221,12 @@ class MainActivity : ComponentActivity() {
             val (w, h) = PipHelper.resolvePipAspectRatio(
                 isPortraitVideo = pState.videoDetail?.isPortraitVideo == true
             )
-            PipHelper.enterPip(this, aspectRatioWidth = w, aspectRatioHeight = h, isPlaying = isPlayingNow)
+            PipHelper.enterPip(
+                this,
+                aspectRatioWidth = w,
+                aspectRatioHeight = h,
+                isPlaying = playbackManager.playbackState.value.isActiveOrBuffering,
+            )
         }
     }
 

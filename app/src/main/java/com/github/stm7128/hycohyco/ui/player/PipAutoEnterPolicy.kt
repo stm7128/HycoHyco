@@ -51,10 +51,11 @@ data class PipAutoEnterSpec(
     val aspectRatioHeight: Int,
     val sourceRect: PipRect?,
     val isPlaying: Boolean = false,
+    val isControlActive: Boolean = isPlaying,
 ) {
     /**
      * 前回適用済みスペックと実質同一（IPC 再送信を省略可能）かを判定する。
-     * `autoEnterEnabled == false` の間は `sourceRect` の差異を無視する（ただし PiP アクション用の `isPlaying` は比較する）。
+     * `autoEnterEnabled == false` の間は `sourceRect` の差異を無視する（ただし PiP アクション用の状態差は比較する）。
      */
     fun isEquivalentTo(
         other: PipAutoEnterSpec?,
@@ -64,7 +65,8 @@ data class PipAutoEnterSpec(
         if (autoEnterEnabled != other.autoEnterEnabled ||
             aspectRatioWidth != other.aspectRatioWidth ||
             aspectRatioHeight != other.aspectRatioHeight ||
-            isPlaying != other.isPlaying
+            isPlaying != other.isPlaying ||
+            isControlActive != other.isControlActive
         ) {
             return false
         }
@@ -99,6 +101,7 @@ object PipAutoEnterPolicy {
         isPortraitVideo: Boolean,
         mainRect: PipRect?,
         miniRect: PipRect?,
+        isControlActive: Boolean = isPlaying,
     ): PipAutoEnterSpec {
         val autoEnter = PipHelper.shouldAutoEnterPip(
             isShortsActive = isShortsActive,
@@ -122,6 +125,7 @@ object PipAutoEnterPolicy {
             aspectRatioHeight = aspectH,
             sourceRect = candidateRect?.takeIf { it.isValid },
             isPlaying = isPlaying,
+            isControlActive = isControlActive,
         )
     }
 }

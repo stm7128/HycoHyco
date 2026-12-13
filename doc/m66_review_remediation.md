@@ -99,4 +99,21 @@ flowchart TD
 - [PlaybackEngine.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackEngine.kt), [NicoPlaybackManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/NicoPlaybackManager.kt)
 - [PlaybackRequestCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinator.kt), [PlayerQualityAndRetryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerQualityAndRetryOperations.kt)
 - [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerPlaybackTransitions.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackTransitions.kt), [PlayerResumeHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerResumeHelper.kt)
-- テスト: [PlaybackRequestCoordinatorTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinatorTest.kt), [PlayerRetryAndQualityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerRetryAndQualityTest.kt), [SessionIsolationTestFixtures.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/session/SessionIsolationTestFixtures.kt)
+- **再生開始・失敗時再試行・画質切替調停**:
+  - [PlaybackRequestCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinator.kt) / [PlayerQualityAndRetryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerQualityAndRetryOperations.kt)
+  - テスト: [PlaybackRequestCoordinatorTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinatorTest.kt), [PlayerRetryAndQualityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerRetryAndQualityTest.kt)
+
+---
+
+## Batch M66-2b: PiP・通常画面・ミニプレイヤー・ウィジェット操作統一（`R-013`）
+
+### 1. 責務と概要
+
+バッファリング中 (`STATE_BUFFERING`) にユーザーが再生／一時停止を切り替えた際、PiP・通常画面・ミニプレイヤー・ウィジェットのすべてで Pause/Play アイコンとトグル動作が反転・不整合を起こさないよう、`isActiveOrBuffering`（実再生中または `playWhenReady == true` のバッファ中）を操作状態の共通基準として統一した。一方で弾幕の時間補間および自動 PiP 突入判定 (`PipAutoEnterPolicy`) は従来通り実再生状態 (`isPlaying`) のみを参照する。
+
+### 2. 変更・新設ファイル一覧
+
+- [PlaybackState.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/model/PlaybackState.kt), [PlaybackSnapshot.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/model/PlaybackSnapshot.kt), [PlaybackCommandDispatcher.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackCommandDispatcher.kt), [NicoPlaybackManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/NicoPlaybackManager.kt)
+- [PipAutoEnterPolicy.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterPolicy.kt), [PipAutoEnterCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterCoordinator.kt), [PipHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipHelper.kt), [MainActivity.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/MainActivity.kt)
+- [VideoPlayerSurface.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/VideoPlayerSurface.kt), [FloatingMiniPlayer.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/FloatingMiniPlayer.kt)
+- テスト: [PipAutoEnterPolicyTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterPolicyTest.kt), [PlaybackControlStateParityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackControlStateParityTest.kt), [SessionIsolationTestFixtures.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/session/SessionIsolationTestFixtures.kt)

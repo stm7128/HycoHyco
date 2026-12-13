@@ -47,6 +47,7 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuCanvas
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
 import com.github.stm7128.hycohyco.player.model.PlaybackState
+import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import kotlinx.coroutines.isActive
@@ -189,9 +190,10 @@ fun FloatingMiniPlayer(
             )
         }
 
+        val isControlActive = playbackState.isActiveOrBuffering
         MiniPlayerButton(
-            icon = if (playbackState.isPlaying) HycoIcons.Pause else HycoIcons.PlayArrow,
-            description = if (playbackState.isPlaying) "一時停止" else "再生",
+            icon = if (isControlActive) HycoIcons.Pause else HycoIcons.PlayArrow,
+            description = if (isControlActive) "一時停止" else "再生",
             onClick = onTogglePlayPause,
             modifier = Modifier.align(Alignment.TopStart),
         )

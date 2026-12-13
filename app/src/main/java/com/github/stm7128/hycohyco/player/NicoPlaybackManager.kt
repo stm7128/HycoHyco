@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
+import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,6 +70,7 @@ class NicoPlaybackManager(
             updateState()
             if (isPlaying) startPositionPolling() else stopPositionPolling()
         }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateState()
         override fun onEvents(player: Player, events: Player.Events) {
             if (PlaybackSnapshotStore.hasSnapshotAffectingEvent(events)) {
                 snapshotStore?.updateFromPlayer(player)
@@ -113,7 +115,7 @@ class NicoPlaybackManager(
         playWhenReady: Boolean,
     ) {
         fallbackDurationMs = 0L
-        _playbackState.value = PlaybackState.Buffering(currentPositionMs = initialPositionMs.coerceAtLeast(0L))
+        _playbackState.value = PlaybackState.Buffering(currentPositionMs = initialPositionMs.coerceAtLeast(0L), playWhenReady = playWhenReady)
         ensurePlaybackServiceStarted()
 
         val requestHeaders = mutableMapOf<String, String>()
@@ -160,7 +162,7 @@ class NicoPlaybackManager(
         videoId: String
     ) {
         fallbackDurationMs = durationMs
-        _playbackState.value = PlaybackState.Buffering(durationMs = durationMs)
+        _playbackState.value = PlaybackState.Buffering(durationMs = durationMs, playWhenReady = true)
         ensurePlaybackServiceStarted()
 
         val source = LocalMediaSourceFactory.build(
@@ -178,7 +180,7 @@ class NicoPlaybackManager(
         exoPlayer.play()
     }
 
-    override fun pause() = exoPlayer.pause()
+    override fun pause() { exoPlayer.pause(); updateState() }
 
     /**
      * 再生を開始・再開する。
@@ -198,7 +200,13 @@ class NicoPlaybackManager(
         updateState()
     }
 
-    override fun togglePlayPause() = if (exoPlayer.isPlaying) pause() else play()
+    override fun togglePlayPause() {
+        val action = resolvePlaybackToggleAction(
+            exoPlayer.mediaItemCount, exoPlayer.isPlaying, exoPlayer.playWhenReady,
+            exoPlayer.playbackState, exoPlayer.currentPosition, getResolvedDuration(),
+        )
+        if (action == PlaybackToggleAction.PAUSE || (action == PlaybackToggleAction.NONE_NO_MEDIA && _playbackState.value.isActiveOrBuffering)) pause() else play()
+    }
 
     override fun seekTo(positionMs: Long) {
         exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
@@ -250,7 +258,7 @@ class NicoPlaybackManager(
             Player.STATE_BUFFERING -> {
                 val cur = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val dur = getResolvedDuration().let { if (it > 0L) it else _playbackState.value.durationMs }
-                _playbackState.value = PlaybackState.Buffering(currentPositionMs = cur, durationMs = dur)
+                _playbackState.value = PlaybackState.Buffering(currentPositionMs = cur, durationMs = dur, playWhenReady = exoPlayer.playWhenReady)
             }
             Player.STATE_READY -> {
                 _playbackState.value = PlaybackState.Ready(

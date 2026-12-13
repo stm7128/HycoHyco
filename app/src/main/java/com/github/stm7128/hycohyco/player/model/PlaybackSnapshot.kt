@@ -18,10 +18,18 @@ data class PlaybackSnapshot(
 ) {
     /** 実再生中、またはメディア保持状態で再生待機中のバッファリングである場合に true を返す。 */
     val isActiveOrBuffering: Boolean
-        get() = isPlaying || (hasMedia && playWhenReady && playbackState == Player.STATE_BUFFERING)
+        get() = isPlaybackActiveOrBuffering(isPlaying, playWhenReady, hasMedia, playbackState)
 
     companion object {
         val Empty = PlaybackSnapshot()
+
+        /** 操作ボタン表示およびトグル判定で共通利用する「再生中または再生待機中バッファリング」判定。 */
+        fun isPlaybackActiveOrBuffering(
+            isPlaying: Boolean,
+            playWhenReady: Boolean,
+            hasMedia: Boolean,
+            playbackState: Int,
+        ): Boolean = isPlaying || (hasMedia && playWhenReady && playbackState == Player.STATE_BUFFERING)
 
         /** 取得済みのプリミティブ値から不変スナップショットを生成する。 */
         fun create(

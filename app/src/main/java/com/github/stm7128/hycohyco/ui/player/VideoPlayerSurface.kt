@@ -39,6 +39,7 @@ import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.bufferedPositionMs
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.durationMs
+import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -217,7 +218,7 @@ fun VideoPlayerSurface(
             // 1. コントロール表示時: フル操作オーバーレイ
             VideoPlayerControlsOverlay(
                 isVisible = isControlsVisible,
-                isPlaying = playbackState.isPlaying,
+                isPlaying = playbackState.isActiveOrBuffering,
                 currentPositionMs = playbackState.currentPositionMs,
                 durationMs = effectiveDurationMs,
                 bufferedPositionMs = playbackState.bufferedPositionMs,

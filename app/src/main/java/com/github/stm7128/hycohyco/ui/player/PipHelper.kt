@@ -66,7 +66,7 @@ object PipHelper {
     ): Boolean {
         if (activity.isInPictureInPictureMode) return false
         val effectiveIsPlaying = isPlaying
-            ?: GlobalContext.getOrNull()?.getOrNull<PlaybackSnapshotStore>()?.snapshot?.value?.isPlaying
+            ?: GlobalContext.getOrNull()?.getOrNull<PlaybackSnapshotStore>()?.snapshot?.value?.isActiveOrBuffering
             ?: true
         val validRatio = buildValidRational(aspectRatioWidth, aspectRatioHeight)
         val params = PictureInPictureParams.Builder()

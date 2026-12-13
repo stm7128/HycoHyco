@@ -25,6 +25,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
+import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import kotlinx.coroutines.flow.combine
@@ -79,7 +81,7 @@ class PipAutoEnterCoordinator(
                     .map { it.isActiveOverlay }
                     .distinctUntilChanged()
                 val playingFlow = playbackManager.playbackState
-                    .map { it.isPlaying }
+                    .map { it.isPlaying to it.isActiveOrBuffering }
                     .distinctUntilChanged()
 
                 combine(playerRelevantFlow, shortsActiveFlow, playingFlow) { _, _, _ ->
@@ -152,13 +154,20 @@ class PipAutoEnterCoordinator(
         if (activity.isFinishing || activity.isDestroyed) return
 
         val pState = playerViewModel.uiState.value
-        val currentIsPlaying = playbackManager.exoPlayer.isPlaying
+        val player = playbackManager.exoPlayer
+        val currentIsPlaying = player.isPlaying
+        val currentIsControlActive = PlaybackSnapshot.isPlaybackActiveOrBuffering(
+            isPlaying = currentIsPlaying,
+            playWhenReady = player.playWhenReady,
+            hasMedia = player.mediaItemCount > 0,
+            playbackState = player.playbackState,
+        )
         if (activity.isInPictureInPictureMode) {
-            if (lastAppliedInPipPlaying != currentIsPlaying) {
+            if (lastAppliedInPipPlaying != currentIsControlActive) {
                 val (aspectW, aspectH) = PipHelper.resolvePipAspectRatio(
                     isPortraitVideo = pState.videoDetail?.isPortraitVideo == true,
                 )
-                applyInPipActions(currentIsPlaying, aspectW, aspectH)
+                applyInPipActions(currentIsControlActive, aspectW, aspectH)
             }
             return
         }
@@ -174,6 +183,7 @@ class PipAutoEnterCoordinator(
             isPortraitVideo = pState.videoDetail?.isPortraitVideo == true,
             mainRect = mainRect,
             miniRect = miniRect,
+            isControlActive = currentIsControlActive,
         )
         if (spec.isEquivalentTo(lastAppliedSpec)) return
         applySpecApi31(spec)
@@ -202,7 +212,7 @@ class PipAutoEnterCoordinator(
                     aspectRatioHeight = spec.aspectRatioHeight,
                 )
             )
-            .setActions(PipRemoteActions.buildActionsForActivity(activity, spec.isPlaying))
+            .setActions(PipRemoteActions.buildActionsForActivity(activity, spec.isControlActive))
         val rect = spec.sourceRect
         if (rect != null) {
             builder.setSourceRectHint(Rect(rect.left, rect.top, rect.right, rect.bottom))
