@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
@@ -122,6 +123,7 @@ internal fun MylistContainer(
     onVideoClick: (String) -> Unit,
     viewModel: LibraryViewModel,
     onBatchDownloadWatchLater: () -> Unit,
+    onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     bottomPadding: Dp = 0.dp
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -160,6 +162,7 @@ internal fun MylistContainer(
                 videos = uiState.watchLaterVideos,
                 isLoading = uiState.isCloudLoading,
                 onVideoClick = onVideoClick,
+                onVideoClickWithQueue = onVideoClickWithQueue,
                 onDeleteVideo = { viewModel.deleteWatchLaterItem(it) },
                 onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },

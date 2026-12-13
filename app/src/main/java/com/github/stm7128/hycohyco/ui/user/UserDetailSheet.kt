@@ -31,6 +31,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverla
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoExpressiveLoadingIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
+import com.github.stm7128.hycohyco.ui.main.LocalCollectionQueuePlayHandler
 import org.koin.compose.koinInject
 
 private enum class UserDetailTab {
@@ -53,6 +54,7 @@ fun UserDetailSheet(
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
     onShortClick: (videoId: String, queue: List<VideoSummary>) -> Unit = { id, _ -> onVideoClick(id) },
+    onCollectionVideoClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onFollowChanged: (userId: Long, isFollowed: Boolean) -> Unit = { _, _ -> },
     onDismissFinished: () -> Unit = {},
     cloudLibraryRepository: CloudLibraryRepository = koinInject(),
@@ -61,6 +63,7 @@ fun UserDetailSheet(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val localCollectionPlay = LocalCollectionQueuePlayHandler.current
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
     val currentUserId = userStack.lastOrNull() ?: userId
@@ -90,6 +93,15 @@ fun UserDetailSheet(
             onShortClick(video.contentId, queue.filter { it.isShort }.ifEmpty { listOf(video) })
         } else {
             onVideoClick(video.contentId)
+        }
+    }
+    val openCollectionDetailItem: (VideoSummary, List<VideoSummary>) -> Unit = { video, queue ->
+        onDismissRequest()
+        val queuePlayer = onCollectionVideoClick ?: localCollectionPlay
+        when {
+            video.isShort -> onShortClick(video.contentId, queue.filter { it.isShort }.ifEmpty { listOf(video) })
+            queuePlayer != null -> queuePlayer(video, queue)
+            else -> onVideoClick(video.contentId)
         }
     }
 
@@ -154,27 +166,16 @@ fun UserDetailSheet(
 
             // ドリルダウン表示中でない場合のみタブバーを表示
             if (state.selectedSeries == null && state.selectedMylist == null) {
-                val videosCountStr = when {
-                    state.videosTotalCount != null -> state.videosTotalCount.toString()
-                    state.isLoading && state.videos.isEmpty() -> "-"
-                    else -> "${state.videos.size}${if (state.hasMoreVideos) "+" else ""}"
+                val formatLoadedCount = { total: Number?, size: Int, more: Boolean ->
+                    total?.toString() ?: if (state.isLoading && size == 0) "-" else "$size${if (more) "+" else ""}"
                 }
-                val shortsCountStr = when {
-                    state.shortsTotalCount != null -> state.shortsTotalCount.toString()
-                    state.isLoading && state.shorts.isEmpty() -> "-"
-                    else -> "${state.shorts.size}${if (state.hasMoreShorts) "+" else ""}"
-                }
-                val followeeCountStr = state.profile?.followeeCount?.toString()
-                    ?: if (state.isLoading && state.followees.isEmpty()) "-" else "${state.followees.size}${if (state.hasMoreFollowees) "+" else ""}"
-                val followerCountStr = state.profile?.followerCount?.toString()
-                    ?: if (state.isLoading && state.followers.isEmpty()) "-" else "${state.followers.size}${if (state.hasMoreFollowers) "+" else ""}"
                 val tabs = listOf(
-                    "動画 ($videosCountStr)",
-                    "ショート ($shortsCountStr)",
+                    "動画 (${formatLoadedCount(state.videosTotalCount, state.videos.size, state.hasMoreVideos)})",
+                    "ショート (${formatLoadedCount(state.shortsTotalCount, state.shorts.size, state.hasMoreShorts)})",
                     "シリーズ (${state.seriesList.size})",
                     "マイリスト (${state.mylists.size})",
-                    "フォロー中 ($followeeCountStr)",
-                    "フォロワー ($followerCountStr)"
+                    "フォロー中 (${formatLoadedCount(state.profile?.followeeCount, state.followees.size, state.hasMoreFollowees)})",
+                    "フォロワー (${formatLoadedCount(state.profile?.followerCount, state.followers.size, state.hasMoreFollowers)})",
                 )
                 HycoTabRow(
                     tabs = tabs,
@@ -200,7 +201,7 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectSeries(null) },
-                        onVideoItemClick = openSelectedItem,
+                        onVideoItemClick = openCollectionDetailItem,
                         onShareClick = { showSeriesShareSheet = true }
                     )
                 } else if (state.selectedMylist != null) {
@@ -210,7 +211,7 @@ fun UserDetailSheet(
                         videos = state.detailVideos,
                         isLoading = state.isDetailLoading,
                         onBack = { state.selectMylist(null) },
-                        onVideoItemClick = openSelectedItem,
+                        onVideoItemClick = openCollectionDetailItem,
                         onShareClick = { showMylistShareSheet = true }
                     )
                 } else {

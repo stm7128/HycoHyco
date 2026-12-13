@@ -52,6 +52,7 @@ fun CloudMylistDetailView(
     onBackClick: () -> Unit,
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
     onEditMylist: ((String, String, Boolean) -> Unit)? = null,
@@ -153,7 +154,13 @@ fun CloudMylistDetailView(
                     items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
                         VideoItemCard(
                             video = video,
-                            onClick = { onVideoClick(video.contentId) },
+                            onClick = {
+                                if (onVideoClickWithQueue != null) {
+                                    onVideoClickWithQueue(video, sortedVideos)
+                                } else {
+                                    onVideoClick(video.contentId)
+                                }
+                            },
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             contextActions = onDeleteVideo?.let { onDelete ->
                                 listOf(

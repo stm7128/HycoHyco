@@ -46,12 +46,15 @@ internal fun MainShellAuxiliaryOverlays(
     onCloseUserPage: () -> Unit,
     onPlayVideoFromUser: (String) -> Unit,
     onOpenShortFromUser: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideoFromUser(id) },
+    onPlayCollectionFromUser: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     openedMylistId: Long? = null,
     onCloseMylist: () -> Unit = {},
     onPlayVideoFromMylist: (String) -> Unit = {},
+    onPlayCollectionFromMylist: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     openedSeriesId: Long? = null,
     onCloseSeries: () -> Unit = {},
     onPlayVideoFromSeries: (String) -> Unit = {},
+    onPlayCollectionFromSeries: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     appUpdateController: AppUpdateController = koinInject(),
 ) {
     val context = LocalContext.current
@@ -115,6 +118,7 @@ internal fun MainShellAuxiliaryOverlays(
                 onCloseUserPage()
                 onOpenShortFromUser(videoId, queue)
             },
+            onCollectionVideoClick = onPlayCollectionFromUser,
             onDismissFinished = onDismissFinished
         )
     }
@@ -131,6 +135,10 @@ internal fun MainShellAuxiliaryOverlays(
                 onCloseMylist()
                 onPlayVideoFromMylist(videoId)
             },
+            onVideoClickWithQueue = { video, list ->
+                onCloseMylist()
+                onPlayCollectionFromMylist?.invoke(video, list) ?: onPlayVideoFromMylist(video.contentId)
+            },
             onDismissFinished = onDismissFinished
         )
     }
@@ -146,6 +154,10 @@ internal fun MainShellAuxiliaryOverlays(
             onVideoClick = { videoId ->
                 onCloseSeries()
                 onPlayVideoFromSeries(videoId)
+            },
+            onVideoClickWithQueue = { video, list ->
+                onCloseSeries()
+                onPlayCollectionFromSeries?.invoke(video, list) ?: onPlayVideoFromSeries(video.contentId)
             },
             onDismissFinished = onDismissFinished
         )

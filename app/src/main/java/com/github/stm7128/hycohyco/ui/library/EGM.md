@@ -22,7 +22,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[MylistEditorDialog.kt:MylistEditorDialog]` が公式マイリストの名前・説明・公開設定を編集する。`[LibraryCloudMylistOperations.kt]` は操作成功時に一覧・詳細を更新して再取得し、削除した一覧を表示中なら詳細を閉じる。
 - `[BatchDownloadSheet.kt:BatchDownloadSheet]` はローカルプレイリスト・あとで見る・公式マイリストで共用する。対象件数・スキップ件数を表示し、選択した保存種別で一括予約して結果を通知する。
 - `[DownloadListFilter.kt:filterDownloadedVideos]` はタイトル・投稿者・動画 ID で検索し、保存種別または進行・失敗で絞り込む。`[DownloadViews.kt:DownloadListView]` は空結果から条件を解除できる。
-- `[CloudLibraryViews.kt:WatchLaterListView]` / `[CloudLibraryViews.kt:CloudMylistListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - Cloud Watch Later and mylist list/detail views with sorting and URL sharing.
+- `[CloudLibraryViews.kt:CloudMylistListView]` / `[WatchLaterListView.kt:WatchLaterListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - Cloud Watch Later (`onVideoClickWithQueue` 対応) and mylist list/detail views (`onVideoClickWithQueue` 対応) with sorting and URL sharing.
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約・Koin で `CloudLibraryRepository` 注入・内部 `HycoUrlShareSheet` 常駐）による単体マイリスト表示シート。
 - `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - 合計容量・`HycoLinearProgressIndicator`・`HycoCard(contentPadding)` を用いるオフライン保存一覧／カード。
 - Subdirectories: None.
@@ -36,6 +36,7 @@ Implements the Library feature of HycoHyco, unifying local device watch history,
 - `[LibraryCloudHistoryOperations.kt]` - `loadCloudWatchHistory`, `loadCloudLikeHistory`, `loadNicoruPassiveHistory`, and `loadNicoruActiveHistory` guard against concurrent loads and stop paging when `nextCursor == null` (or `!cloudLikeHasMore`), deduplicating merged lists by `itemId`, `contentId`, or `id`.
 - `[LibraryViewModel.kt:LibraryViewModel.enrichHistoryItems]` / `[LibraryViewModel.kt:LibraryViewModel.enrichPlaylistVideos]` - Only fetch summaries for items with `viewCounter <= 0` absent from `videoSummaryCache`, preserving non-`ID:` owner names.
 - `[LibraryViewModel.kt:LibraryViewModel]` は保存完了項目のメディアとコメントのバイト数を `allDownloads` の受信一覧から集計し、一覧と合計を同じ状態更新で反映する。
+- `[WatchLaterListView.kt]`・`[CloudMylistDetailView.kt]`・`[MylistDetailSheet.kt]` は動画タップ時に表示済み（ソート後）一覧を `onVideoClickWithQueue` 経由でコレクション再生キューへ渡す。なおローカルプレイリスト (`[PlaylistDetailView.kt:PlaylistDetailView]`) の個別タップ時は既存仕様どおり保存元インデックス基準を維持する。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - Falls back to `repo.getMylistVideos(mylistId)` if `repo.getMylistDetail(mylistId)` fails before entering the error state.
 
 ## Side Effects

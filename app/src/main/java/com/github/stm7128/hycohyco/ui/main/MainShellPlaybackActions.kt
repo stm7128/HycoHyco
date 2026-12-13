@@ -4,14 +4,23 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.player.PlaybackQueueOrigin
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
+import com.github.stm7128.hycohyco.ui.player.buildPlaybackQueuePlan
 import com.github.stm7128.hycohyco.ui.player.buildPlaybackQueuePlanFromIds
 import com.github.stm7128.hycohyco.ui.player.playQueueVideo
 import com.github.stm7128.hycohyco.ui.player.playQueueWithPlan
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+
+/**
+ * シリーズ・マイリスト・あとで見る等のコレクション一覧から通常動画をキュー再生するための CompositionLocal。
+ * バケツリレーが深い [UserDetailSheet] 等からもショート排他制御込みで安全に呼び出せるようにする。
+ */
+internal val LocalCollectionQueuePlayHandler =
+    staticCompositionLocalOf<((VideoSummary, List<VideoSummary>) -> Unit)?> { null }
 
 /**
  * メインシェル各画面・オーバーレイからの動画再生／キュー起動／タグ検索導線を束ねるアクションホルダー。
@@ -63,6 +72,25 @@ internal class MainShellPlaybackActions(
         if (plan != null) {
             releaseShortsForStandardPlayback(shortsViewModel, getSelectedTab(), onSelectTab)
             playerViewModel.playQueueWithPlan(plan, context)
+        }
+    }
+
+    val playCollectionItem: (VideoSummary, List<VideoSummary>) -> Unit = { selected, orderedVideos ->
+        if (selected.isShort) {
+            val shortQueue = orderedVideos.filter { it.isShort }.ifEmpty { listOf(selected) }
+            openShort(selected.contentId, shortQueue)
+        } else {
+            val plan = buildPlaybackQueuePlan(
+                videos = orderedVideos,
+                selectedVideo = selected,
+                origin = PlaybackQueueOrigin.COLLECTION_AUTO,
+            )
+            if (plan != null) {
+                releaseShortsForStandardPlayback(shortsViewModel, getSelectedTab(), onSelectTab)
+                playerViewModel.playQueueWithPlan(plan, context)
+            } else {
+                playStandardOrShort(selected.contentId, null, false)
+            }
         }
     }
 

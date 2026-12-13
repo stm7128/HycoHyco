@@ -38,6 +38,7 @@ fun LibraryScreen(
     hasActiveOverlay: Boolean = false,
     onPlayDownloadedVideo: (String) -> Unit = onPlayVideo,
     onPlayVideoAtPosition: (String, Long?) -> Unit = { id, _ -> onPlayVideo(id) },
+    onPlayCollectionItem: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     viewModel: LibraryViewModel = koinViewModel()
 ) {
@@ -97,6 +98,7 @@ fun LibraryScreen(
                 isLoading = uiState.isCloudLoading,
                 onBackClick = { viewModel.closeCloudMylist() },
                 onVideoClick = onPlayVideo,
+                onVideoClickWithQueue = onPlayCollectionItem,
                 onDeleteVideo = { viewModel.deleteCloudMylistItem(active.id, it) },
                 onRefresh = { viewModel.openCloudMylist(active) },
                 onEditMylist = { name, description, isPublic -> viewModel.updateCloudMylist(active.id, name, description, isPublic) },
@@ -133,6 +135,7 @@ fun LibraryScreen(
                     onVideoClick = onPlayVideo,
                     viewModel = viewModel,
                     onBatchDownloadWatchLater = { batchVideos = uiState.watchLaterVideos },
+                    onVideoClickWithQueue = onPlayCollectionItem,
                     bottomPadding = bottomPadding
                 )
 

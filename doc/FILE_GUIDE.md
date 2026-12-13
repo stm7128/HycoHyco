@@ -349,9 +349,10 @@
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き）・いいね履歴（お礼メッセージ確認・解除）ビュー |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
-| `CloudLibraryViews.kt` | 公式「あとで見る」および公式マイリスト一覧ビュー |
-| `CloudMylistDetailView.kt` | 公式マイリスト詳細ビュー（ソート・連続再生・アイテム削除） |
-| `MylistDetailSheet.kt` | Deep Link や概要欄リンクから単体マイリストを直接表示するボトムシート |
+| `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |
+| `WatchLaterListView.kt` | 公式「あとで見る」一覧ビュー（ソート・キュー付き再生・一括保存・削除対応） |
+| `CloudMylistDetailView.kt` | 公式マイリスト詳細ビュー（ソート・キュー付き連続再生・アイテム削除） |
+| `MylistDetailSheet.kt` | Deep Link や概要欄リンクから単体マイリストを直接表示するボトムシート（キュー付き再生対応） |
 
 ### 6.6 通常・全画面・ミニプレイヤー (`ui/player/`)
 
@@ -469,7 +470,7 @@
 | `ui/user/UserTabViews.kt` | ユーザー投稿動画（ソート対応）・公開マイリスト・シリーズ一覧タブ |
 | `ui/user/UserRelationshipTab.kt` | フォロー中・フォロワー一覧タブ（無限スクロール対応） |
 | `ui/user/UserItemDetailView.kt` | ユーザー詳細内の個別シリーズ／マイリスト動画ドリルダウンビュー |
-| `ui/series/SeriesDetailSheet.kt` | Deep Link・検索・概要欄から単体シリーズを直接展開するボトムシート |
+| `ui/series/SeriesDetailSheet.kt` | Deep Link・検索・概要欄から単体シリーズを直接展開するボトムシート（キュー付き再生対応） |
 | `ui/settings/SettingsScreen.kt` | メイン設定画面本体（各設定セクション・画質選択・ログイン/プロフィールシート連携） |
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
 | `ui/settings/LoginSheet.kt` | WebView 自動認証および `user_session` 手動入力を切り替えるログインシート |

@@ -56,6 +56,7 @@ fun SeriesDetailSheet(
     onDismissRequest: () -> Unit,
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onDismissFinished: () -> Unit = {},
     repo: CloudLibraryRepository = koinInject()
 ) {
@@ -250,7 +251,11 @@ fun SeriesDetailSheet(
                                 video = video,
                                 onClick = {
                                     onDismissRequest()
-                                    onVideoClick(video.contentId)
+                                    if (onVideoClickWithQueue != null) {
+                                        onVideoClickWithQueue(video, displayVideos)
+                                    } else {
+                                        onVideoClick(video.contentId)
+                                    }
                                 }
                             )
                         }

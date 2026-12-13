@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +127,7 @@ fun MainShellScreen(
         if (showShortsBottomTab) MainTab.entries else MainTab.entries.filter { it != MainTab.SHORTS }
     }
 
+    CompositionLocalProvider(LocalCollectionQueuePlayHandler provides actions.playCollectionItem) {
     HycoOverlayHost(
         isFullscreen = isFullscreen,
         modifier = modifier.fillMaxSize()
@@ -214,6 +216,7 @@ fun MainShellScreen(
                             onPlayVideoAtPosition = { id, posMs -> actions.playStandardOrShort(id, posMs, false) },
                             onPlayDownloadedVideo = { id -> actions.playStandardOrShort(id, null, true) },
                             onPlayPlaylist = actions.playPlaylistIds,
+                            onPlayCollectionItem = actions.playCollectionItem,
                             contentPadding = innerPadding
                         )
 
@@ -243,10 +246,13 @@ fun MainShellScreen(
             openedUserId = openedUserId, onCloseUserPage = onCloseUserPage,
             onPlayVideoFromUser = { id -> actions.playStandardOrShort(id, null, false) },
             onOpenShortFromUser = actions.openShort,
+            onPlayCollectionFromUser = actions.playCollectionItem,
             openedMylistId = openedMylistId, onCloseMylist = onCloseMylist,
             onPlayVideoFromMylist = { id -> actions.playStandardOrShort(id, null, false) },
+            onPlayCollectionFromMylist = actions.playCollectionItem,
             openedSeriesId = openedSeriesId, onCloseSeries = onCloseSeries,
             onPlayVideoFromSeries = { id -> actions.playStandardOrShort(id, null, false) },
+            onPlayCollectionFromSeries = actions.playCollectionItem,
         )
 
         HycoDarkThemeScope(enabled = isFullscreen) {
@@ -260,6 +266,7 @@ fun MainShellScreen(
                 onOpenSeries = onOpenSeries, context = context
             )
         }
+    }
     }
     }
     }
