@@ -213,3 +213,18 @@ flowchart TD
 - [SafeLog.kt](../app/src/main/java/com/github/stm7128/hycohyco/util/SafeLog.kt), [WebLoginCookies.kt](../app/src/main/java/com/github/stm7128/hycohyco/util/WebLoginCookies.kt), [HycoHycoApp.kt](../app/src/main/java/com/github/stm7128/hycohyco/HycoHycoApp.kt), [build.gradle.kts](../app/build.gradle.kts)
 - ログ移行先: `NicoAuthApiClient.kt`, `NicoSearchApiClient.kt`, `NicoWatchApiClient.kt`, `AuthPreferencesDataSource.kt`, `AuthStoreMigration.kt`, `OfflineDownloadService.kt`, `PlaybackCommandDispatcher.kt`, `HycoPlayerWidget.kt`, `HycoPlayerWidgetActions.kt`, `HycoPlayerWidgetReceiver.kt`, `HycoWidgetUpdater.kt`, `HomeSessionOperations.kt`, `LibraryCloudHistoryOperations.kt`, `LibraryCloudMylistOperations.kt`, `LibraryCloudNicoruHistoryOperations.kt`
 - テスト: [HycoImageDownloadGuardTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/common/HycoImageDownloadGuardTest.kt), [NicoInteractionApiClientTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/api/NicoInteractionApiClientTest.kt), [ReleaseLogSanitizationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/util/ReleaseLogSanitizationTest.kt)
+
+---
+
+## Batch M66-4b: `SigningInfo` 準拠 APK 署名検証・配布サプライチェーン固定（`R-009`, `R-010`）
+
+### 1. 責務と概要
+
+- **`SigningInfo` 準拠の複数署名・鍵更新検証（`R-009`）**: `ApkPackageVerifier` へ `ApkSigningProfile`（`hasMultipleSigners` + 署名 SHA-256 列）を導入し、`hasMultipleSigners()` 時は `apkContentsSigners` 集合の全一致を必須化（部分一致を拒否）、単独署名時は `signingCertificateHistory` に基づく現行鍵一致および順方向鍵更新のみを許可し、未継承履歴・過去鍵への逆方向回転を拒否する判定へ改めた。
+- **CI / Release 配布サプライチェーン固定（`R-010`）**: `.github/workflows/release.yml` と `.github/workflows/android-ci.yml` の外部 Action（`actions/checkout`, `actions/setup-java`, `gradle/actions/setup-gradle`）をすべて 40 桁コミット SHA で固定し、`gradle/wrapper/gradle-wrapper.properties` へ公式 `gradle-9.9.3-bin.zip` の `distributionSha256Sum` を固定した。あわせて `.github/scripts/test_supply_chain_pinning.py` で継続検証する。
+
+### 2. 変更・新設ファイル一覧
+
+- [ApkPackageVerifier.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/update/ApkPackageVerifier.kt)
+- [release.yml](../.github/workflows/release.yml), [android-ci.yml](../.github/workflows/android-ci.yml), [gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)
+- テスト: [ApkPackageVerifierTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/update/ApkPackageVerifierTest.kt), [test_supply_chain_pinning.py](../.github/scripts/test_supply_chain_pinning.py)

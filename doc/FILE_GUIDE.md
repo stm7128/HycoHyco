@@ -127,7 +127,7 @@
 | `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
 | `data/download/OfflineDownloadService.kt` | バックグラウンド保存を実行する Foreground Service。500 ms 経過、5 ポイント増加、初回の 100% 到達を条件に進捗を DB と通知に反映する |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
-| `data/update/ApkPackageVerifier.kt` | `PackageManager` による APK パッケージ名・現行署名 SHA-256 一致・非ダウングレード検証 |
+| `data/update/ApkPackageVerifier.kt` | `PackageManager` / `SigningInfo` による APK パッケージ名・複数署名全一致/単独署名順方向更新・非ダウングレード検証 |
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
 | `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
 | `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |

@@ -17,6 +17,11 @@ sealed interface ApkVerificationResult {
     data class Invalid(val reason: String) : ApkVerificationResult
 }
 
+internal data class ApkSigningProfile(
+    val hasMultipleSigners: Boolean,
+    val signerDigests: List<String>,
+)
+
 /**
  * ダウンロード済み APK が現在インストール中の HycoHyco と同一アプリ・同一署名であり、
  * 不正パッケージや別署名・ダウングレードでないことを検証する。
@@ -33,16 +38,13 @@ object ApkPackageVerifier {
         val archiveInfo = getArchivePackageInfo(pm, apkFile.absolutePath)
             ?: return ApkVerificationResult.Invalid("APK パッケージを解析できませんでした（破損または未対応形式）")
 
-        val installedSigners = extractSignerSha256(installedInfo)
-        val archiveSigners = extractSignerSha256(archiveInfo)
-
         return verifyMetadata(
             expectedPackageName = context.packageName,
             installedVersionCode = PackageInfoCompat.getLongVersionCode(installedInfo),
-            installedSignerDigests = installedSigners,
+            installedSigning = extractSigningProfile(installedInfo),
             archivePackageName = archiveInfo.packageName.orEmpty(),
             archiveVersionCode = PackageInfoCompat.getLongVersionCode(archiveInfo),
-            archiveSignerDigests = archiveSigners,
+            archiveSigning = extractSigningProfile(archiveInfo),
         )
     }
 
@@ -55,21 +57,62 @@ object ApkPackageVerifier {
         archiveVersionCode: Long,
         archiveSignerDigests: Set<String>,
     ): ApkVerificationResult {
+        return verifyMetadata(
+            expectedPackageName = expectedPackageName,
+            installedVersionCode = installedVersionCode,
+            installedSigning = ApkSigningProfile(
+                hasMultipleSigners = installedSignerDigests.size > 1,
+                signerDigests = installedSignerDigests.toList(),
+            ),
+            archivePackageName = archivePackageName,
+            archiveVersionCode = archiveVersionCode,
+            archiveSigning = ApkSigningProfile(
+                hasMultipleSigners = archiveSignerDigests.size > 1,
+                signerDigests = archiveSignerDigests.toList(),
+            ),
+        )
+    }
+
+    /** `SigningInfo` 準拠で複数署名全一致・単独署名順方向鍵更新を検証する */
+    internal fun verifyMetadata(
+        expectedPackageName: String,
+        installedVersionCode: Long,
+        installedSigning: ApkSigningProfile,
+        archivePackageName: String,
+        archiveVersionCode: Long,
+        archiveSigning: ApkSigningProfile,
+    ): ApkVerificationResult {
         if (archivePackageName != expectedPackageName) {
             return ApkVerificationResult.Invalid("別パッケージの APK のため中止しました ($archivePackageName)")
         }
         if (archiveVersionCode < installedVersionCode) {
             return ApkVerificationResult.Invalid("現在の版より古い APK へはダウングレードできません")
         }
-        if (installedSignerDigests.isEmpty() || archiveSignerDigests.isEmpty()) {
+        if (installedSigning.signerDigests.isEmpty() || archiveSigning.signerDigests.isEmpty()) {
             return ApkVerificationResult.Invalid("APK の署名証明書を確認できませんでした")
         }
-        if (installedSignerDigests.intersect(archiveSignerDigests).isEmpty()) {
+        if (!areSignersCompatible(installedSigning, archiveSigning)) {
             return ApkVerificationResult.Invalid(
                 "APK の署名が現在のアプリと一致しません（デバッグ版とリリース版間は上書き更新できません）"
             )
         }
         return ApkVerificationResult.Valid
+    }
+
+    private fun areSignersCompatible(
+        installed: ApkSigningProfile,
+        archive: ApkSigningProfile,
+    ): Boolean {
+        if (installed.hasMultipleSigners || archive.hasMultipleSigners) {
+            return installed.hasMultipleSigners == archive.hasMultipleSigners &&
+                installed.signerDigests.toSet() == archive.signerDigests.toSet()
+        }
+        val installedCurrent = installed.signerDigests.last()
+        val archiveCurrent = archive.signerDigests.last()
+        if (installedCurrent == archiveCurrent) return true
+        // 単独署名の鍵更新は、インストール済み最新鍵が更新先履歴に含まれ、かつ更新先最新鍵が過去鍵への逆戻りでない場合のみ許可する。
+        return installedCurrent in archive.signerDigests &&
+            archiveCurrent !in installed.signerDigests
     }
 
     @Suppress("DEPRECATION")
@@ -105,18 +148,25 @@ object ApkPackageVerifier {
     }
 
     @Suppress("DEPRECATION")
-    private fun extractSignerSha256(info: PackageInfo): Set<String> {
-        val signatures: Array<Signature> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = info.signingInfo ?: return emptySet()
-            if (signingInfo.hasMultipleSigners()) {
-                signingInfo.apkContentsSigners
+    private fun extractSigningProfile(info: PackageInfo): ApkSigningProfile {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo ?: return ApkSigningProfile(false, emptyList())
+            val multi = signingInfo.hasMultipleSigners()
+            val signatures: Array<Signature> = if (multi) {
+                signingInfo.apkContentsSigners ?: emptyArray()
             } else {
-                signingInfo.signingCertificateHistory
+                signingInfo.signingCertificateHistory ?: emptyArray()
             }
-        } else {
-            info.signatures ?: emptyArray()
+            return ApkSigningProfile(
+                hasMultipleSigners = multi,
+                signerDigests = signatures.map { sha256Hex(it.toByteArray()) },
+            )
         }
-        return signatures.mapTo(linkedSetOf()) { sha256Hex(it.toByteArray()) }
+        val signatures = info.signatures ?: emptyArray()
+        return ApkSigningProfile(
+            hasMultipleSigners = signatures.size > 1,
+            signerDigests = signatures.map { sha256Hex(it.toByteArray()) },
+        )
     }
 
     private fun sha256Hex(bytes: ByteArray): String {

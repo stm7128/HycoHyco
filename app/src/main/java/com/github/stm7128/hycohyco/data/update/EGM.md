@@ -5,14 +5,14 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 
 ## Interface
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - `cacheDir/updates/` へのストリーミング APK 取得・進捗通知・キャンセル削除・検証失敗時破棄および不要キャッシュ掃除を行う。
-- `[ApkPackageVerifier.kt:ApkPackageVerifier]` - `PackageManager` を用いて現行アプリとのパッケージ名一致・署名証明書 SHA-256 一致・非ダウングレードを検証する。
+- `[ApkPackageVerifier.kt:ApkPackageVerifier]`, `[ApkPackageVerifier.kt:ApkSigningProfile]` - `PackageManager` と `SigningInfo` を用いて現行アプリとのパッケージ名一致・署名検証（複数署名は全集合一致、単独署名は順方向鍵更新のみ許可）・非ダウングレードを検証する。
 - `[ApkInstaller.kt:ApkInstallCoordinator]`, `[ApkInstaller.kt:ApkInstallOutcome]` - 端末上の各方式の利用可否・権限状態を判定し、選択方式のインストーラーを起動するファサード。
 - `[IntentApkInstaller.kt:IntentApkInstaller]` - `FileProvider` URI を用い、標準システムインストーラー（`REQUEST_INSTALL_PACKAGES` 確認＋許可画面誘導付き）または InstallerX Revived（`com.rosan.installer.x.revived`）を起動する。
 - `[PrivilegedApkInstaller.kt:PrivilegedApkInstaller]`, `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `Shizuku` / `SheveryPrivilege` の権限定期待機および UserService AIDL（`IApkInstallUserService`）経由で `pm install-create / write / commit` を実行する。
 
 ## Invariants
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - 初期 URL は `GitHubReleaseMapper.isAllowedGitHubReleaseUrl` かつ `.apk` 拡張子に限定し、リダイレクト先も HTTPS かつ `github.com` / `*.githubusercontent.com` のみを許可する（上限 200 MiB）。
-- `[ApkPackageVerifier.kt:ApkPackageVerifier]` - パッケージ名不一致・現行署名との不一致・versionCode ダウングレードを検出した場合は即座に `Invalid` とし APK を削除する。
+- `[ApkPackageVerifier.kt:ApkPackageVerifier]` - パッケージ名不一致・複数署名の一部不一致・単独署名の逆方向鍵更新/未継承履歴・versionCode ダウングレードを検出した場合は即座に `Invalid` とし APK を削除する。
 - `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `pm install-create` では `-d`（ダウングレード許可）を付けない。`install-write` の出力を APK 転送中から読み取り、出力を読み切ってから終了を待つ。`install-commit` は終了コード 0 と `Success` を要求し、未確定セッションには終了処理で `pm install-abandon` を発行する。
 - `[ShizukuInstallUserService.kt:installApk]` - APK の申告長を 1 バイト以上 200 MiB 以下に制限する。記述子の長さが取得できる場合は申告長と照合してからセッションを作成し、転送時は実データが申告長と一致することを確認する。
 
