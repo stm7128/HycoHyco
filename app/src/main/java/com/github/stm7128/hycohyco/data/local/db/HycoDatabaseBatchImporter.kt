@@ -4,8 +4,13 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
+import com.github.stm7128.hycohyco.data.backup.BackupPlaylistItemDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
+internal const val LEGACY_PLAYLIST_ID_PREFIX = "legacy-pl-"
 
 /** バックアップのプレイリストと両履歴をまとめて復元する。 */
 internal fun HycoDatabaseHelper.importLibraryBackup(
@@ -19,6 +24,73 @@ internal fun HycoDatabaseHelper.importLibraryBackup(
         importWatchHistoryBatch(watchHistory)
         importSearchHistoryBatch(searchHistory)
     }
+}
+
+/**
+ * ID 省略の旧形式プレイリストに対して決定的な SHA-256 代替 ID を生成し、
+ * 同一バックアップ内で衝突・重複する場合は出現順サフィックスで一意化する。
+ */
+internal fun assignDeterministicImportPlaylistIds(playlists: List<BackupPlaylistDto>): List<String> {
+    val usedIds = HashSet<String>()
+    playlists.forEach { if (it.id.isNotBlank()) usedIds.add(it.id) }
+    val baseCounts = HashMap<String, Int>()
+    return playlists.map { playlist ->
+        if (playlist.id.isNotBlank()) {
+            playlist.id
+        } else {
+            val baseId = buildLegacyPlaylistBaseId(playlist)
+            var occurrence = (baseCounts[baseId] ?: 0) + 1
+            var candidate = if (occurrence == 1) baseId else "$baseId-$occurrence"
+            while (!usedIds.add(candidate)) {
+                occurrence++
+                candidate = "$baseId-$occurrence"
+            }
+            baseCounts[baseId] = occurrence
+            candidate
+        }
+    }
+}
+
+internal fun mergeNormalizedPlaylistItems(
+    existingLocalItems: List<BackupPlaylistItemDto>,
+    incomingBackupItems: List<BackupPlaylistItemDto>,
+): List<BackupPlaylistItemDto> {
+    val normalizedBackup = deduplicateAndSortBackupItems(incomingBackupItems)
+    val backupVideoIds = normalizedBackup.mapTo(HashSet()) { it.videoId }
+    val preservedLocalTail = existingLocalItems.filter { it.videoId.isNotBlank() && it.videoId !in backupVideoIds }
+    return (normalizedBackup + preservedLocalTail).mapIndexed { index, item ->
+        item.copy(orderIndex = index)
+    }
+}
+
+private fun deduplicateAndSortBackupItems(items: List<BackupPlaylistItemDto>): List<BackupPlaylistItemDto> {
+    val ordered = items.withIndex()
+        .filter { it.value.videoId.isNotBlank() }
+        .sortedWith(compareBy({ it.value.orderIndex }, { it.index }))
+    val seen = HashSet<String>()
+    val result = ArrayList<BackupPlaylistItemDto>(ordered.size)
+    for (entry in ordered) {
+        if (seen.add(entry.value.videoId)) {
+            result.add(entry.value)
+        }
+    }
+    return result
+}
+
+private fun buildLegacyPlaylistBaseId(playlist: BackupPlaylistDto): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    fun putString(value: String) {
+        val bytes = value.encodeToByteArray()
+        digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+        digest.update(bytes)
+    }
+    putString(playlist.title)
+    digest.update(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(playlist.createdAt).array())
+    val videoIds = playlist.items.map { it.videoId }.filter { it.isNotBlank() }
+    digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(videoIds.size).array())
+    videoIds.forEach(::putString)
+    val hex = digest.digest().take(16).joinToString("") { "%02x".format(it) }
+    return "$LEGACY_PLAYLIST_ID_PREFIX$hex"
 }
 
 private fun SQLiteDatabase.importWatchHistoryBatch(items: List<BackupWatchHistoryDto>) {
@@ -42,20 +114,40 @@ private fun SQLiteDatabase.importWatchHistoryBatch(items: List<BackupWatchHistor
 }
 
 private fun SQLiteDatabase.importPlaylistsBatch(playlists: List<BackupPlaylistDto>) {
+    val assignedIds = assignDeterministicImportPlaylistIds(playlists)
+    val groupedById = linkedMapOf<String, BackupPlaylistDto>()
+    playlists.forEachIndexed { index, pl ->
+        val playlistId = assignedIds[index]
+        val existing = groupedById[playlistId]
+        groupedById[playlistId] = if (existing == null) {
+            pl.copy(id = playlistId)
+        } else {
+            existing.copy(
+                title = pl.title,
+                createdAt = pl.createdAt.takeIf { it > 0L } ?: existing.createdAt,
+                updatedAt = pl.updatedAt.takeIf { it > 0L } ?: existing.updatedAt,
+                items = existing.items + pl.items,
+            )
+        }
+    }
+
     val pValues = ContentValues()
     val itemValues = ContentValues()
-    for (pl in playlists) {
-        val playlistId = pl.id.ifBlank { "pl_${System.currentTimeMillis()}_${(100..999).random()}" }
-        val now = System.currentTimeMillis()
+    val now = System.currentTimeMillis()
+    for ((playlistId, pl) in groupedById) {
+        val existingCreatedAt = readPlaylistCreatedAt(playlistId)
+        val existingItems = readPlaylistItemsForMerge(playlistId)
+        val mergedItems = mergeNormalizedPlaylistItems(existingItems, pl.items)
+
         pValues.clear()
         pValues.put("id", playlistId)
         pValues.put("title", pl.title)
-        pValues.put("created_at", if (pl.createdAt > 0L) pl.createdAt else now)
-        pValues.put("updated_at", if (pl.updatedAt > 0L) pl.updatedAt else now)
+        pValues.put("created_at", pl.createdAt.takeIf { it > 0L } ?: existingCreatedAt ?: now)
+        pValues.put("updated_at", pl.updatedAt.takeIf { it > 0L } ?: now)
         insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLISTS, null, pValues, SQLiteDatabase.CONFLICT_REPLACE)
 
-        for (item in pl.items) {
-            if (item.videoId.isBlank()) continue
+        delete(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, "playlist_id = ?", arrayOf(playlistId))
+        for (item in mergedItems) {
             itemValues.clear()
             itemValues.put("playlist_id", playlistId)
             itemValues.put("video_id", item.videoId)
@@ -72,6 +164,53 @@ private fun SQLiteDatabase.importPlaylistsBatch(playlists: List<BackupPlaylistDt
             insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, null, itemValues, SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
+}
+
+private fun SQLiteDatabase.readPlaylistCreatedAt(playlistId: String): Long? = query(
+    HycoDatabaseHelper.TABLE_PLAYLISTS,
+    arrayOf("created_at"),
+    "id = ?",
+    arrayOf(playlistId),
+    null,
+    null,
+    null,
+).use { if (it.moveToFirst()) it.getLong(0) else null }
+
+private fun SQLiteDatabase.readPlaylistItemsForMerge(playlistId: String): List<BackupPlaylistItemDto> {
+    val result = mutableListOf<BackupPlaylistItemDto>()
+    query(
+        HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS,
+        null,
+        "playlist_id = ?",
+        arrayOf(playlistId),
+        null,
+        null,
+        "order_index ASC, added_at ASC",
+    ).use { c ->
+        while (c.moveToNext()) {
+            val ownerIdx = c.getColumnIndex("owner_name")
+            val viewIdx = c.getColumnIndex("view_counter")
+            val commentIdx = c.getColumnIndex("comment_counter")
+            val likeIdx = c.getColumnIndex("like_counter")
+            val mylistIdx = c.getColumnIndex("mylist_counter")
+            result.add(
+                BackupPlaylistItemDto(
+                    videoId = c.getString(c.getColumnIndexOrThrow("video_id")),
+                    title = c.getString(c.getColumnIndexOrThrow("title")),
+                    thumbnailUrl = c.getString(c.getColumnIndexOrThrow("thumbnail_url")),
+                    durationMs = c.getLong(c.getColumnIndexOrThrow("duration_ms")),
+                    orderIndex = c.getInt(c.getColumnIndexOrThrow("order_index")),
+                    addedAt = c.getLong(c.getColumnIndexOrThrow("added_at")),
+                    ownerName = if (ownerIdx >= 0) c.getString(ownerIdx) else "",
+                    viewCounter = if (viewIdx >= 0) c.getInt(viewIdx) else 0,
+                    commentCounter = if (commentIdx >= 0) c.getInt(commentIdx) else 0,
+                    likeCounter = if (likeIdx >= 0) c.getInt(likeIdx) else 0,
+                    mylistCounter = if (mylistIdx >= 0) c.getInt(mylistIdx) else 0,
+                )
+            )
+        }
+    }
+    return result
 }
 
 private fun SQLiteDatabase.importSearchHistoryBatch(items: List<BackupSearchHistoryDto>) {

@@ -43,11 +43,20 @@ fun SettingsBackupSection(
         if (uri != null) {
             isProcessing = true
             scope.launch {
-                val result = backupManager.exportBackup(context, uri)
+                val result = backupManager.exportBackupWithReport(context, uri)
                 isProcessing = false
                 result.fold(
-                    onSuccess = { count ->
-                        Toast.makeText(context, "バックアップを保存しました ($count 件)", Toast.LENGTH_LONG).show()
+                    onSuccess = { summary ->
+                        val notes = buildList {
+                            if (summary.excludedItemCount > 0 || summary.adjustedFieldCount > 0) {
+                                add("除外:${summary.excludedItemCount}件・補正:${summary.adjustedFieldCount}件")
+                            }
+                            if (summary.exclusionReasons.isNotEmpty()) {
+                                add(summary.exclusionReasons.joinToString("/"))
+                            }
+                        }
+                        val suffix = if (notes.isNotEmpty()) " [${notes.joinToString(" ")}]" else ""
+                        Toast.makeText(context, "バックアップを保存しました (${summary.exportedCount} 件)$suffix", Toast.LENGTH_LONG).show()
                     },
                     onFailure = { error ->
                         Toast.makeText(context, "エクスポート失敗: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
@@ -68,9 +77,21 @@ fun SettingsBackupSection(
                 isProcessing = false
                 result.fold(
                     onSuccess = { summary ->
+                        val extras = buildList {
+                            if (summary.excludedItemCount > 0 || summary.adjustedFieldCount > 0) {
+                                val detail = if (summary.exclusionReasons.isNotEmpty()) {
+                                    "(${summary.exclusionReasons.joinToString("/")})"
+                                } else ""
+                                add("除外:${summary.excludedItemCount}/補正:${summary.adjustedFieldCount}$detail")
+                            }
+                            if (summary.notifyFailed) {
+                                add("画面の最新化は再表示または再起動で反映されます")
+                            }
+                        }
+                        val extraText = if (extras.isNotEmpty()) " [${extras.joinToString("・")}]" else ""
                         Toast.makeText(
                             context,
-                            "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, NG:${summary.ngWordCount})",
+                            "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, NG:${summary.ngWordCount})$extraText",
                             Toast.LENGTH_LONG
                         ).show()
                     },

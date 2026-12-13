@@ -149,3 +149,19 @@ flowchart TD
 - [OfflineDownloadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperations.kt), [OfflineBatchEnqueueHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineBatchEnqueueHelper.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
 - [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerPlaybackControls.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackControls.kt), [MainShellVideoActionHost.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/MainShellVideoActionHost.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt)
 - テスト: [DownloadEnqueueResultTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/DownloadEnqueueResultTest.kt), [OfflineBatchEnqueueTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineBatchEnqueueTest.kt), [OfflineDownloadOperationsTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperationsTest.kt), [DownloadDaoAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/DownloadDaoAndroidTest.kt)
+
+---
+
+## Batch M66-3a: バックアップ往復検証と原子性・プレイリスト順序正規化（`R-002`, `R-008`）
+
+### 1. 責務と概要
+
+- **書き出し/復元共通検証と失敗 7 分類（`R-002`）**: `BackupImportValidation` にインポート・エクスポート共通の形式/上限/ID/URL/正規表現/弾幕範囲補正＆サマリ生成を集約し、`BackupPreferencesCoordinator` で共有 `DataStore<Preferences>` への単一 `edit` 適用と対象キー限定スナップショット・ロールバックを実装した。SQLite 失敗時・キャンセル時の設定巻き戻し、ロールバック失敗の明示通知、`notifyDataChanged()` 失敗分離 (`notifyFailed`) まで一貫して処理する。
+- **決定的レガシー ID とマージ後 `order_index` 正規化（`R-008`）**: `HycoDatabaseBatchImporter` で ID 省略プレイリストに `legacy-pl-` 接頭辞付きのタイトル・`createdAt`・全動画 ID 列 SHA-256（重複時は出現順サフィックス）を割り当て、マージ時はバックアップ順を先頭に・既存ローカル固有項目を末尾に保って `0..N-1` へ連番正規化し、2 回連続インポートのべき等性を保証した。
+
+### 2. 変更・新設ファイル一覧
+
+- [BackupModels.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupModels.kt), [BackupImportValidation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidation.kt), [BackupPreferencesCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupPreferencesCoordinator.kt), [BackupManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupManager.kt)
+- [ThemePreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/ThemePreferencesDataSource.kt), [PlayerPreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/PlayerPreferencesDataSource.kt), [NgPreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/NgPreferencesDataSource.kt)
+- [HycoDatabaseBatchImporter.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseBatchImporter.kt), [SettingsBackupSection.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsBackupSection.kt)
+- テスト: [BackupRoundTripAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt), [HycoDatabaseBackupMergeAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseBackupMergeAndroidTest.kt)

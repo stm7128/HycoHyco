@@ -124,6 +124,16 @@ data class BackupSearchHistoryDto(
 )
 
 /**
+ * バックアップ書き出し結果サマリ
+ */
+data class BackupExportSummary(
+    val exportedCount: Int,
+    val excludedItemCount: Int = 0,
+    val adjustedFieldCount: Int = 0,
+    val exclusionReasons: List<String> = emptyList(),
+)
+
+/**
  * バックアップ復元結果サマリ
  */
 data class BackupRestoreSummary(
@@ -131,4 +141,8 @@ data class BackupRestoreSummary(
     val watchHistoryCount: Int,
     val searchHistoryCount: Int,
     val ngWordCount: Int,
+    val excludedItemCount: Int = 0,
+    val adjustedFieldCount: Int = 0,
+    val exclusionReasons: List<String> = emptyList(),
+    val notifyFailed: Boolean = false,
 )

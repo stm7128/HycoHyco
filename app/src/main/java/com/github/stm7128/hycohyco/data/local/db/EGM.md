@@ -17,7 +17,7 @@
 - `[HycoDatabaseHelper.kt:insertPlaylistItem]` は項目の保存とプレイリストの更新日時変更をまとめる。`[HycoDatabaseHelper.kt:insertOrUpdateSearch]` と `[HycoDatabaseHelper.kt:togglePinSearch]` は現在のピン状態を参照して同じトランザクション内で更新する。
 - `[HycoDatabaseHelper.kt:getAllSearchHistory]` は画面向けに最大 30 件を返す。`[HycoDatabaseHelper.kt:getAllSearchHistoryForBackup]` は書き出し用に全件を返す。どちらも `is_pinned DESC, searched_at DESC` で並べる。
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
-- `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで `CONFLICT_REPLACE` により書き込む。途中で失敗すると、この呼び出しで行った SQLite の書き込みをすべて取り消す。
+- `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで書き込む。ID 省略の旧プレイリストには `"legacy-pl-"` 接頭辞付きのタイトル・`createdAt`・全動画 ID 列 SHA-256 決定 ID（重複時は `-2` 等サフィックス）を割り当て、マージ時はバックアップ側順序の末尾へ既存ローカル固有動画を相対順のまま結合して `order_index` を `0..N-1` に正規化し 2 回復元時のべき等性を保つ。途中で失敗するとこの呼び出しの SQLite 変更をすべて取り消す。
 - `[DownloadDao.kt:getTotalSizeBytes]`: `status = DownloadStatus.COMPLETED.name` のレコードのみを対象に `media_size_bytes + comments_size_bytes` を合算する。
 - `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。
 

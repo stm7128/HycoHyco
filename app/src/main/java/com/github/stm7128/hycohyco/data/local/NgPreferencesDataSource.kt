@@ -19,6 +19,8 @@ import java.io.IOException
 class NgPreferencesDataSource(
     private val dataStore: DataStore<Preferences>
 ) {
+    internal val preferenceStore: DataStore<Preferences>
+        get() = dataStore
     private object PreferencesKeys {
         val KEY_HIDE_184 = booleanPreferencesKey("ng_hide_184")
         val KEY_MIN_SCORE = intPreferencesKey("ng_min_score")

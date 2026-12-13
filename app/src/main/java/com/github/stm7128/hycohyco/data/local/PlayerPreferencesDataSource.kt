@@ -24,6 +24,8 @@ import java.io.IOException
 class PlayerPreferencesDataSource(
     private val dataStore: DataStore<Preferences>
 ) {
+    internal val preferenceStore: DataStore<Preferences>
+        get() = dataStore
     private object PreferencesKeys {
         val KEY_GESTURE_MODE = stringPreferencesKey("player_gesture_mode")
         val KEY_AUTOPLAY_ENABLED = booleanPreferencesKey("is_autoplay_enabled")

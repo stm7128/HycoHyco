@@ -109,16 +109,18 @@
 | `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
-| `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト・収録動画・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する。いずれかの DB 処理が失敗すれば全書き込みを取り消す |
+| `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
-| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）および復元結果サマリ |
-| `data/backup/BackupManager.kt` | 各種設定・ローカルプレイリスト・視聴履歴・検索履歴・NG 設定の JSON 入出力を担当する。復元は入力検証、DataStore 更新、SQLite 一括復元、変更通知の順で行う。SQLite のロールバック対象は DB 書き込みに限られる |
+| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）および書き出し/復元結果サマリ |
+| `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の容量・件数・ID/URL/NG 正規表現・弾幕設定検証と除外/補正レポート生成 |
+| `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
+| `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。共通事前検証、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
-| `data/download/OfflineDownloadManager.kt` | IO 上で単体・一括ダウンロードを予約してサービスを起動し、成否を返す。中止と削除の依頼も受け付ける |
-| `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と対象外の除去 |
+| `data/download/OfflineDownloadManager.kt` | IO 上で単体・一括ダウンロードを予約してサービスを起動し `DownloadEnqueueResult` / 集計結果を返す |
+| `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` によるスキップ/失敗の分離集計 |
 | `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、キュー内の重複除外、実行タスクの例外処理 |
 | `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
 | `data/download/OfflineDownloadService.kt` | バックグラウンド保存を実行する Foreground Service。500 ms 経過、5 ポイント増加、初回の 100% 到達を条件に進捗を DB と通知に反映する |
