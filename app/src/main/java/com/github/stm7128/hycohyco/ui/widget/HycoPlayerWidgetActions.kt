@@ -56,9 +56,9 @@ class HycoWidgetPlaybackAction : ActionCallback {
             "ウィジェット再生操作要求完了 (command=$command, executed=${result.executed}, shouldReset=${result.shouldResetWidget}, shouldOpenApp=${result.shouldOpenApp})",
         )
         // 操作直後の未確定状態でストアを上書きしない。確定同期は Player.Listener.onEvents に委ね、
-        // 再生不能時は BAL 制限に抵触する BroadcastReceiver からの startActivity を行わず、
-        // 未再生表示へ補正して既存の actionStartActivity<MainActivity>() 導線（タップしてアプリを開く）へ誘導する。
-        if (result.shouldResetWidget || result.shouldOpenApp) {
+        // 実際のメディア不在時 (shouldResetWidget) のみ未再生表示へ補正する。
+        // メディア保持中のサービス起動不能時はストア・ウィジェットを空にせず、既存の actionStartActivity<MainActivity>() 導線を維持する。
+        if (result.shouldResetWidget) {
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
         }
     }

@@ -33,6 +33,7 @@ internal class HycoWidgetSyncEngine(
 ) {
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
     private val forceRequested = AtomicBoolean(false)
+    private val hasPendingTrigger = AtomicBoolean(false)
     private val observerStarted = AtomicBoolean(false)
     private val workerLock = Any()
     private var workerJob: Job? = null
@@ -45,7 +46,7 @@ internal class HycoWidgetSyncEngine(
         ensureWorkerStarted()
         if (!observerStarted.compareAndSet(false, true)) return
         snapshotFlow
-            .onEach { triggerChannel.trySend(Unit) }
+            .onEach { enqueueTrigger() }
             .launchIn(scope)
     }
 
@@ -61,44 +62,62 @@ internal class HycoWidgetSyncEngine(
         if (force) {
             forceRequested.set(true)
         }
-        triggerChannel.trySend(Unit)
-        ensureWorkerStarted()
+        enqueueTrigger()
         return waiter.await()
     }
 
+    private fun enqueueTrigger() {
+        hasPendingTrigger.set(true)
+        triggerChannel.trySend(Unit)
+        ensureWorkerStarted()
+    }
+
     private fun ensureWorkerStarted() {
+        var pendingToCancel: Pair<List<CompletableDeferred<Boolean>>, CancellationException>? = null
         val jobToStart = synchronized(workerLock) {
-            if (!scope.isActive || workerJob?.isActive == true) return
-            lateinit var createdJob: Job
-            createdJob = scope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    runWorkerLoop()
-                } finally {
-                    var shouldRestart = false
-                    synchronized(workerLock) {
-                        if (workerJob === createdJob) {
-                            workerJob = null
-                        }
-                        if (!scope.isActive) {
-                            drainWaiters().forEach { it.cancel() }
-                        } else if (hasPendingWaiters()) {
-                            triggerChannel.trySend(Unit)
-                            shouldRestart = workerJob?.isActive != true
-                        }
-                    }
-                    if (shouldRestart) {
-                        ensureWorkerStarted()
-                    }
-                }
+            if (!scope.isActive) {
+                pendingToCancel = drainWaiters() to CancellationException("ウィジェット同期スコープは停止済みです")
+                return@synchronized null
+            }
+            if (workerJob?.isActive == true) return@synchronized null
+            val createdJob = scope.launch(start = CoroutineStart.LAZY) {
+                runWorkerLoop()
             }
             workerJob = createdJob
+            createdJob.invokeOnCompletion { cause ->
+                var shouldRestart = false
+                var waitersToCancel: Pair<List<CompletableDeferred<Boolean>>, CancellationException>? = null
+                synchronized(workerLock) {
+                    if (workerJob === createdJob) {
+                        workerJob = null
+                    }
+                    if (!scope.isActive) {
+                        val cancelError = (cause as? CancellationException)
+                            ?: CancellationException("ウィジェット同期ワーカーが停止しました")
+                        waitersToCancel = drainWaiters() to cancelError
+                    } else if (hasPendingWork()) {
+                        triggerChannel.trySend(Unit)
+                        shouldRestart = workerJob?.isActive != true
+                    }
+                }
+                waitersToCancel?.let { (waiters, err) ->
+                    waiters.forEach { it.cancel(err) }
+                }
+                if (shouldRestart) {
+                    ensureWorkerStarted()
+                }
+            }
             createdJob
         }
-        jobToStart.start()
+        pendingToCancel?.let { (waiters, err) ->
+            waiters.forEach { it.cancel(err) }
+        }
+        jobToStart?.start()
     }
 
     private suspend fun runWorkerLoop() {
         for (ignored in triggerChannel) {
+            hasPendingTrigger.set(false)
             val waiters = drainWaiters()
             val force = forceRequested.getAndSet(false)
             val latest = snapshotProvider()
@@ -121,8 +140,8 @@ internal class HycoWidgetSyncEngine(
         }
     }
 
-    private fun hasPendingWaiters(): Boolean =
-        synchronized(waiterLock) { pendingWaiters.isNotEmpty() }
+    private fun hasPendingWork(): Boolean =
+        hasPendingTrigger.get() || synchronized(waiterLock) { pendingWaiters.isNotEmpty() }
 
     private fun drainWaiters(): List<CompletableDeferred<Boolean>> =
         synchronized(waiterLock) {

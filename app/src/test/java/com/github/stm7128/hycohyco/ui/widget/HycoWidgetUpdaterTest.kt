@@ -173,6 +173,58 @@ class HycoWidgetUpdaterTest {
         engineScope.cancel()
     }
 
+    @Test(timeout = 5_000)
+    fun `キャンセル発生後に明示同期なしでも後続のStateFlow変化で自動同期が復帰する`() = runBlocking {
+        val videoA = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画A", "投稿者A", "sm21")
+        val videoB = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画B", "投稿者B", "sm22")
+        val videoC = PlaybackSnapshot.create(true, true, 1, Player.STATE_READY, "動画C", "投稿者C", "sm23")
+        val stateFlow = MutableStateFlow(videoA)
+        val published = mutableListOf<PlaybackSnapshot>()
+        val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { snap ->
+                if (snap.videoId == "sm22") {
+                    throw CancellationException("切り替え時キャンセル模擬")
+                }
+                published.add(snap)
+                true
+            },
+        )
+
+        engine.startObserving(stateFlow)
+        assertEquals(videoA, published.last())
+
+        // 動画Bでワーカーがキャンセルされた後、明示同期を呼ばず動画CのStateFlow通知だけで復帰すること。
+        stateFlow.value = videoB
+        stateFlow.value = videoC
+        assertEquals(videoC, published.last())
+        engineScope.cancel()
+    }
+
+    @Test(timeout = 5_000)
+    fun `ワーカー起動前に親スコープがキャンセルされても待機中の要求が解放される`() = runBlocking {
+        val queuedDispatcher = QueuedSyncDispatcher()
+        val stateFlow = MutableStateFlow(PlaybackSnapshot.Empty)
+        val engineScope = CoroutineScope(SupervisorJob() + queuedDispatcher)
+        val engine = HycoWidgetSyncEngine(
+            scope = engineScope,
+            snapshotProvider = { stateFlow.value },
+            publisher = { true },
+        )
+
+        val syncDeferred = async(Dispatchers.Unconfined) {
+            engine.requestSyncAndAwait(force = true)
+        }
+        // ワーカーがキューに入ったまま未実行の状態で親スコープをキャンセルしても、
+        // キュー消化時に invokeOnCompletion 経由で待機要求がキャンセル解放されること。
+        engineScope.cancel()
+        queuedDispatcher.runAllPending()
+        assertTrue(syncDeferred.isCompleted)
+        assertTrue(syncDeferred.isCancelled)
+    }
+
     private class QueuedSyncDispatcher : CoroutineDispatcher() {
         private val queue = ArrayDeque<Runnable>()
 
