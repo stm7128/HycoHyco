@@ -84,3 +84,19 @@ flowchart TD
 - [BoundedSummaryCache.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/BoundedSummaryCache.kt)
 - [LibraryViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryViewModel.kt), [HomeViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/HomeViewModel.kt)
 - テスト: [BoundedSummaryCacheTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/common/BoundedSummaryCacheTest.kt)
+
+---
+
+## Batch M66-2a: 再生要求・再試行・画質変更調停（`R-003`, `R-005`）
+
+### 1. 責務と概要
+
+- **失敗時再試行の救済（`R-003`）**: `PlaybackRequestCoordinator` が動画切替前・初回詳細失敗前（`videoDetail == null` 時）も含め `activeVideoId` と開始要求引数 (`PlaybackStartRequest`) を保持し、`retryCurrentVideo()` で同一 ID・引数・キューを維持して再試行する。`closePlayer()` 後の遅延タップは無視する。
+- **再生世代・画質世代・最新状態調停（`R-005`）**: 動画切替 (`A -> B`)・連続画質切替 (`360p -> 1080p`)・閉鎖 (`closePlayer`) の各境界で世代を進めて遅延応答や復元シークを抑止する。`PlaybackEngine.prepareAndPlay(..., playWhenReady)` を拡張し、画質取得中にユーザーがシークや一時停止しても直前の最新位置・最新 `playWhenReady` を維持して置換し、実適用された `selectedVideoQualityId` を UI へ反映する。画質変更失敗時は既存再生を継続したまま `userFeedbackMessage` のみで通知する。
+
+### 2. 変更・新設ファイル一覧
+
+- [PlaybackEngine.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackEngine.kt), [NicoPlaybackManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/player/NicoPlaybackManager.kt)
+- [PlaybackRequestCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinator.kt), [PlayerQualityAndRetryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerQualityAndRetryOperations.kt)
+- [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerPlaybackTransitions.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackTransitions.kt), [PlayerResumeHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerResumeHelper.kt)
+- テスト: [PlaybackRequestCoordinatorTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinatorTest.kt), [PlayerRetryAndQualityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerRetryAndQualityTest.kt), [SessionIsolationTestFixtures.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/session/SessionIsolationTestFixtures.kt)

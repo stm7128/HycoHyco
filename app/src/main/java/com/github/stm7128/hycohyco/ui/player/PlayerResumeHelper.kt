@@ -49,7 +49,8 @@ object PlayerResumeHelper {
         ownerName: String,
         thumbnailUrl: String,
         initialPositionMs: Long? = null,
-        isResumeEnabled: Boolean = true
+        isResumeEnabled: Boolean = true,
+        canSeek: () -> Boolean = { true },
     ) {
         val targetPos = when {
             initialPositionMs != null && initialPositionMs > 0L -> initialPositionMs
@@ -60,6 +61,7 @@ object PlayerResumeHelper {
             else -> 0L
         }
 
+        if (!canSeek()) return
         if (targetPos > 0L) {
             playbackManager.seekTo(targetPos)
         }

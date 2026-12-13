@@ -369,7 +369,9 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
-| `PlayerViewModel.kt` | 動画読み込み・`PlaybackEngine` 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
+| `PlayerViewModel.kt` | 動画読み込み・`PlaybackEngine` 再生・コメント取得・レジューム保存を司る中核 ViewModel |
+| `PlaybackRequestCoordinator.kt` | 再生開始・失敗時再試行・画質変更の世代と最新要求を調停する純粋 Kotlin コーディネーター |
+| `PlayerQualityAndRetryOperations.kt` | オンライン再生初期化・初回失敗後リトライ・画質切替調停（最新位置/`playWhenReady`/非破壊通知）拡張 |
 | `PlayerSessionOperations.kt` | セッション切替時のマイリスト／リアクション／タグ／コメント入力世代リセットおよび設定 Flow 購読拡張 |
 | `PlayerPlaybackControls.kt` | ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF・オフライン保存拡張関数群 |
 | `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・プラン付き置換起動・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・世代保護付きメタデータ補完）拡張関数群 |

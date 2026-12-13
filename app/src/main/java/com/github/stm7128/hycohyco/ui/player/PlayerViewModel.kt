@@ -41,7 +41,7 @@ class PlayerViewModel(
     internal val ngPreferencesDataSource: NgPreferencesDataSource,
     internal val libraryRepository: LibraryRepository,
     internal val playerPreferencesDataSource: PlayerPreferencesDataSource? = null,
-    private val offlinePlaybackResolver: OfflinePlaybackResolver? = null,
+    internal val offlinePlaybackResolver: OfflinePlaybackResolver? = null,
     internal val offlineDownloadManager: OfflineDownloadManager? = null,
     internal val interactionRepository: InteractionRepository? = null,
     internal val authRepository: AuthRepository? = null,
@@ -58,8 +58,11 @@ class PlayerViewModel(
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+    internal val mutableUiState: MutableStateFlow<PlayerUiState>
+        get() = _uiState
     internal var seriesCountdownJob: Job? = null
     internal var playJob: Job? = null
+    internal var qualityChangeJob: Job? = null
     internal var commentLoadJob: Job? = null
     internal var auxiliaryLoadJob: Job? = null
     internal var danmakuSaveJob: Job? = null
@@ -73,7 +76,9 @@ class PlayerViewModel(
     internal var commentSubmitJob: Job? = null
     internal var nicoruJob: Job? = null
     internal var sessionDetailRefreshJob: Job? = null
-    @Volatile internal var activeVideoId: String? = null
+    internal val requestCoordinator = PlaybackRequestCoordinator()
+    internal val activeVideoId: String?
+        get() = requestCoordinator.activeVideoId
 
     internal fun updatePlayerUiState(transform: (PlayerUiState) -> PlayerUiState) {
         _uiState.update(transform)
@@ -109,11 +114,19 @@ class PlayerViewModel(
         queueMode: PlaybackStartQueueMode = PlaybackStartQueueMode.CLEAR_AUTO_AND_PLAYLIST,
     ) {
         playJob?.cancel()
+        qualityChangeJob?.cancel(); qualityChangeJob = null
         commentLoadJob?.cancel()
         auxiliaryLoadJob?.cancel()
         tagMutationJob?.cancel()
         sleepTimerManager?.clearPendingVideoEndStop()
-        activeVideoId = videoId
+        val ticket = requestCoordinator.beginPlayback(
+            PlaybackStartRequest(
+                videoId = videoId,
+                forceOffline = forceOffline,
+                initialPositionMs = initialPositionMs,
+                queueMode = queueMode,
+            )
+        )
         playJob = scope.launch {
             seriesCountdownJob?.cancel()
             seriesCountdownJob = null
@@ -137,66 +150,16 @@ class PlayerViewModel(
 
             if (forceOffline) {
                 val offline = offlinePlaybackResolver?.resolve(videoId)
+                if (!requestCoordinator.isPlaybackCurrent(ticket)) return@launch
                 if (offline != null) {
                     PlayerOfflinePlaybackHelper.playOffline(this@PlayerViewModel, offline, initialPositionMs)
                     return@launch
                 }
             }
-            playOnlineVideo(videoId, context, initialPositionMs)
+            playOnlineVideo(ticket, context, initialPositionMs)
         }
     }
 
-    private suspend fun playOnlineVideo(videoId: String, context: Context?, initialPositionMs: Long? = null) {
-        val guard = currentSessionGuard()
-        commentLoadJob = scope.launch { loadCommentsWithTimestamp(videoId, expectedSession = guard) }
-        auxiliaryLoadJob = PlayerContentTreeOperations.launchAuxiliaryLoads(
-            scope = scope, videoRepository = videoRepository, videoId = videoId, uiState = _uiState,
-            isStillCurrent = { activeVideoId == videoId }
-        )
-
-        val detailResult = videoRepository.getVideoDetail(videoId, expectedSession = guard)
-        if (detailResult.isFailure) {
-            val offline = offlinePlaybackResolver?.resolve(videoId)
-            if (offline != null) {
-                PlayerOfflinePlaybackHelper.playOffline(this@PlayerViewModel, offline, initialPositionMs)
-                return
-            }
-            val error = detailResult.exceptionOrNull()
-            _uiState.update { it.copy(isLoading = false, errorMessage = error?.localizedMessage ?: "動画取得失敗") }
-            return
-        }
-        val detail = detailResult.getOrThrow()
-        val sessionStillValid = isSessionCurrent(guard)
-        _uiState.update {
-            it.copy(
-                videoDetail = detail,
-                isLiked = if (sessionStillValid) detail.isLiked else false,
-                likeCount = detail.likeCount,
-                isOwnerFollowed = if (sessionStillValid) detail.isOwnerFollowed else false,
-            )
-        }
-        syncOwnerFollowStatus(detail.ownerId)
-        enrichTagsWithNicodic(detail.id, detail.tags)
-
-        val qualityPref = PlayerQualityResolver.resolveQualityPreference(context, playerPreferencesDataSource)
-        val sessionResult = videoRepository.getStreamSession(videoId = videoId, qualityPreference = qualityPref, expectedSession = currentSessionGuard())
-        if (sessionResult.isFailure) {
-            val offline = offlinePlaybackResolver?.resolve(videoId)
-            if (offline != null) {
-                PlayerOfflinePlaybackHelper.playOffline(this@PlayerViewModel, offline, initialPositionMs)
-                return
-            }
-            val error = sessionResult.exceptionOrNull()
-            _uiState.update { it.copy(isLoading = false, errorMessage = "HLS取得失敗: ${error?.localizedMessage}") }
-            return
-        }
-        val session = sessionResult.getOrThrow()
-
-        playbackManager.prepareAndPlay(session = session, title = detail.title, artist = detail.ownerName, thumbnailUrl = detail.thumbnailUrl, initialPositionMs = initialPositionMs ?: 0L)
-        val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first() ?: _uiState.value.isResumePlaybackEnabled
-        PlayerResumeHelper.restoreResumePosition(libraryRepository, playbackManager, detail.id, detail.durationSeconds * 1000L, detail.title, detail.ownerName, detail.thumbnailUrl, initialPositionMs, isResumeEnabled)
-        _uiState.update { it.copy(isLoading = false) }
-    }
     /** オフライン保存を予約・開始する */
     fun downloadCurrentVideo(downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU) {
         val d = _uiState.value.videoDetail?.takeUnless { it.isShort } ?: return
@@ -231,38 +194,20 @@ class PlayerViewModel(
     fun setRepeatOne(enabled: Boolean) { playbackManager.setRepeatOne(enabled); _uiState.update { it.copy(isRepeatOne = enabled) } }
     fun toggleSettingsSheet(visible: Boolean) = _uiState.update { it.copy(isSettingsSheetVisible = visible) }
 
-    fun changeQuality(qualityId: String) {
-        val detail = _uiState.value.videoDetail ?: return
-        val currentPos = _uiState.value.playbackState.currentPositionMs
-        scope.launch {
-            _uiState.update { it.copy(isLoading = true, selectedQualityId = qualityId) }
-            videoRepository.getStreamSession(videoId = detail.id, preferredQualityId = qualityId, expectedSession = currentSessionGuard()).onSuccess { session ->
-                playbackManager.prepareAndPlay(session = session, title = detail.title, artist = detail.ownerName, thumbnailUrl = detail.thumbnailUrl)
-                playbackManager.seekTo(currentPos)
-                _uiState.update { it.copy(isLoading = false) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "画質切替失敗: ${error.localizedMessage}") }
-            }
-        }
-    }
-
-    fun expandPlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.EXPANDED) }
-    fun minimizePlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.MINI) }
-    fun toggleControlsVisibility() = _uiState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
-
     fun closePlayer() {
-        activeVideoId = null
+        requestCoordinator.closePlayback()
         seriesCountdownJob?.cancel(); seriesCountdownJob = null
-        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
+        playJob?.cancel(); qualityChangeJob?.cancel(); qualityChangeJob = null
+        commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
         queueMetadataJob?.cancel(); queueMetadataGeneration++; tagMutationJob?.cancel()
         sleepTimerManager?.clearPendingVideoEndStop()
         saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {
             it.copy(
-                displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null,
+                displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null, selectedQualityId = null,
                 comments = emptyList(), danmakuRenderItems = emptyList(),
-                errorMessage = null, isOfflineMode = false, tagEditState = VideoTagEditState(),
+                errorMessage = null, isLoading = false, isOfflineMode = false, tagEditState = VideoTagEditState(),
                 playbackQueue = emptyList(), queueOrigin = PlaybackQueueOrigin.NONE,
                 queueVideoSummaries = emptyMap(), nextVideoCountdownSeconds = null,
                 isQueueSheetVisible = false, isQueueMetadataLoading = false,
@@ -270,12 +215,9 @@ class PlayerViewModel(
         }
     }
 
-    /** エラー発生時や読み込み失敗時に現在の動画を再試行する */
-    fun retryCurrentVideo(context: Context? = null) {
-        val videoId = _uiState.value.videoDetail?.id ?: return
-        val currentPos = _uiState.value.playbackState.currentPositionMs
-        playVideo(videoId, context, initialPositionMs = currentPos, queueMode = PlaybackStartQueueMode.KEEP_EXISTING)
-    }
+    fun expandPlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.EXPANDED) }
+    fun minimizePlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.MINI) }
+    fun toggleControlsVisibility() = _uiState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
 
     internal fun saveCurrentProgress() {
         scope.launch {

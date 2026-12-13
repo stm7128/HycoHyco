@@ -6,7 +6,9 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
 ## Interface
 - **State & ViewModel**:
   - `[PlayerUiState.kt:PlayerUiState]`, `[PlayerUiState.kt:PlayerDisplayMode]`, `[PlayerUiState.kt:PlayerBottomTab]`
-  - `[PlayerViewModel.kt:PlayerViewModel]` (`uiState`, `playbackManager`, `sleepTimerManager`, `playVideo`, `downloadCurrentVideo`, `togglePlayPause`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setSpeed`, `setRepeatOne`, `toggleSettingsSheet`, `changeQuality`, `expandPlayer`, `minimizePlayer`, `toggleControlsVisibility`, `closePlayer`, `retryCurrentVideo`, `setBottomTab`, `clearUserFeedbackMessage`)
+  - `[PlayerViewModel.kt:PlayerViewModel]` (`uiState`, `playbackManager`, `sleepTimerManager`, `playVideo`, `downloadCurrentVideo`, `togglePlayPause`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setSpeed`, `setRepeatOne`, `toggleSettingsSheet`, `expandPlayer`, `minimizePlayer`, `toggleControlsVisibility`, `closePlayer`, `setBottomTab`, `clearUserFeedbackMessage`)
+  - `[PlaybackRequestCoordinator.kt]`（再生開始・再試行・画質変更の世代管理と `lastPlayRequest` 保持を担う純粋 Kotlin 調停クラス）
+  - `[PlayerQualityAndRetryOperations.kt]`（`playOnlineVideo`, `retryCurrentVideo`, `changeQuality` — 最新位置／`playWhenReady` 維持＆非破壊的失敗通知）
   - `[PlayerSessionOperations.kt]`（`observeAccountSession`, `observePlayerPreferences`, セッション切替時のクラウド状態／タグ／リアクション初期化と `SessionRequestGuard` 検証）
 - **ViewModel Operation Extensions**:
   - `[PlaybackQueueOperations.kt:PlayerQueueActions]`, `[PlaybackQueueOperations.kt:QueueNavigationState]`, `[PlaybackQueueOperations.kt:insertPlayNextInQueue]`, `[PlaybackQueueOperations.kt:appendToPlaybackQueue]`, `[PlaybackQueueOperations.kt:decideQueueAction]`, `[PlaybackQueueOperations.kt:movePlaybackQueueItem]`, `[PlaybackQueueOperations.kt:removePlaybackQueueItem]`, `[PlaybackQueueOperations.kt:moveQueueItemToPlayNext]`, `[PlaybackQueueOperations.kt:resolveQueueNavigation]`, `[PlaybackQueueOperations.kt:toVideoSummary]`, `[PlaybackQueueOperations.kt:collectKnownQueueSummaries]`, `[PlaybackQueueOperations.kt:findMissingQueueVideoIds]`（`playbackQueue` 純粋編集・ナビゲーション・メタデータ合成ロジック）

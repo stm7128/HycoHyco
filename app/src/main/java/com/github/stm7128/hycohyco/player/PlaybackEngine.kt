@@ -15,6 +15,7 @@ interface PlaybackEngine {
     val isRepeatOne: Boolean
     val currentPlaybackSpeed: Float
     val currentPositionMs: Long
+    val shouldPlayWhenReady: Boolean get() = true
     val platformPlayer: ExoPlayer? get() = null
 
     fun ensurePlaybackServiceStarted(): Boolean
@@ -26,6 +27,7 @@ interface PlaybackEngine {
         thumbnailUrl: String? = null,
         artworkData: ByteArray? = null,
         initialPositionMs: Long = 0L,
+        playWhenReady: Boolean = true,
     )
 
     fun prepareAndPlayLocal(

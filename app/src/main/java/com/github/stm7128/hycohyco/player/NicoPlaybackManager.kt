@@ -109,10 +109,11 @@ class NicoPlaybackManager(
         artist: String,
         thumbnailUrl: String?,
         artworkData: ByteArray?,
-        initialPositionMs: Long
+        initialPositionMs: Long,
+        playWhenReady: Boolean,
     ) {
         fallbackDurationMs = 0L
-        _playbackState.value = PlaybackState.Buffering()
+        _playbackState.value = PlaybackState.Buffering(currentPositionMs = initialPositionMs.coerceAtLeast(0L))
         ensurePlaybackServiceStarted()
 
         val requestHeaders = mutableMapOf<String, String>()
@@ -139,12 +140,13 @@ class NicoPlaybackManager(
             .build()
 
         val hlsSource = HlsMediaSource.Factory(httpDataSource).setAllowChunklessPreparation(true).createMediaSource(item)
+        exoPlayer.playWhenReady = playWhenReady
         exoPlayer.setMediaSource(hlsSource)
         if (initialPositionMs > 0L) {
             exoPlayer.seekTo(initialPositionMs)
         }
         exoPlayer.prepare()
-        exoPlayer.play()
+        if (playWhenReady) exoPlayer.play() else exoPlayer.pause()
     }
 
     /** ローカルに保存された動画・音声ファイルを再生する (ローカル HLS VOD 優先・完全シーク対応) */
@@ -212,6 +214,7 @@ class NicoPlaybackManager(
     override val isRepeatOne: Boolean get() = exoPlayer.repeatMode == Player.REPEAT_MODE_ONE
     override val currentPlaybackSpeed: Float get() = exoPlayer.playbackParameters.speed
     override val currentPositionMs: Long get() = exoPlayer.currentPosition.coerceAtLeast(0L)
+    override val shouldPlayWhenReady: Boolean get() = exoPlayer.playWhenReady
 
     override fun setPlaybackSpeed(speed: Float) = exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 4.0f))
     override fun setRepeatOne(enabled: Boolean) {

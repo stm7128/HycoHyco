@@ -178,6 +178,7 @@ internal fun buildPlaybackStartUiState(
         isCommentLoading = true,
         errorMessage = null,
         videoDetail = null,
+        selectedQualityId = null,
         comments = emptyList(),
         danmakuRenderItems = emptyList(),
         recommendVideos = emptyList(),

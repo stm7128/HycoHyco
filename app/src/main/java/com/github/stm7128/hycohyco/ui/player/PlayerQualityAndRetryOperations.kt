@@ -1,0 +1,171 @@
+package com.github.stm7128.hycohyco.ui.player
+
+import android.content.Context
+import com.github.stm7128.hycohyco.player.model.currentPositionMs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * [PlayerViewModel] のオンライン再生初期化・失敗時再試行・画質変更調停操作。
+ */
+internal suspend fun PlayerViewModel.playOnlineVideo(
+    ticket: PlaybackRequestTicket,
+    context: Context?,
+    initialPositionMs: Long? = null,
+) {
+    val videoId = ticket.videoId
+    val guard = currentSessionGuard()
+    commentLoadJob = scope.launch { loadCommentsWithTimestamp(videoId, expectedSession = guard) }
+    auxiliaryLoadJob = PlayerContentTreeOperations.launchAuxiliaryLoads(
+        scope = scope,
+        videoRepository = videoRepository,
+        videoId = videoId,
+        uiState = mutableUiState,
+        isStillCurrent = { requestCoordinator.isPlaybackCurrent(ticket) },
+    )
+
+    val detailResult = videoRepository.getVideoDetail(videoId, expectedSession = guard)
+    if (!requestCoordinator.isPlaybackCurrent(ticket)) return
+    if (detailResult.isFailure) {
+        val offline = offlinePlaybackResolver?.resolve(videoId)
+        if (!requestCoordinator.isPlaybackCurrent(ticket)) return
+        if (offline != null) {
+            PlayerOfflinePlaybackHelper.playOffline(this, offline, initialPositionMs)
+            return
+        }
+        val error = detailResult.exceptionOrNull()
+        updatePlayerUiState { it.copy(isLoading = false, errorMessage = error?.localizedMessage ?: "動画取得失敗") }
+        return
+    }
+    val detail = detailResult.getOrThrow()
+    val sessionStillValid = isSessionCurrent(guard)
+    updatePlayerUiState {
+        it.copy(
+            videoDetail = detail,
+            isLiked = if (sessionStillValid) detail.isLiked else false,
+            likeCount = detail.likeCount,
+            isOwnerFollowed = if (sessionStillValid) detail.isOwnerFollowed else false,
+        )
+    }
+    syncOwnerFollowStatus(detail.ownerId)
+    enrichTagsWithNicodic(detail.id, detail.tags)
+
+    val qualityPref = PlayerQualityResolver.resolveQualityPreference(context, playerPreferencesDataSource)
+    if (!requestCoordinator.isQualityCurrent(ticket)) return
+    val sessionResult = videoRepository.getStreamSession(
+        videoId = videoId,
+        qualityPreference = qualityPref,
+        expectedSession = currentSessionGuard(),
+    )
+    if (!requestCoordinator.isQualityCurrent(ticket)) return
+    if (sessionResult.isFailure) {
+        val offline = offlinePlaybackResolver?.resolve(videoId)
+        if (!requestCoordinator.isQualityCurrent(ticket)) return
+        if (offline != null) {
+            PlayerOfflinePlaybackHelper.playOffline(this, offline, initialPositionMs)
+            return
+        }
+        val error = sessionResult.exceptionOrNull()
+        updatePlayerUiState { it.copy(isLoading = false, errorMessage = "HLS取得失敗: ${error?.localizedMessage}") }
+        return
+    }
+    val session = sessionResult.getOrThrow()
+    val initialQualityId = if (qualityPref.targetHeight != null) {
+        session.selectedVideoQualityId.takeIf { it.isNotBlank() }
+    } else null
+
+    playbackManager.prepareAndPlay(
+        session = session,
+        title = detail.title,
+        artist = detail.ownerName,
+        thumbnailUrl = detail.thumbnailUrl,
+        initialPositionMs = initialPositionMs ?: 0L,
+        playWhenReady = true,
+    )
+    requestCoordinator.markInitialVideoPrepared(ticket)
+    updatePlayerUiState { it.copy(selectedQualityId = initialQualityId) }
+    val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first() ?: uiState.value.isResumePlaybackEnabled
+    if (!requestCoordinator.isQualityCurrent(ticket)) return
+    PlayerResumeHelper.restoreResumePosition(
+        libraryRepository,
+        playbackManager,
+        detail.id,
+        detail.durationSeconds * 1000L,
+        detail.title,
+        detail.ownerName,
+        detail.thumbnailUrl,
+        initialPositionMs,
+        isResumeEnabled,
+        canSeek = { requestCoordinator.isQualityCurrent(ticket) },
+    )
+    if (requestCoordinator.isQualityCurrent(ticket)) {
+        updatePlayerUiState { it.copy(isLoading = false) }
+    }
+}
+
+fun PlayerViewModel.retryCurrentVideo(context: Context? = null) {
+    val saved = requestCoordinator.retryRequest() ?: return
+    val resumePositionMs = uiState.value.playbackState.currentPositionMs.takeIf { it > 0L } ?: saved.initialPositionMs
+    playVideo(
+        videoId = saved.videoId,
+        context = context,
+        forceOffline = saved.forceOffline,
+        initialPositionMs = resumePositionMs,
+        queueMode = PlaybackStartQueueMode.KEEP_EXISTING,
+    )
+}
+
+fun PlayerViewModel.changeQuality(qualityId: String) {
+    val detail = uiState.value.videoDetail ?: return
+    if (uiState.value.isOfflineMode) return
+    val ticket = requestCoordinator.beginQualityChange(detail.id, qualityId) ?: return
+    val guard = currentSessionGuard()
+
+    qualityChangeJob?.cancel()
+    qualityChangeJob = scope.launch {
+        updatePlayerUiState { it.copy(isLoading = true) }
+        try {
+            videoRepository.getStreamSession(
+                videoId = detail.id,
+                preferredQualityId = qualityId,
+                expectedSession = guard,
+            ).onSuccess { session ->
+                if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onSuccess
+                val livePositionMs = playbackManager.currentPositionMs.takeIf { it > 0L }
+                    ?: uiState.value.playbackState.currentPositionMs
+                val shouldPlay = if (requestCoordinator.hasPreparedCurrentVideo) {
+                    playbackManager.shouldPlayWhenReady
+                } else {
+                    true
+                }
+                playbackManager.prepareAndPlay(
+                    session = session,
+                    title = detail.title,
+                    artist = detail.ownerName,
+                    thumbnailUrl = detail.thumbnailUrl,
+                    initialPositionMs = livePositionMs,
+                    playWhenReady = shouldPlay,
+                )
+                val appliedQualityId = session.selectedVideoQualityId.ifBlank { qualityId }
+                updatePlayerUiState {
+                    it.copy(
+                        isLoading = false,
+                        selectedQualityId = appliedQualityId,
+                    )
+                }
+            }.onFailure { error ->
+                if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onFailure
+                updatePlayerUiState {
+                    it.copy(
+                        isLoading = false,
+                        userFeedbackMessage = "画質切替に失敗しました: ${error.localizedMessage ?: "通信エラー"}",
+                    )
+                }
+            }
+        } finally {
+            if (requestCoordinator.isQualityCurrent(ticket)) {
+                updatePlayerUiState { it.copy(isLoading = false) }
+            }
+        }
+    }
+}
