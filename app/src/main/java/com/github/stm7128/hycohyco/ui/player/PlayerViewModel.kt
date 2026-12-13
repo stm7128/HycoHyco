@@ -13,12 +13,15 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
-import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +37,7 @@ import kotlinx.coroutines.withContext
  */
 class PlayerViewModel(
     internal val videoRepository: VideoRepository,
-    val playbackManager: NicoPlaybackManager,
+    val playbackManager: PlaybackEngine,
     internal val ngPreferencesDataSource: NgPreferencesDataSource,
     internal val libraryRepository: LibraryRepository,
     internal val playerPreferencesDataSource: PlayerPreferencesDataSource? = null,
@@ -44,18 +47,32 @@ class PlayerViewModel(
     internal val authRepository: AuthRepository? = null,
     internal val cloudLibraryRepository: com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository? = null,
     val sleepTimerManager: com.github.stm7128.hycohyco.player.SleepTimerManager? = null,
+    accountSessionTracker: AccountSessionTracker? = null,
+    requestScope: CoroutineScope? = null,
 ) : ViewModel() {
+
+    internal val scope = requestScope ?: viewModelScope
+    internal val sessionTracker: AccountSessionTracker =
+        accountSessionTracker ?: AccountSessionTracker(authRepository = authRepository, scope = scope)
+    internal var lastSessionGeneration: Long? = null
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
-    internal var seriesCountdownJob: kotlinx.coroutines.Job? = null
-    internal var playJob: kotlinx.coroutines.Job? = null
-    internal var commentLoadJob: kotlinx.coroutines.Job? = null
-    internal var auxiliaryLoadJob: kotlinx.coroutines.Job? = null
-    internal var danmakuSaveJob: kotlinx.coroutines.Job? = null
-    internal var queueMetadataJob: kotlinx.coroutines.Job? = null
+    internal var seriesCountdownJob: Job? = null
+    internal var playJob: Job? = null
+    internal var commentLoadJob: Job? = null
+    internal var auxiliaryLoadJob: Job? = null
+    internal var danmakuSaveJob: Job? = null
+    internal var queueMetadataJob: Job? = null
     internal var queueMetadataGeneration: Long = 0L
-    internal var tagMutationJob: kotlinx.coroutines.Job? = null
+    internal var tagMutationJob: Job? = null
+    internal var playlistJob: Job? = null
+    internal var likeJob: Job? = null
+    internal var followJob: Job? = null
+    internal var followSyncJob: Job? = null
+    internal var commentSubmitJob: Job? = null
+    internal var nicoruJob: Job? = null
+    internal var sessionDetailRefreshJob: Job? = null
     @Volatile internal var activeVideoId: String? = null
 
     internal fun updatePlayerUiState(transform: (PlayerUiState) -> PlayerUiState) {
@@ -65,7 +82,7 @@ class PlayerViewModel(
     init {
         playbackManager.playbackState
             .onEach { handlePlaybackStateUpdate(it) }
-            .launchIn(viewModelScope)
+            .launchIn(scope)
 
         ngPreferencesDataSource.ngConfig
             .onEach { config ->
@@ -74,25 +91,13 @@ class PlayerViewModel(
                     DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(raw, config), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
                 }
                 _uiState.update { it.copy(ngConfig = config, danmakuRenderItems = renderItems) }
-            }.launchIn(viewModelScope)
+            }.launchIn(scope)
 
-        authRepository?.userSession?.onEach { session ->
-            _uiState.update { it.copy(isLoggedIn = session.isLoggedIn) }
-        }?.launchIn(viewModelScope)
+        observeAccountSession()
         libraryRepository.getPlaylists()
             .onEach { playlists -> _uiState.update { it.copy(availablePlaylists = playlists) } }
-            .launchIn(viewModelScope)
-
-        playerPreferencesDataSource?.gestureMode?.onEach { mode -> _uiState.update { it.copy(gestureMode = mode) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.autoplayEnabled?.onEach { enabled -> _uiState.update { it.copy(isAutoplayEnabled = enabled) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.doubleTapSeekSeconds?.onEach { s -> _uiState.update { it.copy(doubleTapSeekSeconds = s) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.useNicovideoGay?.onEach { gay -> _uiState.update { it.copy(useNicovideoGay = gay) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.coexistAudio?.onEach { coexist -> playbackManager.setAudioCoexistence(coexist); _uiState.update { it.copy(isCoexistAudio = coexist) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.autoEnterPip?.onEach { pip -> _uiState.update { it.copy(isAutoEnterPip = pip) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.isResumePlaybackEnabled?.onEach { resume -> _uiState.update { it.copy(isResumePlaybackEnabled = resume) } }?.launchIn(viewModelScope)
-        playerPreferencesDataSource?.danmakuSettings?.onEach { settings -> _uiState.update { it.copy(danmakuSettings = settings) } }?.launchIn(viewModelScope)
-        sleepTimerManager?.currentMode?.onEach { mode -> _uiState.update { it.copy(sleepTimerMode = mode) } }?.launchIn(viewModelScope)
-        sleepTimerManager?.remainingSeconds?.onEach { sec -> _uiState.update { it.copy(sleepTimerRemainingSeconds = sec) } }?.launchIn(viewModelScope)
+            .launchIn(scope)
+        observePlayerPreferences()
     }
 
     /** 指定された動画 ID の再生を開始する */
@@ -109,7 +114,7 @@ class PlayerViewModel(
         tagMutationJob?.cancel()
         sleepTimerManager?.clearPendingVideoEndStop()
         activeVideoId = videoId
-        playJob = viewModelScope.launch {
+        playJob = scope.launch {
             seriesCountdownJob?.cancel()
             seriesCountdownJob = null
             saveCurrentProgress()
@@ -142,13 +147,14 @@ class PlayerViewModel(
     }
 
     private suspend fun playOnlineVideo(videoId: String, context: Context?, initialPositionMs: Long? = null) {
-        commentLoadJob = viewModelScope.launch { loadCommentsWithTimestamp(videoId) }
+        val guard = currentSessionGuard()
+        commentLoadJob = scope.launch { loadCommentsWithTimestamp(videoId, expectedSession = guard) }
         auxiliaryLoadJob = PlayerContentTreeOperations.launchAuxiliaryLoads(
-            scope = viewModelScope, videoRepository = videoRepository, videoId = videoId, uiState = _uiState,
+            scope = scope, videoRepository = videoRepository, videoId = videoId, uiState = _uiState,
             isStillCurrent = { activeVideoId == videoId }
         )
 
-        val detailResult = videoRepository.getVideoDetail(videoId)
+        val detailResult = videoRepository.getVideoDetail(videoId, expectedSession = guard)
         if (detailResult.isFailure) {
             val offline = offlinePlaybackResolver?.resolve(videoId)
             if (offline != null) {
@@ -160,19 +166,20 @@ class PlayerViewModel(
             return
         }
         val detail = detailResult.getOrThrow()
+        val sessionStillValid = isSessionCurrent(guard)
         _uiState.update {
             it.copy(
                 videoDetail = detail,
-                isLiked = detail.isLiked,
+                isLiked = if (sessionStillValid) detail.isLiked else false,
                 likeCount = detail.likeCount,
-                isOwnerFollowed = detail.isOwnerFollowed
+                isOwnerFollowed = if (sessionStillValid) detail.isOwnerFollowed else false,
             )
         }
         syncOwnerFollowStatus(detail.ownerId)
         enrichTagsWithNicodic(detail.id, detail.tags)
 
         val qualityPref = PlayerQualityResolver.resolveQualityPreference(context, playerPreferencesDataSource)
-        val sessionResult = videoRepository.getStreamSession(videoId = videoId, qualityPreference = qualityPref)
+        val sessionResult = videoRepository.getStreamSession(videoId = videoId, qualityPreference = qualityPref, expectedSession = currentSessionGuard())
         if (sessionResult.isFailure) {
             val offline = offlinePlaybackResolver?.resolve(videoId)
             if (offline != null) {
@@ -193,7 +200,7 @@ class PlayerViewModel(
     /** オフライン保存を予約・開始する */
     fun downloadCurrentVideo(downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU) {
         val d = _uiState.value.videoDetail?.takeUnless { it.isShort } ?: return
-        viewModelScope.launch {
+        scope.launch {
             offlineDownloadManager?.enqueueDownload(
                 videoId = d.id,
                 title = d.title,
@@ -227,9 +234,9 @@ class PlayerViewModel(
     fun changeQuality(qualityId: String) {
         val detail = _uiState.value.videoDetail ?: return
         val currentPos = _uiState.value.playbackState.currentPositionMs
-        viewModelScope.launch {
+        scope.launch {
             _uiState.update { it.copy(isLoading = true, selectedQualityId = qualityId) }
-            videoRepository.getStreamSession(videoId = detail.id, preferredQualityId = qualityId).onSuccess { session ->
+            videoRepository.getStreamSession(videoId = detail.id, preferredQualityId = qualityId, expectedSession = currentSessionGuard()).onSuccess { session ->
                 playbackManager.prepareAndPlay(session = session, title = detail.title, artist = detail.ownerName, thumbnailUrl = detail.thumbnailUrl)
                 playbackManager.seekTo(currentPos)
                 _uiState.update { it.copy(isLoading = false) }
@@ -271,7 +278,7 @@ class PlayerViewModel(
     }
 
     internal fun saveCurrentProgress() {
-        viewModelScope.launch {
+        scope.launch {
             PlayerResumeHelper.saveCurrentProgress(libraryRepository, _uiState.value.videoDetail, _uiState.value.playbackState)
         }
     }

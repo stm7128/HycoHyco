@@ -10,16 +10,19 @@ import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
-import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,25 +38,42 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class ShortsViewModel(
     internal val videoRepository: VideoRepository,
-    internal val playbackManager: NicoPlaybackManager,
+    internal val playbackManager: PlaybackEngine,
     internal val ngPreferencesDataSource: NgPreferencesDataSource,
     internal val playerPreferencesDataSource: PlayerPreferencesDataSource,
     internal val libraryRepository: LibraryRepository,
     internal val interactionRepository: InteractionRepository,
     internal val cloudLibraryRepository: CloudLibraryRepository? = null,
-    internal val offlineDownloadManager: OfflineDownloadManager? = null
+    internal val offlineDownloadManager: OfflineDownloadManager? = null,
+    internal val authRepository: AuthRepository? = null,
+    accountSessionTracker: AccountSessionTracker? = null,
+    requestScope: CoroutineScope? = null,
 ) : ViewModel() {
+
+    internal val scope = requestScope ?: viewModelScope
+    internal val sessionTracker: AccountSessionTracker =
+        accountSessionTracker ?: AccountSessionTracker(authRepository = authRepository, scope = scope)
+    internal var lastSessionGeneration: Long? = null
+    internal var userMylistsSessionGeneration: Long = -1L
+    internal var feedSessionGeneration: Long = -1L
 
     private val _uiState = MutableStateFlow(ShortsUiState())
     val uiState: StateFlow<ShortsUiState> = _uiState.asStateFlow()
 
     internal val pageCache = ConcurrentHashMap<String, ShortPageCache>()
     internal var latestNgConfig = CommentNgConfig()
-    private var playLoadJob: Job? = null
+    internal var playLoadJob: Job? = null
     internal var tagMutationJob: Job? = null
     internal var extendJob: Job? = null
+    internal var feedLoadJob: Job? = null
+    internal var likeJob: Job? = null
+    internal var followJob: Job? = null
+    internal var commentSubmitJob: Job? = null
+    internal var nicoruJob: Job? = null
+    internal var playlistLoadJob: Job? = null
     internal val prefetchingIds = ConcurrentHashMap.newKeySet<String>()
-    private var isShortsSessionActive = false
+    internal val prefetchJobs = ConcurrentHashMap<String, Job>()
+    internal var isShortsSessionActive = false
     internal var lastRequestedIndex = -1
     internal var lastRequestedVideoId: String? = null
     private var prevRepeatOne: Boolean = false
@@ -77,30 +97,8 @@ class ShortsViewModel(
     }
 
     init {
-        playerPreferencesDataSource.danmakuSettings
-            .onEach { settings -> _uiState.update { it.copy(danmakuSettings = settings) } }
-            .launchIn(viewModelScope)
-
-        playerPreferencesDataSource.useNicovideoGay
-            .onEach { gay -> _uiState.update { it.copy(useNicovideoGay = gay) } }
-            .launchIn(viewModelScope)
-
-        ngPreferencesDataSource.ngConfig
-            .onEach { config ->
-                latestNgConfig = config
-                refreshActiveCommentsFilter()
-            }
-            .launchIn(viewModelScope)
-
-        libraryRepository.getPlaylists()
-            .onEach { lists -> _uiState.update { it.copy(localPlaylists = lists) } }
-            .launchIn(viewModelScope)
-
-        offlineDownloadManager?.allDownloads
-            ?.onEach { downloads ->
-                _uiState.update { it.copy(downloadsByVideoId = downloads.associateBy { item -> item.videoId }) }
-            }
-            ?.launchIn(viewModelScope)
+        observeAccountSession()
+        observeShortsPreferencesAndLibrary()
     }
 
     internal fun updateUiState(transform: (ShortsUiState) -> ShortsUiState) {
@@ -136,7 +134,7 @@ class ShortsViewModel(
         loadPage(index, context, forceReload = true)
     }
 
-    private fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
+    internal fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
         val target = _uiState.value.items.getOrNull(index) ?: return
         val isAlreadyActive = isShortsSessionActive &&
             index == lastRequestedIndex &&
@@ -156,6 +154,7 @@ class ShortsViewModel(
         cancelTagEdit()
         playbackManager.stop()
 
+        val guard = currentSessionGuard()
         _uiState.update {
             it.copy(
                 currentIndex = index,
@@ -165,6 +164,9 @@ class ShortsViewModel(
                 tagEditState = VideoTagEditState(),
                 comments = emptyList(),
                 danmakuItems = emptyList(),
+                isLiked = false,
+                likeCount = 0L,
+                isOwnerFollowed = false,
                 isCommentSheetVisible = false,
                 isCommentInputVisible = false,
                 isShareSheetVisible = false,
@@ -173,10 +175,11 @@ class ShortsViewModel(
             )
         }
 
-        playLoadJob = viewModelScope.launch {
+        playLoadJob = scope.launch {
             playbackManager.setRepeatOne(true)
             val cached = if (forceReload) null else getPageCache(target.contentId)
-            val pageData = cached ?: fetchShortPageData(target.contentId, context)
+            val pageData = cached ?: fetchShortPageData(target.contentId, context, expectedSession = guard)
+            if (!isSessionCurrent(guard)) return@launch
             if (pageData == null || pageData.streamSession == null) {
                 _uiState.update {
                     it.copy(isLoadingCurrentVideo = false, errorMessage = "このショート動画を再生できませんでした")
@@ -244,7 +247,7 @@ class ShortsViewModel(
 
     fun toggleDanmaku() {
         val next = _uiState.value.danmakuSettings.copy(isEnabled = !_uiState.value.danmakuSettings.isEnabled)
-        viewModelScope.launch { playerPreferencesDataSource.setDanmakuSettings(next) }
+        scope.launch { playerPreferencesDataSource.setDanmakuSettings(next) }
     }
 
     /** ショート再生を停止して ExoPlayer のリピート・速度設定を通常へ戻す */

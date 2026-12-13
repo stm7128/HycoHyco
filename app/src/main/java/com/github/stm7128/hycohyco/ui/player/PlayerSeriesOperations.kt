@@ -1,9 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.content.Context
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -14,7 +12,7 @@ import kotlinx.coroutines.launch
  * 自動再生の有効/無効を切り替える
  */
 fun PlayerViewModel.setAutoplayEnabled(enabled: Boolean) {
-    viewModelScope.launch {
+    scope.launch {
         playerPreferencesDataSource?.setAutoplayEnabled(enabled)
         updatePlayerUiState { it.copy(isAutoplayEnabled = enabled) }
     }
@@ -44,7 +42,7 @@ fun PlayerViewModel.handleSeriesPlaybackEnded() {
  */
 fun PlayerViewModel.startNextVideoCountdown(durationSec: Int = 5, context: Context? = null) {
     seriesCountdownJob?.cancel()
-    seriesCountdownJob = viewModelScope.launch {
+    seriesCountdownJob = scope.launch {
         for (sec in durationSec downTo 1) {
             updatePlayerUiState { it.copy(nextVideoCountdownSeconds = sec) }
             delay(1000L)

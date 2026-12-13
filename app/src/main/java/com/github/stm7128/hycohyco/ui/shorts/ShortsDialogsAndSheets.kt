@@ -74,6 +74,7 @@ internal fun ShortsDialogsAndSheets(
     CommentInputSheet(
         visible = uiState.isCommentInputVisible,
         isSubmitting = uiState.isCommentSubmitting,
+        sessionKey = uiState.sessionGeneration,
         onSubmitComment = { body, cmds -> viewModel.submitComment(body, cmds) },
         onDismissRequest = { viewModel.toggleCommentInput(false) }
     )

@@ -198,17 +198,21 @@ val appModule = module {
         )
     }
 
+    single { com.github.stm7128.hycohyco.domain.session.AccountSessionTracker() }
+
     single<InteractionRepository> {
         InteractionRepositoryImpl(
             interactionApiClient = get(),
-            authPreferencesDataSource = get()
+            authPreferencesDataSource = get(),
+            sessionTracker = get(),
         )
     }
 
     single<AuthRepository> {
         AuthRepositoryImpl(
             authApiClient = get(),
-            authPreferencesDataSource = get()
+            authPreferencesDataSource = get(),
+            sessionTracker = get(),
         )
     }
 
@@ -218,7 +222,8 @@ val appModule = module {
             userApiClient = get(),
             authPreferencesDataSource = get(),
             cloudHistoryApiClient = get(),
-            mylistMutationApiClient = get()
+            mylistMutationApiClient = get(),
+            sessionTracker = get(),
         )
     }
 
@@ -235,6 +240,7 @@ val appModule = module {
             dicApiClient = get(),
             videoApiClient = get(),
             commonsApiClient = get(),
+            sessionTracker = get(),
         )
     }
 

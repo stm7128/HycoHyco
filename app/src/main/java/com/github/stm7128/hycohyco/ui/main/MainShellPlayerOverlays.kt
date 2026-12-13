@@ -82,7 +82,7 @@ internal fun MainShellPlayerOverlays(
         modifier = Modifier.fillMaxSize(),
     ) {
         PlayerSheetContent(
-            exoPlayer = playerViewModel.playbackManager.exoPlayer,
+            exoPlayer = requireNotNull(playerViewModel.playbackManager.platformPlayer),
             uiState = playerUiState,
             hasActiveOverlay = hasActiveOverlay,
             modifier = Modifier.playerPredictiveBackGraphics(predictiveBackState),
@@ -177,7 +177,7 @@ internal fun MainShellPlayerOverlays(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             FloatingMiniPlayer(
-                exoPlayer = playerViewModel.playbackManager.exoPlayer,
+                exoPlayer = requireNotNull(playerViewModel.playbackManager.platformPlayer),
                 playbackState = playerUiState.playbackState,
                 danmakuItems = playerUiState.danmakuRenderItems,
                 danmakuSettings = playerUiState.danmakuSettings,

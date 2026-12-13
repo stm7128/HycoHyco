@@ -2,7 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
-import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.durationMs
@@ -42,7 +42,7 @@ object PlayerResumeHelper {
      */
     suspend fun restoreResumePosition(
         libraryRepository: LibraryRepository,
-        playbackManager: NicoPlaybackManager,
+        playbackManager: PlaybackEngine,
         videoId: String,
         durationMs: Long,
         title: String,

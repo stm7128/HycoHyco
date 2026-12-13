@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.TagBatchMutationResult
 import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 
 /**
  * ニコニコ動画のメタデータおよび再生セッション取得を司るリポジトリ
@@ -28,7 +29,7 @@ interface VideoRepository {
      * @param videoId 動画ID (例: "sm9")
      * @return 成功時は [VideoDetail]、失敗時は [Result.failure]
      */
-    suspend fun getVideoDetail(videoId: String): Result<VideoDetail>
+    suspend fun getVideoDetail(videoId: String, expectedSession: SessionRequestGuard? = null): Result<VideoDetail>
 
     /**
      * 動画の HLS 再生セッション (Domand HLS) を取得する
@@ -40,7 +41,8 @@ interface VideoRepository {
     suspend fun getStreamSession(
         videoId: String,
         preferredQualityId: String? = null,
-        qualityPreference: QualityPreference = QualityPreference.AUTO
+        qualityPreference: QualityPreference = QualityPreference.AUTO,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<VideoStreamSession>
 
     /**
@@ -52,7 +54,8 @@ interface VideoRepository {
      */
     suspend fun getVideoComments(
         videoId: String,
-        whenTimestampSec: Long? = null
+        whenTimestampSec: Long? = null,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<List<CommentItem>>
 
     /**
@@ -94,7 +97,7 @@ interface VideoRepository {
      * @param videoId 対象動画ID
      * @return 成功時は [VideoSummary] のリスト、失敗時は [Result.failure]
      */
-    suspend fun getRecommendVideos(videoId: String): Result<List<VideoSummary>>
+    suspend fun getRecommendVideos(videoId: String, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * スナップショット検索 API を用いて複数の動画メタデータ（4大指標等）を一括取得する
@@ -107,12 +110,12 @@ interface VideoRepository {
     /**
      * おすすめニコニコショート動画フィードを取得する
      */
-    suspend fun getRecommendedShorts(limit: Int = 20): Result<List<VideoSummary>>
+    suspend fun getRecommendedShorts(limit: Int = 20, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * 指定ショート動画を起点とした連続視聴用キューを取得する
      */
-    suspend fun getShortsPlaylist(seedVideoId: String): Result<List<VideoSummary>>
+    suspend fun getShortsPlaylist(seedVideoId: String, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * ニコニコショート動画を検索する (selectContentType=short)
@@ -124,7 +127,8 @@ interface VideoRepository {
         sort: SearchSort = SearchSort.VIEW_COUNT,
         page: Int = 1,
         pageSize: Int = 20,
-        isTagSearch: Boolean = false
+        isTagSearch: Boolean = false,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<List<VideoSummary>>
 
     /**
@@ -133,7 +137,8 @@ interface VideoRepository {
     suspend fun addVideoTag(
         videoId: String,
         tag: String,
-        tagEditKey: String? = null
+        tagEditKey: String? = null,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<List<VideoTag>>
 
     /**
@@ -142,7 +147,8 @@ interface VideoRepository {
     suspend fun deleteVideoTag(
         videoId: String,
         tag: String,
-        tagEditKey: String? = null
+        tagEditKey: String? = null,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<List<VideoTag>>
 
     /** 投稿者本人がタグのロック状態を変更する */
@@ -150,7 +156,8 @@ interface VideoRepository {
         videoId: String,
         tag: String,
         isLocked: Boolean,
-        tagEditKey: String? = null
+        tagEditKey: String? = null,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<List<VideoTag>>
 
     /** タグ編集を順次実行し、最初の失敗までに確定した結果を返す */
@@ -159,6 +166,7 @@ interface VideoRepository {
         operations: List<TagMutationOperation>,
         initialTags: List<VideoTag>,
         tagEditKey: String? = null,
+        expectedSession: SessionRequestGuard? = null,
         onProgress: (TagBatchMutationResult) -> Unit = {}
     ): Result<TagBatchMutationResult>
 
@@ -170,7 +178,7 @@ interface VideoRepository {
     /**
      * ホーム画面「おすすめ」タブ用のパーソナライズ/人気レコメンドフィードを取得する
      */
-    suspend fun getHomeRecommendFeed(limit: Int = 50): Result<HomeRecommendFeed>
+    suspend fun getHomeRecommendFeed(limit: Int = 50, expectedSession: SessionRequestGuard? = null): Result<HomeRecommendFeed>
 
     /**
      * 指定動画のコンテンツツリー（親作品・子作品プレビュー）を取得する

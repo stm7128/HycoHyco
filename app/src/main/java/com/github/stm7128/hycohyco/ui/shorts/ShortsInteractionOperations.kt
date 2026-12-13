@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
@@ -20,21 +19,26 @@ fun ShortsViewModel.toggleLike() {
     val currentCount = uiState.value.likeCount
     if (uiState.value.isLikeSubmitting) return
 
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    likeJob?.cancel()
+    likeJob = scope.launch {
         updateUiState { it.copy(isLikeSubmitting = true) }
         if (currentLiked) {
-            interactionRepository.unlikeVideo(detail.id)
+            interactionRepository.unlikeVideo(detail.id, expectedSession = guard)
                 .onSuccess {
+                    if (!isSessionCurrent(guard)) return@launch
                     updateUiState {
                         it.copy(isLiked = false, likeCount = (currentCount - 1).coerceAtLeast(0L), isLikeSubmitting = false)
                     }
                 }
                 .onFailure { err ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updateUiState { it.copy(isLikeSubmitting = false, feedbackMessage = err.localizedMessage) }
                 }
         } else {
-            interactionRepository.likeVideo(detail.id)
+            interactionRepository.likeVideo(detail.id, expectedSession = guard)
                 .onSuccess { result ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updateUiState {
                         it.copy(
                             isLiked = true,
@@ -45,6 +49,7 @@ fun ShortsViewModel.toggleLike() {
                     }
                 }
                 .onFailure { err ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updateUiState { it.copy(isLikeSubmitting = false, feedbackMessage = err.localizedMessage) }
                 }
         }
@@ -60,13 +65,16 @@ fun ShortsViewModel.toggleFollowOwner() {
     if (detail.ownerId <= 0L || uiState.value.isFollowSubmitting) return
     val currentFollowed = uiState.value.isOwnerFollowed
 
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    followJob?.cancel()
+    followJob = scope.launch {
         updateUiState { it.copy(isFollowSubmitting = true) }
         val result = if (currentFollowed) {
-            interactionRepository.unfollowUser(detail.ownerId)
+            interactionRepository.unfollowUser(detail.ownerId, expectedSession = guard)
         } else {
-            interactionRepository.followUser(detail.ownerId)
+            interactionRepository.followUser(detail.ownerId, expectedSession = guard)
         }
+        if (!isSessionCurrent(guard)) return@launch
         result.onSuccess {
             updateUiState { it.copy(isOwnerFollowed = !currentFollowed, isFollowSubmitting = false) }
         }.onFailure { err ->
@@ -81,11 +89,14 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
     val serverUrl = detail.nvCommentServer ?: "https://public.nvcomment.nicovideo.jp"
     if (body.isBlank() || uiState.value.isCommentSubmitting) return
 
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    commentSubmitJob?.cancel()
+    commentSubmitJob = scope.launch {
         updateUiState { it.copy(isCommentSubmitting = true) }
-        val vposMs = playbackManager.exoPlayer.currentPosition.coerceAtLeast(0L)
-        interactionRepository.postComment(detail.id, threadId, serverUrl, body, commands, vposMs)
+        val vposMs = playbackManager.currentPositionMs
+        interactionRepository.postComment(detail.id, threadId, serverUrl, body, commands, vposMs, expectedSession = guard)
             .onSuccess { posted ->
+                if (!isSessionCurrent(guard)) return@launch
                 val updatedRaw = (pageCache[detail.id]?.rawComments ?: uiState.value.comments) + posted
                 pageCache[detail.id]?.let { pageCache[detail.id] = it.copy(rawComments = updatedRaw) }
                 val filtered = withContext(Dispatchers.Default) {
@@ -105,6 +116,7 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
                 }
             }
             .onFailure { err ->
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState { it.copy(isCommentSubmitting = false, feedbackMessage = "投稿失敗: ${err.localizedMessage}") }
             }
     }
@@ -117,6 +129,7 @@ fun ShortsViewModel.toggleNicoru(comment: CommentItem) {
     val latest = uiState.value.comments.find { it.id == comment.id } ?: comment
     if (latest.nicoruId?.startsWith("temp_") == true) return
 
+    val guard = currentSessionGuard()
     val targetId = latest.nicoruId
     val optimistic = uiState.value.comments.map {
         if (it.id == latest.id) {
@@ -128,9 +141,11 @@ fun ShortsViewModel.toggleNicoru(comment: CommentItem) {
     }
     updateUiState { it.copy(comments = optimistic) }
 
-    viewModelScope.launch {
+    nicoruJob?.cancel()
+    nicoruJob = scope.launch {
         if (targetId != null) {
-            interactionRepository.deleteNicoru(targetId).onFailure { err ->
+            interactionRepository.deleteNicoru(targetId, expectedSession = guard).onFailure { err ->
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState {
                     it.copy(comments = it.comments.map { c -> if (c.id == latest.id) latest else c }, feedbackMessage = err.localizedMessage)
                 }
@@ -138,12 +153,15 @@ fun ShortsViewModel.toggleNicoru(comment: CommentItem) {
         } else {
             interactionRepository.postNicoru(
                 detail.id, threadId, serverUrl, latest.no, latest.body,
-                if (latest.fork == CommentFork.OWNER) "owner" else "main"
+                if (latest.fork == CommentFork.OWNER) "owner" else "main",
+                expectedSession = guard,
             ).onSuccess { (realId, realCount) ->
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState {
                     it.copy(comments = it.comments.map { c -> if (c.id == latest.id) c.copy(nicoruId = realId, nicoruCount = realCount) else c })
                 }
             }.onFailure { err ->
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState {
                     it.copy(comments = it.comments.map { c -> if (c.id == latest.id) latest else c }, feedbackMessage = err.localizedMessage)
                 }
@@ -173,7 +191,7 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
     val itemThumb = uiState.value.items.firstOrNull { it.contentId == detail.id }?.shortThumbnailUrl
         ?.ifBlank { detail.thumbnailUrl }
         ?: detail.thumbnailUrl
-    viewModelScope.launch {
+    scope.launch {
         val existing = uiState.value.downloadsByVideoId[detail.id]
             ?: withContext(Dispatchers.IO) { manager.getDownload(detail.id) }
         when (existing?.status) {
@@ -207,9 +225,13 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
 
 fun ShortsViewModel.togglePlaylistSheet(visible: Boolean) {
     updateUiState { it.copy(isPlaylistSheetVisible = visible) }
-    if (visible && uiState.value.userMylists.isEmpty()) {
-        viewModelScope.launch {
-            cloudLibraryRepository?.getMylists()?.onSuccess { mylists ->
+    val guard = currentSessionGuard()
+    if (visible && userMylistsSessionGeneration != guard.generation) {
+        playlistLoadJob?.cancel()
+        playlistLoadJob = scope.launch {
+            cloudLibraryRepository?.getMylists(expectedSession = guard)?.onSuccess { mylists ->
+                if (!isSessionCurrent(guard)) return@launch
+                userMylistsSessionGeneration = guard.generation
                 updateUiState { it.copy(userMylists = mylists) }
             }
         }
@@ -218,8 +240,10 @@ fun ShortsViewModel.togglePlaylistSheet(visible: Boolean) {
 
 fun ShortsViewModel.addToWatchLater() {
     val detail = uiState.value.activeDetail ?: return
-    viewModelScope.launch {
-        val result = cloudLibraryRepository?.addWatchLater(detail.id)
+    val guard = currentSessionGuard()
+    scope.launch {
+        val result = cloudLibraryRepository?.addWatchLater(detail.id, expectedSession = guard)
+        if (!isSessionCurrent(guard)) return@launch
         updateUiState {
             it.copy(feedbackMessage = if (result?.isSuccess == true) "「あとで見る」に追加しました" else "追加に失敗しました")
         }
@@ -228,8 +252,10 @@ fun ShortsViewModel.addToWatchLater() {
 
 fun ShortsViewModel.addToMylist(mylistId: Long) {
     val detail = uiState.value.activeDetail ?: return
-    viewModelScope.launch {
-        val result = cloudLibraryRepository?.addMylistItem(mylistId, detail.id)
+    val guard = currentSessionGuard()
+    scope.launch {
+        val result = cloudLibraryRepository?.addMylistItem(mylistId, detail.id, expectedSession = guard)
+        if (!isSessionCurrent(guard)) return@launch
         updateUiState {
             it.copy(feedbackMessage = if (result?.isSuccess == true) "マイリストに追加しました" else "追加に失敗しました")
         }
@@ -238,17 +264,12 @@ fun ShortsViewModel.addToMylist(mylistId: Long) {
 
 fun ShortsViewModel.addToLocalPlaylist(playlistId: String) {
     val detail = uiState.value.activeDetail ?: return
-    viewModelScope.launch {
+    scope.launch {
         libraryRepository.addVideoToPlaylist(
-            playlistId = playlistId,
-            videoId = detail.id,
-            title = detail.title,
-            thumbnailUrl = detail.thumbnailUrl,
-            durationMs = detail.durationSeconds * 1000L,
-            ownerName = detail.ownerName,
-            viewCounter = detail.viewCount.toInt(),
-            commentCounter = detail.commentCount.toInt(),
-            likeCounter = detail.likeCount.toInt(),
+            playlistId = playlistId, videoId = detail.id, title = detail.title,
+            thumbnailUrl = detail.thumbnailUrl, durationMs = detail.durationSeconds * 1000L,
+            ownerName = detail.ownerName, viewCounter = detail.viewCount.toInt(),
+            commentCounter = detail.commentCount.toInt(), likeCounter = detail.likeCount.toInt(),
             mylistCounter = detail.mylistCount.toInt()
         )
         updateUiState { it.copy(feedbackMessage = "プレイリストに追加しました") }
@@ -258,18 +279,13 @@ fun ShortsViewModel.addToLocalPlaylist(playlistId: String) {
 fun ShortsViewModel.createPlaylistAndAdd(title: String) {
     val detail = uiState.value.activeDetail ?: return
     if (title.isBlank()) return
-    viewModelScope.launch {
+    scope.launch {
         val newId = libraryRepository.createPlaylist(title.trim())
         libraryRepository.addVideoToPlaylist(
-            playlistId = newId,
-            videoId = detail.id,
-            title = detail.title,
-            thumbnailUrl = detail.thumbnailUrl,
-            durationMs = detail.durationSeconds * 1000L,
-            ownerName = detail.ownerName,
-            viewCounter = detail.viewCount.toInt(),
-            commentCounter = detail.commentCount.toInt(),
-            likeCounter = detail.likeCount.toInt(),
+            playlistId = newId, videoId = detail.id, title = detail.title,
+            thumbnailUrl = detail.thumbnailUrl, durationMs = detail.durationSeconds * 1000L,
+            ownerName = detail.ownerName, viewCounter = detail.viewCount.toInt(),
+            commentCounter = detail.commentCount.toInt(), likeCounter = detail.likeCount.toInt(),
             mylistCounter = detail.mylistCount.toInt()
         )
         updateUiState { it.copy(feedbackMessage = "「${title.trim()}」に保存しました") }

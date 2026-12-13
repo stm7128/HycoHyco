@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.data.api.NicoAuthApiClient
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,10 +17,15 @@ import kotlinx.coroutines.flow.first
  */
 class AuthRepositoryImpl(
     private val authApiClient: NicoAuthApiClient,
-    private val authPreferencesDataSource: AuthPreferencesDataSource
+    private val authPreferencesDataSource: AuthPreferencesDataSource,
+    private val sessionTracker: AccountSessionTracker? = null,
 ) : AuthRepository {
 
     override val userSession: Flow<UserSession> = authPreferencesDataSource.userSession
+
+    init {
+        sessionTracker?.bindSessionFlow(userSession)
+    }
 
     override suspend fun importSessionCookie(cookieValue: String): Result<UserSession> {
         val fullCookie = normalizeSessionCookie(cookieValue)
@@ -37,7 +43,11 @@ class AuthRepositoryImpl(
             isPremium = profile.isPremium,
             userSessionCookie = fullCookie
         )
-        return persist(session)
+        return persist(session).also { result ->
+            if (result.isSuccess) {
+                sessionTracker?.markExplicitSessionTransition()
+            }
+        }
     }
 
     override suspend fun refreshProfile(): Result<UserSession> {
@@ -63,6 +73,7 @@ class AuthRepositoryImpl(
 
     override suspend fun logout() {
         authPreferencesDataSource.clearSession()
+        sessionTracker?.markExplicitSessionTransition()
         withContext(Dispatchers.Main.immediate) { clearWebLoginCookies() }
     }
 

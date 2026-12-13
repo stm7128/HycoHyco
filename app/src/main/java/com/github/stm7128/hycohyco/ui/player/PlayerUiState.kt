@@ -40,6 +40,8 @@ enum class PlayerDisplayMode {
  */
 data class PlayerUiState(
     val isLoggedIn: Boolean = false,
+    /** アカウント切替ごとに更新されるセッション世代（入力状態分離用） */
+    val sessionGeneration: Long = 0L,
     /** 現在の表示モード */
     val displayMode: PlayerDisplayMode = PlayerDisplayMode.HIDDEN,
 

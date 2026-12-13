@@ -1,0 +1,88 @@
+package com.github.stm7128.hycohyco.ui.library
+
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+
+/**
+ * [LibraryViewModel] のアカウントセッション切り替え・クラウド状態初期化操作。
+ */
+internal fun LibraryViewModel.currentSessionGuard(): SessionRequestGuard =
+    sessionTracker.currentGuard()
+
+internal fun LibraryViewModel.isSessionCurrent(guard: SessionRequestGuard): Boolean =
+    sessionTracker.matches(guard)
+
+internal fun LibraryViewModel.observeAccountSession() {
+    sessionTracker.state
+        .onEach { sessionState ->
+            val wasLoggedIn = uiState.value.isUserLoggedIn
+            val prevGen = lastSessionGeneration
+            lastSessionGeneration = sessionState.generation
+            val sessionChanged = prevGen != null && prevGen != sessionState.generation
+            val isLoggedIn = sessionState.session.isLoggedIn
+
+            if (sessionChanged) {
+                resetCloudStateForSessionSwitch(isLoggedIn = isLoggedIn)
+            } else {
+                updateUiState { it.copy(isUserLoggedIn = isLoggedIn) }
+            }
+
+            if (isLoggedIn && (sessionChanged || !wasLoggedIn || uiState.value.selectedSubTab == LibrarySubTab.MYLIST)) {
+                refreshCloudData()
+            }
+            if (isLoggedIn && (sessionChanged || !wasLoggedIn)) {
+                refreshSelectedHistoryIfCloud()
+            }
+        }
+        .launchIn(scope)
+}
+
+/**
+ * ログアウト・アカウント切替・再ログイン時にクラウド専用状態および進行中クラウド Job を即座に初期化する。
+ * 端末ローカル状態（視聴履歴・ローカルプレイリスト・オフライン保存）は維持する。
+ */
+internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolean) {
+    cloudHistoryJob?.cancel()
+    cloudHistoryJob = null
+    cloudMylistJob?.cancel()
+    cloudMylistJob = null
+    cloudMutationJob?.cancel()
+    cloudMutationJob = null
+    updateUiState {
+        it.copy(
+            isUserLoggedIn = isLoggedIn,
+            watchLaterVideos = emptyList(),
+            cloudMylists = emptyList(),
+            activeCloudMylist = null,
+            activeCloudMylistVideos = emptyList(),
+            isCloudLoading = false,
+            cloudWatchItems = emptyList(),
+            cloudWatchNextCursor = null,
+            cloudWatchHasLoaded = false,
+            isCloudWatchLoading = false,
+            isCloudWatchLoadingMore = false,
+            cloudWatchError = null,
+            cloudLikeItems = emptyList(),
+            cloudLikePage = 1,
+            cloudLikeHasMore = false,
+            cloudLikeHasLoaded = false,
+            isCloudLikeLoading = false,
+            isCloudLikeLoadingMore = false,
+            cloudLikeError = null,
+            nicoruPassiveItems = emptyList(),
+            nicoruPassiveNextCursor = null,
+            nicoruPassiveTotalCount = null,
+            nicoruPassiveHasLoaded = false,
+            isNicoruPassiveLoading = false,
+            isNicoruPassiveLoadingMore = false,
+            nicoruPassiveError = null,
+            nicoruActiveItems = emptyList(),
+            nicoruActiveNextCursor = null,
+            nicoruActiveHasLoaded = false,
+            isNicoruActiveLoading = false,
+            isNicoruActiveLoadingMore = false,
+            nicoruActiveError = null,
+        )
+    }
+}

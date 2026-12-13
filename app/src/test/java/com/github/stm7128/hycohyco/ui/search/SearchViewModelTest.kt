@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
@@ -243,7 +244,8 @@ class SearchViewModelTest {
         }
 
         override suspend fun searchShorts(
-            query: String, sort: SearchSort, page: Int, pageSize: Int, isTagSearch: Boolean
+            query: String, sort: SearchSort, page: Int, pageSize: Int, isTagSearch: Boolean,
+            expectedSession: SessionRequestGuard?,
         ): Result<List<VideoSummary>> {
             shortRequests += ShortRequest(query, sort, page, isTagSearch)
             return videos(query, (page - 1) * pageSize, pageSize)

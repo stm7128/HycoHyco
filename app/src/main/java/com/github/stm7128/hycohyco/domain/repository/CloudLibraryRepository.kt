@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 
 /**
  * ニコニコ公式クラウドライブラリ（あとで見る、公式マイリスト、フォロー新着、投稿者動画）リポジトリ
@@ -19,51 +20,51 @@ interface CloudLibraryRepository {
     /**
      * 公式「あとで見る」の動画一覧を取得する
      */
-    suspend fun getWatchLaterVideos(page: Int = 1): Result<List<VideoSummary>>
+    suspend fun getWatchLaterVideos(page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * 動画を公式「あとで見る」に追加する
      */
-    suspend fun addWatchLater(videoId: String): Result<Unit>
+    suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 動画を公式「あとで見る」から削除する
      */
-    suspend fun deleteWatchLaterItem(itemId: String): Result<Unit>
+    suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * ログインユーザーの公式マイリスト一覧を取得する
      */
-    suspend fun getMylists(): Result<List<CloudMylist>>
+    suspend fun getMylists(expectedSession: SessionRequestGuard? = null): Result<List<CloudMylist>>
 
-    suspend fun createMylist(name: String, description: String, isPublic: Boolean): Result<CloudMylist>
-    suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean): Result<Unit>
-    suspend fun deleteMylist(mylistId: Long): Result<Unit>
+    suspend fun createMylist(name: String, description: String, isPublic: Boolean, expectedSession: SessionRequestGuard? = null): Result<CloudMylist>
+    suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean, expectedSession: SessionRequestGuard? = null): Result<Unit>
+    suspend fun deleteMylist(mylistId: Long, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 動画を公式マイリストに追加する
      */
-    suspend fun addMylistItem(mylistId: Long, videoId: String): Result<Unit>
+    suspend fun addMylistItem(mylistId: Long, videoId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 動画を公式マイリストから削除する
      */
-    suspend fun deleteMylistItem(mylistId: Long, itemId: String): Result<Unit>
+    suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 指定された公式マイリストの動画一覧を取得する
      */
-    suspend fun getMylistVideos(mylistId: Long, page: Int = 1): Result<List<VideoSummary>>
+    suspend fun getMylistVideos(mylistId: Long, page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * 指定された公式マイリストのメタ情報（タイトル等）および動画一覧を取得する
      */
-    suspend fun getMylistDetail(mylistId: Long): Result<Pair<CloudMylist, List<VideoSummary>>>
+    suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard? = null): Result<Pair<CloudMylist, List<VideoSummary>>>
 
     /**
      * フォロー中投稿者の新着動画タイムラインを取得する
      */
-    suspend fun getFollowFeed(): Result<List<VideoSummary>>
+    suspend fun getFollowFeed(expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
 
     /**
      * 指定された投稿者の公開動画一覧と総数を取得する (デフォルト: 投稿日時が新しい順)
@@ -126,26 +127,26 @@ interface CloudLibraryRepository {
     suspend fun searchUsers(keyword: String, offset: Int = 0): Result<UserSearchPage>
 
     /** クラウド視聴履歴を取得する (カーソルページネーション対応) */
-    suspend fun getCloudWatchHistory(cursor: String? = null): Result<CloudHistoryPage<CloudWatchHistoryItem>>
+    suspend fun getCloudWatchHistory(cursor: String? = null, expectedSession: SessionRequestGuard? = null): Result<CloudHistoryPage<CloudWatchHistoryItem>>
 
     /** クラウド視聴履歴を削除する (videoId = null 時は全件削除) */
-    suspend fun deleteCloudWatchHistory(videoId: String? = null): Result<Unit>
+    suspend fun deleteCloudWatchHistory(videoId: String? = null, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /** いいね！履歴を取得する */
-    suspend fun getCloudLikeHistory(page: Int = 1): Result<CloudHistoryPage<CloudLikeHistoryItem>>
+    suspend fun getCloudLikeHistory(page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<CloudHistoryPage<CloudLikeHistoryItem>>
 
     /** いいね！を解除する */
-    suspend fun unlikeCloudVideo(videoId: String): Result<Unit>
+    suspend fun unlikeCloudVideo(videoId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /** ニコられた履歴を取得する */
-    suspend fun getNicoruReceiveHistory(cursor: String? = null, byVideoOwner: Boolean = false): Result<CloudHistoryPage<NicoruHistoryItem>>
+    suspend fun getNicoruReceiveHistory(cursor: String? = null, byVideoOwner: Boolean = false, expectedSession: SessionRequestGuard? = null): Result<CloudHistoryPage<NicoruHistoryItem>>
 
     /** ニコられた合計回数を取得する */
-    suspend fun getNicoruReceiveCount(): Result<Int>
+    suspend fun getNicoruReceiveCount(expectedSession: SessionRequestGuard? = null): Result<Int>
 
     /** ニコった履歴を取得する */
-    suspend fun getNicoruSendHistory(cursor: String? = null): Result<CloudHistoryPage<NicoruHistoryItem>>
+    suspend fun getNicoruSendHistory(cursor: String? = null, expectedSession: SessionRequestGuard? = null): Result<CloudHistoryPage<NicoruHistoryItem>>
 
     /** ニコった（ニコる）を取り消し・削除する */
-    suspend fun deleteNicoruSendItem(nicoruId: String): Result<Unit>
+    suspend fun deleteNicoruSendItem(nicoruId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 }

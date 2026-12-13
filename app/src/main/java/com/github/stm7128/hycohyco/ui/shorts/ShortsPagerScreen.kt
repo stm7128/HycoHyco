@@ -58,7 +58,7 @@ fun ShortsPagerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackManager.playbackState.collectAsStateWithLifecycle()
-    val exoPlayer = viewModel.playbackManager.exoPlayer
+    val exoPlayer = requireNotNull(viewModel.playbackManager.platformPlayer)
     val context = LocalContext.current
 
     var selectedOwner by remember { mutableStateOf<Pair<Long, String>?>(null) }

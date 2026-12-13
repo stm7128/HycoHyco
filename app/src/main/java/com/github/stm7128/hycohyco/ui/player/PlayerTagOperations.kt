@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
@@ -26,7 +25,7 @@ fun PlayerViewModel.clearTagEditFeedback() = updatePlayerUiState {
 /** 照会中にタグが編集されても、現在の一覧へ大百科メタデータだけを反映する */
 internal fun PlayerViewModel.enrichTagsWithNicodic(videoId: String, tags: List<VideoTag>) {
     if (tags.isEmpty()) return
-    viewModelScope.launch {
+    scope.launch {
         val enriched = videoRepository.enrichTagsWithNicodic(tags)
         updatePlayerUiState { state ->
             val detail = state.videoDetail
@@ -52,6 +51,7 @@ private fun PlayerViewModel.submitTagEdit(
     val detail = state.videoDetail ?: return
     if (state.tagEditState.isSubmitting || operations.isEmpty()) return
 
+    val guard = currentSessionGuard()
     val submission = detail.startTagEdit(operations, state.isOfflineMode)
     updatePlayerUiState {
         it.copy(
@@ -61,11 +61,20 @@ private fun PlayerViewModel.submitTagEdit(
     }
     if (!submission.isSubmitting) return
 
-    tagMutationJob = viewModelScope.launch {
-        val updatedTags = videoRepository.submitTagEdit(detail, operations, successSummary, submission, isBatch) { editState, tags ->
+    tagMutationJob?.cancel()
+    tagMutationJob = scope.launch {
+        val updatedTags = videoRepository.submitTagEdit(
+            detail = detail,
+            operations = operations,
+            successSummary = successSummary,
+            submission = submission,
+            isBatch = isBatch,
+            expectedSession = guard,
+            canPublish = { isSessionCurrent(guard) },
+        ) { editState, tags ->
             updatePlayerUiState { current ->
                 val currentDetail = current.videoDetail
-                if (currentDetail?.id != detail.id || current.tagEditState.submissionToken !== submission.submissionToken) {
+                if (!isSessionCurrent(guard) || currentDetail?.id != detail.id || current.tagEditState.submissionToken !== submission.submissionToken) {
                     return@updatePlayerUiState current
                 }
                 current.copy(
@@ -75,6 +84,8 @@ private fun PlayerViewModel.submitTagEdit(
                 )
             }
         }
-        updatedTags?.let { enrichTagsWithNicodic(detail.id, it) }
+        if (isSessionCurrent(guard)) {
+            updatedTags?.let { enrichTagsWithNicodic(detail.id, it) }
+        }
     }
 }

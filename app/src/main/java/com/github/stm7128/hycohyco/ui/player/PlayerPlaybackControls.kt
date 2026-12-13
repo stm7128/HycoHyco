@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
@@ -36,7 +35,7 @@ private fun PlayerViewModel.persistDanmakuSettings(
 ) {
     updatePlayerUiState { it.copy(danmakuSettings = settings) }
     danmakuSaveJob?.cancel()
-    danmakuSaveJob = viewModelScope.launch {
+    danmakuSaveJob = scope.launch {
         if (debounceMs > 0L) delay(debounceMs)
         playerPreferencesDataSource?.setDanmakuSettings(settings)
     }
@@ -79,27 +78,27 @@ fun PlayerViewModel.updateDanmakuSettings(newSettings: DanmakuDisplaySettings) {
 }
 
 fun PlayerViewModel.updateNgConfig(newConfig: CommentNgConfig) {
-    viewModelScope.launch { ngPreferencesDataSource.saveNgConfig(newConfig) }
+    scope.launch { ngPreferencesDataSource.saveNgConfig(newConfig) }
 }
 
 fun PlayerViewModel.addNgUserId(userId: String) {
-    viewModelScope.launch { ngPreferencesDataSource.addNgUserId(userId) }
+    scope.launch { ngPreferencesDataSource.addNgUserId(userId) }
 }
 
 fun PlayerViewModel.addNgWord(word: String) {
-    viewModelScope.launch { ngPreferencesDataSource.addNgWord(word) }
+    scope.launch { ngPreferencesDataSource.addNgWord(word) }
 }
 
 fun PlayerViewModel.setGestureMode(mode: PlayerGestureMode) {
-    viewModelScope.launch { playerPreferencesDataSource?.setGestureMode(mode) }
+    scope.launch { playerPreferencesDataSource?.setGestureMode(mode) }
 }
 
 fun PlayerViewModel.setDoubleTapSeekSeconds(seconds: Int) {
-    viewModelScope.launch { playerPreferencesDataSource?.setDoubleTapSeekSeconds(seconds) }
+    scope.launch { playerPreferencesDataSource?.setDoubleTapSeekSeconds(seconds) }
 }
 
 fun PlayerViewModel.setUseNicovideoGay(enabled: Boolean) {
-    viewModelScope.launch { playerPreferencesDataSource?.setUseNicovideoGay(enabled) }
+    scope.launch { playerPreferencesDataSource?.setUseNicovideoGay(enabled) }
 }
 
 fun PlayerViewModel.setSleepTimerMode(mode: com.github.stm7128.hycohyco.player.SleepTimerMode) {
@@ -107,13 +106,13 @@ fun PlayerViewModel.setSleepTimerMode(mode: com.github.stm7128.hycohyco.player.S
 }
 
 fun PlayerViewModel.setCoexistAudio(enabled: Boolean) {
-    viewModelScope.launch { playerPreferencesDataSource?.setCoexistAudio(enabled) }
+    scope.launch { playerPreferencesDataSource?.setCoexistAudio(enabled) }
 }
 
 fun PlayerViewModel.setAutoEnterPip(enabled: Boolean) {
-    viewModelScope.launch { playerPreferencesDataSource?.setAutoEnterPip(enabled) }
+    scope.launch { playerPreferencesDataSource?.setAutoEnterPip(enabled) }
 }
 
 fun PlayerViewModel.setResumePlaybackEnabled(enabled: Boolean) {
-    viewModelScope.launch { playerPreferencesDataSource?.setResumePlaybackEnabled(enabled) }
+    scope.launch { playerPreferencesDataSource?.setResumePlaybackEnabled(enabled) }
 }

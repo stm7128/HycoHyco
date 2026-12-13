@@ -1,9 +1,10 @@
 package com.github.stm7128.hycohyco.ui.home
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.util.safeLogD
+import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.domain.model.HomeRecommendFeed
 import com.github.stm7128.hycohyco.domain.model.RankingGenre
 import com.github.stm7128.hycohyco.domain.model.RankingTerm
@@ -12,13 +13,13 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,11 +33,17 @@ sealed interface HomeRankingUiState {
  * ホーム画面の ViewModel (おすすめ / 人気ランキング / フォロー新着 / ショート)
  */
 class HomeViewModel(
-    private val videoRepository: VideoRepository,
+    internal val videoRepository: VideoRepository,
     private val authRepository: AuthRepository? = null,
     private val cloudLibraryRepository: CloudLibraryRepository? = null,
-    private val themeRepository: ThemeRepository? = null
+    private val themeRepository: ThemeRepository? = null,
+    accountSessionTracker: AccountSessionTracker? = null,
+    requestScope: CoroutineScope? = null,
 ) : ViewModel() {
+
+    internal val scope = requestScope ?: viewModelScope
+    internal val sessionTracker: AccountSessionTracker =
+        accountSessionTracker ?: AccountSessionTracker(authRepository = authRepository, scope = scope)
 
     private val _homeMode = MutableStateFlow(HomeMode.RANKING)
     val homeMode: StateFlow<HomeMode> = _homeMode.asStateFlow()
@@ -83,19 +90,22 @@ class HomeViewModel(
     private val _shortsError = MutableStateFlow<String?>(null)
     val shortsError: StateFlow<String?> = _shortsError.asStateFlow()
 
-    private var hasAppliedInitialMode = false
-    private var lastObservedSessionCookie: String? = null
+    internal var hasAppliedInitialMode = false
+    internal var lastSessionGeneration: Long? = null
     private var rankingJob: Job? = null
     private var recommendJob: Job? = null
     private var followJob: Job? = null
     private var shortsJob: Job? = null
 
-    private val videoSummaryCache = ConcurrentHashMap<String, VideoSummary>()
-    private var enrichJob: Job? = null
+    internal val videoSummaryCache = ConcurrentHashMap<String, VideoSummary>()
+    internal var enrichJob: Job? = null
 
     init {
+        // 先にセッション購読を開始し、初期タブ判定前にログイン状態を同期する
+        observeAccountSession()
+
         // 設定された初期ホームタブを優先読み込み（ランキング先行通信の無駄を根絶）
-        viewModelScope.launch {
+        scope.launch {
             val initialMode = themeRepository?.themeSettings?.first()?.defaultHomeMode ?: HomeMode.RANKING
             _homeMode.value = initialMode
             hasAppliedInitialMode = true
@@ -106,26 +116,30 @@ class HomeViewModel(
                 HomeMode.SHORTS -> loadShortsFeed()
             }
         }
+    }
 
-        authRepository?.userSession
-            ?.onEach { session ->
-                val prevCookie = lastObservedSessionCookie
-                lastObservedSessionCookie = session.userSessionCookie
-                _isUserLoggedIn.value = session.isLoggedIn
+    internal fun setLoggedInState(loggedIn: Boolean) {
+        _isUserLoggedIn.value = loggedIn
+    }
 
-                if (prevCookie != null && prevCookie != session.userSessionCookie) {
-                    if (_homeMode.value == HomeMode.RECOMMEND || _recommendFeed.value.videos.isNotEmpty()) {
-                        loadRecommendFeed()
-                    }
-                    if (!session.isLoggedIn) {
-                        _followFeed.value = emptyList()
-                    }
-                }
-                if (session.isLoggedIn && _homeMode.value == HomeMode.FOLLOW && _followFeed.value.isEmpty()) {
-                    loadFollowFeed()
-                }
-            }
-            ?.launchIn(viewModelScope)
+    internal fun replaceFollowFeedSummaries(transform: (VideoSummary) -> VideoSummary) {
+        _followFeed.value = _followFeed.value.map(transform)
+    }
+
+    internal fun resetSessionPersonalizedFeeds() {
+        recommendJob?.cancel(); recommendJob = null
+        followJob?.cancel(); followJob = null
+        shortsJob?.cancel(); shortsJob = null
+        enrichJob?.cancel(); enrichJob = null
+        _recommendFeed.value = HomeRecommendFeed()
+        _isRecommendLoading.value = false
+        _recommendError.value = null
+        _followFeed.value = emptyList()
+        _isFollowLoading.value = false
+        _followError.value = null
+        _shortsFeed.value = emptyList()
+        _isShortsLoading.value = false
+        _shortsError.value = null
     }
 
     fun selectHomeMode(mode: HomeMode) {
@@ -164,17 +178,20 @@ class HomeViewModel(
     }
 
     fun loadRecommendFeed() {
+        val guard = sessionTracker.currentGuard()
         recommendJob?.cancel()
-        recommendJob = viewModelScope.launch {
+        recommendJob = scope.launch {
             _isRecommendLoading.value = true
             _recommendError.value = null
-            videoRepository.getHomeRecommendFeed(limit = 50)
+            videoRepository.getHomeRecommendFeed(limit = 50, expectedSession = guard)
                 .onSuccess { feed ->
+                    if (!sessionTracker.matches(guard)) return@launch
                     _recommendFeed.value = feed
                     _isRecommendLoading.value = false
                 }
                 .onFailure { error ->
-                    Log.e("HomeViewModel", "ホームおすすめ取得失敗", error)
+                    if (!sessionTracker.matches(guard)) return@launch
+                    safeLogE("HomeViewModel", "ホームおすすめ取得失敗", error)
                     _recommendError.value = error.localizedMessage ?: "おすすめ動画の読み込みに失敗しました"
                     _isRecommendLoading.value = false
                 }
@@ -182,17 +199,20 @@ class HomeViewModel(
     }
 
     fun loadShortsFeed() {
+        val guard = sessionTracker.currentGuard()
         shortsJob?.cancel()
-        shortsJob = viewModelScope.launch {
+        shortsJob = scope.launch {
             _isShortsLoading.value = true
             _shortsError.value = null
-            videoRepository.getRecommendedShorts(limit = 20)
+            videoRepository.getRecommendedShorts(limit = 20, expectedSession = guard)
                 .onSuccess { list ->
+                    if (!sessionTracker.matches(guard)) return@launch
                     _shortsFeed.value = list
                     _isShortsLoading.value = false
                 }
                 .onFailure { error ->
-                    Log.e("HomeViewModel", "ショートフィード取得失敗", error)
+                    if (!sessionTracker.matches(guard)) return@launch
+                    safeLogE("HomeViewModel", "ショートフィード取得失敗", error)
                     _shortsError.value = error.localizedMessage ?: "ショートの読み込みに失敗しました"
                     _isShortsLoading.value = false
                 }
@@ -200,17 +220,21 @@ class HomeViewModel(
     }
 
     fun loadFollowFeed() {
+        val guard = sessionTracker.currentGuard()
+        if (!guard.isLoggedIn) return
         followJob?.cancel()
-        followJob = viewModelScope.launch {
+        followJob = scope.launch {
             _isFollowLoading.value = true
             _followError.value = null
-            cloudLibraryRepository?.getFollowFeed()?.onSuccess { list ->
-                Log.d("HomeViewModel", "フォロー新着取得成功: ${list.size}件")
+            cloudLibraryRepository?.getFollowFeed(expectedSession = guard)?.onSuccess { list ->
+                if (!sessionTracker.matches(guard)) return@launch
+                safeLogD("HomeViewModel", "フォロー新着取得成功: ${list.size}件")
                 _followFeed.value = list
                 _isFollowLoading.value = false
-                enrichFollowFeed(list)
+                enrichFollowFeedInternal(list)
             }?.onFailure { error ->
-                Log.e("HomeViewModel", "フォロー新着取得失敗", error)
+                if (!sessionTracker.matches(guard)) return@launch
+                safeLogE("HomeViewModel", "フォロー新着取得失敗", error)
                 _followError.value = error.localizedMessage ?: "フォロー新着の読み込みに失敗しました"
                 _isFollowLoading.value = false
             } ?: run {
@@ -219,53 +243,13 @@ class HomeViewModel(
         }
     }
 
-    private fun enrichFollowFeed(videos: List<VideoSummary>) {
-        if (videos.any { videoSummaryCache.containsKey(it.contentId) }) {
-            _followFeed.value = _followFeed.value.map { item ->
-                val cached = videoSummaryCache[item.contentId]
-                if (cached != null) mergeFollowSummary(item, cached) else item
-            }
-        }
-
-        val targets = videos.filter { it.viewCounter <= 0 && !videoSummaryCache.containsKey(it.contentId) }
-        if (targets.isEmpty()) return
-
-        enrichJob?.cancel()
-        enrichJob = viewModelScope.launch {
-            videoRepository.getVideoSummaries(targets.map { it.contentId })
-                .onSuccess { summaries ->
-                    summaries.forEach { s -> videoSummaryCache[s.contentId] = s }
-                    val summaryMap = summaries.associateBy { it.contentId }
-                    if (summaryMap.isNotEmpty()) {
-                        _followFeed.value = _followFeed.value.map { item ->
-                            val s = summaryMap[item.contentId] ?: videoSummaryCache[item.contentId]
-                            if (s != null) mergeFollowSummary(item, s) else item
-                        }
-                    }
-                }
-                .onFailure { error ->
-                    Log.e("HomeViewModel", "スナップショット一括補完失敗: ${error.message}", error)
-                }
-        }
-    }
-
-    private fun mergeFollowSummary(item: VideoSummary, summary: VideoSummary): VideoSummary =
-        item.copy(
-            viewCounter = summary.viewCounter,
-            commentCounter = summary.commentCounter,
-            likeCounter = summary.likeCounter,
-            mylistCounter = summary.mylistCounter,
-            ownerName = summary.ownerName.takeIf { it.isNotBlank() && !it.startsWith("ID:") } ?: item.ownerName,
-            ownerId = summary.ownerId.ifBlank { item.ownerId }
-        )
-
     private fun loadRanking(
         genre: RankingGenre,
         term: RankingTerm,
         keepExistingContent: Boolean = false
     ) {
         rankingJob?.cancel()
-        rankingJob = viewModelScope.launch {
+        rankingJob = scope.launch {
             if (keepExistingContent) {
                 _isRankingRefreshing.value = true
             } else {

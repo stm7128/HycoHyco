@@ -44,6 +44,7 @@
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
+| `util/SafeLog.kt` | JVM 単体テスト環境で `android.util.Log` 未モック時の例外を安全に抑止するログ出力ヘルパー |
 | `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
 
 ---
@@ -135,7 +136,9 @@
 | `AuthRepositoryImpl.kt` | ログインセッション抽出・Cookie 検証・保存・プロフィール検証・ログアウト実装 |
 | `AppUpdateRepositoryImpl.kt` | `GitHubReleaseApiClient` 結果の許可ドメイン検証・`.apk` 解決・[AppReleaseInfo] 変換実装 |
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
-| `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装 |
+| `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証付き） |
+| `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
+| `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
 | `LibraryRepositoryImpl.kt` | 端末視聴履歴・レジューム位置・ローカルプレイリスト・検索履歴と最新メタデータ補完の実装 |
@@ -190,6 +193,7 @@
 | `domain/repository/LibraryRepository.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴契約 |
 | `domain/repository/ThemeRepository.kt` | テーマ・初期ホームタブ設定契約 |
 | `domain/repository/VideoRepository.kt` | 動画詳細・ストリーム・コメント・過去ログ・検索・おすすめ・タグ操作契約 |
+| `domain/session/AccountSessionTracker.kt` | アカウント交代・ログアウト・再ログインの世代追跡と送信前セッションガード (`SessionRequestGuard`, `SessionMismatchException`) |
 | `domain/usecase/OfflinePlaybackResolver.kt` | ローカル保存済み映像・音声・ローカル HLS・コメント JSON を解決して再生データ化する UseCase |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）の統一パーサー |
@@ -201,7 +205,8 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `NicoPlaybackManager.kt` | Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
+| `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
+| `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
 | `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |
 | `LocalMediaSourceFactory.kt` | ローカル保存 HLS / 動画・音声ファイルから `mediaId` 付き `MediaSource` を構築するヘルパー |
@@ -307,6 +312,7 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `HomeViewModel.kt` | おすすめ・ランキング（期間切替）・フォロー新着（カーソル追加読込）・ショートフィードの状態管理 |
+| `HomeSessionOperations.kt` | `AccountSessionTracker` によるホーム画面セッション監視・個人化フィード初期化・フォロー補完拡張 |
 | `HomeScreen.kt` | ホーム画面タブ切替・ランキング表示＆各フィードコンテナ |
 | `HomeRecommendFeedView.kt` | パーソナライズ「おすすめ」フィード（おすすめタグ抽出・理由タグ付きカード） |
 | `HomeFollowFeedView.kt` | フォロー中投稿者の新着動画フィード＆共通ヘッダー更新ボタン `HomeRefreshButton` |
@@ -332,6 +338,7 @@
 | :--- | :--- |
 | `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ（端末/視聴/いいね/ニコられた/ニコった）・マイリストサブタブ定義 |
 | `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロードを管理し、監視中の保存一覧から完了項目の合計容量を集計する |
+| `LibrarySessionOperations.kt` | セッション切替時の進行中クラウド Job キャンセル・クラウド状態初期化拡張（ローカル資産維持） |
 | `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド各種履歴（取得・ページネーション・削除・いいね解除・ニコる解除）拡張 |
 | `LibraryCloudMylistOperations.kt` | `LibraryViewModel` の公式「あとで見る」「マイリスト」取得・並び替え・削除拡張 |
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |
@@ -360,7 +367,8 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
-| `PlayerViewModel.kt` | 動画読み込み・Media3 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
+| `PlayerViewModel.kt` | 動画読み込み・`PlaybackEngine` 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
+| `PlayerSessionOperations.kt` | セッション切替時のマイリスト／リアクション／タグ／コメント入力世代リセットおよび設定 Flow 購読拡張 |
 | `PlayerPlaybackControls.kt` | ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF・オフライン保存拡張関数群 |
 | `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・プラン付き置換起動・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・世代保護付きメタデータ補完）拡張関数群 |
 | `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの挿入・追加・並び替え・削除・前後ナビゲーション算出・サマリ合成純粋関数および `PlayerQueueActions` |
@@ -447,7 +455,8 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `ShortsUiState.kt` | ショートプリフェッチキャッシュおよび `VerticalPager` 連続再生画面の状態モデル |
-| `ShortsViewModel.kt` | ショート動画の連続再生制御・速度/リピート管理・ExoPlayer 協調制御 ViewModel |
+| `ShortsViewModel.kt` | ショート動画の連続再生制御・速度/リピート管理・`PlaybackEngine` 協調制御 ViewModel |
+| `ShortsSessionOperations.kt` | セッション切替時の先読みキャッシュ／マイリスト／リアクション初期化および設定監視拡張 |
 | `ShortsQueueOperations.kt` | ショート詳細/コメント取得・前後プリフェッチ・無限キュー延長・履歴同期拡張 |
 | `ShortsInteractionOperations.kt` | ショートにおけるいいね・フォロー・コメント・ニコる・プレイリスト・オフライン保存操作拡張 |
 | `ShortsTagOperations.kt` | ショートのタグ単発・一括操作、確定済み一覧のページキャッシュ反映と大百科補完 |

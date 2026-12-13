@@ -13,11 +13,12 @@ import com.github.stm7128.hycohyco.data.api.toDomainComments
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.*
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -37,17 +38,26 @@ class VideoRepositoryImpl(
     private val videoApiClient: NicoVideoApiClient = NicoVideoApiClient(),
     private val commonsApiClient: NicoCommonsApiClient = NicoCommonsApiClient(),
     private val watchDataCache: WatchDataCache = WatchDataCache(apiClient),
+    private val sessionTracker: AccountSessionTracker? = null,
 ) : VideoRepository {
     private val tagMutationHelper by lazy {
         VideoTagMutationHelper(tagApiClient = tagApiClient, watchDataCache = watchDataCache)
     }
 
-    private suspend fun getUserSessionCookie(): String {
-        return authPreferencesDataSource?.userSession?.first()?.formattedCookieHeader.orEmpty()
-    }
+    private suspend fun verifySessionCookie(
+        expectedSession: SessionRequestGuard?,
+        requireLoggedIn: Boolean = false,
+        loginMessage: String = "タグを編集するにはニコニコアカウントへのログインが必要です",
+    ): String = resolveVerifiedSessionCookie(
+        authPreferencesDataSource = authPreferencesDataSource,
+        sessionTracker = sessionTracker,
+        expectedSession = expectedSession,
+        requireLoggedIn = requireLoggedIn,
+        loginRequiredMessage = loginMessage,
+    )
 
-    override suspend fun getVideoDetail(videoId: String): Result<VideoDetail> = suspendRunCatching {
-        val sessionCookie = getUserSessionCookie()
+    override suspend fun getVideoDetail(videoId: String, expectedSession: SessionRequestGuard?): Result<VideoDetail> = suspendRunCatching {
+        val sessionCookie = verifySessionCookie(expectedSession)
         val (rootDto, _) = watchDataCache.getWatchData(videoId, userSessionCookie = sessionCookie)
         VideoDetailMapper.mapToVideoDetail(rootDto)
     }
@@ -56,81 +66,37 @@ class VideoRepositoryImpl(
         videoId: String,
         preferredQualityId: String?,
         qualityPreference: QualityPreference,
+        expectedSession: SessionRequestGuard?,
     ): Result<VideoStreamSession> = suspendRunCatching {
-        val sessionCookie = getUserSessionCookie()
+        val sessionCookie = verifySessionCookie(expectedSession)
         val (rootDto, nicosid) = watchDataCache.getWatchData(videoId, userSessionCookie = sessionCookie)
-        val payload = rootDto.data
-            ?: throw IllegalStateException("動画メタデータの取得に失敗しました")
+        val plan = resolveDomandStreamPlan(rootDto, preferredQualityId, qualityPreference)
 
-        val clientDto = payload.client
-            ?: throw IllegalStateException("client.watchTrackId が見つかりません")
-        val domandDto = payload.media?.domand
-            ?: throw IllegalStateException("media.domand 情報が見つかりません")
-
-        val availableVideos = domandDto.videos.filter { it.isAvailable }
-        if (availableVideos.isEmpty()) {
-            throw IllegalStateException("再生可能な映像トラックがありません")
-        }
-
-        val availableAudios = domandDto.audios.filter { it.isAvailable }
-        if (availableAudios.isEmpty()) {
-            throw IllegalStateException("再生可能な音声トラックがありません")
-        }
-
-        // 音声は最高ビットレートのトラックを選択
-        val selectedAudio = availableAudios.maxByOrNull { it.bitRate } ?: availableAudios.first()
-
-        // 映像トラックの決定 & 画質固定フラグ判定
-        val (selectedVideo, isQualityFixed) = if (preferredQualityId != null) {
-            val matched = availableVideos.find { it.id == preferredQualityId } ?: availableVideos.first()
-            matched to true
-        } else {
-            val targetHeight = qualityPreference.targetHeight
-            if (targetHeight == null) {
-                // AUTO: 自動ABRに委ねる
-                (availableVideos.maxByOrNull { it.height } ?: availableVideos.first()) to false
-            } else {
-                val matched = availableVideos.filter { it.height <= targetHeight }.maxByOrNull { it.height }
-                    ?: availableVideos.minByOrNull { it.height }
-                    ?: availableVideos.first()
-                matched to true
-            }
-        }
-
-        // 画質固定時は選択画質ペアのみ要求し、AUTO時は全直積ペアを要求してExoPlayerのABRを動作させる
-        val outputs = if (isQualityFixed) {
-            listOf(listOf(selectedVideo.id, selectedAudio.id))
-        } else {
-            availableVideos.flatMap { video ->
-                availableAudios.map { audio ->
-                    listOf(video.id, audio.id)
-                }
-            }
-        }
-
+        val verifiedCookie = verifySessionCookie(expectedSession)
         val (contentUrl, domandBidCookie) = apiClient.fetchDomandHlsAccessRight(
             videoId = videoId,
-            watchTrackId = clientDto.watchTrackId,
-            accessRightKey = domandDto.accessRightKey,
-            outputs = outputs,
+            watchTrackId = plan.watchTrackId,
+            accessRightKey = plan.accessRightKey,
+            outputs = plan.outputs,
             nicosid = nicosid,
-            userSessionCookie = sessionCookie,
+            userSessionCookie = verifiedCookie,
         )
 
         VideoStreamSession(
             videoId = videoId,
             masterPlaylistUrl = contentUrl,
             domandBidCookie = domandBidCookie,
-            selectedVideoQualityId = selectedVideo.id,
-            selectedAudioQualityId = selectedAudio.id,
+            selectedVideoQualityId = plan.selectedVideoId,
+            selectedAudioQualityId = plan.selectedAudioId,
         )
     }
 
     override suspend fun getVideoComments(
         videoId: String,
-        whenTimestampSec: Long?
+        whenTimestampSec: Long?,
+        expectedSession: SessionRequestGuard?,
     ): Result<List<CommentItem>> = suspendRunCatching {
-        val sessionCookie = getUserSessionCookie()
+        val sessionCookie = verifySessionCookie(expectedSession)
         val (rootDto, _) = watchDataCache.getWatchData(videoId, userSessionCookie = sessionCookie)
         val payload = rootDto.data
             ?: throw IllegalStateException("動画メタデータの取得に失敗しました")
@@ -139,11 +105,12 @@ class VideoRepositoryImpl(
         val params = nvComment.params
             ?: throw IllegalStateException("nvComment.params が含まれていません")
 
+        val sendCookie = verifySessionCookie(expectedSession)
         val response = commentApiClient.fetchThreads(
             server = nvComment.server,
             threadKey = nvComment.threadKey,
             params = params,
-            userSessionCookie = sessionCookie,
+            userSessionCookie = sendCookie,
             whenTimestampSec = whenTimestampSec
         )
 
@@ -190,9 +157,9 @@ class VideoRepositoryImpl(
         response.data.map { it.toDomain() }
     }
 
-    override suspend fun getRecommendVideos(videoId: String): Result<List<VideoSummary>> =
+    override suspend fun getRecommendVideos(videoId: String, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
         suspendRunCatching {
-            val sessionCookie = getUserSessionCookie()
+            val sessionCookie = verifySessionCookie(expectedSession)
             recommendApiClient.fetchRecommendVideos(
                 videoId = videoId,
                 userSessionCookie = sessionCookie
@@ -216,68 +183,82 @@ class VideoRepositoryImpl(
         }
     }
 
-    override suspend fun getRecommendedShorts(limit: Int): Result<List<VideoSummary>> {
-        return suspendRunCatching {
-            val sessionCookie = getUserSessionCookie()
-            shortsApiClient.fetchRecommendedShorts(userSessionCookie = sessionCookie, limit = limit).getOrThrow()
+    override suspend fun getRecommendedShorts(limit: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
+        suspendRunCatching {
+            shortsApiClient.fetchRecommendedShorts(userSessionCookie = verifySessionCookie(expectedSession), limit = limit).getOrThrow()
         }
-    }
 
-    override suspend fun getShortsPlaylist(seedVideoId: String): Result<List<VideoSummary>> {
-        return suspendRunCatching {
-            val sessionCookie = getUserSessionCookie()
-            shortsApiClient.fetchShortsPlaylist(seedVideoId = seedVideoId, userSessionCookie = sessionCookie).getOrThrow()
+    override suspend fun getShortsPlaylist(seedVideoId: String, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
+        suspendRunCatching {
+            shortsApiClient.fetchShortsPlaylist(seedVideoId = seedVideoId, userSessionCookie = verifySessionCookie(expectedSession)).getOrThrow()
         }
-    }
 
     override suspend fun searchShorts(
         query: String,
         sort: SearchSort,
         page: Int,
         pageSize: Int,
-        isTagSearch: Boolean
-    ): Result<List<VideoSummary>> {
-        return suspendRunCatching {
-            val sessionCookie = getUserSessionCookie()
-            shortsApiClient.searchShorts(
-                query = query,
-                sort = sort,
-                page = page,
-                pageSize = pageSize,
-                userSessionCookie = sessionCookie,
-                isTagSearch = isTagSearch
-            ).getOrThrow()
-        }
+        isTagSearch: Boolean,
+        expectedSession: SessionRequestGuard?,
+    ): Result<List<VideoSummary>> = suspendRunCatching {
+        shortsApiClient.searchShorts(
+            query = query, sort = sort, page = page, pageSize = pageSize,
+            userSessionCookie = verifySessionCookie(expectedSession), isTagSearch = isTagSearch
+        ).getOrThrow()
     }
 
-    override suspend fun addVideoTag(videoId: String, tag: String, tagEditKey: String?): Result<List<VideoTag>> =
-        mutateVideoTag(videoId, TagMutationOperation.Add(tag), tagEditKey)
+    override suspend fun addVideoTag(
+        videoId: String,
+        tag: String,
+        tagEditKey: String?,
+        expectedSession: SessionRequestGuard?,
+    ): Result<List<VideoTag>> = mutateVideoTag(videoId, TagMutationOperation.Add(tag), tagEditKey, expectedSession)
 
-    override suspend fun deleteVideoTag(videoId: String, tag: String, tagEditKey: String?): Result<List<VideoTag>> =
-        mutateVideoTag(videoId, TagMutationOperation.Delete(tag), tagEditKey)
+    override suspend fun deleteVideoTag(
+        videoId: String,
+        tag: String,
+        tagEditKey: String?,
+        expectedSession: SessionRequestGuard?,
+    ): Result<List<VideoTag>> = mutateVideoTag(videoId, TagMutationOperation.Delete(tag), tagEditKey, expectedSession)
 
     override suspend fun setVideoTagLock(
-        videoId: String, tag: String, isLocked: Boolean, tagEditKey: String?
-    ): Result<List<VideoTag>> = mutateVideoTag(videoId, TagMutationOperation.SetLock(tag, isLocked), tagEditKey)
+        videoId: String,
+        tag: String,
+        isLocked: Boolean,
+        tagEditKey: String?,
+        expectedSession: SessionRequestGuard?,
+    ): Result<List<VideoTag>> = mutateVideoTag(videoId, TagMutationOperation.SetLock(tag, isLocked), tagEditKey, expectedSession)
 
-    private suspend fun mutateVideoTag(videoId: String, operation: TagMutationOperation, tagEditKey: String?) =
-        suspendRunCatching { tagMutationHelper.mutateTag(videoId, operation, tagEditKey, getUserSessionCookie()) }
+    private suspend fun mutateVideoTag(
+        videoId: String,
+        operation: TagMutationOperation,
+        tagEditKey: String?,
+        expectedSession: SessionRequestGuard?,
+    ) = suspendRunCatching {
+        tagMutationHelper.mutateTag(videoId, operation, tagEditKey) { verifySessionCookie(expectedSession, requireLoggedIn = true) }
+    }
 
     override suspend fun executeVideoTagOperations(
         videoId: String,
         operations: List<TagMutationOperation>,
         initialTags: List<VideoTag>,
         tagEditKey: String?,
+        expectedSession: SessionRequestGuard?,
         onProgress: (TagBatchMutationResult) -> Unit
     ): Result<TagBatchMutationResult> = suspendRunCatching {
-        tagMutationHelper.executeBatch(videoId, operations, initialTags, tagEditKey, getUserSessionCookie(), onProgress)
+        tagMutationHelper.executeBatch(
+            videoId, operations, initialTags, tagEditKey,
+            { verifySessionCookie(expectedSession, requireLoggedIn = true) }, onProgress
+        )
     }
 
     override suspend fun enrichTagsWithNicodic(tags: List<VideoTag>): List<VideoTag> =
         dicApiClient.resolveTags(tags)
 
-    override suspend fun getHomeRecommendFeed(limit: Int): Result<HomeRecommendFeed> =
-        recommendApiClient.fetchHomeRecommendFeed(userSessionCookie = getUserSessionCookie(), limit = limit)
+    override suspend fun getHomeRecommendFeed(limit: Int, expectedSession: SessionRequestGuard?): Result<HomeRecommendFeed> =
+        suspendRunCatching {
+            recommendApiClient.fetchHomeRecommendFeed(userSessionCookie = verifySessionCookie(expectedSession), limit = limit).getOrThrow()
+        }
 
     override suspend fun getContentTreeRelatives(videoId: String, limit: Int): Result<ContentTreeRelatives> =
         commonsApiClient.fetchRelatives(videoId = videoId, limit = limit)

@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -149,21 +150,21 @@ class UserDetailOperationsTest {
         var followCalls = 0
         var shouldFail = false
 
-        override suspend fun likeVideo(videoId: String): Result<LikeResult> = Result.failure(UnsupportedOperationException())
-        override suspend fun unlikeVideo(videoId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
-        override suspend fun followUser(userId: Long): Result<Unit> {
+        override suspend fun likeVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<LikeResult> = Result.failure(UnsupportedOperationException())
+        override suspend fun unlikeVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.failure(UnsupportedOperationException())
+        override suspend fun followUser(userId: Long, expectedSession: SessionRequestGuard?): Result<Unit> {
             followCalls++
             return if (shouldFail) Result.failure(RuntimeException("ネットワークエラー")) else Result.success(Unit)
         }
-        override suspend fun unfollowUser(userId: Long): Result<Unit> {
+        override suspend fun unfollowUser(userId: Long, expectedSession: SessionRequestGuard?): Result<Unit> {
             followCalls++
             return if (shouldFail) Result.failure(RuntimeException("ネットワークエラー")) else Result.success(Unit)
         }
-        override suspend fun isUserFollowed(userId: Long): Result<Boolean> = Result.success(false)
-        override suspend fun postComment(videoId: String, threadId: Long, serverUrl: String, body: String, commands: List<String>, vposMs: Long): Result<CommentItem> = Result.failure(UnsupportedOperationException())
-        override suspend fun deleteComment(videoId: String, threadId: Long, serverUrl: String, commentId: String, commentNo: Long): Result<Unit> = Result.failure(UnsupportedOperationException())
-        override suspend fun postNicoru(videoId: String, threadId: Long, serverUrl: String, commentNo: Long, commentBody: String, fork: String): Result<Pair<String, Int>> = Result.failure(UnsupportedOperationException())
-        override suspend fun deleteNicoru(nicoruId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
+        override suspend fun isUserFollowed(userId: Long, expectedSession: SessionRequestGuard?): Result<Boolean> = Result.success(false)
+        override suspend fun postComment(videoId: String, threadId: Long, serverUrl: String, body: String, commands: List<String>, vposMs: Long, expectedSession: SessionRequestGuard?): Result<CommentItem> = Result.failure(UnsupportedOperationException())
+        override suspend fun deleteComment(videoId: String, threadId: Long, serverUrl: String, commentId: String, commentNo: Long, expectedSession: SessionRequestGuard?): Result<Unit> = Result.failure(UnsupportedOperationException())
+        override suspend fun postNicoru(videoId: String, threadId: Long, serverUrl: String, commentNo: Long, commentBody: String, fork: String, expectedSession: SessionRequestGuard?): Result<Pair<String, Int>> = Result.failure(UnsupportedOperationException())
+        override suspend fun deleteNicoru(nicoruId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.failure(UnsupportedOperationException())
     }
 
     private class FakeAuthRepository : AuthRepository {
@@ -174,21 +175,21 @@ class UserDetailOperationsTest {
     }
 
     private class FakeCloudLibraryRepository : CloudLibraryRepository {
-        override suspend fun getWatchLaterVideos(page: Int): Result<List<VideoSummary>> = Result.success(emptyList())
-        override suspend fun addWatchLater(videoId: String): Result<Unit> = Result.success(Unit)
-        override suspend fun deleteWatchLaterItem(itemId: String): Result<Unit> = Result.success(Unit)
-        override suspend fun getMylists(): Result<List<CloudMylist>> = Result.success(emptyList())
-        override suspend fun createMylist(name: String, description: String, isPublic: Boolean): Result<CloudMylist> =
+        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
+        override suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> = Result.success(emptyList())
+        override suspend fun createMylist(name: String, description: String, isPublic: Boolean, expectedSession: SessionRequestGuard?): Result<CloudMylist> =
             Result.failure(UnsupportedOperationException("公式マイリストの作成は検証対象外です"))
-        override suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean): Result<Unit> =
+        override suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean, expectedSession: SessionRequestGuard?): Result<Unit> =
             Result.failure(UnsupportedOperationException("公式マイリストの更新は検証対象外です"))
-        override suspend fun deleteMylist(mylistId: Long): Result<Unit> =
+        override suspend fun deleteMylist(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Unit> =
             Result.failure(UnsupportedOperationException("公式マイリストの削除は検証対象外です"))
-        override suspend fun addMylistItem(mylistId: Long, videoId: String): Result<Unit> = Result.success(Unit)
-        override suspend fun deleteMylistItem(mylistId: Long, itemId: String): Result<Unit> = Result.success(Unit)
-        override suspend fun getMylistVideos(mylistId: Long, page: Int): Result<List<VideoSummary>> = Result.success(emptyList())
-        override suspend fun getMylistDetail(mylistId: Long): Result<Pair<CloudMylist, List<VideoSummary>>> = Result.failure(UnsupportedOperationException())
-        override suspend fun getFollowFeed(): Result<List<VideoSummary>> = Result.success(emptyList())
+        override suspend fun addMylistItem(mylistId: Long, videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
+        override suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Pair<CloudMylist, List<VideoSummary>>> = Result.failure(UnsupportedOperationException())
+        override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
         override suspend fun getOwnerVideos(userId: Long, page: Int, sortKey: String, sortOrder: String): Result<UserVideoPage> = Result.success(UserVideoPage())
         override suspend fun getOwnerShorts(userId: Long, page: Int, sortKey: String, sortOrder: String): Result<UserVideoPage> = Result.success(UserVideoPage())
         override suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile> = Result.failure(UnsupportedOperationException())
@@ -199,13 +200,13 @@ class UserDetailOperationsTest {
         override suspend fun getFollowingUsers(userId: Long, page: Int): Result<List<OwnerProfile>> = Result.success(emptyList())
         override suspend fun getFollowers(userId: Long, page: Int): Result<List<OwnerProfile>> = Result.success(emptyList())
         override suspend fun searchUsers(keyword: String, offset: Int): Result<UserSearchPage> = Result.success(UserSearchPage())
-        override suspend fun getCloudWatchHistory(cursor: String?): Result<CloudHistoryPage<CloudWatchHistoryItem>> = Result.failure(UnsupportedOperationException())
-        override suspend fun deleteCloudWatchHistory(videoId: String?): Result<Unit> = Result.success(Unit)
-        override suspend fun getCloudLikeHistory(page: Int): Result<CloudHistoryPage<CloudLikeHistoryItem>> = Result.failure(UnsupportedOperationException())
-        override suspend fun unlikeCloudVideo(videoId: String): Result<Unit> = Result.success(Unit)
-        override suspend fun getNicoruReceiveHistory(cursor: String?, byVideoOwner: Boolean): Result<CloudHistoryPage<NicoruHistoryItem>> = Result.failure(UnsupportedOperationException())
-        override suspend fun getNicoruReceiveCount(): Result<Int> = Result.success(0)
-        override suspend fun getNicoruSendHistory(cursor: String?): Result<CloudHistoryPage<NicoruHistoryItem>> = Result.failure(UnsupportedOperationException())
-        override suspend fun deleteNicoruSendItem(nicoruId: String): Result<Unit> = Result.success(Unit)
+        override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudWatchHistoryItem>> = Result.failure(UnsupportedOperationException())
+        override suspend fun deleteCloudWatchHistory(videoId: String?, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudLikeHistoryItem>> = Result.failure(UnsupportedOperationException())
+        override suspend fun unlikeCloudVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun getNicoruReceiveHistory(cursor: String?, byVideoOwner: Boolean, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<NicoruHistoryItem>> = Result.failure(UnsupportedOperationException())
+        override suspend fun getNicoruReceiveCount(expectedSession: SessionRequestGuard?): Result<Int> = Result.success(0)
+        override suspend fun getNicoruSendHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<NicoruHistoryItem>> = Result.failure(UnsupportedOperationException())
+        override suspend fun deleteNicoruSendItem(nicoruId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
     }
 }

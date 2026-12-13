@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import kotlinx.coroutines.launch
@@ -21,6 +20,7 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
         return
     }
 
+    val guard = currentSessionGuard()
     val isCurrentlyNicoru = latestComment.nicoruId != null
     val targetNicoruId = latestComment.nicoruId
 
@@ -34,10 +34,12 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
     }
     updatePlayerUiState { it.copy(comments = optimisticComments) }
 
-    viewModelScope.launch {
+    nicoruJob?.cancel()
+    nicoruJob = scope.launch {
         val repo = interactionRepository ?: return@launch
         if (targetNicoruId != null) {
-            repo.deleteNicoru(targetNicoruId).onFailure { error ->
+            repo.deleteNicoru(targetNicoruId, expectedSession = guard).onFailure { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 val rollback = uiState.value.comments.map { if (it.id == latestComment.id) latestComment else it }
                 updatePlayerUiState { it.copy(comments = rollback, userFeedbackMessage = "ニコる解除失敗: ${error.localizedMessage ?: "エラー"}") }
             }
@@ -48,13 +50,16 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
                 serverUrl = serverUrl,
                 commentNo = latestComment.no,
                 commentBody = latestComment.body,
-                fork = if (latestComment.fork == CommentFork.OWNER) "owner" else "main"
+                fork = if (latestComment.fork == CommentFork.OWNER) "owner" else "main",
+                expectedSession = guard,
             ).onSuccess { (realId, realCount) ->
+                if (!isSessionCurrent(guard)) return@launch
                 val finalComments = uiState.value.comments.map {
                     if (it.id == latestComment.id) it.copy(nicoruId = realId, nicoruCount = realCount) else it
                 }
                 updatePlayerUiState { it.copy(comments = finalComments) }
             }.onFailure { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 val rollback = uiState.value.comments.map { if (it.id == latestComment.id) latestComment else it }
                 updatePlayerUiState { it.copy(comments = rollback, userFeedbackMessage = "ニコる失敗: ${error.localizedMessage ?: "エラー"}") }
             }

@@ -18,8 +18,8 @@ internal class VideoTagMutationHelper(
         videoId: String,
         operation: TagMutationOperation,
         tagEditKey: String?,
-        userSessionCookie: String
-    ): List<VideoTag> = withEditSession(videoId, tagEditKey, userSessionCookie) {
+        resolveSessionCookie: suspend () -> String,
+    ): List<VideoTag> = withEditSession(videoId, tagEditKey, resolveSessionCookie) {
         execute(operation)
     }
 
@@ -28,9 +28,9 @@ internal class VideoTagMutationHelper(
         operations: List<TagMutationOperation>,
         initialTags: List<VideoTag>,
         tagEditKey: String?,
-        userSessionCookie: String,
+        resolveSessionCookie: suspend () -> String,
         onProgress: (TagBatchMutationResult) -> Unit = {}
-    ): TagBatchMutationResult = withEditSession(videoId, tagEditKey, userSessionCookie) {
+    ): TagBatchMutationResult = withEditSession(videoId, tagEditKey, resolveSessionCookie) {
         var state = TagBatchMutationResult(initialTags, operations.size)
         for (operation in operations) {
             if (operation is TagMutationOperation.Delete &&
@@ -51,11 +51,12 @@ internal class VideoTagMutationHelper(
     private suspend fun <T> withEditSession(
         videoId: String,
         tagEditKey: String?,
-        cookie: String,
+        resolveSessionCookie: suspend () -> String,
         block: suspend EditSession.() -> T
     ): T {
-        require(cookie.isNotBlank()) { "タグを編集するにはニコニコアカウントへのログインが必要です" }
-        val session = EditSession(videoId, tagEditKey, cookie)
+        val initialCookie = resolveSessionCookie()
+        require(initialCookie.isNotBlank()) { "タグを編集するにはニコニコアカウントへのログインが必要です" }
+        val session = EditSession(videoId, tagEditKey, resolveSessionCookie)
         return try {
             session.block()
         } finally {
@@ -67,7 +68,7 @@ internal class VideoTagMutationHelper(
     private inner class EditSession(
         private val videoId: String,
         tagEditKey: String?,
-        private val cookie: String
+        private val resolveSessionCookie: suspend () -> String,
     ) {
         private var editKey = tagEditKey?.takeIf { it.isNotBlank() }
         var requestStarted = false
@@ -83,14 +84,18 @@ internal class VideoTagMutationHelper(
             }
         }
 
-        private suspend fun fetchEditKey(forceRefresh: Boolean): String =
-            watchDataCache.getWatchData(videoId, cookie, forceRefresh).first.data?.tag?.edit?.editKey
+        private suspend fun fetchEditKey(forceRefresh: Boolean): String {
+            val cookie = resolveSessionCookie()
+            return watchDataCache.getWatchData(videoId, cookie, forceRefresh).first.data?.tag?.edit?.editKey
                 ?.takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException(
                     if (forceRefresh) "新しいタグ編集キーを取得できませんでした" else "タグ編集キーを取得できませんでした"
                 )
+        }
 
         private suspend fun call(operation: TagMutationOperation, key: String): List<VideoTag> {
+            // バッチ中の連続操作でも未送信分ごとに現在セッション一致を再確認する
+            val cookie = resolveSessionCookie()
             requestStarted = true
             return when (operation) {
                 is TagMutationOperation.Add -> tagApiClient.addTag(videoId, operation.tag, key, cookie)

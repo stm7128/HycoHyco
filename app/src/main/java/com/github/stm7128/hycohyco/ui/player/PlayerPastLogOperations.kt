@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -13,9 +13,10 @@ import kotlinx.coroutines.withContext
 internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     videoId: String,
     whenTimestampSec: Long? = null,
-    pastLogDateLabel: String? = null
+    pastLogDateLabel: String? = null,
+    expectedSession: SessionRequestGuard? = null,
 ) {
-    val result = videoRepository.getVideoComments(videoId, whenTimestampSec)
+    val result = videoRepository.getVideoComments(videoId, whenTimestampSec, expectedSession = expectedSession)
     if (result.isFailure) {
         updatePlayerUiState {
             it.copy(
@@ -48,12 +49,14 @@ fun PlayerViewModel.loadPastComments(timestampSec: Long, dateLabel: String) {
         updatePlayerUiState { it.copy(userFeedbackMessage = "オフライン再生中は過去ログを取得できません") }
         return
     }
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    scope.launch {
         updatePlayerUiState { it.copy(isCommentLoading = true) }
         loadCommentsWithTimestamp(
             videoId = detail.id,
             whenTimestampSec = timestampSec,
-            pastLogDateLabel = dateLabel
+            pastLogDateLabel = dateLabel,
+            expectedSession = guard,
         )
     }
 }
@@ -64,12 +67,14 @@ fun PlayerViewModel.loadPastComments(timestampSec: Long, dateLabel: String) {
 fun PlayerViewModel.resetToLatestComments() {
     val detail = uiState.value.videoDetail ?: return
     if (uiState.value.pastLogDateLabel == null) return
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    scope.launch {
         updatePlayerUiState { it.copy(isCommentLoading = true) }
         loadCommentsWithTimestamp(
             videoId = detail.id,
             whenTimestampSec = null,
-            pastLogDateLabel = null
+            pastLogDateLabel = null,
+            expectedSession = guard,
         )
     }
 }

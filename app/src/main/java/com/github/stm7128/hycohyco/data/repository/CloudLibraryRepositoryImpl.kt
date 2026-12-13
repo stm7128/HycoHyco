@@ -16,7 +16,9 @@ import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
-import kotlinx.coroutines.flow.first
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 
 /**
  * ニコニコ公式クラウドライブラリリポジトリの実装クラス
@@ -26,73 +28,54 @@ class CloudLibraryRepositoryImpl(
     private val userApiClient: NicoUserApiClient,
     private val authPreferencesDataSource: AuthPreferencesDataSource,
     private val cloudHistoryApiClient: NicoCloudHistoryApiClient = NicoCloudHistoryApiClient(),
-    private val mylistMutationApiClient: NicoMylistMutationApiClient
+    private val mylistMutationApiClient: NicoMylistMutationApiClient,
+    private val sessionTracker: AccountSessionTracker? = null,
 ) : CloudLibraryRepository {
 
-    private suspend fun getSessionCookie(): String {
-        return authPreferencesDataSource.userSession.first().formattedCookieHeader
-    }
+    override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
+        withCookie(expectedSession) { cloudApiClient.fetchWatchLater(it, page = page) }
 
-    override suspend fun getWatchLaterVideos(page: Int): Result<List<VideoSummary>> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.fetchWatchLater(cookie, page = page)
-    }
+    override suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudApiClient.addWatchLater(it, videoId) }
 
-    override suspend fun addWatchLater(videoId: String): Result<Unit> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.addWatchLater(cookie, videoId)
-    }
+    override suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudApiClient.deleteWatchLater(it, itemId) }
 
-    override suspend fun deleteWatchLaterItem(itemId: String): Result<Unit> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.deleteWatchLater(cookie, itemId)
-    }
+    override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> =
+        withCookie(expectedSession) { cloudApiClient.fetchMylists(it) }
 
-    override suspend fun getMylists(): Result<List<CloudMylist>> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.fetchMylists(cookie)
-    }
+    override suspend fun createMylist(
+        name: String,
+        description: String,
+        isPublic: Boolean,
+        expectedSession: SessionRequestGuard?,
+    ) = withCookie(expectedSession) { mylistMutationApiClient.createMylist(it, name, description, isPublic) }
 
-    override suspend fun createMylist(name: String, description: String, isPublic: Boolean) =
-        withCookie { mylistMutationApiClient.createMylist(it, name, description, isPublic) }
+    override suspend fun updateMylist(
+        mylistId: Long,
+        name: String,
+        description: String,
+        isPublic: Boolean,
+        expectedSession: SessionRequestGuard?,
+    ) = withCookie(expectedSession) { mylistMutationApiClient.updateMylist(it, mylistId, name, description, isPublic) }
 
-    override suspend fun updateMylist(mylistId: Long, name: String, description: String, isPublic: Boolean) =
-        withCookie { mylistMutationApiClient.updateMylist(it, mylistId, name, description, isPublic) }
+    override suspend fun deleteMylist(mylistId: Long, expectedSession: SessionRequestGuard?) =
+        withCookie(expectedSession) { mylistMutationApiClient.deleteMylist(it, mylistId) }
 
-    override suspend fun deleteMylist(mylistId: Long) =
-        withCookie { mylistMutationApiClient.deleteMylist(it, mylistId) }
+    override suspend fun addMylistItem(mylistId: Long, videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudApiClient.addMylistItem(it, mylistId = mylistId, videoId = videoId) }
 
-    override suspend fun addMylistItem(mylistId: Long, videoId: String): Result<Unit> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.addMylistItem(cookie, mylistId = mylistId, videoId = videoId)
-    }
+    override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudApiClient.deleteMylistItem(it, mylistId = mylistId, itemId = itemId) }
 
-    override suspend fun deleteMylistItem(mylistId: Long, itemId: String): Result<Unit> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.deleteMylistItem(cookie, mylistId = mylistId, itemId = itemId)
-    }
+    override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
+        withCookie(expectedSession, requireLoggedIn = false) { cloudApiClient.fetchMylistVideos(it, mylistId = mylistId, page = page) }
 
-    override suspend fun getMylistVideos(mylistId: Long, page: Int): Result<List<VideoSummary>> {
-        val cookie = getSessionCookie()
-        return cloudApiClient.fetchMylistVideos(cookie, mylistId = mylistId, page = page)
-    }
+    override suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Pair<CloudMylist, List<VideoSummary>>> =
+        withCookie(expectedSession, requireLoggedIn = false) { cloudApiClient.fetchMylistDetail(it, mylistId = mylistId) }
 
-    override suspend fun getMylistDetail(mylistId: Long): Result<Pair<CloudMylist, List<VideoSummary>>> {
-        val cookie = getSessionCookie()
-        return cloudApiClient.fetchMylistDetail(cookie, mylistId = mylistId)
-    }
-
-    override suspend fun getFollowFeed(): Result<List<VideoSummary>> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
-        return cloudApiClient.fetchFollowFeed(cookie)
-    }
+    override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
+        withCookie(expectedSession) { cloudApiClient.fetchFollowFeed(it) }
 
     override suspend fun getOwnerVideos(
         userId: Long,
@@ -144,36 +127,47 @@ class CloudLibraryRepositoryImpl(
         return userApiClient.searchUsers(keyword, offset = offset)
     }
 
-    private suspend inline fun <T> withCookie(block: (String) -> Result<T>): Result<T> {
-        val cookie = getSessionCookie()
-        if (cookie.isBlank()) return Result.failure(IllegalStateException("ログインが必要です"))
+    private suspend inline fun <T> withCookie(
+        expectedSession: SessionRequestGuard? = null,
+        requireLoggedIn: Boolean = true,
+        block: (String) -> Result<T>,
+    ): Result<T> {
+        val cookie = suspendRunCatching {
+            resolveVerifiedSessionCookie(
+                authPreferencesDataSource = authPreferencesDataSource,
+                sessionTracker = sessionTracker,
+                expectedSession = expectedSession,
+                requireLoggedIn = requireLoggedIn,
+            )
+        }.getOrElse { return Result.failure(it) }
         return block(cookie)
     }
 
-    override suspend fun getCloudWatchHistory(cursor: String?): Result<CloudHistoryPage<CloudWatchHistoryItem>> =
-        withCookie { cloudHistoryApiClient.fetchWatchHistory(it, cursor = cursor) }
+    override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudWatchHistoryItem>> =
+        withCookie(expectedSession) { cloudHistoryApiClient.fetchWatchHistory(it, cursor = cursor) }
 
-    override suspend fun deleteCloudWatchHistory(videoId: String?): Result<Unit> =
-        withCookie { cloudHistoryApiClient.deleteWatchHistory(it, target = videoId ?: "all") }
+    override suspend fun deleteCloudWatchHistory(videoId: String?, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudHistoryApiClient.deleteWatchHistory(it, target = videoId ?: "all") }
 
-    override suspend fun getCloudLikeHistory(page: Int): Result<CloudHistoryPage<CloudLikeHistoryItem>> =
-        withCookie { cloudHistoryApiClient.fetchLikeHistory(it, page = page) }
+    override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudLikeHistoryItem>> =
+        withCookie(expectedSession) { cloudHistoryApiClient.fetchLikeHistory(it, page = page) }
 
-    override suspend fun unlikeCloudVideo(videoId: String): Result<Unit> =
-        withCookie { cloudHistoryApiClient.unlikeVideo(it, videoId = videoId) }
+    override suspend fun unlikeCloudVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudHistoryApiClient.unlikeVideo(it, videoId = videoId) }
 
     override suspend fun getNicoruReceiveHistory(
         cursor: String?,
-        byVideoOwner: Boolean
+        byVideoOwner: Boolean,
+        expectedSession: SessionRequestGuard?,
     ): Result<CloudHistoryPage<NicoruHistoryItem>> =
-        withCookie { cloudHistoryApiClient.fetchNicoruReceive(it, cursor = cursor, byVideoOwner = byVideoOwner) }
+        withCookie(expectedSession) { cloudHistoryApiClient.fetchNicoruReceive(it, cursor = cursor, byVideoOwner = byVideoOwner) }
 
-    override suspend fun getNicoruReceiveCount(): Result<Int> =
-        withCookie { cloudHistoryApiClient.fetchNicoruReceiveCount(it) }
+    override suspend fun getNicoruReceiveCount(expectedSession: SessionRequestGuard?): Result<Int> =
+        withCookie(expectedSession) { cloudHistoryApiClient.fetchNicoruReceiveCount(it) }
 
-    override suspend fun getNicoruSendHistory(cursor: String?): Result<CloudHistoryPage<NicoruHistoryItem>> =
-        withCookie { cloudHistoryApiClient.fetchNicoruSend(it, cursor = cursor) }
+    override suspend fun getNicoruSendHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<NicoruHistoryItem>> =
+        withCookie(expectedSession) { cloudHistoryApiClient.fetchNicoruSend(it, cursor = cursor) }
 
-    override suspend fun deleteNicoruSendItem(nicoruId: String): Result<Unit> =
-        withCookie { cloudHistoryApiClient.deleteNicoruSend(it, nicoruId = nicoruId) }
+    override suspend fun deleteNicoruSendItem(nicoruId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
+        withCookie(expectedSession) { cloudHistoryApiClient.deleteNicoruSend(it, nicoruId = nicoruId) }
 }

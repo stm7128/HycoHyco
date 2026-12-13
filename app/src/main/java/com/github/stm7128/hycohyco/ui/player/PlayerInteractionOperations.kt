@@ -1,14 +1,11 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -21,7 +18,9 @@ fun PlayerViewModel.toggleLike() {
     val currentCount = uiState.value.likeCount
     if (uiState.value.isLikeSubmitting) return
 
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    likeJob?.cancel()
+    likeJob = scope.launch {
         updatePlayerUiState { it.copy(isLikeSubmitting = true) }
         val repo = interactionRepository
         if (repo == null) {
@@ -30,8 +29,9 @@ fun PlayerViewModel.toggleLike() {
         }
 
         if (currentLiked) {
-            repo.unlikeVideo(detail.id)
+            repo.unlikeVideo(detail.id, expectedSession = guard)
                 .onSuccess {
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState {
                         it.copy(
                             isLiked = false,
@@ -41,11 +41,13 @@ fun PlayerViewModel.toggleLike() {
                     }
                 }
                 .onFailure { error ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isLikeSubmitting = false, userFeedbackMessage = error.localizedMessage) }
                 }
         } else {
-            repo.likeVideo(detail.id)
+            repo.likeVideo(detail.id, expectedSession = guard)
                 .onSuccess { result ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState {
                         it.copy(
                             isLiked = true,
@@ -56,6 +58,7 @@ fun PlayerViewModel.toggleLike() {
                     }
                 }
                 .onFailure { error ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isLikeSubmitting = false, userFeedbackMessage = error.localizedMessage) }
                 }
         }
@@ -75,7 +78,9 @@ fun PlayerViewModel.toggleFollowOwner() {
     val currentFollowed = uiState.value.isOwnerFollowed
     if (uiState.value.isFollowSubmitting) return
 
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    followJob?.cancel()
+    followJob = scope.launch {
         updatePlayerUiState { it.copy(isFollowSubmitting = true) }
         val repo = interactionRepository
         if (repo == null) {
@@ -84,19 +89,23 @@ fun PlayerViewModel.toggleFollowOwner() {
         }
 
         if (currentFollowed) {
-            repo.unfollowUser(ownerId)
+            repo.unfollowUser(ownerId, expectedSession = guard)
                 .onSuccess {
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isOwnerFollowed = false, isFollowSubmitting = false) }
                 }
                 .onFailure { error ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isFollowSubmitting = false, userFeedbackMessage = error.localizedMessage) }
                 }
         } else {
-            repo.followUser(ownerId)
+            repo.followUser(ownerId, expectedSession = guard)
                 .onSuccess {
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isOwnerFollowed = true, isFollowSubmitting = false) }
                 }
                 .onFailure { error ->
+                    if (!isSessionCurrent(guard)) return@launch
                     updatePlayerUiState { it.copy(isFollowSubmitting = false, userFeedbackMessage = error.localizedMessage) }
                 }
         }
@@ -106,12 +115,15 @@ fun PlayerViewModel.toggleFollowOwner() {
 /** 投稿者のフォロー状態と自投稿判定を非同期で確認・UIへ同期する */
 fun PlayerViewModel.syncOwnerFollowStatus(ownerId: Long) {
     if (ownerId <= 0L) return
-    viewModelScope.launch {
-        val myUserId = authRepository?.userSession?.firstOrNull()?.userId ?: 0L
-        val isSelf = myUserId > 0L && myUserId == ownerId
+    val guard = currentSessionGuard()
+    followSyncJob?.cancel()
+    followSyncJob = scope.launch {
+        val myUserId = sessionTracker.currentState.session.userId
+        val isSelf = guard.isLoggedIn && myUserId > 0L && myUserId == ownerId
         updatePlayerUiState { it.copy(isSelfOwner = isSelf) }
         if (!isSelf) {
-            interactionRepository?.isUserFollowed(ownerId)?.onSuccess { isFollowed ->
+            interactionRepository?.isUserFollowed(ownerId, expectedSession = guard)?.onSuccess { isFollowed ->
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(isOwnerFollowed = isFollowed) }
             }
         }
@@ -142,6 +154,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
     val serverUrl = detail.nvCommentServer ?: "https://public.nvcomment.nicovideo.jp"
     if (body.isBlank() || uiState.value.isCommentSubmitting) return
 
+    val guard = currentSessionGuard()
     val currentVpos = uiState.value.playbackState.currentPositionMs
     val tempId = "temp_my_${System.currentTimeMillis()}"
     val parsed = CommentCommandParser.parse(commands)
@@ -174,7 +187,8 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
         )
     }
 
-    viewModelScope.launch {
+    commentSubmitJob?.cancel()
+    commentSubmitJob = scope.launch {
         val repo = interactionRepository
         if (repo == null) {
             rollbackComment(tempId, "機能が利用できません")
@@ -187,8 +201,10 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
             serverUrl = serverUrl,
             body = body,
             commands = commands,
-            vposMs = currentVpos
+            vposMs = currentVpos,
+            expectedSession = guard,
         ).onSuccess { realComment ->
+            if (!isSessionCurrent(guard)) return@launch
             val finalComments = uiState.value.comments.map {
                 if (it.id == tempId) realComment.copy(isMyComment = true) else it
             }.sortedBy { it.vposMs }
@@ -200,6 +216,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                 it.copy(comments = finalComments, danmakuRenderItems = newRenderItems, isCommentSubmitting = false)
             }
         }.onFailure { error ->
+            if (!isSessionCurrent(guard)) return@launch
             rollbackComment(tempId, "コメント投稿失敗: ${error.localizedMessage ?: "エラー"}")
         }
     }
@@ -227,6 +244,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
     val detail = uiState.value.videoDetail ?: return
     val threadId = detail.defaultThreadId ?: return
     val serverUrl = detail.nvCommentServer ?: "https://public.nvcomment.nicovideo.jp"
+    val guard = currentSessionGuard()
 
     // 0ms 即時ローカル消去
     val currentComments = uiState.value.comments
@@ -238,15 +256,17 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
         it.copy(comments = filteredComments, danmakuRenderItems = newRenderItems)
     }
 
-    viewModelScope.launch {
+    scope.launch {
         val repo = interactionRepository ?: return@launch
         repo.deleteComment(
             videoId = detail.id,
             threadId = threadId,
             serverUrl = serverUrl,
             commentId = comment.id,
-            commentNo = comment.no
+            commentNo = comment.no,
+            expectedSession = guard,
         ).onFailure { error ->
+            if (!isSessionCurrent(guard)) return@launch
             updatePlayerUiState {
                 it.copy(userFeedbackMessage = "コメント削除失敗: ${error.localizedMessage ?: "エラー"}")
             }

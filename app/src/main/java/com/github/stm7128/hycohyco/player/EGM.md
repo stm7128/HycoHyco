@@ -4,7 +4,8 @@
 Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS streaming and local HLS/progressive playback, playback state polling, sleep timer scheduling, danmaku layout/rendering, player touch gestures, and background `MediaSessionService` integration.
 
 ## Interface
-- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - Central playback controller exposing `exoPlayer: ExoPlayer`, `sleepTimerManager: SleepTimerManager?`, `playbackState: StateFlow<PlaybackState>`, `isRepeatOne`, `currentPlaybackSpeed`, `ensurePlaybackServiceStarted()`, `setAudioCoexistence(enabled)`, `prepareAndPlay(...)`, `prepareAndPlayLocal(...)`, `pause()`, `play()`, `togglePlayPause()`, `seekTo(positionMs)`, `seekBy(deltaMs)`, `setPlaybackSpeed(speed)`, `setRepeatOne(enabled)`, `stop()`, and `release()`.
+- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`playbackState`, `isRepeatOne`, `currentPlaybackSpeed`, `currentPositionMs`, `platformPlayer`, 各種再生制御）。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`, `sleepTimerManager: SleepTimerManager?`, `release()` 等）。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
 - `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` - 再生サービスの安全起動集約と、`Dispatchers.Main.immediate` ＋ `MediaController` 優先によるウィジェット操作（再生/一時停止・シーク・実状態同期）を担うディスパッチャ。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから `mediaId` 付き `MediaSource` を構築する内部ヘルパー。

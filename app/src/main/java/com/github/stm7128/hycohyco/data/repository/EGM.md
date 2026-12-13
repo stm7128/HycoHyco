@@ -4,9 +4,11 @@
 `domain/repository` インターフェース群の具象実装、Watch v3 API 短時間キャッシュ、タグ編集キー自動リトライヘルパー、および Watch DTO から `VideoDetail` へのマッパーを提供するパッケージ。
 
 ## Interface
-- `[AuthRepositoryImpl.kt:AuthRepositoryImpl]`: `AuthRepository` 実装。`userSession`, `importSessionCookie()`, `refreshProfile()`, `logout()` を提供する。
+- `[AuthRepositoryImpl.kt:AuthRepositoryImpl]`: `AuthRepository` 実装。`userSession`, `importSessionCookie()`, `refreshProfile()`, `logout()` を提供し、`AccountSessionTracker` と連携してログイン／ログアウト境界の世代を進める。
 - `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` 変換を行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド視聴/いいね/ニコる履歴 CRUD を提供する。
+- `[DomandStreamSelection.kt:resolveDomandStreamPlan]`: Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定画質／ABR 出力組を解決する純粋ヘルパー。
+- `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]`: HTTP 送信直前に期待された `SessionRequestGuard` と現在セッション・世代の一致を検証し、不一致時は `SessionMismatchException` を送出する共通ヘルパー。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`: `DownloadRepository` 実装。`getAllDownloads()`, `getDownload()`, `getDownloadFlow()`, `insertOrUpdate()`, `updateProgress()`, `updateStatus()`, `markCompleted()`, `deleteDownload()`, `getTotalDownloadSizeBytes()`, `loadLocalComments()` を提供する。
 - `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`: `InteractionRepository` 実装。`likeVideo()`, `unlikeVideo()`, `followUser()`, `unfollowUser()`, `isUserFollowed()`, `postComment()`, `deleteComment()`, `postNicoru()`, `deleteNicoru()` を提供する。
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新および `notifyDataChanged()` を提供する。
@@ -17,8 +19,8 @@
 - `[WatchDataCache.kt:WatchDataCache]`: `getWatchData()`, `invalidate()` により Watch v3 API レスポンスを短時間キャッシュおよび重複リクエスト統合する。
 
 ## Invariants
-- `[AuthRepositoryImpl.kt:importSessionCookie]`: Cookie 文字列から `user_session=` 前置詞と `;` 以降を除去し、空文字なら `IllegalArgumentException` を返却し、`NicoAuthApiClient.fetchMe()` による検証成功後にのみ永続化する。
-- `[CloudLibraryRepositoryImpl.kt:withCookie]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`: 認証必須操作は `formattedCookieHeader` が空の場合 `IllegalStateException` で失敗させる。例外として `[InteractionRepositoryImpl.kt:isUserFollowed]` は未ログイン時に `Result.success(false)` を返す。
+- `[AuthRepositoryImpl.kt:importSessionCookie]`: Cookie 文字列から `user_session=` 前置詞と `;` 以降を除去し、空文字なら `IllegalArgumentException` を返却し、`NicoAuthApiClient.fetchMe()` による検証成功後にのみ永続化する。保存／ログアウト成功時に `sessionTracker?.markExplicitSessionTransition()` を通知する。
+- `[CloudLibraryRepositoryImpl.kt:withCookie]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:verifySessionCookie]`: `expectedSession: SessionRequestGuard?` 指定時は送信直前（キー取得と本体送信の間や一括タグ編集の毎操作前を含む）に `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]` で現在セッション一致を検証し、不一致なら HTTP 送信を行わず `SessionMismatchException` で中止する。認証必須操作は `formattedCookieHeader` が空の場合 `IllegalStateException` で失敗させ、`[InteractionRepositoryImpl.kt:isUserFollowed]` のみセッション一致下の未ログイン時に `Result.success(false)` を返す。
 - `[InteractionRepositoryImpl.kt:postComment]`, `[InteractionRepositoryImpl.kt:deleteComment]`, `[InteractionRepositoryImpl.kt:postNicoru]`: 毎回対応するワンタイムキー（`getPostKey`, `getDeleteKey`, `getNicoruKey`）を取得してから本体 API を呼び出す。
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: 視聴履歴・プレイリスト・検索履歴の変更通知を `MutableSharedFlow<Unit>(replay = 1)`（初期値 `Unit`）で管理し、DB 操作は `Dispatchers.IO` で実行する。`recordSearch()` は空白文字列を無視する。
 - `[VideoDetailMapper.kt:mapToVideoDetail]`: `rootDto.data?.video == null` の場合は `formatWatchErrorMessage()` を用いて `IllegalStateException` をスローし、`defaultThreadId` は `isDefaultPostTarget` → `forkLabel == "main"` → `nvComment.params.targets` の順で解決する。

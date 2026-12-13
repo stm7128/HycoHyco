@@ -23,7 +23,7 @@ val viewModelModule = module {
     viewModel {
         PlayerViewModel(
             videoRepository = get(),
-            playbackManager = get(),
+            playbackManager = get<com.github.stm7128.hycohyco.player.NicoPlaybackManager>(),
             ngPreferencesDataSource = get(),
             libraryRepository = get(),
             playerPreferencesDataSource = get(),
@@ -33,6 +33,7 @@ val viewModelModule = module {
             authRepository = getOrNull(),
             cloudLibraryRepository = getOrNull(),
             sleepTimerManager = getOrNull(),
+            accountSessionTracker = getOrNull(),
         )
     }
 
@@ -50,6 +51,7 @@ val viewModelModule = module {
             authRepository = get(),
             cloudLibraryRepository = get(),
             themeRepository = get(),
+            accountSessionTracker = getOrNull(),
         )
     }
 
@@ -60,19 +62,22 @@ val viewModelModule = module {
             authRepository = get(),
             cloudLibraryRepository = get(),
             videoRepository = get(),
+            accountSessionTracker = getOrNull(),
         )
     }
 
     viewModel {
         ShortsViewModel(
             videoRepository = get(),
-            playbackManager = get(),
+            playbackManager = get<com.github.stm7128.hycohyco.player.NicoPlaybackManager>(),
             ngPreferencesDataSource = get(),
             playerPreferencesDataSource = get(),
             libraryRepository = get(),
             interactionRepository = get(),
             cloudLibraryRepository = getOrNull(),
             offlineDownloadManager = getOrNull(),
+            authRepository = getOrNull(),
+            accountSessionTracker = getOrNull(),
         )
     }
 }

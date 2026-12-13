@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.content.Context
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +69,7 @@ fun PlayerViewModel.refreshQueueMetadata() {
         return
     }
 
-    queueMetadataJob = viewModelScope.launch {
+    queueMetadataJob = scope.launch {
         updatePlayerUiState { it.copy(isQueueMetadataLoading = true) }
         try {
             val offlineMap = resolveOfflineQueueSummaries(missingIds)

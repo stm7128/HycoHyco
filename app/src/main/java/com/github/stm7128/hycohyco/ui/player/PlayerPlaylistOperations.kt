@@ -1,9 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
 
 /**
  * プレイヤー画面におけるプレイリスト・マイリスト・あとで見る操作
@@ -16,10 +14,13 @@ fun PlayerViewModel.toggleAddToPlaylistSheet(visible: Boolean) {
 }
 
 fun PlayerViewModel.loadUserMylists() {
-    viewModelScope.launch {
-        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    playlistJob?.cancel()
+    playlistJob = scope.launch {
         val repo = cloudLibraryRepository ?: return@launch
-        repo.getMylists().onSuccess { mylists ->
+        repo.getMylists(expectedSession = guard).onSuccess { mylists ->
+            if (!isSessionCurrent(guard)) return@launch
             updatePlayerUiState { it.copy(userMylists = mylists) }
         }
     }
@@ -27,18 +28,22 @@ fun PlayerViewModel.loadUserMylists() {
 
 fun PlayerViewModel.addCurrentVideoToWatchLater() {
     val detail = uiState.value.videoDetail ?: return
-    viewModelScope.launch {
-        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    playlistJob?.cancel()
+    playlistJob = scope.launch {
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }
             return@launch
         }
-        repo.addWatchLater(detail.id).fold(
+        repo.addWatchLater(detail.id, expectedSession = guard).fold(
             onSuccess = {
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "「あとで見る」に追加しました") }
             },
             onFailure = { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "あとで見る追加失敗: ${error.localizedMessage ?: "エラー"}") }
             }
         )
@@ -47,18 +52,22 @@ fun PlayerViewModel.addCurrentVideoToWatchLater() {
 
 fun PlayerViewModel.addCurrentVideoToMylist(mylistId: Long) {
     val detail = uiState.value.videoDetail ?: return
-    viewModelScope.launch {
-        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    playlistJob?.cancel()
+    playlistJob = scope.launch {
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }
             return@launch
         }
-        repo.addMylistItem(mylistId, detail.id).fold(
+        repo.addMylistItem(mylistId, detail.id, expectedSession = guard).fold(
             onSuccess = {
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "マイリストに追加しました") }
             },
             onFailure = { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "マイリスト追加失敗: ${error.localizedMessage ?: "エラー"}") }
             }
         )
@@ -67,7 +76,7 @@ fun PlayerViewModel.addCurrentVideoToMylist(mylistId: Long) {
 
 fun PlayerViewModel.addCurrentVideoToPlaylist(playlistId: String) {
     val detail = uiState.value.videoDetail ?: return
-    viewModelScope.launch {
+    scope.launch {
         PlayerPlaylistHelper.addVideoToPlaylist(libraryRepository, playlistId, detail)
         updatePlayerUiState { it.copy(playlistMessage = "プレイリストに追加しました") }
     }
@@ -75,7 +84,7 @@ fun PlayerViewModel.addCurrentVideoToPlaylist(playlistId: String) {
 
 fun PlayerViewModel.createPlaylistAndAddCurrentVideo(title: String) {
     val detail = uiState.value.videoDetail ?: return
-    viewModelScope.launch {
+    scope.launch {
         PlayerPlaylistHelper.createAndAdd(libraryRepository, title, detail)
         updatePlayerUiState { it.copy(playlistMessage = "プレイリスト「$title」を作成して追加しました") }
     }
@@ -89,8 +98,10 @@ fun PlayerViewModel.addVideoToWatchLater(
     videoId: String,
     onResult: ((String) -> Unit)? = null,
 ) {
-    viewModelScope.launch {
-        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    playlistJob?.cancel()
+    playlistJob = scope.launch {
         val repo = cloudLibraryRepository
         if (repo == null) {
             val msg = "機能が利用できません"
@@ -98,13 +109,15 @@ fun PlayerViewModel.addVideoToWatchLater(
             onResult?.invoke(msg)
             return@launch
         }
-        repo.addWatchLater(videoId).fold(
+        repo.addWatchLater(videoId, expectedSession = guard).fold(
             onSuccess = {
+                if (!isSessionCurrent(guard)) return@launch
                 val msg = "「あとで見る」に追加しました"
                 updatePlayerUiState { it.copy(playlistMessage = msg) }
                 onResult?.invoke(msg)
             },
             onFailure = { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 val msg = "あとで見る追加失敗: ${error.localizedMessage ?: "エラー"}"
                 updatePlayerUiState { it.copy(playlistMessage = msg) }
                 onResult?.invoke(msg)
@@ -114,18 +127,22 @@ fun PlayerViewModel.addVideoToWatchLater(
 }
 
 fun PlayerViewModel.addVideoToMylist(mylistId: Long, videoId: String) {
-    viewModelScope.launch {
-        if (authRepository?.userSession?.first()?.isLoggedIn != true) return@launch
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    playlistJob?.cancel()
+    playlistJob = scope.launch {
         val repo = cloudLibraryRepository
         if (repo == null) {
             updatePlayerUiState { it.copy(playlistMessage = "機能が利用できません") }
             return@launch
         }
-        repo.addMylistItem(mylistId, videoId).fold(
+        repo.addMylistItem(mylistId, videoId, expectedSession = guard).fold(
             onSuccess = {
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "マイリストに追加しました") }
             },
             onFailure = { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 updatePlayerUiState { it.copy(playlistMessage = "マイリスト追加失敗: ${error.localizedMessage ?: "エラー"}") }
             }
         )
@@ -133,14 +150,14 @@ fun PlayerViewModel.addVideoToMylist(mylistId: Long, videoId: String) {
 }
 
 fun PlayerViewModel.addVideoSummaryToPlaylist(playlistId: String, video: VideoSummary) {
-    viewModelScope.launch {
+    scope.launch {
         PlayerPlaylistHelper.addVideoSummaryToPlaylist(libraryRepository, playlistId, video)
         updatePlayerUiState { it.copy(playlistMessage = "プレイリストに追加しました") }
     }
 }
 
 fun PlayerViewModel.createPlaylistAndAddVideoSummary(title: String, video: VideoSummary) {
-    viewModelScope.launch {
+    scope.launch {
         PlayerPlaylistHelper.createAndAddSummary(libraryRepository, title, video)
         updatePlayerUiState { it.copy(playlistMessage = "プレイリスト「$title」を作成して追加しました") }
     }

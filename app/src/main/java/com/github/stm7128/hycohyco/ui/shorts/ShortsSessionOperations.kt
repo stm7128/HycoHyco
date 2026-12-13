@@ -1,0 +1,109 @@
+package com.github.stm7128.hycohyco.ui.shorts
+
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+
+/**
+ * [ShortsViewModel] のアカウントセッション監視・切替時状態初期化操作。
+ */
+internal fun ShortsViewModel.currentSessionGuard(): SessionRequestGuard =
+    sessionTracker.currentGuard()
+
+internal fun ShortsViewModel.isSessionCurrent(guard: SessionRequestGuard): Boolean =
+    sessionTracker.matches(guard)
+
+internal fun ShortsViewModel.observeAccountSession() {
+    sessionTracker.state
+        .onEach { sessionState ->
+            val prevGen = lastSessionGeneration
+            lastSessionGeneration = sessionState.generation
+            val sessionChanged = prevGen != null && prevGen != sessionState.generation
+
+            if (sessionChanged) {
+                resetSessionBoundState(sessionState.generation)
+            } else {
+                updateUiState { it.copy(sessionGeneration = sessionState.generation) }
+            }
+        }
+        .launchIn(scope)
+}
+
+internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
+    playerPreferencesDataSource.danmakuSettings
+        .onEach { settings -> updateUiState { it.copy(danmakuSettings = settings) } }
+        .launchIn(scope)
+    playerPreferencesDataSource.useNicovideoGay
+        .onEach { gay -> updateUiState { it.copy(useNicovideoGay = gay) } }
+        .launchIn(scope)
+    ngPreferencesDataSource.ngConfig
+        .onEach { config ->
+            latestNgConfig = config
+            refreshActiveCommentsFilter()
+        }
+        .launchIn(scope)
+    libraryRepository.getPlaylists()
+        .onEach { lists -> updateUiState { it.copy(localPlaylists = lists) } }
+        .launchIn(scope)
+    offlineDownloadManager?.allDownloads
+        ?.onEach { downloads ->
+            updateUiState { it.copy(downloadsByVideoId = downloads.associateBy { item -> item.videoId }) }
+        }
+        ?.launchIn(scope)
+}
+
+internal fun ShortsViewModel.resetSessionBoundState(generation: Long) {
+    playLoadJob?.cancel(); playLoadJob = null
+    tagMutationJob?.cancel(); tagMutationJob = null
+    extendJob?.cancel(); extendJob = null
+    feedLoadJob?.cancel(); feedLoadJob = null
+    likeJob?.cancel(); likeJob = null
+    followJob?.cancel(); followJob = null
+    commentSubmitJob?.cancel(); commentSubmitJob = null
+    nicoruJob?.cancel(); nicoruJob = null
+    playlistLoadJob?.cancel(); playlistLoadJob = null
+    prefetchJobs.values.forEach { it.cancel() }
+    prefetchJobs.clear()
+    prefetchingIds.clear()
+    pageCache.clear()
+    userMylistsSessionGeneration = -1L
+    feedSessionGeneration = -1L
+
+    val wasTabMode = !uiState.value.isActiveOverlay
+    val activeId = uiState.value.activeDetail?.id
+    val shouldClearTabFeed = wasTabMode && uiState.value.items.isNotEmpty()
+    val wasActivePlayback = isShortsSessionActive
+    if (shouldClearTabFeed && wasActivePlayback) {
+        stopShortsPlayback()
+    }
+
+    updateUiState { state ->
+        state.copy(
+            sessionGeneration = generation,
+            items = if (shouldClearTabFeed) emptyList() else state.items,
+            currentIndex = if (shouldClearTabFeed) 0 else state.currentIndex,
+            activeDetail = if (shouldClearTabFeed) null else state.activeDetail,
+            comments = if (shouldClearTabFeed) emptyList() else state.comments,
+            danmakuItems = if (shouldClearTabFeed) emptyList() else state.danmakuItems,
+            isLoadingFeed = false,
+            isLoadingCurrentVideo = if (shouldClearTabFeed) false else state.isLoadingCurrentVideo,
+            userMylists = emptyList(),
+            isLiked = false,
+            isOwnerFollowed = false,
+            isLikeSubmitting = false,
+            isFollowSubmitting = false,
+            isCommentSubmitting = false,
+            likeThanksMessage = null,
+            tagEditState = VideoTagEditState(),
+        )
+    }
+
+    if (shouldClearTabFeed && wasActivePlayback) {
+        ensureTabFeedLoadedInternal(null, forceRefresh = true)
+    } else if (!shouldClearTabFeed && activeId != null && wasActivePlayback) {
+        lastRequestedIndex = -1
+        lastRequestedVideoId = null
+        loadPage(uiState.value.currentIndex, context = null, forceReload = true)
+    }
+}

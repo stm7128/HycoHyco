@@ -5,7 +5,8 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 
 ## Interface
 - `[HomeViewModel.kt:HomeRankingUiState]` - Sealed UI state (`Loading`, `Success`, `Error`) for the genre ranking tab.
-- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`.
+- `[HomeSessionOperations.kt]` - `AccountSessionTracker` によるセッション監視・切替時フィードリセット・フォロータイムライン詳細補完（`enrichFollowFeedInternal`）拡張。
+- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`（注入可能な `scope` 統一）。
 - `[HomeScreen.kt:HomeScreen]` - Root home composable switching between `HomeMode` tabs and providing direct video ID playback input under `HomeMode.RANKING`.
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` - Recommended videos feed with horizontal recommended tag chips and per-item reason tag badges.
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Logged-in follow timeline feed (or login prompt when unauthenticated).
@@ -23,9 +24,9 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` / `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Route clicks on short items (`video.isShort`) to `onOpenShort` with the filtered short queue and regular videos to `onPlayVideo`.
 
 ## Side Effects
-- `[HomeViewModel.kt:HomeViewModel]` - Collects `themeRepository?.themeSettings` once and observes `authRepository?.userSession` continuously in `viewModelScope` (refreshing recommend feed on session cookie changes, clearing `followFeed` on logout, and loading follow feed when logged in on `HomeMode.FOLLOW`).
-- `[HomeViewModel.kt:HomeViewModel]` - Executes network requests via `videoRepository` (`getHomeRecommendFeed`, `getRecommendedShorts`, `getGenreRanking`, `getVideoSummaries`) and `cloudLibraryRepository` (`getFollowFeed`).
-- `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `ConcurrentHashMap<String, VideoSummary>` cache, mutates `MutableStateFlow` states, and writes logs via `android.util.Log`.
+- `[HomeViewModel.kt:HomeViewModel]` - Collects `themeRepository?.themeSettings` once and observes `sessionTracker.state` continuously in `scope`（セッション切替時は `recommendFeed` / おすすめタグ / `followFeed` / `shortsFeed` と進行中 Job を即座にクリアしてから必要に応じ再取得し、推奨取得に失敗しても旧アカウントの結果を残さない）。
+- `[HomeViewModel.kt:HomeViewModel]` - Executes network requests via `videoRepository` (`getHomeRecommendFeed`, `getRecommendedShorts`, `getGenreRanking`, `getVideoSummaries` with `SessionRequestGuard`) and `cloudLibraryRepository` (`getFollowFeed`).
+- `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `ConcurrentHashMap<String, VideoSummary>` cache, mutates `MutableStateFlow` states, and writes logs via `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogE]`.
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

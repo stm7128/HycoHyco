@@ -28,6 +28,7 @@ data class ShortPageCache(
  * ニコニコショート連続視聴画面 (VerticalPager) の UI 状態
  */
 data class ShortsUiState(
+    val sessionGeneration: Long = 0L,
     val isActiveOverlay: Boolean = false,
     val items: List<VideoSummary> = emptyList(),
     val currentIndex: Int = 0,

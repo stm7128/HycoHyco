@@ -1,10 +1,10 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.ui.player.PlayerQualityResolver
 import kotlinx.coroutines.Dispatchers
@@ -48,18 +48,23 @@ internal fun ShortsViewModel.openShortByIdInternal(
 }
 
 internal fun ShortsViewModel.ensureTabFeedLoadedInternal(context: Context?, forceRefresh: Boolean = false) {
+    val guard = currentSessionGuard()
     val current = uiState.value
-    if (!forceRefresh && current.items.isNotEmpty()) {
+    val sameSessionFeed = feedSessionGeneration == guard.generation
+    if (!forceRefresh && sameSessionFeed && current.items.isNotEmpty()) {
         onPageSettled(current.currentIndex, context)
         return
     }
-    viewModelScope.launch {
+    feedLoadJob?.cancel()
+    feedLoadJob = scope.launch {
         updateUiState { it.copy(isLoadingFeed = true, errorMessage = null) }
-        videoRepository.getRecommendedShorts(limit = 20)
+        videoRepository.getRecommendedShorts(limit = 20, expectedSession = guard)
             .onSuccess { feed ->
+                if (!isSessionCurrent(guard)) return@launch
                 if (feed.isEmpty()) {
                     updateUiState { it.copy(isLoadingFeed = false, errorMessage = "ショート動画が見つかりませんでした") }
                 } else {
+                    feedSessionGeneration = guard.generation
                     updateUiState {
                         it.copy(
                             isLoadingFeed = false,
@@ -75,6 +80,7 @@ internal fun ShortsViewModel.ensureTabFeedLoadedInternal(context: Context?, forc
                 }
             }
             .onFailure { error ->
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState {
                     it.copy(isLoadingFeed = false, errorMessage = error.localizedMessage ?: "読み込み失敗")
                 }
@@ -84,13 +90,16 @@ internal fun ShortsViewModel.ensureTabFeedLoadedInternal(context: Context?, forc
 
 internal suspend fun ShortsViewModel.fetchShortPageData(
     videoId: String,
-    context: Context?
+    context: Context?,
+    expectedSession: SessionRequestGuard? = null,
 ): ShortPageCache? = coroutineScope {
     try {
         val qualityPref = PlayerQualityResolver.resolveQualityPreference(context, playerPreferencesDataSource)
-        val detailDeferred = async { videoRepository.getVideoDetail(videoId) }
-        val streamDeferred = async { videoRepository.getStreamSession(videoId, qualityPreference = qualityPref) }
-        val commentsDeferred = async { videoRepository.getVideoComments(videoId) }
+        val detailDeferred = async { videoRepository.getVideoDetail(videoId, expectedSession = expectedSession) }
+        val streamDeferred = async {
+            videoRepository.getStreamSession(videoId, qualityPreference = qualityPref, expectedSession = expectedSession)
+        }
+        val commentsDeferred = async { videoRepository.getVideoComments(videoId, expectedSession = expectedSession) }
 
         val detail = detailDeferred.await().getOrNull() ?: return@coroutineScope null
         val stream = streamDeferred.await().getOrNull()
@@ -109,24 +118,31 @@ internal suspend fun ShortsViewModel.fetchShortPageData(
 
 internal fun ShortsViewModel.prefetchNextShort(nextIndex: Int, context: Context?) {
     val nextItem = uiState.value.items.getOrNull(nextIndex) ?: return
+    val guard = currentSessionGuard()
     if (getPageCache(nextItem.contentId) != null || !prefetchingIds.add(nextItem.contentId)) return
-    viewModelScope.launch {
+    val job = scope.launch {
         try {
-            fetchShortPageData(nextItem.contentId, context)?.let { putPageCache(nextItem.contentId, it) }
+            val cached = fetchShortPageData(nextItem.contentId, context, expectedSession = guard)
+            if (cached != null && isSessionCurrent(guard)) {
+                putPageCache(nextItem.contentId, cached)
+            }
         } finally {
             prefetchingIds.remove(nextItem.contentId)
+            prefetchJobs.remove(nextItem.contentId)
         }
     }
+    prefetchJobs[nextItem.contentId] = job
 }
 
 internal fun ShortsViewModel.extendQueueFromSeed(seedVideoId: String) {
     if (extendJob?.isActive == true) return
-    extendJob = viewModelScope.launch {
-        val fetched = videoRepository.getShortsPlaylist(seedVideoId).getOrNull()
+    val guard = currentSessionGuard()
+    extendJob = scope.launch {
+        val fetched = videoRepository.getShortsPlaylist(seedVideoId, expectedSession = guard).getOrNull()
             ?.takeIf { it.isNotEmpty() }
-            ?: videoRepository.getRecommendedShorts(limit = 20).getOrNull()
+            ?: videoRepository.getRecommendedShorts(limit = 20, expectedSession = guard).getOrNull()
             ?: emptyList()
-        if (fetched.isEmpty()) return@launch
+        if (fetched.isEmpty() || !isSessionCurrent(guard)) return@launch
         updateUiState { state ->
             val existingIds = state.items.mapTo(HashSet()) { it.contentId }
             val additions = fetched.filter { it.contentId.isNotBlank() && existingIds.add(it.contentId) }
@@ -136,7 +152,7 @@ internal fun ShortsViewModel.extendQueueFromSeed(seedVideoId: String) {
 }
 
 internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
-    viewModelScope.launch {
+    scope.launch {
         try {
             libraryRepository.saveWatchProgress(
                 videoId = detail.id,
@@ -154,9 +170,10 @@ internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
 
 internal fun ShortsViewModel.refreshOwnerFollowState(ownerId: Long) {
     if (ownerId <= 0L) return
-    viewModelScope.launch {
-        interactionRepository.isUserFollowed(ownerId).onSuccess { followed ->
-            if (uiState.value.activeDetail?.ownerId == ownerId) {
+    val guard = currentSessionGuard()
+    scope.launch {
+        interactionRepository.isUserFollowed(ownerId, expectedSession = guard).onSuccess { followed ->
+            if (isSessionCurrent(guard) && uiState.value.activeDetail?.ownerId == ownerId) {
                 updateUiState { it.copy(isOwnerFollowed = followed) }
             }
         }
@@ -166,9 +183,11 @@ internal fun ShortsViewModel.refreshOwnerFollowState(ownerId: Long) {
 internal fun ShortsViewModel.refreshActiveCommentsFilter() {
     val activeId = uiState.value.activeDetail?.id ?: return
     val cached = pageCache[activeId] ?: return
-    viewModelScope.launch(Dispatchers.Default) {
+    val guard = currentSessionGuard()
+    scope.launch(Dispatchers.Default) {
         val filtered = CommentNgFilter.filter(cached.rawComments, latestNgConfig)
         val danmaku = DanmakuLayoutEngine.buildRenderItems(filtered, isPortraitMode = true)
+        if (!isSessionCurrent(guard) || uiState.value.activeDetail?.id != activeId) return@launch
         updateUiState { it.copy(comments = filtered, danmakuItems = danmaku) }
     }
 }

@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 
 internal fun VideoDetail.startTagEdit(
     operations: List<TagMutationOperation>,
@@ -39,10 +40,13 @@ internal suspend fun VideoRepository.submitTagEdit(
     successSummary: String,
     submission: VideoTagEditState,
     isBatch: Boolean,
+    expectedSession: SessionRequestGuard? = null,
+    canPublish: () -> Boolean = { true },
     publish: (VideoTagEditState, List<VideoTag>?) -> Unit
 ): List<VideoTag>? {
     val result = if (isBatch) {
-        executeVideoTagOperations(detail.id, operations, detail.tags, detail.tagEditKey) { progress ->
+        executeVideoTagOperations(detail.id, operations, detail.tags, detail.tagEditKey, expectedSession) { progress ->
+            if (!canPublish()) return@executeVideoTagOperations
             val processed = progress.completedCount + progress.skippedCount
             publish(
                 submission.copy(progressText = tagProgressText(processed, progress.totalCount)),
@@ -50,10 +54,12 @@ internal suspend fun VideoRepository.submitTagEdit(
             )
         }
     } else {
-        submitSingleTagEdit(detail, operations.single()).map { TagBatchMutationResult(it, 1, completedCount = 1) }
+        submitSingleTagEdit(detail, operations.single(), expectedSession).map { TagBatchMutationResult(it, 1, completedCount = 1) }
     }.getOrElse { error ->
         TagBatchMutationResult(detail.tags, operations.size, failureMessage = error.message ?: "タグの編集に失敗しました")
     }
+
+    if (!canPublish()) return null
 
     val tags = result.tags.takeIf { result.completedCount > 0 }
     val message = buildList {
@@ -78,11 +84,14 @@ internal suspend fun VideoRepository.submitTagEdit(
     return tags
 }
 
-private suspend fun VideoRepository.submitSingleTagEdit(detail: VideoDetail, operation: TagMutationOperation) =
-    when (operation) {
-        is TagMutationOperation.Add -> addVideoTag(detail.id, operation.tag, detail.tagEditKey)
-        is TagMutationOperation.Delete -> deleteVideoTag(detail.id, operation.tag, detail.tagEditKey)
-        is TagMutationOperation.SetLock -> setVideoTagLock(detail.id, operation.tag, operation.isLocked, detail.tagEditKey)
-    }
+private suspend fun VideoRepository.submitSingleTagEdit(
+    detail: VideoDetail,
+    operation: TagMutationOperation,
+    expectedSession: SessionRequestGuard?,
+) = when (operation) {
+    is TagMutationOperation.Add -> addVideoTag(detail.id, operation.tag, detail.tagEditKey, expectedSession)
+    is TagMutationOperation.Delete -> deleteVideoTag(detail.id, operation.tag, detail.tagEditKey, expectedSession)
+    is TagMutationOperation.SetLock -> setVideoTagLock(detail.id, operation.tag, operation.isLocked, detail.tagEditKey, expectedSession)
+}
 
 private fun tagProgressText(processed: Int, total: Int) = "$processed / $total 件を処理中"

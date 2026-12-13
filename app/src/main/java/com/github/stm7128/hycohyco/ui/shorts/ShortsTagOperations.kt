@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
-import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
@@ -34,7 +33,7 @@ internal fun ShortsViewModel.cancelTagEdit() {
 /** 現在表示している一覧とページキャッシュへ大百科メタデータだけを反映する */
 internal fun ShortsViewModel.enrichTagsWithNicodic(videoId: String, tags: List<VideoTag>) {
     if (tags.isEmpty()) return
-    viewModelScope.launch {
+    scope.launch {
         val enriched = videoRepository.enrichTagsWithNicodic(tags)
         pageCache.computeIfPresent(videoId) { _, cached ->
             cached.copy(detail = cached.detail.copy(tags = cached.detail.tags.mergeNicodicMetadataFrom(enriched)))
@@ -63,6 +62,7 @@ private fun ShortsViewModel.submitTagEdit(
     val detail = state.activeDetail ?: return
     if (state.tagEditState.isSubmitting || operations.isEmpty()) return
 
+    val guard = currentSessionGuard()
     val submission = detail.startTagEdit(operations)
     updateUiState {
         it.copy(
@@ -72,8 +72,18 @@ private fun ShortsViewModel.submitTagEdit(
     }
     if (!submission.isSubmitting) return
 
-    tagMutationJob = viewModelScope.launch {
-        val updatedTags = videoRepository.submitTagEdit(detail, operations, successSummary, submission, isBatch) { editState, tags ->
+    tagMutationJob?.cancel()
+    tagMutationJob = scope.launch {
+        val updatedTags = videoRepository.submitTagEdit(
+            detail = detail,
+            operations = operations,
+            successSummary = successSummary,
+            submission = submission,
+            isBatch = isBatch,
+            expectedSession = guard,
+            canPublish = { isSessionCurrent(guard) },
+        ) { editState, tags ->
+            if (!isSessionCurrent(guard)) return@submitTagEdit
             if (tags != null) {
                 pageCache.computeIfPresent(detail.id) { _, cached ->
                     val merged = tags.mergeNicodicMetadataFrom(cached.detail.tags)
@@ -82,7 +92,7 @@ private fun ShortsViewModel.submitTagEdit(
             }
             updateUiState { current ->
                 val currentDetail = current.activeDetail
-                if (currentDetail?.id != detail.id || current.tagEditState.submissionToken !== submission.submissionToken) {
+                if (!isSessionCurrent(guard) || currentDetail?.id != detail.id || current.tagEditState.submissionToken !== submission.submissionToken) {
                     return@updateUiState current
                 }
                 current.copy(
@@ -92,6 +102,8 @@ private fun ShortsViewModel.submitTagEdit(
                 )
             }
         }
-        updatedTags?.let { enrichTagsWithNicodic(detail.id, it) }
+        if (isSessionCurrent(guard)) {
+            updatedTags?.let { enrichTagsWithNicodic(detail.id, it) }
+        }
     }
 }

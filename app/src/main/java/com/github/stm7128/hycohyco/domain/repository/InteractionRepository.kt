@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.domain.repository
 
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.LikeResult
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 
 /**
  * ニコニコ双方向インタラクション (いいね！・コメント等) リポジトリ
@@ -13,28 +14,28 @@ interface InteractionRepository {
      * @param videoId 動画ID
      * @return 送信結果（お礼メッセージ含む）
      */
-    suspend fun likeVideo(videoId: String): Result<LikeResult>
+    suspend fun likeVideo(videoId: String, expectedSession: SessionRequestGuard? = null): Result<LikeResult>
 
     /**
      * 指定した動画の「いいね！」を解除する
      *
      * @param videoId 動画ID
      */
-    suspend fun unlikeVideo(videoId: String): Result<Unit>
+    suspend fun unlikeVideo(videoId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 指定した投稿者（ユーザー）をフォローする
      *
      * @param userId ユーザーID
      */
-    suspend fun followUser(userId: Long): Result<Unit>
+    suspend fun followUser(userId: Long, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 指定した投稿者（ユーザー）のフォローを解除する
      *
      * @param userId ユーザーID
      */
-    suspend fun unfollowUser(userId: Long): Result<Unit>
+    suspend fun unfollowUser(userId: Long, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
     /**
      * 指定した投稿者（ユーザー）を現在フォローしているか判定する
@@ -42,7 +43,7 @@ interface InteractionRepository {
      * @param userId ユーザーID
      * @return フォロー中なら true
      */
-    suspend fun isUserFollowed(userId: Long): Result<Boolean>
+    suspend fun isUserFollowed(userId: Long, expectedSession: SessionRequestGuard? = null): Result<Boolean>
 
     /**
      * 動画へコメントを投稿する
@@ -61,7 +62,8 @@ interface InteractionRepository {
         serverUrl: String,
         body: String,
         commands: List<String>,
-        vposMs: Long
+        vposMs: Long,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<CommentItem>
 
     /**
@@ -78,7 +80,8 @@ interface InteractionRepository {
         threadId: Long,
         serverUrl: String,
         commentId: String,
-        commentNo: Long
+        commentNo: Long,
+        expectedSession: SessionRequestGuard? = null,
     ): Result<Unit>
 
     /**
@@ -98,7 +101,8 @@ interface InteractionRepository {
         serverUrl: String,
         commentNo: Long,
         commentBody: String,
-        fork: String = "main"
+        fork: String = "main",
+        expectedSession: SessionRequestGuard? = null,
     ): Result<Pair<String, Int>>
 
     /**
@@ -106,5 +110,5 @@ interface InteractionRepository {
      *
      * @param nicoruId ニコるID
      */
-    suspend fun deleteNicoru(nicoruId: String): Result<Unit>
+    suspend fun deleteNicoru(nicoruId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
 }

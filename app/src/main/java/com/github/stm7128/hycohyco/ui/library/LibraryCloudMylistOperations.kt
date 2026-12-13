@@ -1,9 +1,9 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import android.util.Log
-import androidx.lifecycle.viewModelScope
+import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.launch
 
@@ -32,56 +32,68 @@ fun LibraryViewModel.refreshCloudData() {
 }
 
 private fun LibraryViewModel.loadWatchLater() {
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
-    cloudMylistJob = viewModelScope.launch {
+    cloudMylistJob = scope.launch {
         updateUiState { it.copy(isCloudLoading = true) }
-        cloudLibraryRepository?.getWatchLaterVideos()?.onSuccess { videos ->
+        cloudLibraryRepository?.getWatchLaterVideos(expectedSession = guard)?.onSuccess { videos ->
+            if (!isSessionCurrent(guard)) return@launch
             updateUiState { it.copy(watchLaterVideos = videos, isCloudLoading = false) }
         }?.onFailure { error ->
-            Log.e("LibraryViewModel", "loadWatchLater失敗: ${error.message}", error)
+            if (!isSessionCurrent(guard)) return@launch
+            safeLogE("LibraryViewModel", "loadWatchLater失敗: ${error.message}", error)
             updateUiState { it.copy(isCloudLoading = false) }
         }
     }
 }
 
 private fun LibraryViewModel.loadCloudMylists() {
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
-    cloudMylistJob = viewModelScope.launch {
+    cloudMylistJob = scope.launch {
         updateUiState { it.copy(isCloudLoading = true) }
-        cloudLibraryRepository?.getMylists()?.onSuccess { mylists ->
+        cloudLibraryRepository?.getMylists(expectedSession = guard)?.onSuccess { mylists ->
+            if (!isSessionCurrent(guard)) return@launch
             updateUiState { it.copy(cloudMylists = mylists, isCloudLoading = false) }
         }?.onFailure { error ->
-            Log.e("LibraryViewModel", "loadCloudMylists失敗: ${error.message}", error)
+            if (!isSessionCurrent(guard)) return@launch
+            safeLogE("LibraryViewModel", "loadCloudMylists失敗: ${error.message}", error)
             updateUiState { it.copy(isCloudLoading = false) }
         }
     }
 }
 
 fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
-    updateUiState { it.copy(activeCloudMylist = mylist, isCloudLoading = true) }
+    val guard = currentSessionGuard()
+    updateUiState { it.copy(activeCloudMylist = mylist, activeCloudMylistVideos = emptyList(), isCloudLoading = true) }
     cloudMylistJob?.cancel()
-    cloudMylistJob = viewModelScope.launch {
-        cloudLibraryRepository?.getMylistVideos(mylist.id)?.onSuccess { videos ->
+    cloudMylistJob = scope.launch {
+        cloudLibraryRepository?.getMylistVideos(mylist.id, expectedSession = guard)?.onSuccess { videos ->
+            if (!isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) return@launch
             updateUiState { it.copy(activeCloudMylistVideos = videos, isCloudLoading = false) }
         }?.onFailure { error ->
-            Log.e("LibraryViewModel", "openCloudMylist失敗: ${error.message}", error)
+            if (!isSessionCurrent(guard)) return@launch
+            safeLogE("LibraryViewModel", "openCloudMylist失敗: ${error.message}", error)
             updateUiState { it.copy(isCloudLoading = false) }
         }
     }
 }
 
 fun LibraryViewModel.closeCloudMylist() {
-    updateUiState { it.copy(activeCloudMylist = null, activeCloudMylistVideos = emptyList()) }
+    cloudMylistJob?.cancel()
+    updateUiState { it.copy(activeCloudMylist = null, activeCloudMylistVideos = emptyList(), isCloudLoading = false) }
 }
 
 fun LibraryViewModel.createCloudMylist(name: String, description: String, isPublic: Boolean) {
-    mutateCloudMylist("マイリストを作成しました", { createMylist(name, description, isPublic) }) { state, created ->
+    mutateCloudMylist("マイリストを作成しました", { guard -> createMylist(name, description, isPublic, expectedSession = guard) }) { state, created ->
         state.copy(cloudMylists = listOf(created) + state.cloudMylists.filterNot { it.id == created.id })
     }
 }
 
 fun LibraryViewModel.updateCloudMylist(mylistId: Long, name: String, description: String, isPublic: Boolean) {
-    mutateCloudMylist("マイリストを更新しました", { updateMylist(mylistId, name, description, isPublic) }) { state, _ ->
+    mutateCloudMylist("マイリストを更新しました", { guard -> updateMylist(mylistId, name, description, isPublic, expectedSession = guard) }) { state, _ ->
         fun applyEdit(mylist: CloudMylist): CloudMylist = if (mylist.id == mylistId) {
             mylist.copy(name = name, description = description, isPublic = isPublic)
         } else {
@@ -92,7 +104,7 @@ fun LibraryViewModel.updateCloudMylist(mylistId: Long, name: String, description
 }
 
 fun LibraryViewModel.deleteCloudMylist(mylistId: Long) {
-    mutateCloudMylist("マイリストを削除しました", { deleteMylist(mylistId) }) { state, _ ->
+    mutateCloudMylist("マイリストを削除しました", { guard -> deleteMylist(mylistId, expectedSession = guard) }) { state, _ ->
         val deletedActive = state.activeCloudMylist?.id == mylistId
         state.copy(
             cloudMylists = state.cloudMylists.filterNot { it.id == mylistId },
@@ -104,33 +116,42 @@ fun LibraryViewModel.deleteCloudMylist(mylistId: Long) {
 
 private fun <T> LibraryViewModel.mutateCloudMylist(
     successMessage: String,
-    mutate: suspend CloudLibraryRepository.() -> Result<T>,
+    mutate: suspend CloudLibraryRepository.(SessionRequestGuard) -> Result<T>,
     onSuccess: (LibraryUiState, T) -> LibraryUiState
 ) {
     val repository = cloudLibraryRepository ?: return
-    if (!uiState.value.isUserLoggedIn || uiState.value.isCloudLoading) return
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn || uiState.value.isCloudLoading) return
     updateUiState { it.copy(isCloudLoading = true) }
-    viewModelScope.launch {
-        val result = suspendRunCatching { repository.mutate().getOrThrow() }
+    cloudMutationJob?.cancel()
+    cloudMutationJob = scope.launch {
+        val result = suspendRunCatching { repository.mutate(guard).getOrThrow() }
+        if (!isSessionCurrent(guard)) return@launch
         result.onSuccess { changed ->
             updateUiState { state ->
-                if (state.isUserLoggedIn) onSuccess(state, changed).copy(actionMessage = successMessage) else state
+                if (isSessionCurrent(guard) && state.isUserLoggedIn) onSuccess(state, changed).copy(actionMessage = successMessage) else state
             }
-            if (uiState.value.isUserLoggedIn) {
-                suspendRunCatching { repository.getMylists().getOrThrow() }.onSuccess { mylists ->
+            if (isSessionCurrent(guard) && uiState.value.isUserLoggedIn) {
+                suspendRunCatching { repository.getMylists(expectedSession = guard).getOrThrow() }.onSuccess { mylists ->
+                    if (!isSessionCurrent(guard)) return@onSuccess
                     updateUiState { state -> if (state.isUserLoggedIn) state.copy(cloudMylists = mylists) else state }
                 }
             }
         }.onFailure {
+            if (!isSessionCurrent(guard)) return@onFailure
             updateUiState { state -> state.copy(actionMessage = "マイリストを変更できませんでした") }
         }
-        updateUiState { it.copy(isCloudLoading = false) }
+        if (isSessionCurrent(guard)) {
+            updateUiState { it.copy(isCloudLoading = false) }
+        }
     }
 }
 
 /** 公式「あとで見る」から指定アイテムを削除する */
 fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    scope.launch {
         updateUiState { state ->
             state.copy(
                 watchLaterVideos = state.watchLaterVideos.filterNot {
@@ -138,12 +159,14 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
                 }
             )
         }
-        cloudLibraryRepository?.deleteWatchLaterItem(itemId)
+        cloudLibraryRepository?.deleteWatchLaterItem(itemId, expectedSession = guard)
             ?.onSuccess {
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState { it.copy(actionMessage = "あとで見るから削除しました") }
             }
             ?.onFailure { error ->
-                Log.e("LibraryViewModel", "あとで見る削除失敗: ${error.message}", error)
+                if (!isSessionCurrent(guard)) return@launch
+                safeLogE("LibraryViewModel", "あとで見る削除失敗: ${error.message}", error)
                 updateUiState {
                     it.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
                 }
@@ -154,7 +177,9 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
 
 /** 公式「マイリスト」から指定アイテムを削除する */
 fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
-    viewModelScope.launch {
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    scope.launch {
         updateUiState { state ->
             state.copy(
                 activeCloudMylistVideos = state.activeCloudMylistVideos.filterNot {
@@ -162,12 +187,14 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
                 }
             )
         }
-        cloudLibraryRepository?.deleteMylistItem(mylistId, itemId)
+        cloudLibraryRepository?.deleteMylistItem(mylistId, itemId, expectedSession = guard)
             ?.onSuccess {
+                if (!isSessionCurrent(guard)) return@launch
                 updateUiState { it.copy(actionMessage = "マイリストから削除しました") }
             }
             ?.onFailure { error ->
-                Log.e("LibraryViewModel", "マイリスト内動画削除失敗: ${error.message}", error)
+                if (!isSessionCurrent(guard)) return@launch
+                safeLogE("LibraryViewModel", "マイリスト内動画削除失敗: ${error.message}", error)
                 updateUiState {
                     it.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
                 }

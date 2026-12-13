@@ -65,13 +65,14 @@ fun CommentInputSheet(
     onSubmitComment: (body: String, commands: List<String>) -> Unit,
     isSubmitting: Boolean,
     modifier: Modifier = Modifier,
+    sessionKey: Long = 0L,
     onDismissFinished: () -> Unit = {}
 ) {
-    var text by remember { mutableStateOf("") }
-    var is184 by remember { mutableStateOf(true) }
-    var selectedPosition by remember { mutableStateOf(PositionChoice.NAKA) }
-    var selectedSize by remember { mutableStateOf(SizeChoice.MEDIUM) }
-    var selectedColor by remember { mutableStateOf(ColorChoice.WHITE) }
+    var text by remember(sessionKey) { mutableStateOf("") }
+    var is184 by remember(sessionKey) { mutableStateOf(true) }
+    var selectedPosition by remember(sessionKey) { mutableStateOf(PositionChoice.NAKA) }
+    var selectedSize by remember(sessionKey) { mutableStateOf(SizeChoice.MEDIUM) }
+    var selectedColor by remember(sessionKey) { mutableStateOf(ColorChoice.WHITE) }
 
     val handleSend = {
         if (text.isNotBlank() && !isSubmitting) {

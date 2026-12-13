@@ -36,7 +36,7 @@ internal fun shouldNotifyRepeatSleepTimer(reason: Int): Boolean =
 class NicoPlaybackManager(
     private val context: Context,
     private val snapshotStore: PlaybackSnapshotStore? = null,
-) {
+) : PlaybackEngine {
     companion object {
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 HycoHyco/1.0"
         private const val POSITION_POLL_INTERVAL_MS = 200L
@@ -47,10 +47,11 @@ class NicoPlaybackManager(
     private var fallbackDurationMs: Long = 0L
 
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply { playWhenReady = true }
+    override val platformPlayer: ExoPlayer get() = exoPlayer
     var sleepTimerManager: SleepTimerManager? = null
 
     private val _playbackState = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
-    val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
+    override val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
@@ -86,14 +87,14 @@ class NicoPlaybackManager(
     }
 
     /** 再生サービスを安全に起動し、失敗時は警告ログを記録する。 */
-    fun ensurePlaybackServiceStarted(): Boolean = startHycoPlaybackServiceSafely(context)
+    override fun ensurePlaybackServiceStarted(): Boolean = startHycoPlaybackServiceSafely(context)
 
     /**
      * 他アプリの音声と共存（同時再生）するかどうかを設定する
      *
      * @param enabled true: 他アプリの音を止めない (handleAudioFocus=false), false: 通常制御
      */
-    fun setAudioCoexistence(enabled: Boolean) {
+    override fun setAudioCoexistence(enabled: Boolean) {
         val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
             .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
             .setUsage(androidx.media3.common.C.USAGE_MEDIA)
@@ -102,13 +103,13 @@ class NicoPlaybackManager(
     }
 
     /** Domand HLS 再生セッションを準備して再生を開始する */
-    fun prepareAndPlay(
+    override fun prepareAndPlay(
         session: VideoStreamSession,
         title: String,
-        artist: String = "",
-        thumbnailUrl: String? = null,
-        artworkData: ByteArray? = null,
-        initialPositionMs: Long = 0L
+        artist: String,
+        thumbnailUrl: String?,
+        artworkData: ByteArray?,
+        initialPositionMs: Long
     ) {
         fallbackDurationMs = 0L
         _playbackState.value = PlaybackState.Buffering()
@@ -147,14 +148,14 @@ class NicoPlaybackManager(
     }
 
     /** ローカルに保存された動画・音声ファイルを再生する (ローカル HLS VOD 優先・完全シーク対応) */
-    fun prepareAndPlayLocal(
+    override fun prepareAndPlayLocal(
         videoFilePath: String?,
         audioFilePath: String?,
         title: String,
-        artist: String = "",
-        masterPlaylistPath: String? = null,
-        durationMs: Long = 0L,
-        videoId: String = "",
+        artist: String,
+        masterPlaylistPath: String?,
+        durationMs: Long,
+        videoId: String
     ) {
         fallbackDurationMs = durationMs
         _playbackState.value = PlaybackState.Buffering(durationMs = durationMs)
@@ -175,13 +176,13 @@ class NicoPlaybackManager(
         exoPlayer.play()
     }
 
-    fun pause() = exoPlayer.pause()
+    override fun pause() = exoPlayer.pause()
 
     /**
      * 再生を開始・再開する。
      * 再生終了状態 (STATE_ENDED) や末尾到達時、およびエラー停止状態からの再試行時は先頭位置または再prepareを行う。
      */
-    fun play() {
+    override fun play() {
         val duration = exoPlayer.duration
         val isAtEnd = exoPlayer.playbackState == Player.STATE_ENDED ||
             (duration > 0L && exoPlayer.currentPosition >= duration)
@@ -195,28 +196,29 @@ class NicoPlaybackManager(
         updateState()
     }
 
-    fun togglePlayPause() = if (exoPlayer.isPlaying) pause() else play()
+    override fun togglePlayPause() = if (exoPlayer.isPlaying) pause() else play()
 
-    fun seekTo(positionMs: Long) {
+    override fun seekTo(positionMs: Long) {
         exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
         updateState()
     }
 
-    fun seekBy(deltaMs: Long) {
+    override fun seekBy(deltaMs: Long) {
         val totalDur = getResolvedDuration()
         val maxTarget = if (totalDur > 0L) totalDur else Long.MAX_VALUE
         seekTo((exoPlayer.currentPosition + deltaMs).coerceIn(0L, maxTarget))
     }
 
-    val isRepeatOne: Boolean get() = exoPlayer.repeatMode == Player.REPEAT_MODE_ONE
-    val currentPlaybackSpeed: Float get() = exoPlayer.playbackParameters.speed
+    override val isRepeatOne: Boolean get() = exoPlayer.repeatMode == Player.REPEAT_MODE_ONE
+    override val currentPlaybackSpeed: Float get() = exoPlayer.playbackParameters.speed
+    override val currentPositionMs: Long get() = exoPlayer.currentPosition.coerceAtLeast(0L)
 
-    fun setPlaybackSpeed(speed: Float) = exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 4.0f))
-    fun setRepeatOne(enabled: Boolean) {
+    override fun setPlaybackSpeed(speed: Float) = exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 4.0f))
+    override fun setRepeatOne(enabled: Boolean) {
         exoPlayer.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
-    fun stop() {
+    override fun stop() {
         stopPositionPolling()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()

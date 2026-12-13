@@ -4,7 +4,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
-import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +51,7 @@ object PlayerOfflinePlaybackHelper {
      * オフラインメディアの再生をマネージャーに指示
      */
     suspend fun startOfflinePlayback(
-        playbackManager: NicoPlaybackManager,
+        playbackManager: PlaybackEngine,
         offline: OfflinePlaybackData
     ) {
         playbackManager.prepareAndPlayLocal(

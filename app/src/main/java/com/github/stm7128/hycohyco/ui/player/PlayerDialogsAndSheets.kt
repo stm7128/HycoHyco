@@ -135,7 +135,8 @@ fun PlayerDialogsAndSheets(
         visible = uiState.isCommentInputSheetVisible,
         onDismissRequest = onCloseCommentInput,
         onSubmitComment = onSubmitComment,
-        isSubmitting = uiState.isCommentSubmitting
+        isSubmitting = uiState.isCommentSubmitting,
+        sessionKey = uiState.sessionGeneration,
     )
 
     // 6. コンテンツツリー（親作品・子作品）全一覧シート

@@ -43,7 +43,7 @@ class VideoTagMutationHelperTest {
                 ),
                 emptyList(),
                 "old-key",
-                "test-session",
+                { "test-session" },
                 progress::add
             )
             val locked = VideoTag("最初", isLocked = true)
@@ -71,7 +71,7 @@ class VideoTagMutationHelperTest {
         transport.client.use { client ->
             val helper = VideoTagMutationHelper(NicoTagApiClient(client), WatchDataCache(NicoWatchApiClient(client)))
             val failure = runCatching {
-                helper.mutateTag("sm9", TagMutationOperation.SetLock("最初", false), "old-key", "test-session")
+                helper.mutateTag("sm9", TagMutationOperation.SetLock("最初", false), "old-key") { "test-session" }
             }.exceptionOrNull()
             assertTrue(failure is TagKeyExpiredException)
             assertEquals(listOf("PUT", "GET", "PUT"), transport.requests.map { it.method })
