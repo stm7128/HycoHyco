@@ -34,8 +34,8 @@ class OfflineBatchEnqueueTest {
 
     @Test
     fun `キュー同期は既に待機中の項目や入力内の重複を追加しない`() {
-        val fresh = OfflineDownloadTask("sm3", "新規")
-        val waiting = OfflineDownloadTask("sm2", "待機中")
+        val fresh = OfflineDownloadTask("sm3", "新規", "res-3")
+        val waiting = OfflineDownloadTask("sm2", "待機中", "res-2")
         val queue = ArrayDeque(listOf(waiting))
         val candidates = listOf(waiting, fresh, fresh)
         queue.appendUnqueued(candidates)
@@ -47,11 +47,11 @@ class OfflineBatchEnqueueTest {
     @Test
     fun `一括保存集計は既登録をスキップに削除中と失敗を失敗件数に仕分ける`() {
         val accumulator = BatchEnqueueAccumulator(initialSkipped = 1)
-        accumulator.record("sm1", DownloadEnqueueResult.Enqueued)
-        accumulator.record("sm2", DownloadEnqueueResult.AlreadyRegistered)
-        accumulator.record("sm3", DownloadEnqueueResult.DeletingInProgress)
-        accumulator.record("sm4", DownloadEnqueueResult.Failed("DB失敗"))
-        accumulator.record("sm5", DownloadEnqueueResult.ServiceStartFailed("FGS制限"))
+        accumulator.record("sm1", DownloadEnqueueResult.Enqueued, "res-1")
+        accumulator.record("sm2", DownloadEnqueueResult.AlreadyRegistered, "res-2")
+        accumulator.record("sm3", DownloadEnqueueResult.DeletingInProgress, "res-3")
+        accumulator.record("sm4", DownloadEnqueueResult.Failed("DB失敗"), "res-4")
+        accumulator.record("sm5", DownloadEnqueueResult.ServiceStartFailed("FGS制限"), "res-5")
 
         assertEquals(listOf("sm1"), accumulator.reservedIds)
         assertEquals(2, accumulator.skippedCount)

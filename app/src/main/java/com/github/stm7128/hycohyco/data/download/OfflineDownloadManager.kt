@@ -31,8 +31,8 @@ class OfflineDownloadManager internal constructor(
     private val downloadRepository: DownloadRepository,
     private val offlineDownloader: OfflineDownloader?,
     private val authPreferencesDataSource: AuthPreferencesDataSource? = null,
-    private val startService: (String, String) -> Unit,
-    private val syncQueuedAndAwait: suspend (List<String>) -> Result<Set<String>>,
+    private val startService: (videoId: String, title: String, reservationId: String) -> Unit,
+    private val syncQueuedAndAwait: suspend (List<DownloadReservationKey>) -> Result<Set<DownloadReservationKey>>,
     private val deletePartialFiles: (String) -> Unit = { videoId -> offlineDownloader?.deleteDownloadedFiles(videoId) },
 ) {
     constructor(
@@ -44,7 +44,9 @@ class OfflineDownloadManager internal constructor(
         downloadRepository = downloadRepository,
         offlineDownloader = offlineDownloader,
         authPreferencesDataSource = authPreferencesDataSource,
-        startService = { videoId, title -> OfflineDownloadService.startDownload(context, videoId, title) },
+        startService = { videoId, title, reservationId ->
+            OfflineDownloadService.startDownload(context, videoId, title, reservationId)
+        },
         syncQueuedAndAwait = { _ ->
             val (requestId, waiter) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
             try {
@@ -60,9 +62,11 @@ class OfflineDownloadManager internal constructor(
         },
     )
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
-        safeLogE("OfflineDownloadManager", "オフライン保存の操作に失敗しました", error)
-    })
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
+            safeLogE("OfflineDownloadManager", "オフライン保存の操作に失敗しました", error)
+        }
+    )
     private val stateMutex = Mutex()
     private val syncMutex = Mutex()
     private var hasRecoveredOnStartup = false
@@ -85,37 +89,24 @@ class OfflineDownloadManager internal constructor(
                 currentAccountKey = currentAccountKey,
                 activeVideoIds = offlineDownloadOperations.activeAndDeletingVideoIds(),
             )
-            for (action in plan.failActions) {
-                try {
-                    if (action.deletePartialFiles) {
-                        deletePartialFiles(action.videoId)
-                    }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (e: Exception) {
-                    safeLogW("OfflineDownloadManager", "中断ファイルの削除に失敗しました: ${action.videoId}", e)
-                }
-                try {
-                    downloadRepository.updateStatus(
-                        videoId = action.videoId,
-                        status = DownloadStatus.FAILED,
-                        errorMessage = action.errorMessage,
-                    )
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (e: Exception) {
-                    safeLogW("OfflineDownloadManager", "起動時復旧のステータス更新に失敗しました: ${action.videoId}", e)
-                }
-            }
+            applyStartupRecoveryFailActions(
+                failActions = plan.failActions,
+                downloadRepository = downloadRepository,
+                deletePartialFiles = deletePartialFiles,
+            )
+            val preparedResumable = prepareResumableTasksWithReservationIds(
+                tasks = plan.resumableTasks,
+                downloadRepository = downloadRepository,
+            )
             hasRecoveredOnStartup = true
-            plan.resumableTasks
+            preparedResumable
         }
 
         if (resumableTasks.isNotEmpty()) {
             val expectedReservations = resumableTasks.associate { it.videoId to it.reservationId }
-            val unconfirmed = confirmQueueSync(expectedReservations)
-            if (unconfirmed.isNotEmpty()) {
-                safeLogW("OfflineDownloadManager", "起動時の待機キュー再開に失敗した項目: ${unconfirmed.joinToString()}")
+            val outcome = confirmQueueSync(expectedReservations)
+            if (outcome.failedIds.isNotEmpty()) {
+                safeLogW("OfflineDownloadManager", "起動時の待機キュー再開に失敗した項目: ${outcome.failedIds.joinToString()}")
             }
         }
     }
@@ -156,7 +147,7 @@ class OfflineDownloadManager internal constructor(
                         val reserved = downloadRepository.reserveDownload(item)
                         if (!reserved.isEnqueued) return@reserve reserved
                         try {
-                            startService(videoId, title)
+                            startService(videoId, title, reservationId)
                             DownloadEnqueueResult.Enqueued
                         } catch (error: RuntimeException) {
                             downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした", reservationId)
@@ -210,49 +201,35 @@ class OfflineDownloadManager internal constructor(
         }
         val reservedReservations = accumulator.reservedReservations
         if (reservedReservations.isEmpty()) {
-            return@withContext BatchEnqueueResult(0, accumulator.skippedCount, accumulator.failedCount)
+            return@withContext BatchEnqueueResult(
+                enqueuedCount = 0,
+                skippedCount = accumulator.skippedCount,
+                failedCount = accumulator.failedCount,
+                cancelledOrSupersededCount = 0,
+            )
         }
-        val failedIds = confirmQueueSync(reservedReservations)
-        val enqueuedCount = reservedReservations.size - failedIds.size
+        val outcome = confirmQueueSync(reservedReservations)
         BatchEnqueueResult(
-            enqueuedCount = enqueuedCount,
+            enqueuedCount = outcome.confirmedIds.size,
             skippedCount = accumulator.skippedCount,
-            failedCount = accumulator.failedCount + failedIds.size,
+            failedCount = accumulator.failedCount + outcome.failedIds.size,
+            cancelledOrSupersededCount = outcome.obsoleteIds.size,
         )
     }
 
-    /** 待機キュー同期を直列化して実行し、同一予約のまま未確認だった項目だけを FAILED へ移行する。 */
-    private suspend fun confirmQueueSync(expectedReservations: Map<String, String>): Set<String> = syncMutex.withLock {
-        val expectedIds = expectedReservations.keys.toList()
-        val syncResult = syncQueuedAndAwait(expectedIds)
-        val rawUnconfirmedIds = syncResult.fold(
-            onSuccess = { confirmedIds -> expectedIds.filterNotTo(mutableSetOf()) { it in confirmedIds } },
-            onFailure = { expectedIds.toSet() },
-        )
-        // 別予約へ差し替え済みまたは既に DOWNLOADING/COMPLETED へ進んだ項目は失敗扱い・上書き対象から除外する
-        val actualFailedIds = mutableSetOf<String>()
-        rawUnconfirmedIds.forEach { videoId ->
-            val expectedReservationId = expectedReservations[videoId]
-            try {
-                val current = downloadRepository.getDownload(videoId)
-                if (current == null || (expectedReservationId != null && current.reservationId != expectedReservationId)) {
-                    return@forEach
-                }
-                if (current.status == DownloadStatus.DOWNLOADING || current.status == DownloadStatus.COMPLETED) {
-                    return@forEach
-                }
-                if (downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした", expectedReservationId)) {
-                    actualFailedIds += videoId
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (statusError: Exception) {
-                safeLogW("OfflineDownloadManager", "保存失敗を記録できませんでした: $videoId", statusError)
-                actualFailedIds += videoId
+    /** 待機キュー同期を直列化して実行し、同一予約・別予約・削除済みを 3 分類する。 */
+    private suspend fun confirmQueueSync(expectedReservations: Map<String, String>): QueueSyncOutcome =
+        syncMutex.withLock {
+            val expectedKeys = expectedReservations.map { (videoId, reservationId) ->
+                DownloadReservationKey(videoId, reservationId)
             }
+            val syncResult = syncQueuedAndAwait(expectedKeys)
+            confirmExpectedReservations(
+                expectedReservations = expectedReservations,
+                syncResult = syncResult,
+                downloadRepository = downloadRepository,
+            )
         }
-        return@withLock actualFailedIds
-    }
 
     private suspend fun resolveCurrentAccountKey(): String {
         val session = authPreferencesDataSource?.userSession?.first()

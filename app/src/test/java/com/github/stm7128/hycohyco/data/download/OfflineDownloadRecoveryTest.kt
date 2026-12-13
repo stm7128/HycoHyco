@@ -82,10 +82,10 @@ class OfflineDownloadRecoveryTest {
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
             offlineDownloader = null,
-            startService = { _, _ -> },
+            startService = { _, _, _ -> },
             syncQueuedAndAwait = {
                 syncCalls++
-                Result.success(setOf("sm_ok"))
+                Result.success(setOf(DownloadReservationKey("sm_ok", "res-sm_ok")))
             },
         )
 
@@ -120,7 +120,7 @@ class OfflineDownloadRecoveryTest {
         val failManager = OfflineDownloadManager(
             downloadRepository = failRepo,
             offlineDownloader = null,
-            startService = { _, _ -> },
+            startService = { _, _, _ -> },
             syncQueuedAndAwait = { Result.failure(IOException("キュー読込失敗")) },
         )
         failManager.recoverInterruptedDownloads()
@@ -194,8 +194,8 @@ class OfflineDownloadRecoveryTest {
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
             offlineDownloader = null,
-            startService = { _, _ -> },
-            syncQueuedAndAwait = { ids ->
+            startService = { _, _, _ -> },
+            syncQueuedAndAwait = { keys ->
                 concurrentCalls++
                 if (concurrentCalls > maxConcurrent) maxConcurrent = concurrentCalls
                 if (!firstSyncEntered.isCompleted) {
@@ -203,7 +203,7 @@ class OfflineDownloadRecoveryTest {
                     allowFirstSyncFinish.await()
                 }
                 concurrentCalls--
-                Result.success(ids.toSet())
+                Result.success(keys.toSet())
             },
             deletePartialFiles = { videoId -> if (videoId == "sm_bad") throw IOException("削除失敗") },
         )
@@ -216,11 +216,11 @@ class OfflineDownloadRecoveryTest {
         assertFalse(w1.isCancelled)
         OfflineDownloadQueueSyncNotifier.clearWaiter(timedOutId, w1)
         assertTrue(w1.isCancelled)
-        // タイムアウト済み要求の遅延通知が後続のアクティブ待機を誤完了させない
-        OfflineDownloadQueueSyncNotifier.notifySuccess(timedOutId, setOf("stale_only"))
+        val expectedKeys = setOf(DownloadReservationKey("sm1", "res-1"), DownloadReservationKey("sm2", "res-2"))
+        OfflineDownloadQueueSyncNotifier.notifySuccess(timedOutId, setOf(DownloadReservationKey("stale_only", "res-stale")))
         assertFalse(w2.isCompleted)
-        OfflineDownloadQueueSyncNotifier.notifySuccess(activeId, setOf("sm1", "sm2"))
-        assertEquals(setOf("sm1", "sm2"), w2.await().getOrThrow())
+        OfflineDownloadQueueSyncNotifier.notifySuccess(activeId, expectedKeys)
+        assertEquals(expectedKeys, w2.await().getOrThrow())
 
         // syncMutex 直列化確認: 2つの同期要求が同時に confirmQueueSync 内へ入らない
         val batchDb = linkedMapOf<String, DownloadedVideoItem>()
@@ -251,14 +251,14 @@ class OfflineDownloadRecoveryTest {
         val serialManager = OfflineDownloadManager(
             downloadRepository = batchRepo,
             offlineDownloader = null,
-            startService = { _, _ -> },
-            syncQueuedAndAwait = { ids ->
+            startService = { _, _, _ -> },
+            syncQueuedAndAwait = { keys ->
                 serialConcurrent++
                 if (serialConcurrent > serialMaxConcurrent) serialMaxConcurrent = serialConcurrent
                 try {
                     if (!serialEntered.isCompleted) serialEntered.complete(Unit)
                     allowSerialFinish.await()
-                    Result.success(ids.toSet())
+                    Result.success(keys.toSet())
                 } finally {
                     serialConcurrent--
                 }
@@ -287,7 +287,7 @@ class OfflineDownloadRecoveryTest {
     }
 
     private fun item(id: String, status: DownloadStatus, accountKey: String) = DownloadedVideoItem(
-        videoId = id, title = id, durationMs = 10_000L, status = status, ownerAccountKey = accountKey,
+        videoId = id, title = id, durationMs = 10_000L, status = status, ownerAccountKey = accountKey, reservationId = "res-$id",
     )
 
     private inline fun <reified T> unusedProxy(): T {

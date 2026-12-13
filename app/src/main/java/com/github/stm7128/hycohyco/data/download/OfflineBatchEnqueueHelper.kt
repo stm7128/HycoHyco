@@ -5,7 +5,12 @@ import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 
-data class BatchEnqueueResult(val enqueuedCount: Int, val skippedCount: Int, val failedCount: Int = 0)
+data class BatchEnqueueResult(
+    val enqueuedCount: Int,
+    val skippedCount: Int,
+    val failedCount: Int = 0,
+    val cancelledOrSupersededCount: Int = 0,
+)
 
 internal fun filterEnqueueableVideos(
     videos: List<VideoSummary>,
@@ -26,7 +31,7 @@ internal class BatchEnqueueAccumulator(initialSkipped: Int) {
     val reservedIds: List<String>
         get() = reservedReservations.keys.toList()
 
-    fun record(videoId: String, result: DownloadEnqueueResult, reservationId: String = "") {
+    fun record(videoId: String, result: DownloadEnqueueResult, reservationId: String) {
         when (result) {
             is DownloadEnqueueResult.Enqueued -> reservedReservations[videoId] = reservationId
             is DownloadEnqueueResult.AlreadyRegistered -> skippedCount++

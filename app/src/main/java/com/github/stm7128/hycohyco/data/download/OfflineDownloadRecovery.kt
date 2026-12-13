@@ -4,13 +4,19 @@ import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import com.github.stm7128.hycohyco.util.safeLogW
 import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 internal class DownloadAccountMismatchException(message: String) : IOException(message)
 
 internal data class StartupRecoveryAction(
     val videoId: String,
+    val reservationId: String,
+    val expectedStatus: DownloadStatus,
     val errorMessage: String,
     val deletePartialFiles: Boolean,
 )
@@ -38,6 +44,8 @@ internal fun resolveStartupDownloadRecoveryPlan(
             DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED -> {
                 failActions += StartupRecoveryAction(
                     videoId = item.videoId,
+                    reservationId = item.reservationId,
+                    expectedStatus = item.status,
                     errorMessage = "前回の保存が中断されました",
                     deletePartialFiles = true,
                 )
@@ -53,6 +61,8 @@ internal fun resolveStartupDownloadRecoveryPlan(
                     }
                     failActions += StartupRecoveryAction(
                         videoId = item.videoId,
+                        reservationId = item.reservationId,
+                        expectedStatus = DownloadStatus.QUEUED,
                         errorMessage = reason,
                         deletePartialFiles = true,
                     )
@@ -61,6 +71,85 @@ internal fun resolveStartupDownloadRecoveryPlan(
         }
     }
     return StartupDownloadRecoveryPlan(resumableTasks = resumable, failActions = failActions)
+}
+
+/** 起動時復旧の失敗遷移を動画 ID 排他と予約一致条件付きで実行する。 */
+internal suspend fun applyStartupRecoveryFailActions(
+    failActions: List<StartupRecoveryAction>,
+    downloadRepository: DownloadRepository,
+    deletePartialFiles: (String) -> Unit,
+) {
+    for (action in failActions) {
+        offlineDownloadOperations.recover(action.videoId) {
+            val current = try {
+                downloadRepository.getDownload(action.videoId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("OfflineDownloadManager", "起動時復旧の状態確認に失敗しました: ${action.videoId}", e)
+                return@recover
+            }
+            if (current == null ||
+                current.status != action.expectedStatus ||
+                current.reservationId != action.reservationId
+            ) {
+                return@recover
+            }
+            try {
+                if (action.deletePartialFiles) {
+                    deletePartialFiles(action.videoId)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("OfflineDownloadManager", "中断ファイルの削除に失敗しました: ${action.videoId}", e)
+            }
+            try {
+                downloadRepository.updateStatusIfCurrent(
+                    videoId = action.videoId,
+                    expectedStatus = action.expectedStatus,
+                    newStatus = DownloadStatus.FAILED,
+                    errorMessage = action.errorMessage,
+                    expectedReservationId = action.reservationId.takeIf { it.isNotBlank() },
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("OfflineDownloadManager", "起動時復旧のステータス更新に失敗しました: ${action.videoId}", e)
+            }
+        }
+    }
+}
+
+/**
+ * 再開対象待機タスクのうち空の `reservationId` へ新規 UUID を採番して永続化し、
+ * 採番できた項目（および既存の非空 ID 項目）だけを同期対象リストとして返す。
+ */
+internal fun prepareResumableTasksWithReservationIds(
+    tasks: List<OfflineDownloadTask>,
+    downloadRepository: DownloadRepository,
+    uuidFactory: () -> String = { UUID.randomUUID().toString() },
+): List<OfflineDownloadTask> {
+    val prepared = ArrayList<OfflineDownloadTask>(tasks.size)
+    for (task in tasks) {
+        if (task.reservationId.isNotBlank()) {
+            prepared += task
+            continue
+        }
+        val newId = uuidFactory()
+        val assigned = try {
+            downloadRepository.assignReservationIdIfEmpty(task.videoId, newId)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            safeLogW("OfflineDownloadManager", "起動時復旧の予約 ID 採番に失敗しました: ${task.videoId}", e)
+            false
+        }
+        if (assigned) {
+            prepared += task.copy(reservationId = newId)
+        }
+    }
+    return prepared
 }
 
 internal suspend fun resolveVerifiedDownloadCookie(

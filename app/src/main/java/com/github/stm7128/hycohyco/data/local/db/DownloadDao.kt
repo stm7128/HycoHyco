@@ -5,7 +5,6 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
-import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,26 +24,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
     }
 
     fun reserve(item: DownloadedVideoItem): DownloadEnqueueResult {
-        val values = ContentValues().apply {
-            put(COL_VIDEO_ID, item.videoId)
-            put(COL_TITLE, item.title)
-            put(COL_DURATION_MS, item.durationMs)
-            put(COL_OWNER_NAME, item.ownerName)
-            put(COL_THUMBNAIL_URL, item.thumbnailUrl)
-            put(COL_DOWNLOAD_TYPE, item.downloadType.name)
-            put(COL_STATUS, item.status.name)
-            put(COL_PROGRESS_PERCENT, item.progressPercent)
-            put(COL_MEDIA_FILE_PATH, item.mediaFilePath)
-            put(COL_COMMENTS_FILE_PATH, item.commentsFilePath)
-            put(COL_THUMBNAIL_FILE_PATH, item.thumbnailFilePath)
-            put(COL_MEDIA_SIZE_BYTES, item.mediaSizeBytes)
-            put(COL_COMMENTS_SIZE_BYTES, item.commentsSizeBytes)
-            put(COL_CREATED_AT, item.createdAt)
-            put(COL_COMPLETED_AT, item.completedAt)
-            put(COL_ERROR_MESSAGE, item.errorMessage)
-            put(COL_ACCOUNT_KEY, item.ownerAccountKey)
-            put(COL_RESERVATION_ID, item.reservationId)
-        }
+        val values = buildReserveDownloadValues(item)
         val result = try {
             dbHelper.writableDatabase.transaction {
                 val status = readDownload(item.videoId)?.status
@@ -73,6 +53,27 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
+    /** 予約識別子と `DOWNLOADING` 状態が一致するときだけ進捗パーセントを更新する。 */
+    fun updateProgressIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        progressPercent: Int,
+    ): Boolean {
+        if (expectedReservationId.isBlank()) return false
+        val values = ContentValues().apply {
+            put(COL_PROGRESS_PERCENT, progressPercent)
+            put(COL_STATUS, DownloadStatus.DOWNLOADING.name)
+        }
+        val updatedRows = dbHelper.writableDatabase.update(
+            TABLE_NAME,
+            values,
+            "$COL_VIDEO_ID = ? AND $COL_RESERVATION_ID = ? AND $COL_STATUS = ?",
+            arrayOf(videoId, expectedReservationId, DownloadStatus.DOWNLOADING.name),
+        )
+        if (updatedRows > 0) notifyChanged()
+        return updatedRows > 0
+    }
+
     fun updateStatus(
         videoId: String,
         status: DownloadStatus,
@@ -88,7 +89,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
-    /** 現在のステータス（および指定時は予約識別子）が一致するときだけ原子的に [newStatus] へ更新する。 */
+    /** 現在のステータス（および指定時は空でない予約識別子）が一致するときだけ原子的に [newStatus] へ更新する。 */
     fun updateStatusIfCurrent(
         videoId: String,
         expectedStatus: DownloadStatus,
@@ -97,6 +98,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         errorMessage: String? = null,
         expectedReservationId: String? = null,
     ): Boolean {
+        if (expectedReservationId != null && expectedReservationId.isBlank()) return false
         val values = ContentValues().apply {
             put(COL_STATUS, newStatus.name)
             put(COL_PROGRESS_PERCENT, progressPercent)
@@ -117,6 +119,22 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         return updatedRows > 0
     }
 
+    /** 旧仕様移行で空文字のまま残った `QUEUED` 行へ新規予約識別子を一度だけ採番する。 */
+    fun assignReservationIdIfEmpty(videoId: String, newReservationId: String): Boolean {
+        if (newReservationId.isBlank()) return false
+        val values = ContentValues().apply {
+            put(COL_RESERVATION_ID, newReservationId)
+        }
+        val updatedRows = dbHelper.writableDatabase.update(
+            TABLE_NAME,
+            values,
+            "$COL_VIDEO_ID = ? AND $COL_RESERVATION_ID = '' AND $COL_STATUS = ?",
+            arrayOf(videoId, DownloadStatus.QUEUED.name),
+        )
+        if (updatedRows > 0) notifyChanged()
+        return updatedRows > 0
+    }
+
     fun markCompleted(
         videoId: String,
         mediaPath: String,
@@ -125,19 +143,49 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         mediaSize: Long,
         commentsSize: Long
     ) {
-        val values = ContentValues().apply {
-            put(COL_STATUS, DownloadStatus.COMPLETED.name)
-            put(COL_PROGRESS_PERCENT, 100)
-            put(COL_MEDIA_FILE_PATH, mediaPath)
-            put(COL_COMMENTS_FILE_PATH, commentsPath)
-            put(COL_THUMBNAIL_FILE_PATH, thumbnailPath)
-            put(COL_MEDIA_SIZE_BYTES, mediaSize)
-            put(COL_COMMENTS_SIZE_BYTES, commentsSize)
-            put(COL_COMPLETED_AT, System.currentTimeMillis())
-            put(COL_ERROR_MESSAGE, null as String?)
-        }
+        val values = buildCompletedValues(mediaPath, commentsPath, thumbnailPath, mediaSize, commentsSize)
         dbHelper.writableDatabase.update(TABLE_NAME, values, "$COL_VIDEO_ID = ?", arrayOf(videoId))
         notifyChanged()
+    }
+
+    /** 予約識別子と `DOWNLOADING` 状態が一致するときだけ完了状態とパス・容量を記録する。 */
+    fun markCompletedIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        mediaPath: String,
+        commentsPath: String,
+        thumbnailPath: String?,
+        mediaSize: Long,
+        commentsSize: Long,
+    ): Boolean {
+        if (expectedReservationId.isBlank()) return false
+        val values = buildCompletedValues(mediaPath, commentsPath, thumbnailPath, mediaSize, commentsSize)
+        val updatedRows = dbHelper.writableDatabase.update(
+            TABLE_NAME,
+            values,
+            "$COL_VIDEO_ID = ? AND $COL_RESERVATION_ID = ? AND $COL_STATUS = ?",
+            arrayOf(videoId, expectedReservationId, DownloadStatus.DOWNLOADING.name),
+        )
+        if (updatedRows > 0) notifyChanged()
+        return updatedRows > 0
+    }
+
+    private fun buildCompletedValues(
+        mediaPath: String,
+        commentsPath: String,
+        thumbnailPath: String?,
+        mediaSize: Long,
+        commentsSize: Long,
+    ): ContentValues = ContentValues().apply {
+        put(COL_STATUS, DownloadStatus.COMPLETED.name)
+        put(COL_PROGRESS_PERCENT, 100)
+        put(COL_MEDIA_FILE_PATH, mediaPath)
+        put(COL_COMMENTS_FILE_PATH, commentsPath)
+        put(COL_THUMBNAIL_FILE_PATH, thumbnailPath)
+        put(COL_MEDIA_SIZE_BYTES, mediaSize)
+        put(COL_COMMENTS_SIZE_BYTES, commentsSize)
+        put(COL_COMPLETED_AT, System.currentTimeMillis())
+        put(COL_ERROR_MESSAGE, null as String?)
     }
 
     fun getDownload(videoId: String): DownloadedVideoItem? =
@@ -201,59 +249,6 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         const val COL_ACCOUNT_KEY = "owner_account_key"
         const val COL_RESERVATION_ID = "reservation_id"
 
-        fun createTable(db: SQLiteDatabase) {
-            val sql = """
-                CREATE TABLE IF NOT EXISTS $TABLE_NAME (
-                    $COL_VIDEO_ID TEXT PRIMARY KEY,
-                    $COL_TITLE TEXT NOT NULL,
-                    $COL_DURATION_MS INTEGER NOT NULL,
-                    $COL_OWNER_NAME TEXT NOT NULL DEFAULT '',
-                    $COL_THUMBNAIL_URL TEXT NOT NULL DEFAULT '',
-                    $COL_DOWNLOAD_TYPE TEXT NOT NULL,
-                    $COL_STATUS TEXT NOT NULL,
-                    $COL_PROGRESS_PERCENT INTEGER NOT NULL DEFAULT 0,
-                    $COL_MEDIA_FILE_PATH TEXT,
-                    $COL_COMMENTS_FILE_PATH TEXT,
-                    $COL_THUMBNAIL_FILE_PATH TEXT,
-                    $COL_MEDIA_SIZE_BYTES INTEGER NOT NULL DEFAULT 0,
-                    $COL_COMMENTS_SIZE_BYTES INTEGER NOT NULL DEFAULT 0,
-                    $COL_CREATED_AT INTEGER NOT NULL,
-                    $COL_COMPLETED_AT INTEGER,
-                    $COL_ERROR_MESSAGE TEXT,
-                    $COL_ACCOUNT_KEY TEXT NOT NULL DEFAULT '${DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN}',
-                    $COL_RESERVATION_ID TEXT NOT NULL DEFAULT ''
-                )
-            """.trimIndent()
-            db.execSQL(sql)
-        }
+        fun createTable(db: SQLiteDatabase) = createDownloadTable(db)
     }
-}
-
-private fun android.database.Cursor.toDownloadedVideoItem(): DownloadedVideoItem {
-    val accountKeyIdx = getColumnIndex(DownloadDao.COL_ACCOUNT_KEY)
-    val reservationIdIdx = getColumnIndex(DownloadDao.COL_RESERVATION_ID)
-    return DownloadedVideoItem(
-        videoId = getString(getColumnIndexOrThrow(DownloadDao.COL_VIDEO_ID)),
-        title = getString(getColumnIndexOrThrow(DownloadDao.COL_TITLE)),
-        durationMs = getLong(getColumnIndexOrThrow(DownloadDao.COL_DURATION_MS)),
-        ownerName = getString(getColumnIndexOrThrow(DownloadDao.COL_OWNER_NAME)),
-        thumbnailUrl = getString(getColumnIndexOrThrow(DownloadDao.COL_THUMBNAIL_URL)),
-        downloadType = DownloadType.fromName(getString(getColumnIndexOrThrow(DownloadDao.COL_DOWNLOAD_TYPE))),
-        status = DownloadStatus.fromName(getString(getColumnIndexOrThrow(DownloadDao.COL_STATUS))),
-        progressPercent = getInt(getColumnIndexOrThrow(DownloadDao.COL_PROGRESS_PERCENT)),
-        mediaFilePath = getString(getColumnIndexOrThrow(DownloadDao.COL_MEDIA_FILE_PATH)),
-        commentsFilePath = getString(getColumnIndexOrThrow(DownloadDao.COL_COMMENTS_FILE_PATH)),
-        thumbnailFilePath = getString(getColumnIndexOrThrow(DownloadDao.COL_THUMBNAIL_FILE_PATH)),
-        mediaSizeBytes = getLong(getColumnIndexOrThrow(DownloadDao.COL_MEDIA_SIZE_BYTES)),
-        commentsSizeBytes = getLong(getColumnIndexOrThrow(DownloadDao.COL_COMMENTS_SIZE_BYTES)),
-        createdAt = getLong(getColumnIndexOrThrow(DownloadDao.COL_CREATED_AT)),
-        completedAt = if (isNull(getColumnIndexOrThrow(DownloadDao.COL_COMPLETED_AT))) null else getLong(getColumnIndexOrThrow(DownloadDao.COL_COMPLETED_AT)),
-        errorMessage = getString(getColumnIndexOrThrow(DownloadDao.COL_ERROR_MESSAGE)),
-        ownerAccountKey = if (accountKeyIdx >= 0 && !isNull(accountKeyIdx)) {
-            getString(accountKeyIdx).ifBlank { DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN }
-        } else {
-            DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN
-        },
-        reservationId = if (reservationIdIdx >= 0 && !isNull(reservationIdIdx)) getString(reservationIdIdx) else "",
-    )
 }

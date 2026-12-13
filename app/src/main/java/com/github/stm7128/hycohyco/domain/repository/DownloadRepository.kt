@@ -31,10 +31,18 @@ interface DownloadRepository {
      */
     fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult
 
-    /**
-     * 進捗パーセントを更新 (0〜100)
-     */
+    /** 進捗パーセントを更新 (0〜100) */
     fun updateProgress(videoId: String, progressPercent: Int)
+
+    /** 予約識別子と `DOWNLOADING` 状態が一致する場合のみ進捗パーセントを更新する。 */
+    fun updateProgressIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        progressPercent: Int,
+    ): Boolean
+
+    /** 旧仕様移行で空文字のまま残った待機行へ予約識別子を 1 度だけ採番する。 */
+    fun assignReservationIdIfEmpty(videoId: String, newReservationId: String): Boolean
 
     /**
      * ダウンロードステータスとエラーメッセージを更新
@@ -67,6 +75,17 @@ interface DownloadRepository {
         mediaSize: Long,
         commentsSize: Long
     )
+
+    /** 予約識別子と `DOWNLOADING` 状態が一致する場合のみ完了時のパス・ファイル容量を更新する。 */
+    fun markCompletedIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        mediaPath: String,
+        commentsPath: String,
+        thumbnailPath: String?,
+        mediaSize: Long,
+        commentsSize: Long,
+    ): Boolean
 
     /**
      * ダウンロード情報を削除 (実ファイルの削除はマネージャー側で行う)

@@ -50,6 +50,15 @@ class DownloadRepositoryImpl(
         downloadDao.updateProgress(videoId, progressPercent)
     }
 
+    override fun updateProgressIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        progressPercent: Int,
+    ): Boolean = downloadDao.updateProgressIfCurrent(videoId, expectedReservationId, progressPercent)
+
+    override fun assignReservationIdIfEmpty(videoId: String, newReservationId: String): Boolean =
+        downloadDao.assignReservationIdIfEmpty(videoId, newReservationId)
+
     override fun updateStatus(
         videoId: String,
         status: DownloadStatus,
@@ -92,6 +101,24 @@ class DownloadRepositoryImpl(
             commentsSize = commentsSize
         )
     }
+
+    override fun markCompletedIfCurrent(
+        videoId: String,
+        expectedReservationId: String,
+        mediaPath: String,
+        commentsPath: String,
+        thumbnailPath: String?,
+        mediaSize: Long,
+        commentsSize: Long,
+    ): Boolean = downloadDao.markCompletedIfCurrent(
+        videoId = videoId,
+        expectedReservationId = expectedReservationId,
+        mediaPath = mediaPath,
+        commentsPath = commentsPath,
+        thumbnailPath = thumbnailPath,
+        mediaSize = mediaSize,
+        commentsSize = commentsSize,
+    )
 
     override fun deleteDownload(videoId: String) {
         downloadDao.delete(videoId)

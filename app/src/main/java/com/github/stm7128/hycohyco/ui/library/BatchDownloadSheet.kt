@@ -80,5 +80,6 @@ internal fun BatchEnqueueResult.actionMessage(): String = buildString {
     if (enqueuedCount > 0) append("${enqueuedCount}件を保存キューに追加しました")
     else append("保存キューへ追加した動画はありません")
     if (skippedCount > 0) append("（スキップ ${skippedCount}件）")
+    if (cancelledOrSupersededCount > 0) append("（削除・更新済み ${cancelledOrSupersededCount}件）")
     if (failedCount > 0) append("。保存の受付に失敗 ${failedCount}件")
 }

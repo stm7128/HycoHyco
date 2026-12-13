@@ -107,4 +107,37 @@ class DownloadDaoAndroidTest {
         assertEquals(DownloadStatus.QUEUED, stored?.status)
         assertEquals("res-2", stored?.reservationId)
     }
+
+    @Test
+    fun `進捗完了遷移は予約識別子一致時のみ成功し空IDや旧予約の遷移を拒否する`() {
+        val current = item.copy(videoId = "sm_res_ops", reservationId = "res-new")
+        assertTrue(dao.reserve(current) is DownloadEnqueueResult.Enqueued)
+        assertTrue(
+            dao.updateStatusIfCurrent(
+                videoId = "sm_res_ops",
+                expectedStatus = DownloadStatus.QUEUED,
+                newStatus = DownloadStatus.DOWNLOADING,
+                expectedReservationId = "res-new",
+            )
+        )
+        assertFalse(dao.updateProgressIfCurrent("sm_res_ops", "", 50))
+        assertFalse(dao.updateProgressIfCurrent("sm_res_ops", "res-old", 50))
+        assertTrue(dao.updateProgressIfCurrent("sm_res_ops", "res-new", 50))
+        assertEquals(50, dao.getDownload("sm_res_ops")?.progressPercent)
+
+        assertFalse(
+            dao.markCompletedIfCurrent("sm_res_ops", "res-old", "/m", "/c", null, 10L, 5L)
+        )
+        assertTrue(
+            dao.markCompletedIfCurrent("sm_res_ops", "res-new", "/m", "/c", null, 10L, 5L)
+        )
+        assertEquals(DownloadStatus.COMPLETED, dao.getDownload("sm_res_ops")?.status)
+
+        val legacyEmpty = item.copy(videoId = "sm_legacy", reservationId = "")
+        assertTrue(dao.reserve(legacyEmpty) is DownloadEnqueueResult.Enqueued)
+        assertFalse(dao.assignReservationIdIfEmpty("sm_legacy", ""))
+        assertTrue(dao.assignReservationIdIfEmpty("sm_legacy", "uuid-1"))
+        assertFalse(dao.assignReservationIdIfEmpty("sm_legacy", "uuid-2"))
+        assertEquals("uuid-1", dao.getDownload("sm_legacy")?.reservationId)
+    }
 }

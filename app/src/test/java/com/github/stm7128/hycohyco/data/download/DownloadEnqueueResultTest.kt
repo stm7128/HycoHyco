@@ -73,13 +73,13 @@ class DownloadEnqueueResultTest {
         val manager = OfflineDownloadManager(
             downloadRepository = fakeRepo,
             offlineDownloader = null,
-            startService = { id, _ ->
+            startService = { id, _, _ ->
                 if (throwOnServiceStart) error("FGS起動拒否")
                 startedIds += id
             },
-            syncQueuedAndAwait = { ids ->
+            syncQueuedAndAwait = { keys ->
                 if (throwOnServiceStart) Result.failure(IllegalStateException("一括FGS拒否"))
-                else Result.success(ids.toSet())
+                else Result.success(keys.toSet())
             },
         )
 
@@ -139,7 +139,7 @@ class DownloadEnqueueResultTest {
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
             offlineDownloader = null,
-            startService = { _, _ -> },
+            startService = { _, _, _ -> },
             syncQueuedAndAwait = {
                 // 同期応答が戻る前に先行ワーカーが sm_dl を実行中、sm_done を完了へ進めた状況
                 dbItems["sm_dl"] = dbItems.getValue("sm_dl").copy(status = DownloadStatus.DOWNLOADING)
@@ -191,7 +191,7 @@ class DownloadEnqueueResultTest {
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
             offlineDownloader = null,
-            startService = { _, _ -> },
+            startService = { _, _, _ -> },
             syncQueuedAndAwait = { Result.success(emptySet()) },
         )
 
@@ -243,7 +243,7 @@ class DownloadEnqueueResultTest {
         val manager = OfflineDownloadManager(
             downloadRepository = repo,
             offlineDownloader = null,
-            startService = { _, _ -> },
+            startService = { _, _, _ -> },
             syncQueuedAndAwait = {
                 // 同期待機中に sm_rebook が削除・別予約 ID で再予約された後、古い同期が失敗する競合を模擬
                 val oldItem = dbItems.getValue("sm_rebook")
@@ -261,7 +261,10 @@ class DownloadEnqueueResultTest {
             existingDownloads = emptyList(),
             downloadType = DownloadType.VIDEO_AND_DANMAKU,
         )
-        assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 0, failedCount = 0), result)
+        assertEquals(
+            BatchEnqueueResult(enqueuedCount = 0, skippedCount = 0, failedCount = 0, cancelledOrSupersededCount = 1),
+            result,
+        )
         assertEquals(DownloadStatus.QUEUED, dbItems["sm_rebook"]?.status)
         assertEquals(newReservationId, dbItems["sm_rebook"]?.reservationId)
     }

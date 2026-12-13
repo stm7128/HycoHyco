@@ -113,7 +113,8 @@
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
-| `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
+| `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO（`reservationId` 条件付き進捗・完了・状態遷移・UUID 補完対応） |
+| `data/local/db/DownloadDaoSchema.kt` | `downloaded_videos` テーブル定義 SQL・`ContentValues`・`Cursor` マッパー |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
@@ -125,12 +126,14 @@
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
 | `data/download/OfflineDownloadHttp.kt` | リダイレクト無効・公式 HTTPS 限定・応答サイズ上限および AES-128 鍵長（16 バイト）検証付きオフライン DL HTTP ヘルパー |
-| `data/download/OfflineDownloadManager.kt` | `Mutex` 下での起動時 DL 復旧、IO 上でのアカウント識別付き単体・一括予約、サービス起動およびキュー反映確認を行う |
-| `data/download/OfflineDownloadRecovery.kt` | 起動時 DL 復旧計画（`COMPLETED`/`DOWNLOADING`/同別アカウント `QUEUED`/`UNKNOWN` 分類）および DL 実行直前のセッション照合ロジック |
-| `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` によるスキップ/失敗の分離集計 |
-| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、サービス側キュー反映通知（`OfflineDownloadQueueSyncNotifier`）、重複除外、実行タスクの例外処理 |
-| `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
-| `data/download/OfflineDownloadService.kt` | バックグラウンド保存を実行する Foreground Service。500 ms 経過、5 ポイント増加、初回の 100% 到達を条件に進捗を DB と通知に反映する |
+| `data/download/OfflineDownloadManager.kt` | `Mutex` 下での起動時 DL 復旧（空 ID UUID 採番含む）、IO 上でのアカウント識別・予約 ID 付与付き単体・一括予約、サービス起動および同期 3 分類確認を行う |
+| `data/download/OfflineDownloadRecovery.kt` | 起動時 DL 復旧計画、予約一致付き失敗遷移・空 `reservationId` UUID 補完および DL 実行直前のセッション照合ロジック |
+| `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` による予約成功/スキップ/失敗/削除更新済みの集計 |
+| `data/download/OfflineDownloadQueueSync.kt` | 非空 `reservationId` 待機項目の読み込み、`DownloadReservationKey` 単位のキュー反映通知・重複除外、実行タスクの例外処理 |
+| `data/download/OfflineDownloadSyncCoordinator.kt` | 同期 9 状態の `confirmed` / `failed` / `obsolete` 3 分類および 2 フェーズ再読込・waiter 全解放コントローラ |
+| `data/download/OfflineDownloadOperations.kt` | `reservationLock` 一元管理下での中止・復旧・実行・後始末・削除の動画 ID 単位調停 |
+| `data/download/OfflineDownloadService.kt` | `reservationId` 完全一致に基づくバックグラウンド保存実行・進捗/完了/失敗遷移を行う Foreground Service |
+| `data/download/OfflineDownloadServiceNotifications.kt` | ダウンロード通知チャネル・ビルダーおよび `OfflineProgressThrottle` 進捗スロットリング |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
 | `data/update/ApkPackageVerifier.kt` | `PackageManager` / `SigningInfo` による APK パッケージ名・複数署名全一致/単独署名順方向更新・非ダウングレード検証 |
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |

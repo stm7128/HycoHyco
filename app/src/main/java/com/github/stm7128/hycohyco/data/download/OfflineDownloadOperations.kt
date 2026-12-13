@@ -6,16 +6,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 
-/** 実行中の書き込みと後始末を、サービスの寿命をまたいで動画 ID ごとに管理する。 */
+/** 実行中の書き込みと後始末・削除・起動時復旧を動画 ID ごとに調停する。 */
 internal class OfflineDownloadOperations {
     private class Operation {
         var downloadJob: Job? = null
+        var cancelRequested: Boolean = false
         val finished = CompletableDeferred<Unit>()
     }
 
-    // 実行中の操作はメインで管理し、予約と削除の登録だけを他スレッドとも共有する。
-    private val running = mutableMapOf<String, Operation>()
     private val reservationLock = Any()
+    private val running = mutableMapOf<String, Operation>()
     private val reserving = mutableMapOf<String, MutableSet<CompletableDeferred<Unit>>>()
     private val deleting = mutableMapOf<String, CompletableDeferred<Unit>>()
 
@@ -44,7 +44,13 @@ internal class OfflineDownloadOperations {
         download: suspend () -> Unit
     ) = withOperation(videoId) { operation ->
         runOfflineDownloadTask(
-            onStarted = { operation.downloadJob = it },
+            onStarted = { job ->
+                val shouldCancel = synchronized(reservationLock) {
+                    operation.downloadJob = job
+                    operation.cancelRequested
+                }
+                if (shouldCancel) job.cancel()
+            },
             onCancelled = onCancelled,
             onFailure = onFailure,
             download = download
@@ -52,24 +58,41 @@ internal class OfflineDownloadOperations {
     }
 
     suspend fun cancel(videoId: String, markQueuedFailed: () -> Unit) {
-        if (synchronized(reservationLock) { videoId in deleting }) return
-        val operation = running[videoId]
-        if (operation != null) {
-            operation.downloadJob?.cancel()
+        val activeJob = synchronized(reservationLock) {
+            if (videoId in deleting) return
+            running[videoId]?.let { op ->
+                op.cancelRequested = true
+                op.downloadJob
+            }
+        }
+        if (activeJob != null) {
+            activeJob.cancel()
+            return
+        }
+        if (synchronized(reservationLock) { videoId in running }) {
             return
         }
         withOperation(videoId) { withContext(Dispatchers.IO) { markQueuedFailed() } }
     }
 
+    suspend fun recover(videoId: String, block: suspend () -> Unit) {
+        withOperation(videoId) {
+            withContext(Dispatchers.IO) { block() }
+        }
+    }
+
     suspend fun delete(videoId: String, deleteFilesAndRecord: () -> Unit) {
         val deletion = CompletableDeferred<Unit>()
-        val previousReservations = synchronized(reservationLock) {
+        var previousReservations: List<CompletableDeferred<Unit>> = emptyList()
+        var activeOperation: Operation? = null
+        synchronized(reservationLock) {
             if (videoId in deleting) return
             deleting[videoId] = deletion
-            reserving[videoId]?.toList().orEmpty()
+            previousReservations = reserving[videoId]?.toList().orEmpty()
+            activeOperation = running[videoId]?.also { it.cancelRequested = true }
         }
         try {
-            running[videoId]?.let { operation ->
+            activeOperation?.let { operation ->
                 operation.downloadJob?.cancel()
                 operation.finished.await()
             }
@@ -81,24 +104,34 @@ internal class OfflineDownloadOperations {
         }
     }
 
-    fun activeAndDeletingVideoIds(): Set<String> {
-        val fromLock = synchronized(reservationLock) { deleting.keys + reserving.keys }
-        return fromLock + running.keys
+    fun activeAndDeletingVideoIds(): Set<String> = synchronized(reservationLock) {
+        deleting.keys + reserving.keys + running.keys
     }
 
     private suspend fun withOperation(videoId: String, block: suspend (Operation) -> Unit) {
+        lateinit var operation: Operation
         while (true) {
-            val deletion = synchronized(reservationLock) { deleting[videoId] }
-            val previous = deletion ?: running[videoId]?.finished ?: break
-            previous.await()
+            val blocker = synchronized(reservationLock) {
+                val existing = deleting[videoId] ?: running[videoId]?.finished
+                if (existing != null) {
+                    existing
+                } else {
+                    operation = Operation()
+                    running[videoId] = operation
+                    null
+                }
+            }
+            if (blocker == null) break
+            blocker.await()
         }
-
-        val operation = Operation()
-        running[videoId] = operation
         try {
             block(operation)
         } finally {
-            running.remove(videoId)
+            synchronized(reservationLock) {
+                if (running[videoId] === operation) {
+                    running.remove(videoId)
+                }
+            }
             operation.finished.complete(Unit)
         }
     }

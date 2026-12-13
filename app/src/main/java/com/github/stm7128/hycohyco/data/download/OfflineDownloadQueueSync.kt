@@ -19,10 +19,16 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** 動画 ID と予約 ID の組を識別する予約キー。 */
+internal data class DownloadReservationKey(
+    val videoId: String,
+    val reservationId: String,
+)
+
 internal data class OfflineDownloadTask(
     val videoId: String,
     val title: String,
-    val reservationId: String = "",
+    val reservationId: String,
 )
 
 internal fun requestQueuedDownloadSync(context: Context, syncRequestId: Long) {
@@ -32,22 +38,28 @@ internal fun requestQueuedDownloadSync(context: Context, syncRequestId: Long) {
     context.startForegroundService(intent)
 }
 
+/** 同期要求待機ハンドルへの通知インターフェース。 */
+internal interface DownloadSyncWaiterRegistry {
+    fun notifySuccess(requestId: Long, queuedKeys: Set<DownloadReservationKey>)
+    fun notifyFailure(requestId: Long, error: Throwable)
+}
+
 /**
- * [OfflineDownloadService.syncQueue] からのキュー反映完了/失敗通知を要求 ID ごとに待ち受ける軽量ブリッジ。
+ * [OfflineDownloadService] からのキュー反映完了/失敗通知を要求 ID ごとに待ち受ける軽量ブリッジ。
  */
-internal object OfflineDownloadQueueSyncNotifier {
+internal object OfflineDownloadQueueSyncNotifier : DownloadSyncWaiterRegistry {
     private val lock = Any()
     private val nextRequestId = AtomicLong(1L)
-    private val waiters = LinkedHashMap<Long, CompletableDeferred<Result<Set<String>>>>()
+    private val waiters = LinkedHashMap<Long, CompletableDeferred<Result<Set<DownloadReservationKey>>>>()
 
-    fun prepareWaiter(): Pair<Long, CompletableDeferred<Result<Set<String>>>> = synchronized(lock) {
+    fun prepareWaiter(): Pair<Long, CompletableDeferred<Result<Set<DownloadReservationKey>>>> = synchronized(lock) {
         val requestId = nextRequestId.getAndIncrement()
-        val waiter = CompletableDeferred<Result<Set<String>>>()
+        val waiter = CompletableDeferred<Result<Set<DownloadReservationKey>>>()
         waiters[requestId] = waiter
         requestId to waiter
     }
 
-    fun clearWaiter(requestId: Long, target: CompletableDeferred<Result<Set<String>>>) {
+    fun clearWaiter(requestId: Long, target: CompletableDeferred<Result<Set<DownloadReservationKey>>>) {
         synchronized(lock) {
             if (waiters[requestId] === target) {
                 waiters.remove(requestId)
@@ -56,54 +68,69 @@ internal object OfflineDownloadQueueSyncNotifier {
         target.cancel()
     }
 
-    fun notifySuccess(requestId: Long, queuedIds: Set<String>) {
+    override fun notifySuccess(requestId: Long, queuedKeys: Set<DownloadReservationKey>) {
         val pending = synchronized(lock) { waiters.remove(requestId) } ?: return
-        pending.complete(Result.success(queuedIds))
+        pending.complete(Result.success(queuedKeys))
     }
 
-    fun notifyFailure(requestId: Long, error: Throwable) {
+    override fun notifyFailure(requestId: Long, error: Throwable) {
         val pending = synchronized(lock) { waiters.remove(requestId) } ?: return
         pending.complete(Result.failure(error))
     }
 
     suspend fun awaitSync(
         requestId: Long,
-        waitHandle: CompletableDeferred<Result<Set<String>>>,
-        timeoutMs: Long = 5_000L,
-    ): Result<Set<String>> {
+        waitHandle: CompletableDeferred<Result<Set<DownloadReservationKey>>>,
+        timeoutMs: Long = DEFAULT_SYNC_TIMEOUT_MS,
+    ): Result<Set<DownloadReservationKey>> {
         val result = withTimeoutOrNull(timeoutMs) { waitHandle.await() }
         if (result != null) return result
         clearWaiter(requestId, waitHandle)
         return Result.failure(IllegalStateException("保存キュー同期の確認がタイムアウトしました"))
     }
+
+    private const val DEFAULT_SYNC_TIMEOUT_MS = 5_000L
 }
 
 internal suspend fun DownloadRepository.readQueuedDownloadTasks(): List<OfflineDownloadTask> = withContext(Dispatchers.IO) {
     getAllDownloads().first()
-        .filter { it.status == DownloadStatus.QUEUED }
+        .filter { it.status == DownloadStatus.QUEUED && it.reservationId.isNotBlank() }
         .sortedBy { it.createdAt }
         .map { OfflineDownloadTask(it.videoId, it.title, it.reservationId) }
 }
 
-/** 待機中かつ予約識別子が一致する場合だけ失敗へ原子的に遷移させ、別予約・進行中・完了済みなら false を返す。 */
+/**
+ * 待機中かつ予約識別子（指定時）が一致する場合だけ失敗へ原子的に遷移させ、
+ * 別予約・進行中・完了済み・レコード不在なら false を返す。
+ */
 internal fun DownloadRepository.markQueuedDownloadFailed(
     videoId: String,
     message: String,
     expectedReservationId: String? = null,
 ): Boolean {
-    if (updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.FAILED, errorMessage = message, expectedReservationId = expectedReservationId)) {
-        return true
-    }
-    val latest = getDownload(videoId) ?: return false
-    if (expectedReservationId != null && latest.reservationId != expectedReservationId) return false
-    return latest.status != DownloadStatus.DOWNLOADING && latest.status != DownloadStatus.COMPLETED
+    if (expectedReservationId != null && expectedReservationId.isBlank()) return false
+    return updateStatusIfCurrent(
+        videoId = videoId,
+        expectedStatus = DownloadStatus.QUEUED,
+        newStatus = DownloadStatus.FAILED,
+        errorMessage = message,
+        expectedReservationId = expectedReservationId,
+    )
 }
 
-/** 待機中の ID を除いて追加し、実行の可否は取り出し時の DB 状態で判断する。 */
-internal fun ArrayDeque<OfflineDownloadTask>.appendUnqueued(candidates: List<OfflineDownloadTask>) {
-    val scheduledIds = mapTo(HashSet()) { it.videoId }
+/** 待機中・実行中の `(videoId, reservationId)` キーを除き、空の予約識別子を拒否して追加する。 */
+internal fun ArrayDeque<OfflineDownloadTask>.appendUnqueued(
+    candidates: List<OfflineDownloadTask>,
+    excludeKey: DownloadReservationKey? = null,
+) {
+    val scheduledKeys = mapTo(HashSet()) { DownloadReservationKey(it.videoId, it.reservationId) }
+    if (excludeKey != null) {
+        scheduledKeys += excludeKey
+    }
     for (candidate in candidates) {
-        if (scheduledIds.add(candidate.videoId)) {
+        if (candidate.videoId.isBlank() || candidate.reservationId.isBlank()) continue
+        val key = DownloadReservationKey(candidate.videoId, candidate.reservationId)
+        if (scheduledKeys.add(key)) {
             addLast(candidate)
         }
     }
