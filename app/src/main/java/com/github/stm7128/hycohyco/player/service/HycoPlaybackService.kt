@@ -7,7 +7,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
+import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import org.koin.android.ext.android.inject
 
 /**
@@ -21,6 +28,9 @@ import org.koin.android.ext.android.inject
 class HycoPlaybackService : MediaSessionService() {
 
     private val playbackManager: NicoPlaybackManager by inject()
+    private val playbackQueueBridge: PlaybackQueueBridge by inject()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var sessionPlayer: QueueAwareSessionPlayer? = null
     private var mediaSession: MediaSession? = null
 
     @OptIn(UnstableApi::class)
@@ -41,14 +51,27 @@ class HycoPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // 3. ExoPlayer と紐づく MediaSession を構築し、MediaSessionService に明示登録
-        val session = MediaSession.Builder(this, playbackManager.exoPlayer)
+        // 3. 非所有ラッパー経由で MediaSession を構築し、MediaSessionService に明示登録
+        val wrappedPlayer = QueueAwareSessionPlayer(
+            player = playbackManager.exoPlayer,
+            queueBridge = playbackQueueBridge,
+            controlDelegate = playbackManager,
+        )
+        sessionPlayer = wrappedPlayer
+        val session = MediaSession.Builder(this, wrappedPlayer)
             .setSessionActivity(sessionActivityPendingIntent)
             .setPeriodicPositionUpdateEnabled(true)
             .build()
 
         mediaSession = session
         addSession(session)
+
+        playbackQueueBridge.availability
+            .onEach { wrappedPlayer.refreshSessionState() }
+            .launchIn(serviceScope)
+        playbackManager.transitionStateVersion
+            .onEach { wrappedPlayer.refreshSessionState() }
+            .launchIn(serviceScope)
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -66,10 +89,13 @@ class HycoPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         mediaSession?.run {
             release()
             mediaSession = null
         }
+        sessionPlayer?.dispose()
+        sessionPlayer = null
         super.onDestroy()
     }
 }

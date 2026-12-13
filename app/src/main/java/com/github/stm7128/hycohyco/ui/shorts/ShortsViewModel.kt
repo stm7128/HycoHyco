@@ -15,6 +15,7 @@ import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.PlaybackEngine
+import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
@@ -44,6 +45,7 @@ class ShortsViewModel(
     accountSessionTracker: AccountSessionTracker? = null,
     internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
+    internal val playbackQueueBridge: PlaybackQueueBridge? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -136,6 +138,7 @@ class ShortsViewModel(
     }
 
     internal fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
+        playbackQueueBridge?.clearAvailabilityForExternalPlayback()
         loadPageInternal(index, context, forceReload)
     }
 

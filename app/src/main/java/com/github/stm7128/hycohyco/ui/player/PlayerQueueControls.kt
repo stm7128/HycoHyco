@@ -3,9 +3,53 @@ package com.github.stm7128.hycohyco.ui.player
 import android.content.Context
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.player.QueueSkipAvailability
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** [PlayerViewModel] を [PlaybackQueueBridge] に登録し、キュー状態変化を OS 側へ自動同期する。 */
+internal fun PlayerViewModel.registerQueueBridge() {
+    val bridge = playbackQueueBridge ?: return
+    bridge.attachNavigator(
+        owner = this,
+        onSkipPrevious = {
+            val currentId = uiState.value.resolvedCurrentVideoId
+            val prevId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).previousVideoId
+                ?: return@attachNavigator false
+            playQueueVideo(prevId)
+            true
+        },
+        onSkipNext = {
+            val currentId = uiState.value.resolvedCurrentVideoId
+            val nextId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).nextVideoId
+                ?: return@attachNavigator false
+            playQueueVideo(nextId)
+            true
+        },
+    )
+    uiState
+        .map { state ->
+            val currentId = state.resolvedCurrentVideoId
+            val nav = resolveQueueNavigation(state.playbackQueue, currentId)
+            if (state.displayMode == PlayerDisplayMode.HIDDEN || nav.currentIndex < 0) {
+                QueueSkipAvailability()
+            } else {
+                QueueSkipAvailability(
+                    isQueueActive = true,
+                    canSkipPrevious = nav.previousVideoId != null,
+                    canSkipNext = nav.nextVideoId != null,
+                )
+            }
+        }
+        .distinctUntilChanged()
+        .onEach { availability -> bridge.updateAvailability(this, availability) }
+        .launchIn(scope)
+}
 
 /**
  * [PlayerViewModel] の再生キュー操作（シート開閉・スキップ・並び替え・削除・メタデータ解決）拡張。

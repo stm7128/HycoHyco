@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.PlaybackEngine
+import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.util.safeLogW
@@ -53,6 +54,7 @@ class PlayerViewModel(
     requestScope: CoroutineScope? = null,
     private val onClearedSaveScope: CoroutineScope? = null,
     internal val isWifiConnected: (() -> Boolean)? = null,
+    internal val playbackQueueBridge: PlaybackQueueBridge? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -92,24 +94,15 @@ class PlayerViewModel(
     }
 
     init {
-        playbackManager.playbackState
-            .onEach { handlePlaybackStateUpdate(it) }
-            .launchIn(scope)
-
-        ngPreferencesDataSource.ngConfig
-            .onEach { config ->
-                _uiState.update { it.copy(ngConfig = config) }
-                launchDanmakuRecompute(
-                    targetNgConfig = config,
-                    targetSettings = _uiState.value.danmakuSettings,
-                )
-            }.launchIn(scope)
-
+        playbackManager.playbackState.onEach { handlePlaybackStateUpdate(it) }.launchIn(scope)
+        ngPreferencesDataSource.ngConfig.onEach { config ->
+            _uiState.update { it.copy(ngConfig = config) }
+            launchDanmakuRecompute(targetNgConfig = config, targetSettings = _uiState.value.danmakuSettings)
+        }.launchIn(scope)
         observeAccountSession()
-        libraryRepository.getPlaylists()
-            .onEach { playlists -> _uiState.update { it.copy(availablePlaylists = playlists) } }
-            .launchIn(scope)
+        libraryRepository.getPlaylists().onEach { playlists -> _uiState.update { it.copy(availablePlaylists = playlists) } }.launchIn(scope)
         observePlayerPreferences()
+        registerQueueBridge()
     }
 
     /** 指定された動画 ID の再生を開始する */
@@ -293,6 +286,7 @@ class PlayerViewModel(
     }
 
     override fun onCleared() {
+        playbackQueueBridge?.detachNavigator(this)
         persistOnClearedProgress()
     }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.di.appModule
+import com.github.stm7128.hycohyco.di.playbackModule
 import com.github.stm7128.hycohyco.di.viewModelModule
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.ui.widget.HycoWidgetUpdater
@@ -26,7 +27,7 @@ class HycoHycoApp : Application() {
         startKoin {
             androidLogger(Level.ERROR)
             androidContext(this@HycoHycoApp)
-            modules(appModule, viewModelModule)
+            modules(appModule, playbackModule, viewModelModule)
         }
 
         val snapshotStore = GlobalContext.get().get<PlaybackSnapshotStore>()

@@ -15,6 +15,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
+import com.github.stm7128.hycohyco.player.service.PlaybackSessionControlDelegate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +38,7 @@ internal fun shouldNotifyRepeatSleepTimer(reason: Int): Boolean =
 class NicoPlaybackManager(
     private val context: Context,
     private val snapshotStore: PlaybackSnapshotStore? = null,
-) : PlaybackEngine {
+) : PlaybackEngine, PlaybackSessionControlDelegate {
     companion object {
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 HycoHyco/1.0"
         private const val POSITION_POLL_INTERVAL_MS = 200L

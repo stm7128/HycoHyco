@@ -42,6 +42,7 @@
 | :--- | :--- |
 | `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
+| `di/PlaybackModule.kt` | 再生キュー・MediaSession 連携用 Koin DI モジュール（`PlaybackQueueBridge`） |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
 | `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、Cookie・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
@@ -240,6 +241,10 @@
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |
+| `PlaybackQueueBridge.kt` | 再生キューの前後スキップ操作と有効状態を MediaSession 側へ仲介するブリッジ |
+| `service/PlaybackSessionControlDelegate.kt` | MediaSession 経由操作・公開状態を動画切替中に調停するための委譲インターフェース |
+| `service/QueueCommandMerger.kt` | OS/MediaSession コマンド合成（純粋 Kotlin）およびリスナー差分通知レジストリ |
+| `service/QueueAwareSessionPlayer.kt` | 共有 `ExoPlayer` の非所有 `ForwardingPlayer` ラッパー（前後コマンド公開・安全 Listener 中継） |
 | `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知を提供する Foreground Service（`ui.widget` への逆依存なし） |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
