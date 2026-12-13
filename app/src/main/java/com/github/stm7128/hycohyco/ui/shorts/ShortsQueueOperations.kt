@@ -168,13 +168,30 @@ internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
     }
 }
 
-internal fun ShortsViewModel.refreshOwnerFollowState(ownerId: Long) {
+internal fun ShortsViewModel.refreshOwnerFollowState(
+    ownerId: Long,
+    expectedVideoId: String? = null,
+    expectedGeneration: Long? = null,
+) {
     if (ownerId <= 0L) return
+    val targetVideoId = expectedVideoId ?: uiState.value.activeDetail?.id ?: return
+    val shortGen = expectedGeneration ?: activeShortGeneration
     val guard = currentSessionGuard()
-    scope.launch {
+    followSyncJob?.cancel()
+    followSyncJob = scope.launch {
         interactionRepository.isUserFollowed(ownerId, expectedSession = guard).onSuccess { followed ->
-            if (isSessionCurrent(guard) && uiState.value.activeDetail?.ownerId == ownerId) {
-                updateUiState { it.copy(isOwnerFollowed = followed) }
+            if (isSessionCurrent(guard) &&
+                activeShortGeneration == shortGen &&
+                uiState.value.activeDetail?.id == targetVideoId &&
+                uiState.value.activeDetail?.ownerId == ownerId
+            ) {
+                updateUiState { state ->
+                    if (activeShortGeneration != shortGen || state.activeDetail?.id != targetVideoId) {
+                        state
+                    } else {
+                        state.copy(isOwnerFollowed = followed)
+                    }
+                }
             }
         }
     }

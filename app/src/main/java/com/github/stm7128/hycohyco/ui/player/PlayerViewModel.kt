@@ -76,6 +76,7 @@ class PlayerViewModel(
     internal var commentSubmitJob: Job? = null
     internal var nicoruJob: Job? = null
     internal var sessionDetailRefreshJob: Job? = null
+    internal val commentDeleteJobs = mutableSetOf<Job>()
     internal val requestCoordinator = PlaybackRequestCoordinator()
     internal val activeVideoId: String?
         get() = requestCoordinator.activeVideoId
@@ -113,11 +114,7 @@ class PlayerViewModel(
         initialPositionMs: Long? = null,
         queueMode: PlaybackStartQueueMode = PlaybackStartQueueMode.CLEAR_AUTO_AND_PLAYLIST,
     ) {
-        playJob?.cancel()
-        qualityChangeJob?.cancel(); qualityChangeJob = null
-        commentLoadJob?.cancel()
-        auxiliaryLoadJob?.cancel()
-        tagMutationJob?.cancel()
+        cancelPlaybackScopedJobs()
         sleepTimerManager?.clearPendingVideoEndStop()
         val ticket = requestCoordinator.beginPlayback(
             PlaybackStartRequest(
@@ -197,9 +194,8 @@ class PlayerViewModel(
     fun closePlayer() {
         requestCoordinator.closePlayback()
         seriesCountdownJob?.cancel(); seriesCountdownJob = null
-        playJob?.cancel(); qualityChangeJob?.cancel(); qualityChangeJob = null
-        commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
-        queueMetadataJob?.cancel(); queueMetadataGeneration++; tagMutationJob?.cancel()
+        cancelPlaybackScopedJobs()
+        queueMetadataJob?.cancel(); queueMetadataGeneration++
         sleepTimerManager?.clearPendingVideoEndStop()
         saveCurrentProgress()
         playbackManager.stop()
@@ -207,12 +203,34 @@ class PlayerViewModel(
             it.copy(
                 displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null, selectedQualityId = null,
                 comments = emptyList(), danmakuRenderItems = emptyList(),
-                errorMessage = null, isLoading = false, isOfflineMode = false, tagEditState = VideoTagEditState(),
+                recommendVideos = emptyList(), isRecommendLoading = false,
+                errorMessage = null, isLoading = false, isOfflineMode = false,
+                isLiked = false, likeCount = 0L, isLikeSubmitting = false, likeThanksMessage = null,
+                isOwnerFollowed = false, isSelfOwner = false, isFollowSubmitting = false,
+                isCommentSubmitting = false, playlistMessage = null,
+                tagEditState = VideoTagEditState(),
                 playbackQueue = emptyList(), queueOrigin = PlaybackQueueOrigin.NONE,
                 queueVideoSummaries = emptyMap(), nextVideoCountdownSeconds = null,
                 isQueueSheetVisible = false, isQueueMetadataLoading = false,
             )
         }
+    }
+
+    internal fun cancelPlaybackScopedJobs() {
+        playJob?.cancel(); playJob = null
+        qualityChangeJob?.cancel(); qualityChangeJob = null
+        commentLoadJob?.cancel(); commentLoadJob = null
+        auxiliaryLoadJob?.cancel(); auxiliaryLoadJob = null
+        tagMutationJob?.cancel(); tagMutationJob = null
+        likeJob?.cancel(); likeJob = null
+        followJob?.cancel(); followJob = null
+        followSyncJob?.cancel(); followSyncJob = null
+        commentSubmitJob?.cancel(); commentSubmitJob = null
+        nicoruJob?.cancel(); nicoruJob = null
+        playlistJob?.cancel(); playlistJob = null
+        sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
+        commentDeleteJobs.toList().forEach { it.cancel() }
+        commentDeleteJobs.clear()
     }
 
     fun expandPlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.EXPANDED) }

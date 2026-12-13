@@ -86,6 +86,9 @@ internal class PlaybackRequestCoordinator {
     fun isPlaybackCurrent(ticket: PlaybackRequestTicket): Boolean =
         activeVideoId == ticket.videoId && playbackGeneration == ticket.playbackGeneration
 
+    fun isVideoGenerationCurrent(videoId: String, generation: Long): Boolean =
+        activeVideoId == videoId && playbackGeneration == generation
+
     fun isQualityCurrent(ticket: PlaybackRequestTicket): Boolean =
         isPlaybackCurrent(ticket) && qualityGeneration == ticket.qualityGeneration
 

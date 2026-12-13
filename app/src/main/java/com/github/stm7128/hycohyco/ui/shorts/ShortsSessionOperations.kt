@@ -54,14 +54,12 @@ internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
 }
 
 internal fun ShortsViewModel.resetSessionBoundState(generation: Long) {
+    activeShortGeneration++
     playLoadJob?.cancel(); playLoadJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
     extendJob?.cancel(); extendJob = null
     feedLoadJob?.cancel(); feedLoadJob = null
-    likeJob?.cancel(); likeJob = null
-    followJob?.cancel(); followJob = null
-    commentSubmitJob?.cancel(); commentSubmitJob = null
-    nicoruJob?.cancel(); nicoruJob = null
+    cancelInteractionJobs()
     playlistLoadJob?.cancel(); playlistLoadJob = null
     prefetchJobs.values.forEach { it.cancel() }
     prefetchJobs.clear()

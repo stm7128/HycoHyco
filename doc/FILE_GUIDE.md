@@ -378,7 +378,8 @@
 | `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの挿入・追加・並び替え・削除・前後ナビゲーション算出・サマリ合成純粋関数および `PlayerQueueActions` |
 | `PlaybackQueueBuilder.kt` | 表示済み一覧からショート・空ID・重複を除外して初期サマリー付きキュープランを生成する純粋ビルダー |
 | `PlayerPlaybackTransitions.kt` | キュー所有権別の開始時保持/解除・動画終了時優先順位・メタデータ世代ガードを担う遷移純粋関数群 |
-| `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー・コメント投稿/削除操作拡張 |
+| `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー状態同期操作拡張（世代＋動画 ID ガード付き） |
+| `PlayerCommentOperations.kt` | コメント投稿（0ms 仮反映）・削除失敗時の非破壊的復元操作拡張（世代＋動画 ID ガード付き） |
 | `PlayerNicoruOperations.kt` | コメントへのニコる送信/解除操作拡張 |
 | `PlayerPastLogOperations.kt` | 指定日時の過去ログコメント取得・最新コメント復帰操作拡張 |
 | `PlayerPlaylistOperations.kt` | ローカルプレイリスト・公式マイリスト・あとで見るへの追加操作拡張 |
@@ -462,7 +463,9 @@
 | `ShortsViewModel.kt` | ショート動画の連続再生制御・速度/リピート管理・`PlaybackEngine` 協調制御 ViewModel |
 | `ShortsSessionOperations.kt` | セッション切替時の先読みキャッシュ／マイリスト／リアクション初期化および設定監視拡張 |
 | `ShortsQueueOperations.kt` | ショート詳細/コメント取得・前後プリフェッチ・無限キュー延長・履歴同期拡張 |
-| `ShortsInteractionOperations.kt` | ショートにおけるいいね・フォロー・コメント・ニコる・プレイリスト・オフライン保存操作拡張 |
+| `ShortsPageLoadOperations.kt` | 確定ページの再生読込・ページ切替世代管理・進行中リアクションリセット拡張 |
+| `ShortsInteractionOperations.kt` | ショートにおけるいいね・フォロー・コメント・ニコる・オフライン保存操作拡張（世代＋動画 ID ガード付き） |
+| `ShortsPlaylistOperations.kt` | ショートのあとで見る・公式マイリスト・ローカルプレイリスト保存操作拡張 |
 | `ShortsTagOperations.kt` | ショートのタグ単発・一括操作、確定済み一覧のページキャッシュ反映と大百科補完 |
 | `ShortsPagerScreen.kt` | 全画面縦スワイプ `VerticalPager` ショート視聴画面本体 |
 | `ShortPageContent.kt` | ページ単位の独立 `TextureView` `PlayerView`・縦型弾幕・`keepScreenOn` 表示コンポーザブル |

@@ -9,7 +9,9 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsViewModel.kt:ShortsViewModel]` - `PlaybackEngine`・`pageCache`・`openShortById`・`ensureTabFeedLoaded`・`onPageSettled`・`togglePlayPause`・`seekTo`・`toggleDanmaku`・`stopShortsPlayback`・`closeOverlay` を統括する ViewModel。
 - `[ShortsSessionOperations.kt]` - `AccountSessionTracker` によるセッション切替監視・全進行中 Job／先読み Job キャンセル・`pageCache`／`userMylists`／リアクション／`sessionGeneration` 初期化・設定/ライブラリ監視拡張。
 - `[ShortsQueueOperations.kt]` - `internal` `ShortsViewModel` 拡張群（`openShortByIdInternal`, `ensureTabFeedLoadedInternal`, `fetchShortPageData`, `prefetchNextShort`, `extendQueueFromSeed`, `saveHistoryIfNeeded`, `refreshOwnerFollowState`, `refreshActiveCommentsFilter`, `createPlaceholderSummary`）。
-- `[ShortsInteractionOperations.kt]` - インタラクション／シート操作拡張（`toggleLike`, `dismissLikeThanks`, `toggleFollowOwner`, `submitComment`, `toggleNicoru`, `toggleCommentSheet`, `toggleCommentInput`, `toggleShareSheet`, `toggleDetailSheet`, `clearFeedbackMessage`, `downloadActiveShort`, `togglePlaylistSheet`, `addToWatchLater`, `addToMylist`, `addToLocalPlaylist`, `createPlaylistAndAdd`）。
+- `[ShortsPageLoadOperations.kt]` - 確定ページ読込・再生開始拡張（`loadPageInternal` — ページ切替時の `activeShortGeneration` 更新とリアクションジョブ／送信中フラグ初期化を含む）。
+- `[ShortsInteractionOperations.kt]` - リアクション／シート／保存操作拡張（`toggleLike`, `dismissLikeThanks`, `toggleFollowOwner`, `submitComment`, `toggleNicoru`, `toggleCommentSheet`, `toggleCommentInput`, `toggleShareSheet`, `toggleDetailSheet`, `clearFeedbackMessage`, `downloadActiveShort` — `activeShortGeneration` ＋動画 ID＋セッション一致ガード付き）。
+- `[ShortsPlaylistOperations.kt]` - プレイリスト／マイリスト／あとで見る保存拡張（`togglePlaylistSheet`, `addToWatchLater`, `addToMylist`, `addToLocalPlaylist`, `createPlaylistAndAdd`）。
 - `[ShortsTagOperations.kt]` はタグの単発追加・削除・ロック切替、一括編集、大百科の非同期補完を行う。`[ShortsDialogsAndSheets.kt]` が `VideoTagActions` と `tagEditState` を `[ShortsDetailSheet.kt]` へ渡す。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - 全画面 `VerticalPager` 視聴画面。フレーム補間再生位置（`animPositionMs`）、確定ページへの再試行接続、`!hasActiveOverlay` ガード付き `BackHandler` を統括。
 - `[ShortPageContent.kt:ShortPageContent]` - `internal` ページ単位コンポーザブル。分離された `TextureView` ベース `PlayerView` と `DanmakuCanvas` を接続する。確定ページで再生準備中・失敗時の再試行・一時停止中の再生ボタンを表示する。
@@ -27,14 +29,14 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 - `[ShortsViewModel.kt:ShortsViewModel.retryPage]` は読込または再生に失敗した確定ページだけを受け付け、その動画の先読みキャッシュを外して再生セッションを取得し直す。
 - `[ShortsViewModel.kt:ShortsViewModel.getPageCache]` / `putPageCache` - 300,000 ms TTL 失効と最大 20 件上限（最古 `cachedAt` 削除）を強制し、`[ShortsQueueOperations.kt:prefetchNextShort]` は `prefetchingIds` で同時先読みを重複抑止する。
 - `[ShortsQueueOperations.kt:extendQueueFromSeed]` - `extendJob?.isActive == true` で延長処理を直列化し、`contentId` で重複排除する。
-- インタラクションとタグ編集は各送信中フラグで連打を抑止する。`toggleNicoru` は `"temp_"` 仮 ID を無視し、失敗時に楽観 UI をロールバックする。アカウント交代時は `[ShortsSessionOperations.kt]` と `SessionRequestGuard` により `pageCache`・先読み Job・`userMylistsSessionGeneration`・リアクション・`CommentInputSheet(sessionKey)` 状態を即座にリセットし、旧アカウントの一覧再利用や遅延応答混入を防ぐ。
+- インタラクションとタグ編集は各送信中フラグで連打を抑止し、ページ切替 (`loadPage`)・再生停止 (`stopShortsPlayback`)・アカウント交代時には `activeShortGeneration` を進めて進行中 Job のキャンセルと送信中フラグのリセットを同期的に行う。すべてのリアクション応答（いいね・フォロー・フォロー状態同期・コメント投稿・ニコる）は `SessionRequestGuard`・`activeShortGeneration`・`activeDetail?.id` の 3 点一致時のみ反映する。`toggleNicoru` は `"temp_"` 仮 ID を無視し、失敗時に楽観 UI をロールバックする。アカウント交代時は `[ShortsSessionOperations.kt]` と `SessionRequestGuard` により `pageCache`・先読み Job・`userMylistsSessionGeneration`・リアクション・`CommentInputSheet(sessionKey)` 状態を即座にリセットし、旧アカウントの一覧再利用や遅延応答混入を防ぐ。
 - タグ編集の確定結果は表示中の詳細とページキャッシュへ反映する。ページ切り替え・再生停止時は送信を中断して編集状態を初期化し、送信中だった動画の詳細キャッシュも破棄する。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - プログラム的なページ移動を `uiState.scrollRequestToken` に限定し、スワイプ操作との競合を防ぐ。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` の位置取得ラムダは再生中のフレーム補間と一時停止中の実位置を切り替える。確定ページの弾幕とシークバーが描画時に位置を読み、共有シートはプレイヤーが通知する実位置を使う。
 
 ## Side Effects
 - `[ShortsViewModel.kt:ShortsViewModel]` - `playerPreferencesDataSource`・`ngPreferencesDataSource.ngConfig`・`libraryRepository.getPlaylists()`・`offlineDownloadManager?.allDownloads` を監視し、`toggleDanmaku()` で弾幕設定を保存し、`NicoPlaybackManager` を制御する。
-- `[ShortsQueueOperations.kt]` / `[ShortsInteractionOperations.kt]` / `[ShortsTagOperations.kt]` - リポジトリ経由の API 通信・履歴/プレイリスト永続化・`offlineDownloadManager.enqueueDownload(..., allowShort = true)` による保存予約を行う（失敗時は `feedbackMessage` を通知）。
+- `[ShortsQueueOperations.kt]` / `[ShortsInteractionOperations.kt]` / `[ShortsPlaylistOperations.kt]` / `[ShortsTagOperations.kt]` - リポジトリ経由の API 通信・履歴/プレイリスト永続化・`offlineDownloadManager.enqueueDownload(..., allowShort = true)` による保存予約を行う（失敗時は `feedbackMessage` を通知）。
 - `[ShortsPagerScreen.kt:ShortsPagerScreen]` - `uiState.feedbackMessage` を Android `Toast` で表示し `clearFeedbackMessage()` で消去する。
 - `[ShortsDetailSheet.kt:ShortsDetailSheet]` - 外部リンクを共通の `[ExternalWebLink.kt:openExternalWebLink]` 経由で開く。
 

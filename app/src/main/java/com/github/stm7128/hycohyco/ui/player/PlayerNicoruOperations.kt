@@ -21,6 +21,8 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
     }
 
     val guard = currentSessionGuard()
+    val targetVideoId = detail.id
+    val playGen = requestCoordinator.playbackGeneration
     val isCurrentlyNicoru = latestComment.nicoruId != null
     val targetNicoruId = latestComment.nicoruId
 
@@ -34,18 +36,24 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
     }
     updatePlayerUiState { it.copy(comments = optimisticComments) }
 
+    fun isStillCurrent(): Boolean =
+        isSessionCurrent(guard) && requestCoordinator.isVideoGenerationCurrent(targetVideoId, playGen)
+
     nicoruJob?.cancel()
     nicoruJob = scope.launch {
         val repo = interactionRepository ?: return@launch
         if (targetNicoruId != null) {
             repo.deleteNicoru(targetNicoruId, expectedSession = guard).onFailure { error ->
-                if (!isSessionCurrent(guard)) return@launch
-                val rollback = uiState.value.comments.map { if (it.id == latestComment.id) latestComment else it }
-                updatePlayerUiState { it.copy(comments = rollback, userFeedbackMessage = "ニコる解除失敗: ${error.localizedMessage ?: "エラー"}") }
+                if (!isStillCurrent()) return@launch
+                updatePlayerUiState { state ->
+                    if (!isStillCurrent()) return@updatePlayerUiState state
+                    val rollback = state.comments.map { if (it.id == latestComment.id) latestComment else it }
+                    state.copy(comments = rollback, userFeedbackMessage = "ニコる解除失敗: ${error.localizedMessage ?: "エラー"}")
+                }
             }
         } else {
             repo.postNicoru(
-                videoId = detail.id,
+                videoId = targetVideoId,
                 threadId = threadId,
                 serverUrl = serverUrl,
                 commentNo = latestComment.no,
@@ -53,15 +61,21 @@ fun PlayerViewModel.toggleNicoru(comment: CommentItem) {
                 fork = if (latestComment.fork == CommentFork.OWNER) "owner" else "main",
                 expectedSession = guard,
             ).onSuccess { (realId, realCount) ->
-                if (!isSessionCurrent(guard)) return@launch
-                val finalComments = uiState.value.comments.map {
-                    if (it.id == latestComment.id) it.copy(nicoruId = realId, nicoruCount = realCount) else it
+                if (!isStillCurrent()) return@launch
+                updatePlayerUiState { state ->
+                    if (!isStillCurrent()) return@updatePlayerUiState state
+                    val finalComments = state.comments.map {
+                        if (it.id == latestComment.id) it.copy(nicoruId = realId, nicoruCount = realCount) else it
+                    }
+                    state.copy(comments = finalComments)
                 }
-                updatePlayerUiState { it.copy(comments = finalComments) }
             }.onFailure { error ->
-                if (!isSessionCurrent(guard)) return@launch
-                val rollback = uiState.value.comments.map { if (it.id == latestComment.id) latestComment else it }
-                updatePlayerUiState { it.copy(comments = rollback, userFeedbackMessage = "ニコる失敗: ${error.localizedMessage ?: "エラー"}") }
+                if (!isStillCurrent()) return@launch
+                updatePlayerUiState { state ->
+                    if (!isStillCurrent()) return@updatePlayerUiState state
+                    val rollback = state.comments.map { if (it.id == latestComment.id) latestComment else it }
+                    state.copy(comments = rollback, userFeedbackMessage = "ニコる失敗: ${error.localizedMessage ?: "エラー"}")
+                }
             }
         }
     }

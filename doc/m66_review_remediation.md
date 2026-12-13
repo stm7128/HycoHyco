@@ -117,3 +117,19 @@ flowchart TD
 - [PipAutoEnterPolicy.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterPolicy.kt), [PipAutoEnterCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterCoordinator.kt), [PipHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PipHelper.kt), [MainActivity.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/MainActivity.kt)
 - [VideoPlayerSurface.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/VideoPlayerSurface.kt), [FloatingMiniPlayer.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/FloatingMiniPlayer.kt)
 - テスト: [PipAutoEnterPolicyTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PipAutoEnterPolicyTest.kt), [PlaybackControlStateParityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackControlStateParityTest.kt), [SessionIsolationTestFixtures.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/session/SessionIsolationTestFixtures.kt)
+
+---
+
+## Batch M66-2c: リアクション世代照合とコメント削除失敗の非破壊復元（`R-016`, `R-017`）
+
+### 1. 責務と概要
+
+- **非破壊的なコメント削除ロールバック（`R-016`）**: `PlayerCommentOperations.deleteComment` の失敗時、削除前リストや旧 `ngConfig` へ丸ごと戻さず、最新の `uiState.value.comments` 上に対象コメントのみを復元し、最新の `ngConfig` を再適用することで、削除待ち中に投稿された新着コメントや変更した NG 設定を保持する。
+- **リアクション系非同期の世代・動画 ID 整合（`R-017`）**: `PlayerViewModel` には `PlaybackRequestCoordinator.isVideoGenerationCurrent` と `cancelPlaybackScopedJobs()`、送信中フラグの `playVideo`/`closePlayer` 時リセットを導入し、機能分割と 300 行制限維持のためコメント操作を `PlayerCommentOperations.kt` へ分離した。`ShortsViewModel` には `activeShortGeneration` と `cancelInteractionJobs()`・`followSyncJob` を追加し、プレイリスト操作を `ShortsPlaylistOperations.kt` へ分離のうえ、ページ遷移・再生停止・閉鎖時の遅延応答上書きを完全に遮断した。
+
+### 2. 変更・新設ファイル一覧
+
+- [PlaybackRequestCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinator.kt), [PlayerPlaybackTransitions.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackTransitions.kt), [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt)
+- [PlayerInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerInteractionOperations.kt), [PlayerCommentOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentOperations.kt), [PlayerNicoruOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerNicoruOperations.kt)
+- [ShortsViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsViewModel.kt), [ShortsPageLoadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageLoadOperations.kt), [ShortsSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt), [ShortsQueueOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsQueueOperations.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt), [ShortsPlaylistOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPlaylistOperations.kt)
+- テスト: [InteractionRaceAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/InteractionRaceAndRollbackTest.kt)
