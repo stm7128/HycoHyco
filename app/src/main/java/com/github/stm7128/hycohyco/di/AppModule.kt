@@ -148,7 +148,8 @@ val appModule = module {
         OfflineDownloadManager(
             context = androidContext(),
             downloadRepository = get(),
-            offlineDownloader = get()
+            offlineDownloader = get(),
+            authPreferencesDataSource = get(),
         )
     }
 

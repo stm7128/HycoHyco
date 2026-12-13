@@ -92,6 +92,13 @@ object HycoDatabaseMigrations {
         if (oldVersion < 5 && newVersion >= 5) {
             createWatchHistoryIndex(db)
         }
+        if (oldVersion < 6 && newVersion >= 6) {
+            addMissingColumns(
+                db,
+                DownloadDao.TABLE_NAME,
+                "${DownloadDao.COL_ACCOUNT_KEY} TEXT NOT NULL DEFAULT 'UNKNOWN'"
+            )
+        }
     }
 
     private fun addMissingColumns(db: SQLiteDatabase, table: String, vararg definitions: String) {

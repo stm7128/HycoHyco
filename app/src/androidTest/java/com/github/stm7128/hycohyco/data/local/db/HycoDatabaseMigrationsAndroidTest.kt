@@ -100,6 +100,53 @@ class HycoDatabaseMigrationsAndroidTest {
         }
     }
 
+    @Test
+    fun `v5からv6への移行でCOMPLETEDを維持し既存QUEUEDをUNKNOWNで補完する`() {
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL(
+                """
+                CREATE TABLE ${DownloadDao.TABLE_NAME} (
+                    video_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL,
+                    owner_name TEXT NOT NULL DEFAULT '',
+                    thumbnail_url TEXT NOT NULL DEFAULT '',
+                    download_type TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    progress_percent INTEGER NOT NULL DEFAULT 0,
+                    media_file_path TEXT,
+                    comments_file_path TEXT,
+                    thumbnail_file_path TEXT,
+                    media_size_bytes INTEGER NOT NULL DEFAULT 0,
+                    comments_size_bytes INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    completed_at INTEGER,
+                    error_message TEXT
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT INTO ${DownloadDao.TABLE_NAME} (video_id, title, duration_ms, download_type, status, created_at) " +
+                    "VALUES ('sm_comp', '完了済み', 1000, 'VIDEO_AND_DANMAKU', 'COMPLETED', 1)"
+            )
+            db.execSQL(
+                "INSERT INTO ${DownloadDao.TABLE_NAME} (video_id, title, duration_ms, download_type, status, created_at) " +
+                    "VALUES ('sm_q', '待機中', 1000, 'VIDEO_AND_DANMAKU', 'QUEUED', 2)"
+            )
+            db.version = 5
+        }
+
+        val db = helper.writableDatabase
+        assertEquals(6, db.version)
+        val dao = DownloadDao(helper)
+        val comp = dao.getDownload("sm_comp")
+        val queued = dao.getDownload("sm_q")
+        assertEquals("COMPLETED", comp?.status?.name)
+        assertEquals("UNKNOWN", comp?.ownerAccountKey)
+        assertEquals("QUEUED", queued?.status?.name)
+        assertEquals("UNKNOWN", queued?.ownerAccountKey)
+    }
+
     private fun assertConnectionSettings(db: SQLiteDatabase) {
         db.rawQuery("PRAGMA journal_mode", null).use {
             assertTrue(it.moveToFirst())

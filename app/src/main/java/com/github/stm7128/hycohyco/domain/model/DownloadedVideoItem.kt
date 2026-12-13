@@ -21,7 +21,8 @@ data class DownloadedVideoItem(
     val commentsSizeBytes: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val ownerAccountKey: String = ACCOUNT_KEY_UNKNOWN,
 ) {
     /** メディア + コメントの合計ファイル容量 (バイト) */
     val totalSizeBytes: Long
@@ -46,6 +47,12 @@ data class DownloadedVideoItem(
         }
 
     companion object {
+        const val ACCOUNT_KEY_GUEST = "GUEST"
+        const val ACCOUNT_KEY_UNKNOWN = "UNKNOWN"
+
+        fun accountKeyForSession(userId: Long, isLoggedIn: Boolean): String =
+            if (isLoggedIn && userId > 0L) "user:$userId" else ACCOUNT_KEY_GUEST
+
         fun formatFileSize(bytes: Long): String {
             if (bytes <= 0L) return "0 B"
             val units = arrayOf("B", "KB", "MB", "GB")

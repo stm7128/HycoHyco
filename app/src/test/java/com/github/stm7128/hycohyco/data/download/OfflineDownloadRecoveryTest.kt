@@ -1,0 +1,154 @@
+package com.github.stm7128.hycohyco.data.download
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.SessionCipher
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
+import com.github.stm7128.hycohyco.domain.model.DownloadStatus
+import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
+import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import java.io.IOException
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OfflineDownloadRecoveryTest {
+
+    @Test
+    fun `起動時復旧計画は同一アカウント待機のみ再開しGUESTとUNKNOWNと別アカウントとDOWNLOADINGを区別する`() {
+        val downloads = listOf(
+            item("sm_done", DownloadStatus.COMPLETED, "user:10"),
+            item("sm_fail", DownloadStatus.FAILED, "user:10"),
+            item("sm_dl", DownloadStatus.DOWNLOADING, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+            item("sm_guest_q", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+            item("sm_unknown_q", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN),
+            item("sm_other_q", DownloadStatus.QUEUED, "user:99"),
+        )
+
+        val guestPlan = resolveStartupDownloadRecoveryPlan(downloads, DownloadedVideoItem.ACCOUNT_KEY_GUEST)
+        assertEquals(listOf("sm_guest_q"), guestPlan.resumableTasks.map { it.videoId })
+        assertEquals(listOf("sm_dl", "sm_unknown_q", "sm_other_q"), guestPlan.failActions.map { it.videoId })
+        assertTrue(guestPlan.failActions.first { it.videoId == "sm_unknown_q" }.errorMessage.contains("確認できない"))
+        assertTrue(guestPlan.failActions.first { it.videoId == "sm_other_q" }.errorMessage.contains("アカウント切替"))
+        assertTrue(guestPlan.failActions.all { it.deletePartialFiles })
+
+        val loggedInPlan = resolveStartupDownloadRecoveryPlan(downloads, "user:99")
+        assertEquals(listOf("sm_other_q"), loggedInPlan.resumableTasks.map { it.videoId })
+        assertTrue(loggedInPlan.failActions.any { it.videoId == "sm_guest_q" })
+    }
+
+    @Test
+    fun `起動時復旧は新規予約0件でも1度だけ実行されサービス同期失敗や未確認時はFAILEDへ移行する`() = runBlocking {
+        val dbItems = linkedMapOf(
+            "sm_ok" to item("sm_ok", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+            "sm_drop" to item("sm_drop", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+            "sm_unknown" to item("sm_unknown", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN),
+            "sm_completed" to item("sm_completed", DownloadStatus.COMPLETED, "user:10"),
+        )
+        var syncCalls = 0
+        val repo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = MutableStateFlow(dbItems.values.toList())
+            override fun getDownload(videoId: String) = dbItems[videoId]
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                dbItems[item.videoId] = item
+                return DownloadEnqueueResult.Enqueued
+            }
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, progressPercent = progressPercent, errorMessage = errorMessage) }
+            }
+        }
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = {
+                syncCalls++
+                Result.success(setOf("sm_ok"))
+            },
+        )
+
+        manager.recoverInterruptedDownloads()
+        manager.recoverInterruptedDownloads()
+
+        assertEquals(1, syncCalls)
+        assertEquals(DownloadStatus.COMPLETED, dbItems["sm_completed"]?.status)
+        assertEquals(DownloadStatus.QUEUED, dbItems["sm_ok"]?.status)
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_drop"]?.status)
+        assertEquals("待機中の保存を開始できませんでした", dbItems["sm_drop"]?.errorMessage)
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_unknown"]?.status)
+
+        // DB キュー読込エラー時は全待機項目を FAILED へ移行する
+        val failingRepoDb = linkedMapOf("sm_a" to item("sm_a", DownloadStatus.QUEUED, DownloadedVideoItem.ACCOUNT_KEY_GUEST))
+        val failRepo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = MutableStateFlow(failingRepoDb.values.toList())
+            override fun getDownload(videoId: String) = failingRepoDb[videoId]
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                failingRepoDb[videoId]?.let { failingRepoDb[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+        }
+        val failManager = OfflineDownloadManager(
+            downloadRepository = failRepo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = { Result.failure(IOException("キュー読込失敗")) },
+        )
+        failManager.recoverInterruptedDownloads()
+        assertEquals(DownloadStatus.FAILED, failingRepoDb["sm_a"]?.status)
+    }
+
+    @Test
+    fun `DL実行直前のアカウント照合は予約元不一致とUNKNOWNを通信前に遮断する`() = runBlocking<Unit> {
+        val sessionStore = MutableStateFlow(emptyPreferences())
+        val ds = object : DataStore<Preferences> {
+            override val data = sessionStore
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
+                transform(sessionStore.value).also { sessionStore.value = it }
+        }
+        val cipher = object : SessionCipher {
+            override fun encrypt(session: UserSession) = "${session.userId}|${session.userSessionCookie}"
+            override fun decrypt(encoded: String): UserSession {
+                val parts = encoded.split("|", limit = 2)
+                return UserSession(
+                    userSessionCookie = parts.getOrElse(1) { "" },
+                    userId = parts[0].toLongOrNull() ?: 0L,
+                )
+            }
+        }
+        val auth = AuthPreferencesDataSource(ds, cipher)
+        auth.saveSession(UserSession(userSessionCookie = "cookieA", userId = 100L))
+
+        val cookie = resolveVerifiedDownloadCookie(auth, "user:100")
+        assertEquals("user_session=cookieA", cookie)
+
+        // 2件目の開始前にアカウント B へ切り替わった場合は遮断される
+        auth.saveSession(UserSession(userSessionCookie = "cookieB", userId = 200L))
+        assertThrows(DownloadAccountMismatchException::class.java) {
+            runBlocking { resolveVerifiedDownloadCookie(auth, "user:100") }
+        }
+
+        // ログアウト後 (GUEST) と UNKNOWN の検証
+        auth.clearSession()
+        assertEquals("", resolveVerifiedDownloadCookie(auth, DownloadedVideoItem.ACCOUNT_KEY_GUEST))
+        assertThrows(DownloadAccountMismatchException::class.java) {
+            runBlocking { resolveVerifiedDownloadCookie(auth, DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN) }
+        }
+    }
+
+    private fun item(id: String, status: DownloadStatus, accountKey: String) = DownloadedVideoItem(
+        videoId = id, title = id, durationMs = 10_000L, status = status, ownerAccountKey = accountKey,
+    )
+
+    private inline fun <reified T> unusedProxy(): T {
+        val type = T::class.java
+        return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
+            error("想定外: ${m.name}")
+        })!!
+    }
+}

@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.download
 
 import android.content.Context
+import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
@@ -15,7 +16,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,28 +29,91 @@ import kotlinx.coroutines.withContext
 class OfflineDownloadManager internal constructor(
     private val downloadRepository: DownloadRepository,
     private val offlineDownloader: OfflineDownloader?,
+    private val authPreferencesDataSource: AuthPreferencesDataSource? = null,
     private val startService: (String, String) -> Unit,
-    private val syncQueuedService: () -> Unit,
+    private val syncQueuedAndAwait: suspend (List<String>) -> Result<Set<String>>,
 ) {
     constructor(
         context: Context,
         downloadRepository: DownloadRepository,
         offlineDownloader: OfflineDownloader,
+        authPreferencesDataSource: AuthPreferencesDataSource? = null,
     ) : this(
         downloadRepository = downloadRepository,
         offlineDownloader = offlineDownloader,
+        authPreferencesDataSource = authPreferencesDataSource,
         startService = { videoId, title -> OfflineDownloadService.startDownload(context, videoId, title) },
-        syncQueuedService = { requestQueuedDownloadSync(context) },
+        syncQueuedAndAwait = { _ ->
+            val waiter = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+            try {
+                requestQueuedDownloadSync(context)
+                OfflineDownloadQueueSyncNotifier.awaitSync(waiter)
+            } catch (error: CancellationException) {
+                OfflineDownloadQueueSyncNotifier.clearWaiter(waiter)
+                throw error
+            } catch (error: RuntimeException) {
+                OfflineDownloadQueueSyncNotifier.clearWaiter(waiter)
+                Result.failure(error)
+            }
+        },
     )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
         safeLogE("OfflineDownloadManager", "オフライン保存の操作に失敗しました", error)
     })
+    private val stateMutex = Mutex()
+    private var hasRecoveredOnStartup = false
 
     val allDownloads: Flow<List<DownloadedVideoItem>> = downloadRepository.getAllDownloads()
 
-    /**
-     * ダウンロードを予約してサービスを開始する
-     */
+    /** アプリ起動時に未完了・異アカウント残留のダウンロードをバックグラウンドで復旧する */
+    fun recoverInterruptedDownloadsAsync() {
+        scope.launch { recoverInterruptedDownloads() }
+    }
+
+    /** 起動時復旧を排他ロック下で一度だけ実行し、再開可能な待機項目をサービスへ再投入する */
+    suspend fun recoverInterruptedDownloads() = withContext(Dispatchers.IO) {
+        val resumableTasks = stateMutex.withLock {
+            if (hasRecoveredOnStartup) return@withContext
+            val currentAccountKey = resolveCurrentAccountKey()
+            val all = downloadRepository.getAllDownloads().firstOrNull().orEmpty()
+            val plan = resolveStartupDownloadRecoveryPlan(
+                downloads = all,
+                currentAccountKey = currentAccountKey,
+                activeVideoIds = offlineDownloadOperations.activeAndDeletingVideoIds(),
+            )
+            for (action in plan.failActions) {
+                try {
+                    if (action.deletePartialFiles) {
+                        offlineDownloader?.deleteDownloadedFiles(action.videoId)
+                    }
+                } catch (e: RuntimeException) {
+                    safeLogW("OfflineDownloadManager", "中断ファイルの削除に失敗しました: ${action.videoId}", e)
+                }
+                try {
+                    downloadRepository.updateStatus(
+                        videoId = action.videoId,
+                        status = DownloadStatus.FAILED,
+                        errorMessage = action.errorMessage,
+                    )
+                } catch (e: RuntimeException) {
+                    safeLogW("OfflineDownloadManager", "起動時復旧のステータス更新に失敗しました: ${action.videoId}", e)
+                }
+            }
+            hasRecoveredOnStartup = true
+            plan.resumableTasks
+        }
+
+        if (resumableTasks.isNotEmpty()) {
+            val expectedIds = resumableTasks.map { it.videoId }
+            val unconfirmed = confirmQueueSync(expectedIds)
+            if (unconfirmed.isNotEmpty()) {
+                safeLogW("OfflineDownloadManager", "起動時の待機キュー再開に失敗した項目: ${unconfirmed.joinToString()}")
+            }
+        }
+    }
+
+    /** ダウンロードを予約してサービスを開始する */
     suspend fun enqueueDownload(
         videoId: String,
         title: String,
@@ -59,35 +127,40 @@ class OfflineDownloadManager internal constructor(
         if (!allowShort && videoId.startsWith("ss", ignoreCase = true)) {
             return DownloadEnqueueResult.Failed("ショート動画は通常プレイヤーから保存できません")
         }
-        val item = DownloadedVideoItem(
-            videoId = videoId,
-            title = title,
-            durationMs = durationMs,
-            ownerName = ownerName,
-            thumbnailUrl = thumbnailUrl,
-            downloadType = downloadType,
-            status = DownloadStatus.QUEUED,
-            progressPercent = 0
-        )
         return withContext(Dispatchers.IO) {
-            try {
-                offlineDownloadOperations.reserve(videoId) {
-                    val reserved = downloadRepository.reserveDownload(item)
-                    if (!reserved.isEnqueued) return@reserve reserved
-                    try {
-                        startService(videoId, title)
-                        DownloadEnqueueResult.Enqueued
-                    } catch (error: RuntimeException) {
-                        downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
-                        safeLogW("OfflineDownloadManager", "保存サービスを開始できませんでした", error)
-                        DownloadEnqueueResult.ServiceStartFailed(error.localizedMessage)
+            recoverInterruptedDownloads()
+            val accountKey = resolveCurrentAccountKey()
+            val item = DownloadedVideoItem(
+                videoId = videoId,
+                title = title,
+                durationMs = durationMs,
+                ownerName = ownerName,
+                thumbnailUrl = thumbnailUrl,
+                downloadType = downloadType,
+                status = DownloadStatus.QUEUED,
+                progressPercent = 0,
+                ownerAccountKey = accountKey,
+            )
+            stateMutex.withLock {
+                try {
+                    offlineDownloadOperations.reserve(videoId) {
+                        val reserved = downloadRepository.reserveDownload(item)
+                        if (!reserved.isEnqueued) return@reserve reserved
+                        try {
+                            startService(videoId, title)
+                            DownloadEnqueueResult.Enqueued
+                        } catch (error: RuntimeException) {
+                            downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
+                            safeLogW("OfflineDownloadManager", "保存サービスを開始できませんでした", error)
+                            DownloadEnqueueResult.ServiceStartFailed(error.localizedMessage)
+                        }
                     }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: RuntimeException) {
+                    safeLogW("OfflineDownloadManager", "保存予約を処理できませんでした", error)
+                    DownloadEnqueueResult.Failed(error.localizedMessage)
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: RuntimeException) {
-                safeLogW("OfflineDownloadManager", "保存予約を処理できませんでした", error)
-                DownloadEnqueueResult.Failed(error.localizedMessage)
             }
         }
     }
@@ -97,55 +170,77 @@ class OfflineDownloadManager internal constructor(
         existingDownloads: List<DownloadedVideoItem>,
         downloadType: DownloadType
     ): BatchEnqueueResult = withContext(Dispatchers.IO) {
-        val candidates = filterEnqueueableVideos(videos, existingDownloads)
-        val accumulator = BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size)
-        for (video in candidates) {
-            val item = DownloadedVideoItem(
-                videoId = video.contentId,
-                title = video.title,
-                durationMs = video.lengthSeconds * 1_000L,
-                ownerName = video.ownerName,
-                thumbnailUrl = video.thumbnailUrl,
-                downloadType = downloadType
-            )
-            val result = try {
-                offlineDownloadOperations.reserve(item.videoId) { downloadRepository.reserveDownload(item) }
-            } catch (error: RuntimeException) {
-                safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
-                DownloadEnqueueResult.Failed(error.localizedMessage)
+        recoverInterruptedDownloads()
+        val accountKey = resolveCurrentAccountKey()
+        val accumulator = stateMutex.withLock {
+            val latestDownloads = runCatching { downloadRepository.getAllDownloads().firstOrNull() }.getOrNull()
+                ?: existingDownloads
+            val candidates = filterEnqueueableVideos(videos, latestDownloads)
+            BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size).also { acc ->
+                for (video in candidates) {
+                    val item = DownloadedVideoItem(
+                        videoId = video.contentId,
+                        title = video.title,
+                        durationMs = video.lengthSeconds * 1_000L,
+                        ownerName = video.ownerName,
+                        thumbnailUrl = video.thumbnailUrl,
+                        downloadType = downloadType,
+                        ownerAccountKey = accountKey,
+                    )
+                    val result = try {
+                        offlineDownloadOperations.reserve(item.videoId) { downloadRepository.reserveDownload(item) }
+                    } catch (error: RuntimeException) {
+                        safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
+                        DownloadEnqueueResult.Failed(error.localizedMessage)
+                    }
+                    acc.record(item.videoId, result)
+                }
             }
-            accumulator.record(item.videoId, result)
         }
         val reservedIds = accumulator.reservedIds
         if (reservedIds.isEmpty()) {
             return@withContext BatchEnqueueResult(0, accumulator.skippedCount, accumulator.failedCount)
         }
-        try {
-            syncQueuedService()
-            BatchEnqueueResult(reservedIds.size, accumulator.skippedCount, accumulator.failedCount)
-        } catch (error: RuntimeException) {
-            safeLogW("OfflineDownloadManager", "一括保存サービスを開始できませんでした", error)
-            reservedIds.forEach { videoId ->
-                try {
-                    downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
-                } catch (statusError: RuntimeException) {
-                    safeLogW("OfflineDownloadManager", "保存失敗を記録できませんでした", statusError)
-                }
-            }
-            BatchEnqueueResult(0, accumulator.skippedCount, accumulator.failedCount + reservedIds.size)
-        }
+        val failedIds = confirmQueueSync(reservedIds)
+        val enqueuedCount = reservedIds.size - failedIds.size
+        BatchEnqueueResult(
+            enqueuedCount = enqueuedCount,
+            skippedCount = accumulator.skippedCount,
+            failedCount = accumulator.failedCount + failedIds.size,
+        )
     }
 
-    /** ダウンロードを中止する。 */
+    /** 待機キュー同期を実行し、サービス側キューへの反映を確認できなかった項目を FAILED へ移行する。 */
+    private suspend fun confirmQueueSync(expectedIds: List<String>): Set<String> {
+        val syncResult = syncQueuedAndAwait(expectedIds)
+        val unconfirmedIds = syncResult.fold(
+            onSuccess = { confirmedIds -> expectedIds.filterNotTo(mutableSetOf()) { it in confirmedIds } },
+            onFailure = { expectedIds.toSet() },
+        )
+        unconfirmedIds.forEach { videoId ->
+            try {
+                downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")
+            } catch (statusError: RuntimeException) {
+                safeLogW("OfflineDownloadManager", "保存失敗を記録できませんでした: $videoId", statusError)
+            }
+        }
+        return unconfirmedIds
+    }
+
+    private suspend fun resolveCurrentAccountKey(): String {
+        val session = authPreferencesDataSource?.userSession?.first()
+        return DownloadedVideoItem.accountKeyForSession(
+            userId = session?.userId ?: 0L,
+            isLoggedIn = session?.isLoggedIn == true,
+        )
+    }
+
     fun cancelDownload(videoId: String) {
         scope.launch(Dispatchers.Main.immediate) {
             OfflineDownloadService.cancelDownload(downloadRepository, videoId)
         }
     }
 
-    /**
-     * 保存済みダウンロード（実ファイルおよび DB レコード）を完全削除する
-     */
     fun deleteDownload(videoId: String) {
         scope.launch(Dispatchers.Main.immediate) {
             offlineDownloadOperations.delete(videoId) {
@@ -155,32 +250,15 @@ class OfflineDownloadManager internal constructor(
         }
     }
 
-    /**
-     * 指定動画が保存完了しているかチェック
-     */
-    fun isDownloaded(videoId: String): Boolean {
-        val item = downloadRepository.getDownload(videoId)
-        return item?.status == DownloadStatus.COMPLETED
-    }
+    fun isDownloaded(videoId: String): Boolean =
+        downloadRepository.getDownload(videoId)?.status == DownloadStatus.COMPLETED
 
-    /**
-     * 指定動画のダウンロード情報を取得
-     */
-    fun getDownload(videoId: String): DownloadedVideoItem? {
-        return downloadRepository.getDownload(videoId)
-    }
+    fun getDownload(videoId: String): DownloadedVideoItem? =
+        downloadRepository.getDownload(videoId)
 
-    /**
-     * 指定動画のダウンロード状態を監視する Flow
-     */
-    fun getDownloadFlow(videoId: String): Flow<DownloadedVideoItem?> {
-        return downloadRepository.getDownloadFlow(videoId)
-    }
+    fun getDownloadFlow(videoId: String): Flow<DownloadedVideoItem?> =
+        downloadRepository.getDownloadFlow(videoId)
 
-    /**
-     * 保存済みダウンロードの合計消費容量 (バイト)
-     */
-    fun getTotalSizeBytes(): Long {
-        return downloadRepository.getTotalDownloadSizeBytes()
-    }
+    fun getTotalSizeBytes(): Long =
+        downloadRepository.getTotalDownloadSizeBytes()
 }

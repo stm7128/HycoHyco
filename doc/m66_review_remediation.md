@@ -165,3 +165,20 @@ flowchart TD
 - [ThemePreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/ThemePreferencesDataSource.kt), [PlayerPreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/PlayerPreferencesDataSource.kt), [NgPreferencesDataSource.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/NgPreferencesDataSource.kt)
 - [HycoDatabaseBatchImporter.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseBatchImporter.kt), [SettingsBackupSection.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsBackupSection.kt)
 - テスト: [BackupRoundTripAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt), [HycoDatabaseBackupMergeAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseBackupMergeAndroidTest.kt)
+
+---
+
+## Batch M66-3b: 起動時 DL 復旧・実行直前アカウント照合・DB v6 移行（`R-018`）
+
+### 1. 責務と概要
+
+- **DB スキーマ v6 (`owner_account_key`) と移行**: `HycoDatabaseHelper.DATABASE_VERSION` を `5` → `6` へ引き上げ、`HycoDatabaseMigrations` で既存 `downloaded_videos` に `owner_account_key`（既定 `UNKNOWN`）を追加した。未ログイン時予約の `GUEST` と明確に区別する。
+- **起動時 DL 復旧と排他/キュー反映保証**: `HycoHycoApp.onCreate` および予約前に `OfflineDownloadManager` の `Mutex` 下で一度だけ復旧を実行し、`COMPLETED` を維持、`DOWNLOADING` は途中ファイル削除のうえ `FAILED` へ、同一アカウントの `QUEUED` はサービスへ再投入して `OfflineDownloadQueueSyncNotifier` でキュー反映まで確認（開始/DB 読込/確認失敗時は `FAILED`）する。異アカウントおよび `UNKNOWN` は通信せず `FAILED` へ移行する。
+- **DL 実行直前の認証照合**: `OfflineDownloader.downloadVideo` 先頭で `resolveVerifiedDownloadCookie` により予約元アカウントと現在セッションの一致を検証し、待機中のアカウント切替時は通信・途中ファイル作成前に `DownloadAccountMismatchException` で中断する。
+
+### 2. 変更・新設ファイル一覧
+
+- [DownloadedVideoItem.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/model/DownloadedVideoItem.kt), [HycoDatabaseHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseHelper.kt), [HycoDatabaseMigrations.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseMigrations.kt), [DownloadDao.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/DownloadDao.kt)
+- [OfflineDownloadRecovery.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecovery.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt), [OfflineDownloader.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloader.kt), [OfflineDownloadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperations.kt), [OfflineDownloadQueueSync.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSync.kt), [OfflineDownloadService.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadService.kt)
+- [AppModule.kt](../app/src/main/java/com/github/stm7128/hycohyco/di/AppModule.kt), [HycoHycoApp.kt](../app/src/main/java/com/github/stm7128/hycohyco/HycoHycoApp.kt)
+- テスト: [OfflineDownloadRecoveryTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt), [HycoDatabaseMigrationsAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseMigrationsAndroidTest.kt)

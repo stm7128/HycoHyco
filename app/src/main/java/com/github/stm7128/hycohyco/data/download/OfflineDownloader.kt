@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.model.DomandAudioTrackDto
 import com.github.stm7128.hycohyco.data.model.DomandVideoTrackDto
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -46,9 +47,15 @@ class OfflineDownloader(
     suspend fun downloadVideo(
         videoId: String,
         downloadType: DownloadType,
+        expectedAccountKey: String = DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN,
         onProgress: (percent: Int) -> Unit
     ): DownloadResult = withContext(Dispatchers.IO) {
-        val downloadDir = getDownloadDir(videoId).apply { mkdirs() }
+        val sessionCookie = resolveVerifiedDownloadCookie(authPreferencesDataSource, expectedAccountKey)
+        currentCoroutineContext().ensureActive()
+        val downloadDir = getDownloadDir(videoId).apply {
+            if (exists()) deleteRecursively()
+            mkdirs()
+        }
         val isAudioOnly = downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
         val videoFile = File(downloadDir, "video.mp4")
         val audioFile = File(downloadDir, "audio.m4a")
@@ -57,8 +64,6 @@ class OfflineDownloader(
 
         onProgress(3)
 
-        // 1. watch データと Domand セッション取得 (ログイン中の場合は user_session を付与)
-        val sessionCookie = authPreferencesDataSource?.userSession?.first()?.formattedCookieHeader.orEmpty()
         val (watchRoot, nicosid) = watchApiClient.fetchWatchData(videoId, userSessionCookie = sessionCookie)
         val watchData = watchRoot.data ?: throw IOException("watch データの取得に失敗しました")
         val domand = watchData.media?.domand ?: throw IOException("Domand 配信データが存在しません")

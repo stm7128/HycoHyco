@@ -40,7 +40,7 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `viewModelModule`）を行う |
+| `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
@@ -119,9 +119,10 @@
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
-| `data/download/OfflineDownloadManager.kt` | IO 上で単体・一括ダウンロードを予約してサービスを起動し `DownloadEnqueueResult` / 集計結果を返す |
+| `data/download/OfflineDownloadManager.kt` | `Mutex` 下での起動時 DL 復旧、IO 上でのアカウント識別付き単体・一括予約、サービス起動およびキュー反映確認を行う |
+| `data/download/OfflineDownloadRecovery.kt` | 起動時 DL 復旧計画（`COMPLETED`/`DOWNLOADING`/同別アカウント `QUEUED`/`UNKNOWN` 分類）および DL 実行直前のセッション照合ロジック |
 | `data/download/OfflineBatchEnqueueHelper.kt` | 一括保存対象の選別と `BatchEnqueueAccumulator` によるスキップ/失敗の分離集計 |
-| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、キュー内の重複除外、実行タスクの例外処理 |
+| `data/download/OfflineDownloadQueueSync.kt` | DB の待機項目読み込み、サービス側キュー反映通知（`OfflineDownloadQueueSyncNotifier`）、重複除外、実行タスクの例外処理 |
 | `data/download/OfflineDownloadOperations.kt` | プロセス内の中止と、実行中の保存・後始末・削除の調停 |
 | `data/download/OfflineDownloadService.kt` | バックグラウンド保存を実行する Foreground Service。500 ms 経過、5 ポイント増加、初回の 100% 到達を条件に進捗を DB と通知に反映する |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |

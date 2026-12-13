@@ -42,6 +42,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_CREATED_AT, item.createdAt)
             put(COL_COMPLETED_AT, item.completedAt)
             put(COL_ERROR_MESSAGE, item.errorMessage)
+            put(COL_ACCOUNT_KEY, item.ownerAccountKey)
         }
         val result = try {
             dbHelper.writableDatabase.transaction {
@@ -167,6 +168,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         const val COL_CREATED_AT = "created_at"
         const val COL_COMPLETED_AT = "completed_at"
         const val COL_ERROR_MESSAGE = "error_message"
+        const val COL_ACCOUNT_KEY = "owner_account_key"
 
         fun createTable(db: SQLiteDatabase) {
             val sql = """
@@ -186,7 +188,8 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
                     $COL_COMMENTS_SIZE_BYTES INTEGER NOT NULL DEFAULT 0,
                     $COL_CREATED_AT INTEGER NOT NULL,
                     $COL_COMPLETED_AT INTEGER,
-                    $COL_ERROR_MESSAGE TEXT
+                    $COL_ERROR_MESSAGE TEXT,
+                    $COL_ACCOUNT_KEY TEXT NOT NULL DEFAULT '${DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN}'
                 )
             """.trimIndent()
             db.execSQL(sql)
@@ -195,6 +198,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
 }
 
 private fun android.database.Cursor.toDownloadedVideoItem(): DownloadedVideoItem {
+    val accountKeyIdx = getColumnIndex(DownloadDao.COL_ACCOUNT_KEY)
     return DownloadedVideoItem(
         videoId = getString(getColumnIndexOrThrow(DownloadDao.COL_VIDEO_ID)),
         title = getString(getColumnIndexOrThrow(DownloadDao.COL_TITLE)),
@@ -211,6 +215,11 @@ private fun android.database.Cursor.toDownloadedVideoItem(): DownloadedVideoItem
         commentsSizeBytes = getLong(getColumnIndexOrThrow(DownloadDao.COL_COMMENTS_SIZE_BYTES)),
         createdAt = getLong(getColumnIndexOrThrow(DownloadDao.COL_CREATED_AT)),
         completedAt = if (isNull(getColumnIndexOrThrow(DownloadDao.COL_COMPLETED_AT))) null else getLong(getColumnIndexOrThrow(DownloadDao.COL_COMPLETED_AT)),
-        errorMessage = getString(getColumnIndexOrThrow(DownloadDao.COL_ERROR_MESSAGE))
+        errorMessage = getString(getColumnIndexOrThrow(DownloadDao.COL_ERROR_MESSAGE)),
+        ownerAccountKey = if (accountKeyIdx >= 0 && !isNull(accountKeyIdx)) {
+            getString(accountKeyIdx).ifBlank { DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN }
+        } else {
+            DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN
+        },
     )
 }

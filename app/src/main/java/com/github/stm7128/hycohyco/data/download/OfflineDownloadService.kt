@@ -104,6 +104,7 @@ class OfflineDownloadService : Service() {
             val result = offlineDownloader.downloadVideo(
                 videoId = videoId,
                 downloadType = item.downloadType,
+                expectedAccountKey = item.ownerAccountKey,
                 onProgress = { percent ->
                     if (progressThrottle.shouldUpdate(percent, SystemClock.elapsedRealtime())) {
                         downloadRepository.updateProgress(videoId, percent)
@@ -160,12 +161,17 @@ class OfflineDownloadService : Service() {
         if (queueWorkerJob?.isActive != true) startForegroundNotification("保存キューを準備中", 0)
         queueSyncJob?.cancel()
         queueSyncJob = serviceScope.launch {
-            val tasks = suspendRunCatching { downloadRepository.readQueuedDownloadTasks() }.getOrElse {
-                Log.w("OfflineDownloadService", "保存キューを読み込めませんでした", it)
-                emptyList()
-            }
-            downloadQueue.appendUnqueued(tasks)
-            if (queueWorkerJob?.isActive != true) startQueueWorker()
+            suspendRunCatching { downloadRepository.readQueuedDownloadTasks() }
+                .onSuccess { tasks ->
+                    downloadQueue.appendUnqueued(tasks)
+                    OfflineDownloadQueueSyncNotifier.notifySuccess(downloadQueue.mapTo(HashSet()) { it.videoId })
+                    if (queueWorkerJob?.isActive != true) startQueueWorker()
+                }
+                .onFailure { error ->
+                    Log.w("OfflineDownloadService", "保存キューを読み込めませんでした", error)
+                    OfflineDownloadQueueSyncNotifier.notifyFailure(error)
+                    if (queueWorkerJob?.isActive != true) stopForegroundAndSelf()
+                }
         }
     }
 

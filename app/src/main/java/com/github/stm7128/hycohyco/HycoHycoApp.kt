@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco
 
 import android.app.Application
+import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.di.appModule
 import com.github.stm7128.hycohyco.di.viewModelModule
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
@@ -27,5 +28,6 @@ class HycoHycoApp : Application() {
 
         val snapshotStore = GlobalContext.get().get<PlaybackSnapshotStore>()
         HycoWidgetUpdater.startObserving(this, snapshotStore)
+        GlobalContext.get().get<OfflineDownloadManager>().recoverInterruptedDownloadsAsync()
     }
 }

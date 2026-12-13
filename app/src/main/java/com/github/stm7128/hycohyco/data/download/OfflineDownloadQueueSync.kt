@@ -5,6 +5,7 @@ import android.content.Intent
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class OfflineDownloadTask(
     val videoId: String,
@@ -24,6 +26,46 @@ internal data class OfflineDownloadTask(
 internal fun requestQueuedDownloadSync(context: Context) {
     val intent = Intent(context, OfflineDownloadService::class.java).setAction(OfflineDownloadService.ACTION_SYNC_QUEUED)
     context.startForegroundService(intent)
+}
+
+/**
+ * [OfflineDownloadService.syncQueue] からのキュー反映完了/失敗通知を待ち受ける軽量ブリッジ。
+ */
+internal object OfflineDownloadQueueSyncNotifier {
+    private val lock = Any()
+    private var waiter: CompletableDeferred<Result<Set<String>>>? = null
+
+    fun prepareWaiter(): CompletableDeferred<Result<Set<String>>> = synchronized(lock) {
+        waiter?.cancel()
+        CompletableDeferred<Result<Set<String>>>().also { waiter = it }
+    }
+
+    fun clearWaiter(target: CompletableDeferred<Result<Set<String>>>) {
+        synchronized(lock) {
+            if (waiter === target) waiter = null
+        }
+        target.cancel()
+    }
+
+    fun notifySuccess(queuedIds: Set<String>) {
+        val current = synchronized(lock) { waiter.also { waiter = null } }
+        current?.complete(Result.success(queuedIds))
+    }
+
+    fun notifyFailure(error: Throwable) {
+        val current = synchronized(lock) { waiter.also { waiter = null } }
+        current?.complete(Result.failure(error))
+    }
+
+    suspend fun awaitSync(
+        waitHandle: CompletableDeferred<Result<Set<String>>>,
+        timeoutMs: Long = 5_000L,
+    ): Result<Set<String>> {
+        val result = withTimeoutOrNull(timeoutMs) { waitHandle.await() }
+        if (result != null) return result
+        clearWaiter(waitHandle)
+        return Result.failure(IllegalStateException("保存キュー同期の確認がタイムアウトしました"))
+    }
 }
 
 internal suspend fun DownloadRepository.readQueuedDownloadTasks(): List<OfflineDownloadTask> = withContext(Dispatchers.IO) {

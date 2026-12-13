@@ -81,6 +81,11 @@ internal class OfflineDownloadOperations {
         }
     }
 
+    fun activeAndDeletingVideoIds(): Set<String> {
+        val fromLock = synchronized(reservationLock) { deleting.keys + reserving.keys }
+        return fromLock + running.keys
+    }
+
     private suspend fun withOperation(videoId: String, block: suspend (Operation) -> Unit) {
         while (true) {
             val deletion = synchronized(reservationLock) { deleting[videoId] }

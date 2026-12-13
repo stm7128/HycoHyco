@@ -8,7 +8,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import java.lang.reflect.Proxy
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +40,7 @@ class DownloadEnqueueResultTest {
         val results = mutableMapOf<String, DownloadEnqueueResult>()
 
         val fakeRepo = object : DownloadRepository by unusedProxy() {
-            override fun getAllDownloads() = emptyFlow<List<DownloadedVideoItem>>()
+            override fun getAllDownloads() = flowOf(emptyList<DownloadedVideoItem>())
             override fun getDownload(videoId: String): DownloadedVideoItem? =
                 if (results[videoId] == DownloadEnqueueResult.Enqueued) {
                     DownloadedVideoItem(videoId = videoId, title = videoId, durationMs = 1_000L, status = DownloadStatus.QUEUED)
@@ -58,8 +58,9 @@ class DownloadEnqueueResultTest {
                 if (throwOnServiceStart) error("FGS起動拒否")
                 startedIds += id
             },
-            syncQueuedService = {
-                if (throwOnServiceStart) error("一括FGS拒否")
+            syncQueuedAndAwait = { ids ->
+                if (throwOnServiceStart) Result.failure(IllegalStateException("一括FGS拒否"))
+                else Result.success(ids.toSet())
             },
         )
 
