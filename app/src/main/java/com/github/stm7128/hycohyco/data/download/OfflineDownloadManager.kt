@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.util.safeLogW
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -111,8 +112,8 @@ class OfflineDownloadManager internal constructor(
         }
 
         if (resumableTasks.isNotEmpty()) {
-            val expectedIds = resumableTasks.map { it.videoId }
-            val unconfirmed = confirmQueueSync(expectedIds)
+            val expectedReservations = resumableTasks.associate { it.videoId to it.reservationId }
+            val unconfirmed = confirmQueueSync(expectedReservations)
             if (unconfirmed.isNotEmpty()) {
                 safeLogW("OfflineDownloadManager", "起動時の待機キュー再開に失敗した項目: ${unconfirmed.joinToString()}")
             }
@@ -136,6 +137,7 @@ class OfflineDownloadManager internal constructor(
         return withContext(Dispatchers.IO) {
             recoverInterruptedDownloads()
             val accountKey = resolveCurrentAccountKey()
+            val reservationId = UUID.randomUUID().toString()
             val item = DownloadedVideoItem(
                 videoId = videoId,
                 title = title,
@@ -146,6 +148,7 @@ class OfflineDownloadManager internal constructor(
                 status = DownloadStatus.QUEUED,
                 progressPercent = 0,
                 ownerAccountKey = accountKey,
+                reservationId = reservationId,
             )
             stateMutex.withLock {
                 try {
@@ -156,7 +159,7 @@ class OfflineDownloadManager internal constructor(
                             startService(videoId, title)
                             DownloadEnqueueResult.Enqueued
                         } catch (error: RuntimeException) {
-                            downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした")
+                            downloadRepository.markQueuedDownloadFailed(videoId, "保存サービスを開始できませんでした", reservationId)
                             safeLogW("OfflineDownloadManager", "保存サービスを開始できませんでした", error)
                             DownloadEnqueueResult.ServiceStartFailed(error.localizedMessage)
                         }
@@ -184,6 +187,7 @@ class OfflineDownloadManager internal constructor(
             val candidates = filterEnqueueableVideos(videos, latestDownloads)
             BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size).also { acc ->
                 for (video in candidates) {
+                    val reservationId = UUID.randomUUID().toString()
                     val item = DownloadedVideoItem(
                         videoId = video.contentId,
                         title = video.title,
@@ -192,6 +196,7 @@ class OfflineDownloadManager internal constructor(
                         thumbnailUrl = video.thumbnailUrl,
                         downloadType = downloadType,
                         ownerAccountKey = accountKey,
+                        reservationId = reservationId,
                     )
                     val result = try {
                         offlineDownloadOperations.reserve(item.videoId) { downloadRepository.reserveDownload(item) }
@@ -199,16 +204,16 @@ class OfflineDownloadManager internal constructor(
                         safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
                         DownloadEnqueueResult.Failed(error.localizedMessage)
                     }
-                    acc.record(item.videoId, result)
+                    acc.record(item.videoId, result, reservationId)
                 }
             }
         }
-        val reservedIds = accumulator.reservedIds
-        if (reservedIds.isEmpty()) {
+        val reservedReservations = accumulator.reservedReservations
+        if (reservedReservations.isEmpty()) {
             return@withContext BatchEnqueueResult(0, accumulator.skippedCount, accumulator.failedCount)
         }
-        val failedIds = confirmQueueSync(reservedIds)
-        val enqueuedCount = reservedIds.size - failedIds.size
+        val failedIds = confirmQueueSync(reservedReservations)
+        val enqueuedCount = reservedReservations.size - failedIds.size
         BatchEnqueueResult(
             enqueuedCount = enqueuedCount,
             skippedCount = accumulator.skippedCount,
@@ -216,22 +221,27 @@ class OfflineDownloadManager internal constructor(
         )
     }
 
-    /** 待機キュー同期を直列化して実行し、サービス側キューへの反映を確認できなかった項目を FAILED へ移行する。 */
-    private suspend fun confirmQueueSync(expectedIds: List<String>): Set<String> = syncMutex.withLock {
+    /** 待機キュー同期を直列化して実行し、同一予約のまま未確認だった項目だけを FAILED へ移行する。 */
+    private suspend fun confirmQueueSync(expectedReservations: Map<String, String>): Set<String> = syncMutex.withLock {
+        val expectedIds = expectedReservations.keys.toList()
         val syncResult = syncQueuedAndAwait(expectedIds)
         val rawUnconfirmedIds = syncResult.fold(
             onSuccess = { confirmedIds -> expectedIds.filterNotTo(mutableSetOf()) { it in confirmedIds } },
             onFailure = { expectedIds.toSet() },
         )
-        // 先行同期がワーカーへ取り込んで既に DOWNLOADING/COMPLETED へ進んだ項目は失敗扱いから除外する
+        // 別予約へ差し替え済みまたは既に DOWNLOADING/COMPLETED へ進んだ項目は失敗扱い・上書き対象から除外する
         val actualFailedIds = mutableSetOf<String>()
         rawUnconfirmedIds.forEach { videoId ->
+            val expectedReservationId = expectedReservations[videoId]
             try {
-                val currentStatus = downloadRepository.getDownload(videoId)?.status
-                if (currentStatus == DownloadStatus.DOWNLOADING || currentStatus == DownloadStatus.COMPLETED) {
+                val current = downloadRepository.getDownload(videoId)
+                if (current == null || (expectedReservationId != null && current.reservationId != expectedReservationId)) {
                     return@forEach
                 }
-                if (downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")) {
+                if (current.status == DownloadStatus.DOWNLOADING || current.status == DownloadStatus.COMPLETED) {
+                    return@forEach
+                }
+                if (downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした", expectedReservationId)) {
                     actualFailedIds += videoId
                 }
             } catch (ce: CancellationException) {

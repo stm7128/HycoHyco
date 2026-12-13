@@ -13,7 +13,7 @@
 
 ## Invariants
 - `[BackupManager.kt:exportBackup]`, `[BackupManager.kt:previewImportBackup]`, `[BackupManager.kt:applyPreparedImport]`, `[BackupManager.kt:importBackup]`: `Dispatchers.IO` 上で実行し、例外を `Result` として返す。確認前の `previewImportBackup` ではストレージへ一切書き込まず、ログインセッションおよびオフラインダウンロード実体はバックアップ対象に含めない。
-- `[BackupImportValidation.kt:decodePreparedBackupForImport]`: ルートが `JsonObject` であり、かつ `version` キーと 1 つ以上のバックアップ構成セクションキーが存在しない場合（`{}` 等）は設定上書き前に失敗返却する。書き出し前と復元前に同一検証（弾幕 `0.1f..1.0f` / `0.5f..2.0f` 補正、200 文字以下かつ安全構造の NG 正規表現、有効動画 ID、HTTPS かつ認証なしサムネイル URL）を適用し、除外・補正がある場合はサマリへ件数と理由を記録する。
+- `[BackupImportValidation.kt:decodePreparedBackupForImport]`: ルートが `JsonObject` であり、かつ `version` キーと 1 つ以上のバックアップ構成セクションキーが存在しない場合（`{}` 等）は設定上書き前に失敗返却する。書き出し前と復元前に同一検証（弾幕 `0.1f..1.0f` / `0.5f..2.0f` 補正、NG ユーザー ID / ワード / コンパイル済み正規表現の重複除去、200 文字以下かつ安全構造の NG 正規表現、有効動画 ID、HTTPS かつ認証なしサムネイル URL）を適用し、除外・補正がある場合はサマリへ件数と理由を記録する。
 - **失敗分類と原子性境界**:
   1. 事前検証・JSON デコード失敗時は DataStore・SQLite ともに未変更で失敗返却する。
   2. 単一 `DataStore.edit` 失敗時は DataStore 側が原子的のため未変更で失敗返却する。

@@ -44,7 +44,7 @@ internal fun resolveStartupDownloadRecoveryPlan(
             }
             DownloadStatus.QUEUED -> {
                 if (item.ownerAccountKey == currentAccountKey) {
-                    resumable += OfflineDownloadTask(item.videoId, item.title)
+                    resumable += OfflineDownloadTask(item.videoId, item.title, item.reservationId)
                 } else {
                     val reason = if (item.ownerAccountKey == DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN) {
                         "予約元のアカウントを確認できないため保存を中断しました"

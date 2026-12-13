@@ -84,4 +84,27 @@ class DownloadDaoAndroidTest {
         assertFalse(dao.updateStatusIfCurrent(second.videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING))
         assertEquals(DownloadStatus.FAILED, dao.getDownload(second.videoId)?.status)
     }
+
+    @Test
+    fun `削除後の再予約に対して旧reservationIdの条件付き遷移は失敗する`() {
+        val first = item.copy(videoId = "sm_rebook", reservationId = "res-1")
+        assertTrue(dao.reserve(first) is DownloadEnqueueResult.Enqueued)
+        dao.delete("sm_rebook")
+
+        val rebooked = item.copy(videoId = "sm_rebook", reservationId = "res-2")
+        assertTrue(dao.reserve(rebooked) is DownloadEnqueueResult.Enqueued)
+
+        assertFalse(
+            dao.updateStatusIfCurrent(
+                videoId = "sm_rebook",
+                expectedStatus = DownloadStatus.QUEUED,
+                newStatus = DownloadStatus.FAILED,
+                errorMessage = "旧同期タイムアウト",
+                expectedReservationId = "res-1",
+            )
+        )
+        val stored = dao.getDownload("sm_rebook")
+        assertEquals(DownloadStatus.QUEUED, stored?.status)
+        assertEquals("res-2", stored?.reservationId)
+    }
 }

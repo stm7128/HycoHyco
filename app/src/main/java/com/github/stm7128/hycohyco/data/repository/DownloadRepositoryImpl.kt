@@ -65,12 +65,14 @@ class DownloadRepositoryImpl(
         newStatus: DownloadStatus,
         progressPercent: Int,
         errorMessage: String?,
+        expectedReservationId: String?,
     ): Boolean = downloadDao.updateStatusIfCurrent(
         videoId = videoId,
         expectedStatus = expectedStatus,
         newStatus = newStatus,
         progressPercent = progressPercent,
         errorMessage = errorMessage,
+        expectedReservationId = expectedReservationId,
     )
 
     override fun markCompleted(

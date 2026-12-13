@@ -125,6 +125,28 @@ class BackupImportValidationTest {
         assertFalse(confirmMessage.contains("NG正規表現"))
     }
 
+    @Test
+    fun `NG項目に重複があっても事前検証で重複除去されプレビュー件数と保存内容が一致する`() {
+        val rawJson =
+            """
+            {
+              "version": 1,
+              "ngConfig": {
+                "ngUserIds": ["u1", "u1"],
+                "ngWords": ["広告", "広告"],
+                "ngRegexPatterns": ["abc", "abc"]
+              }
+            }
+            """.trimIndent()
+        val prepared = decodePreparedBackupForImport(json, rawJson.length.toLong()) { rawJson.byteInputStream() }
+        val preview = buildBackupImportPreview(prepared)
+
+        assertEquals(listOf("u1"), prepared.root.ngConfig.ngUserIds)
+        assertEquals(listOf("広告"), prepared.root.ngConfig.ngWords)
+        assertEquals(listOf("abc"), prepared.root.ngConfig.ngRegexPatterns)
+        assertEquals(3, preview.ngWordCount)
+    }
+
     private fun read(value: String): BackupRootDto {
         val bytes = value.encodeToByteArray()
         return decodeBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }

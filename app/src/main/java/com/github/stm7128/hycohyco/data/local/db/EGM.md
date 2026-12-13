@@ -11,7 +11,7 @@
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴をまとめて復元する。
 
 ## Invariants
-- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `6` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key` を `UNKNOWN` 既定値で追加）。
+- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `7` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key`、v7 で `downloaded_videos.reservation_id` を追加）。
 - `[HycoDatabaseHelper.kt:onConfigure]` で WAL と外部キー検査を有効化する。`[HycoDatabaseMigrations.kt:onUpgrade]` は未追加のカラムだけを追加し、SQL エラーを `SQLiteOpenHelper` へ伝播させて移行をロールバックする。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
 - `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、同じトランザクションで既存レコードのカウンター値を読み出し、引き継いで保存する。
@@ -21,7 +21,7 @@
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで書き込む。ID 省略の旧プレイリストには `"legacy-pl-"` 接頭辞付きのタイトル・`createdAt`・全動画 ID 列 SHA-256 決定 ID（重複時は `-2` 等サフィックス）を割り当て、マージ時はバックアップ側順序の末尾へ既存ローカル固有動画を相対順のまま結合して `order_index` を `0..N-1` に正規化し 2 回復元時のべき等性を保つ。途中で失敗するとこの呼び出しの SQLite 変更をすべて取り消す。
 - `[DownloadDao.kt:getTotalSizeBytes]`: `status = DownloadStatus.COMPLETED.name` のレコードのみを対象に `media_size_bytes + comments_size_bytes` を合算する。
-- `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。`[DownloadDao.kt:updateStatusIfCurrent]` は `video_id` と `status` 一致時のみ原子的に遷移させ、先行状態への上書きを防ぐ。
+- `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。`[DownloadDao.kt:updateStatusIfCurrent]` は `video_id`・`status`（および指定時は `reservation_id`）一致時のみ原子的に遷移させ、先行状態や別予約への上書きを防ぐ。
 
 ## Side Effects
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`, `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: ローカル SQLite DB ファイル `hycohyco_library.db` へのテーブル作成・スキーマ変更・レコードの読み書き・削除を行う。

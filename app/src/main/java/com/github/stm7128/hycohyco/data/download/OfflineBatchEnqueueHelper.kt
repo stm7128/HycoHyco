@@ -22,11 +22,13 @@ internal class BatchEnqueueAccumulator(initialSkipped: Int) {
         private set
     var failedCount: Int = 0
         private set
-    val reservedIds = mutableListOf<String>()
+    val reservedReservations = LinkedHashMap<String, String>()
+    val reservedIds: List<String>
+        get() = reservedReservations.keys.toList()
 
-    fun record(videoId: String, result: DownloadEnqueueResult) {
+    fun record(videoId: String, result: DownloadEnqueueResult, reservationId: String = "") {
         when (result) {
-            is DownloadEnqueueResult.Enqueued -> reservedIds.add(videoId)
+            is DownloadEnqueueResult.Enqueued -> reservedReservations[videoId] = reservationId
             is DownloadEnqueueResult.AlreadyRegistered -> skippedCount++
             is DownloadEnqueueResult.DeletingInProgress,
             is DownloadEnqueueResult.ServiceStartFailed,

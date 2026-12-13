@@ -43,6 +43,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_COMPLETED_AT, item.completedAt)
             put(COL_ERROR_MESSAGE, item.errorMessage)
             put(COL_ACCOUNT_KEY, item.ownerAccountKey)
+            put(COL_RESERVATION_ID, item.reservationId)
         }
         val result = try {
             dbHelper.writableDatabase.transaction {
@@ -87,25 +88,31 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         notifyChanged()
     }
 
-    /** 現在のステータスが [expectedStatus] と一致するときだけ原子的に [newStatus] へ更新する。 */
+    /** 現在のステータス（および指定時は予約識別子）が一致するときだけ原子的に [newStatus] へ更新する。 */
     fun updateStatusIfCurrent(
         videoId: String,
         expectedStatus: DownloadStatus,
         newStatus: DownloadStatus,
         progressPercent: Int = 0,
         errorMessage: String? = null,
+        expectedReservationId: String? = null,
     ): Boolean {
         val values = ContentValues().apply {
             put(COL_STATUS, newStatus.name)
             put(COL_PROGRESS_PERCENT, progressPercent)
             put(COL_ERROR_MESSAGE, errorMessage)
         }
-        val updatedRows = dbHelper.writableDatabase.update(
-            TABLE_NAME,
-            values,
-            "$COL_VIDEO_ID = ? AND $COL_STATUS = ?",
-            arrayOf(videoId, expectedStatus.name),
-        )
+        val whereClause = if (expectedReservationId != null) {
+            "$COL_VIDEO_ID = ? AND $COL_STATUS = ? AND $COL_RESERVATION_ID = ?"
+        } else {
+            "$COL_VIDEO_ID = ? AND $COL_STATUS = ?"
+        }
+        val whereArgs = if (expectedReservationId != null) {
+            arrayOf(videoId, expectedStatus.name, expectedReservationId)
+        } else {
+            arrayOf(videoId, expectedStatus.name)
+        }
+        val updatedRows = dbHelper.writableDatabase.update(TABLE_NAME, values, whereClause, whereArgs)
         if (updatedRows > 0) notifyChanged()
         return updatedRows > 0
     }
@@ -192,6 +199,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         const val COL_COMPLETED_AT = "completed_at"
         const val COL_ERROR_MESSAGE = "error_message"
         const val COL_ACCOUNT_KEY = "owner_account_key"
+        const val COL_RESERVATION_ID = "reservation_id"
 
         fun createTable(db: SQLiteDatabase) {
             val sql = """
@@ -212,7 +220,8 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
                     $COL_CREATED_AT INTEGER NOT NULL,
                     $COL_COMPLETED_AT INTEGER,
                     $COL_ERROR_MESSAGE TEXT,
-                    $COL_ACCOUNT_KEY TEXT NOT NULL DEFAULT '${DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN}'
+                    $COL_ACCOUNT_KEY TEXT NOT NULL DEFAULT '${DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN}',
+                    $COL_RESERVATION_ID TEXT NOT NULL DEFAULT ''
                 )
             """.trimIndent()
             db.execSQL(sql)
@@ -222,6 +231,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
 
 private fun android.database.Cursor.toDownloadedVideoItem(): DownloadedVideoItem {
     val accountKeyIdx = getColumnIndex(DownloadDao.COL_ACCOUNT_KEY)
+    val reservationIdIdx = getColumnIndex(DownloadDao.COL_RESERVATION_ID)
     return DownloadedVideoItem(
         videoId = getString(getColumnIndexOrThrow(DownloadDao.COL_VIDEO_ID)),
         title = getString(getColumnIndexOrThrow(DownloadDao.COL_TITLE)),
@@ -244,5 +254,6 @@ private fun android.database.Cursor.toDownloadedVideoItem(): DownloadedVideoItem
         } else {
             DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN
         },
+        reservationId = if (reservationIdIdx >= 0 && !isNull(reservationIdIdx)) getString(reservationIdIdx) else "",
     )
 }

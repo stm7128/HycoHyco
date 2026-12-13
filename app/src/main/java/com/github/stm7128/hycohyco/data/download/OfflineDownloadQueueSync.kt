@@ -21,7 +21,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class OfflineDownloadTask(
     val videoId: String,
-    val title: String
+    val title: String,
+    val reservationId: String = "",
 )
 
 internal fun requestQueuedDownloadSync(context: Context, syncRequestId: Long) {
@@ -81,16 +82,21 @@ internal suspend fun DownloadRepository.readQueuedDownloadTasks(): List<OfflineD
     getAllDownloads().first()
         .filter { it.status == DownloadStatus.QUEUED }
         .sortedBy { it.createdAt }
-        .map { OfflineDownloadTask(it.videoId, it.title) }
+        .map { OfflineDownloadTask(it.videoId, it.title, it.reservationId) }
 }
 
-/** 待機中だけ失敗へ原子的に遷移させ、既に進行中または完了済みへ進んでいた場合は false を返す。 */
-internal fun DownloadRepository.markQueuedDownloadFailed(videoId: String, message: String): Boolean {
-    if (updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.FAILED, errorMessage = message)) {
+/** 待機中かつ予約識別子が一致する場合だけ失敗へ原子的に遷移させ、別予約・進行中・完了済みなら false を返す。 */
+internal fun DownloadRepository.markQueuedDownloadFailed(
+    videoId: String,
+    message: String,
+    expectedReservationId: String? = null,
+): Boolean {
+    if (updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.FAILED, errorMessage = message, expectedReservationId = expectedReservationId)) {
         return true
     }
-    val latestStatus = getDownload(videoId)?.status
-    return latestStatus != DownloadStatus.DOWNLOADING && latestStatus != DownloadStatus.COMPLETED
+    val latest = getDownload(videoId) ?: return false
+    if (expectedReservationId != null && latest.reservationId != expectedReservationId) return false
+    return latest.status != DownloadStatus.DOWNLOADING && latest.status != DownloadStatus.COMPLETED
 }
 
 /** 待機中の ID を除いて追加し、実行の可否は取り出し時の DB 状態で判断する。 */

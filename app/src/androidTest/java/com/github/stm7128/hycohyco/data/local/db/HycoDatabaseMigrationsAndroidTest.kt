@@ -137,14 +137,16 @@ class HycoDatabaseMigrationsAndroidTest {
         }
 
         val db = helper.writableDatabase
-        assertEquals(6, db.version)
+        assertEquals(HycoDatabaseHelper.DATABASE_VERSION, db.version)
         val dao = DownloadDao(helper)
         val comp = dao.getDownload("sm_comp")
         val queued = dao.getDownload("sm_q")
         assertEquals("COMPLETED", comp?.status?.name)
         assertEquals("UNKNOWN", comp?.ownerAccountKey)
+        assertEquals("", comp?.reservationId)
         assertEquals("QUEUED", queued?.status?.name)
         assertEquals("UNKNOWN", queued?.ownerAccountKey)
+        assertEquals("", queued?.reservationId)
     }
 
     private fun assertConnectionSettings(db: SQLiteDatabase) {

@@ -39,16 +39,21 @@ class DownloadEnqueueResultTest {
         val startedIds = mutableListOf<String>()
         val results = mutableMapOf<String, DownloadEnqueueResult>()
 
+        val reservedItems = mutableMapOf<String, DownloadedVideoItem>()
         val fakeRepo = object : DownloadRepository by unusedProxy() {
             override fun getAllDownloads() = flowOf(emptyList<DownloadedVideoItem>())
             override fun getDownload(videoId: String): DownloadedVideoItem? =
-                if (results[videoId] == DownloadEnqueueResult.Enqueued) {
+                reservedItems[videoId] ?: if (results[videoId] == DownloadEnqueueResult.Enqueued) {
                     DownloadedVideoItem(videoId = videoId, title = videoId, durationMs = 1_000L, status = DownloadStatus.QUEUED)
                 } else null
-            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult =
-                results[item.videoId] ?: DownloadEnqueueResult.Failed("未設定")
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                val res = results[item.videoId] ?: DownloadEnqueueResult.Failed("未設定")
+                if (res.isEnqueued) reservedItems[item.videoId] = item
+                return res
+            }
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
                 if (status == DownloadStatus.FAILED) failedUpdates += videoId to errorMessage
+                reservedItems[videoId]?.let { reservedItems[videoId] = it.copy(status = status, progressPercent = progressPercent, errorMessage = errorMessage) }
             }
             override fun updateStatusIfCurrent(
                 videoId: String,
@@ -56,9 +61,11 @@ class DownloadEnqueueResultTest {
                 newStatus: DownloadStatus,
                 progressPercent: Int,
                 errorMessage: String?,
+                expectedReservationId: String?,
             ): Boolean {
-                val current = getDownload(videoId)?.status ?: return false
-                if (current != expectedStatus) return false
+                val cur = getDownload(videoId) ?: return false
+                if (cur.status != expectedStatus) return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 updateStatus(videoId, newStatus, progressPercent, errorMessage)
                 return true
             }
@@ -120,9 +127,11 @@ class DownloadEnqueueResultTest {
                 newStatus: DownloadStatus,
                 progressPercent: Int,
                 errorMessage: String?,
+                expectedReservationId: String?,
             ): Boolean {
                 val cur = dbItems[videoId] ?: return false
                 if (cur.status != expectedStatus) return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }
@@ -166,6 +175,7 @@ class DownloadEnqueueResultTest {
                 newStatus: DownloadStatus,
                 progressPercent: Int,
                 errorMessage: String?,
+                expectedReservationId: String?,
             ): Boolean {
                 // Manager が getDownload() で QUEUED 確認した直後・原子的更新直前に Service が DOWNLOADING へ遷移する競合を模擬
                 if (videoId == "sm_race" && expectedStatus == DownloadStatus.QUEUED && newStatus == DownloadStatus.FAILED) {
@@ -173,6 +183,7 @@ class DownloadEnqueueResultTest {
                 }
                 val cur = dbItems[videoId] ?: return false
                 if (cur.status != expectedStatus) return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }
@@ -191,8 +202,68 @@ class DownloadEnqueueResultTest {
         )
         assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 0, failedCount = 0), result)
         assertEquals(DownloadStatus.DOWNLOADING, dbItems["sm_race"]?.status)
-        // 先に失敗へ遷移済みなら Service 側の QUEUED -> DOWNLOADING 遷移も拒否される
+        // 事前に FAILED へ遷移済みの実レコードに対して Service 側の QUEUED -> DOWNLOADING 遷移は拒否される
+        dbItems["sm_other"] = DownloadedVideoItem(
+            videoId = "sm_other",
+            title = "sm_other",
+            durationMs = 30_000L,
+            status = DownloadStatus.FAILED,
+            errorMessage = "先行失敗",
+        )
         assertFalse(repo.updateStatusIfCurrent("sm_other", DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING))
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_other"]?.status)
+    }
+
+    @Test
+    fun `削除と再予約が同期間に起きても古い同期タイムアウトが新しい予約をFAILEDへ上書きしない`() = runBlocking {
+        val dbItems = linkedMapOf<String, DownloadedVideoItem>()
+        val repo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = flowOf(emptyList<DownloadedVideoItem>())
+            override fun getDownload(videoId: String) = dbItems[videoId]
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                dbItems[item.videoId] = item
+                return DownloadEnqueueResult.Enqueued
+            }
+            override fun updateStatusIfCurrent(
+                videoId: String,
+                expectedStatus: DownloadStatus,
+                newStatus: DownloadStatus,
+                progressPercent: Int,
+                errorMessage: String?,
+                expectedReservationId: String?,
+            ): Boolean {
+                val cur = dbItems[videoId] ?: return false
+                if (cur.status != expectedStatus) return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
+                dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
+                return true
+            }
+        }
+        var newReservationId = ""
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = {
+                // 同期待機中に sm_rebook が削除・別予約 ID で再予約された後、古い同期が失敗する競合を模擬
+                val oldItem = dbItems.getValue("sm_rebook")
+                newReservationId = "${oldItem.reservationId}-rebooked"
+                dbItems["sm_rebook"] = oldItem.copy(
+                    status = DownloadStatus.QUEUED,
+                    reservationId = newReservationId,
+                )
+                Result.failure(IllegalStateException("timeout"))
+            },
+        )
+
+        val result = manager.enqueueBatch(
+            videos = listOf(summary("sm_rebook")),
+            existingDownloads = emptyList(),
+            downloadType = DownloadType.VIDEO_AND_DANMAKU,
+        )
+        assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 0, failedCount = 0), result)
+        assertEquals(DownloadStatus.QUEUED, dbItems["sm_rebook"]?.status)
+        assertEquals(newReservationId, dbItems["sm_rebook"]?.reservationId)
     }
 
     private fun summary(id: String) = VideoSummary(

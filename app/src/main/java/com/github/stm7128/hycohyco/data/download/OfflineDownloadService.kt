@@ -99,7 +99,7 @@ class OfflineDownloadService : Service() {
         val completedTitle = withContext(Dispatchers.IO) {
             val item = downloadRepository.getDownload(videoId)
                 ?.takeIf { it.status == DownloadStatus.QUEUED } ?: return@withContext null
-            if (!downloadRepository.updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, 0)) {
+            if (!downloadRepository.updateStatusIfCurrent(videoId, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, 0, expectedReservationId = item.reservationId)) {
                 return@withContext null
             }
             notificationManager.notify(NOTIFICATION_ID, buildNotification(item.title, 0))

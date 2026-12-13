@@ -46,13 +46,14 @@ interface DownloadRepository {
         errorMessage: String? = null
     )
 
-    /** 現在のステータスが [expectedStatus] の場合のみ原子的に [newStatus] へ遷移させる。 */
+    /** 現在のステータス（および指定時は予約識別子）の一致時のみ原子的に [newStatus] へ遷移させる。 */
     fun updateStatusIfCurrent(
         videoId: String,
         expectedStatus: DownloadStatus,
         newStatus: DownloadStatus,
         progressPercent: Int = 0,
         errorMessage: String? = null,
+        expectedReservationId: String? = null,
     ): Boolean
 
     /**

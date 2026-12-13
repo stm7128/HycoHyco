@@ -23,6 +23,7 @@ data class DownloadedVideoItem(
     val completedAt: Long? = null,
     val errorMessage: String? = null,
     val ownerAccountKey: String = ACCOUNT_KEY_UNKNOWN,
+    val reservationId: String = "",
 ) {
     /** メディア + コメントの合計ファイル容量 (バイト) */
     val totalSizeBytes: Long

@@ -71,9 +71,10 @@ class OfflineDownloadRecoveryTest {
             }
             override fun updateStatusIfCurrent(
                 videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
-                progressPercent: Int, errorMessage: String?,
+                progressPercent: Int, errorMessage: String?, expectedReservationId: String?,
             ): Boolean {
                 val cur = dbItems[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }
@@ -108,9 +109,10 @@ class OfflineDownloadRecoveryTest {
             }
             override fun updateStatusIfCurrent(
                 videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
-                progressPercent: Int, errorMessage: String?,
+                progressPercent: Int, errorMessage: String?, expectedReservationId: String?,
             ): Boolean {
                 val cur = failingRepoDb[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 failingRepoDb[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }
@@ -177,9 +179,10 @@ class OfflineDownloadRecoveryTest {
             }
             override fun updateStatusIfCurrent(
                 videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
-                progressPercent: Int, errorMessage: String?,
+                progressPercent: Int, errorMessage: String?, expectedReservationId: String?,
             ): Boolean {
                 val cur = dbItems[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 dbItems[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }
@@ -233,9 +236,10 @@ class OfflineDownloadRecoveryTest {
             }
             override fun updateStatusIfCurrent(
                 videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus,
-                progressPercent: Int, errorMessage: String?,
+                progressPercent: Int, errorMessage: String?, expectedReservationId: String?,
             ): Boolean {
                 val cur = batchDb[videoId]?.takeIf { it.status == expectedStatus } ?: return false
+                if (expectedReservationId != null && cur.reservationId != expectedReservationId) return false
                 batchDb[videoId] = cur.copy(status = newStatus, progressPercent = progressPercent, errorMessage = errorMessage)
                 return true
             }

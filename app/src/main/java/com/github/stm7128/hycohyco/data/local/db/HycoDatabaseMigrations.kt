@@ -99,6 +99,13 @@ object HycoDatabaseMigrations {
                 "${DownloadDao.COL_ACCOUNT_KEY} TEXT NOT NULL DEFAULT 'UNKNOWN'"
             )
         }
+        if (oldVersion < 7 && newVersion >= 7) {
+            addMissingColumns(
+                db,
+                DownloadDao.TABLE_NAME,
+                "${DownloadDao.COL_RESERVATION_ID} TEXT NOT NULL DEFAULT ''"
+            )
+        }
     }
 
     private fun addMissingColumns(db: SQLiteDatabase, table: String, vararg definitions: String) {

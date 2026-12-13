@@ -128,10 +128,14 @@ private fun sanitizeBackupPayload(
         keep
     }
 
+    val uniqueUserIds = root.ngConfig.ngUserIds.distinct()
+    val uniqueWords = root.ngConfig.ngWords.distinct()
+    val seenRegexPatterns = HashSet<String>()
     val compiledRegexes = ArrayList<Regex>(root.ngConfig.ngRegexPatterns.size)
     val validRegexPatterns = ArrayList<String>(root.ngConfig.ngRegexPatterns.size)
     var excludedRegexes = 0
     for (pattern in root.ngConfig.ngRegexPatterns) {
+        if (!seenRegexPatterns.add(pattern)) continue
         val compiled = compileImportedNgRegex(pattern)
         if (compiled != null) {
             compiledRegexes.add(compiled)
@@ -191,7 +195,11 @@ private fun sanitizeBackupPayload(
             scale = clampedScale,
             speedScale = clampedSpeed,
         ),
-        ngConfig = root.ngConfig.copy(ngRegexPatterns = validRegexPatterns),
+        ngConfig = root.ngConfig.copy(
+            ngUserIds = uniqueUserIds,
+            ngWords = uniqueWords,
+            ngRegexPatterns = validRegexPatterns,
+        ),
         playlists = sanitizedPlaylists,
         watchHistory = sanitizedHistory,
         searchHistory = sanitizedSearch,

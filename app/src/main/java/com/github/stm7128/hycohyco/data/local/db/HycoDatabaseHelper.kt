@@ -20,7 +20,7 @@ class HycoDatabaseHelper(
 
     companion object {
         const val DATABASE_NAME = "hycohyco_library.db"
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
 
         // テーブル名
         const val TABLE_WATCH_HISTORY = HycoDatabaseMigrations.TABLE_WATCH_HISTORY
