@@ -6,7 +6,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 ## Interface
 - `[OfflineDownloadManager.kt:OfflineDownloadManager]` は `allDownloads: Flow<List<DownloadedVideoItem>>`、`recoverInterruptedDownloadsAsync()`, `recoverInterruptedDownloads()`, `suspend enqueueDownload(): DownloadEnqueueResult`、`enqueueBatch()`、`cancelDownload()`、`deleteDownload()`、`isDownloaded()`、`getDownload()`、`getDownloadFlow()`、`getTotalSizeBytes()` を提供する。
 - `[OfflineDownloadRecovery.kt:resolveStartupDownloadRecoveryPlan]`, `[OfflineDownloadRecovery.kt:verifySessionForDownload]` が起動時 DL 復旧計画および DL 実行直前アカウント照合を担う。
-- `[OfflineBatchEnqueueHelper.kt:filterEnqueueableVideos]`, `[OfflineBatchEnqueueHelper.kt:BatchEnqueueAccumulator]` が対象を選別し、`AlreadyRegistered` をスキップ・削除中や開始失敗等を失敗件数へ集計する。`[OfflineDownloadQueueSync.kt:readQueuedDownloadTasks]` は DB から待機項目を読み、`[OfflineDownloadQueueSync.kt:OfflineDownloadQueueSyncNotifier]` と `[OfflineDownloadQueueSync.kt:appendUnqueued]` がキュー反映通知と重複除外を行う。
+- `[OfflineBatchEnqueueHelper.kt:filterEnqueueableVideos]`, `[OfflineBatchEnqueueHelper.kt:BatchEnqueueAccumulator]` が対象を選別し、`AlreadyRegistered` をスキップ・削除中や開始失敗等を失敗件数へ集計する。`[OfflineDownloadQueueSync.kt:readQueuedDownloadTasks]` は DB から待機項目を読み、`[OfflineDownloadQueueSync.kt:OfflineDownloadQueueSyncNotifier]` と `[OfflineDownloadQueueSync.kt:appendUnqueued]` が一意な `syncRequestId` 単位のキュー反映通知と重複除外を行う。
 - `[OfflineDownloadService.kt:OfflineDownloadService]`: Foreground Service として `startDownload()` で保存を開始し、`cancelDownload()` をプロセス内で処理する。
 - `[OfflineDownloadOperations.kt:OfflineDownloadOperations]`: 対象 ID の実行中ジョブ、後始末の完了、削除待ちを管理する。
 - `[OfflineDownloader.kt:OfflineDownloader]`: `DownloadResult`, `downloadVideo()`, `getDownloadDir()`, `deleteDownloadedFiles()` を提供する。

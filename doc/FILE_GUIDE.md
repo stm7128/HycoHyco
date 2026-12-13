@@ -114,7 +114,7 @@
 | `data/local/db/HycoDatabaseMigrations.kt` | SQLite テーブル定義およびスキーママイグレーション処理 |
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
-| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）および書き出し/復元結果サマリ |
+| `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）および書き出し/復元結果サマリ |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
 | `data/backup/BackupNgRegexValidator.kt` | インポート対象 NG 正規表現の文字数上限・静的構造検査（ReDoS 耐性）とコンパイルヘルパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
@@ -250,7 +250,7 @@
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
-| `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
+| `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`, `toAppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
 | `ui/common/BoundedSummaryCache.kt` | 最大保持件数 500 件の LRU 動画補完メモリキャッシュ（スレッドセーフ・無効化 API 付き） |
 | `ui/common/HycoAsyncImage.kt` | サムネイル画像のロード・重複リクエスト排除・LRU メモリ容量の取得と削除 |
 | `ui/common/HycoImageDownloadGuard.kt` | 画像読込の HTTPS 検証・8 MiB サイズ制限（申告長＋実読込長）・同時取得セマフォ上限（6並列）ガード |
@@ -516,8 +516,9 @@
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
+| `ui/settings/SettingsBackupConfirmDialog.kt` | バックアップ復元前の `HycoCheckbox` 項目選択・除外/補正サマリー確認ダイアログ |
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
-| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・サポート＆フィードバック導線（不具合報告／機能要望／環境情報コピー／Issues 一覧）セクション |
+| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新確認設定（自動確認 ON/OFF・間隔選択・適用方式）・サポート＆フィードバック導線セクション |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |

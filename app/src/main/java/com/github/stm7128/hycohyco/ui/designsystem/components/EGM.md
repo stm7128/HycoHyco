@@ -19,7 +19,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoBounceModifier.kt:hycoBounceClick]` - スプリング押下アニメーション＋長押し（`onLongClick`・Haptic フィードバック付き）対応 `Modifier` 拡張。
 - `[HycoCard.kt:HycoCard]` - `onLongClick`（Haptic フィードバック付き・M3 側は内部 `Box` に `combinedClickable`／`detectTapGestures`＋`semantics` を配置しリップルと長押し意味論を維持）・`contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード（`LocalInOverlaySheet` かつ `LocalIsDarkTheme` 時 HyperOS では `surfaceContainerHighest`、Material You シート内では `surfaceContainerHigh` へ持ち上げ）。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／破壊的 (`isDestructive`) 強調表示対応ボタン群（HyperOS 塗りボタンは `HyperOsFilledButtonBlue` / `HyperOsFilledButtonDestructiveRed` × 白文字で WCAG AA ≥ 4.5:1）。
-- `[HycoControls.kt:HycoSwitch]` - 共通トグルスイッチ（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
+- `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoCheckbox]` - 共通トグルスイッチおよびチェックボックス（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
 - `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - HyperOS 時 Miuix 純正 `TextField`（シート内 `secondaryContainer` / 画面上 `surfaceContainer`）・シート内 `LocalIsDarkTheme` 連動のライト/ダーク別フィルターチップ。
 - `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
 - `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。

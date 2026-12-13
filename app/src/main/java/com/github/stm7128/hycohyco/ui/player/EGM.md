@@ -9,7 +9,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[PlayerViewModel.kt:PlayerViewModel]` (`uiState`, `playbackManager`, `sleepTimerManager`, `playVideo`, `downloadCurrentVideo`, `togglePlayPause`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setSpeed`, `setRepeatOne`, `toggleSettingsSheet`, `expandPlayer`, `minimizePlayer`, `toggleControlsVisibility`, `closePlayer`, `setBottomTab`, `clearUserFeedbackMessage`)
   - `[PlaybackRequestCoordinator.kt]`（再生開始・再試行・画質変更・`markPreparedByQualityChange`・`isVideoGenerationCurrent` 世代管理と `lastPlayRequest` 保持を担う純粋 Kotlin 調停クラス）
   - `[PlayerQualityAndRetryOperations.kt]`（`playOnlineVideo`, `retryCurrentVideo`, `changeQuality` — 最新位置／`playWhenReady` 維持、未準備中画質変更の準備済み昇格＆レジューム復元・失敗時オフライン/再試行可能エラー遷移、非破壊的失敗通知）
-  - `[PlayerSessionOperations.kt]`（`observeAccountSession`, `observePlayerPreferences`, セッション切替時のクラウド状態／タグ／リアクション／コメント所有（`isMyComment`, `nicoruId`）初期化＆最新セッション再取得、`SessionRequestGuard` 検証）
+  - `[PlayerSessionOperations.kt]`（`observeAccountSession`, `observePlayerPreferences`, セッション切替時のクラウド状態／タグ／リアクション／コメント所有（`isMyComment`, `nicoruId`）および `isCommentLoading` 初期化＆最新セッション再取得、`SessionRequestGuard` 検証）
 - **ViewModel Operation Extensions**:
   - `[PlaybackQueueOperations.kt:PlayerQueueActions]`, `[PlaybackQueueOperations.kt:QueueNavigationState]`, `[PlaybackQueueOperations.kt:insertPlayNextInQueue]`, `[PlaybackQueueOperations.kt:appendToPlaybackQueue]`, `[PlaybackQueueOperations.kt:decideQueueAction]`, `[PlaybackQueueOperations.kt:movePlaybackQueueItem]`, `[PlaybackQueueOperations.kt:removePlaybackQueueItem]`, `[PlaybackQueueOperations.kt:moveQueueItemToPlayNext]`, `[PlaybackQueueOperations.kt:resolveQueueNavigation]`, `[PlaybackQueueOperations.kt:toVideoSummary]`, `[PlaybackQueueOperations.kt:collectKnownQueueSummaries]`, `[PlaybackQueueOperations.kt:findMissingQueueVideoIds]`（`playbackQueue` 純粋編集・ナビゲーション・メタデータ合成ロジック）
   - `[PlaybackQueueBuilder.kt:PlaybackQueueOrigin]`, `[PlaybackQueueBuilder.kt:PlaybackQueueLaunchPlan]`, `[PlaybackQueueBuilder.kt:buildPlaybackQueuePlan]`, `[PlaybackQueueBuilder.kt:buildPlaybackQueuePlanFromIds]`（表示済み一覧からショート・空ID・重複を除外し初期サマリー付きプランを構築）
@@ -24,7 +24,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[PlayerSeriesOperations.kt:setAutoplayEnabled]`, `[PlayerSeriesOperations.kt:toggleAutoplay]`, `[PlayerSeriesOperations.kt:handleSeriesPlaybackEnded]`, `[PlayerSeriesOperations.kt:startNextVideoCountdown]`, `[PlayerSeriesOperations.kt:cancelNextVideoCountdown]`, `[PlayerSeriesOperations.kt:playNextSeriesVideo]`, `[PlayerSeriesOperations.kt:playPrevSeriesVideo]`
   - `[PlayerTagOperations.kt:addTag]`、`[PlayerTagOperations.kt:deleteTag]`、`[PlayerTagOperations.kt:toggleTagLock]`、`[PlayerTagOperations.kt:executeTagBatch]`
 - **Helpers & Parsers**:
-  - `[PlayerOfflinePlaybackHelper.kt:PlayerOfflinePlaybackHelper]` (`createOfflineVideoDetail`, `buildOfflineDanmaku`, `startOfflinePlayback`, `playOffline`)
+  - `[PlayerOfflinePlaybackHelper.kt:PlayerOfflinePlaybackHelper]` (`createOfflineVideoDetail`, `buildOfflineDanmaku`, `startOfflinePlayback`, `playOffline` — 所有情報クリア済みコメント適用)
   - `[PlayerPlaylistHelper.kt:PlayerPlaylistHelper]` (`addVideoToPlaylist`, `createAndAdd`, `addVideoSummaryToPlaylist`, `createAndAddSummary`)
   - `[PlayerQualityResolver.kt:PlayerQualityResolver]` (`resolveQualityPreference`)
   - `[PlayerRecommendOperations.kt:PlayerRecommendOperations]` (`loadRecommendVideos`)

@@ -24,12 +24,41 @@ class AppUpdateInfoTest {
     }
 
     @Test
-    fun `24時間クールダウンとスキップタグによる通知抑止が正しく判定される`() {
+    fun `24時間クールダウンと設定間隔およびスキップタグによる通知抑止が正しく判定される`() {
         val now = 1_700_100_000_000L
         assertFalse(AppUpdatePolicy.shouldRunAutoCheck(false, 0L, now))
         assertTrue(AppUpdatePolicy.shouldRunAutoCheck(true, 0L, now))
         assertFalse(AppUpdatePolicy.shouldRunAutoCheck(true, now - 1_000L, now))
         assertTrue(AppUpdatePolicy.shouldRunAutoCheck(true, now - AppUpdatePolicy.AUTO_CHECK_COOLDOWN_MS, now))
+
+        // プリセット間隔・境界判定とストレージ復元フォールバック
+        assertEquals(AppUpdateCheckInterval.TWENTY_FOUR_HOURS, AppUpdateCheckInterval.fromStorageName("unknown"))
+        assertEquals(AppUpdateCheckInterval.SIX_HOURS, AppUpdateCheckInterval.fromStorageName("6h"))
+        assertEquals(AppUpdateCheckInterval.THREE_DAYS, AppUpdateCheckInterval.fromStorageName("3D"))
+        assertFalse(
+            AppUpdatePolicy.shouldRunAutoCheck(
+                autoCheckEnabled = true,
+                lastCheckEpochMs = now - (5L * 60L * 60L * 1000L),
+                nowEpochMs = now,
+                checkIntervalMs = AppUpdateCheckInterval.SIX_HOURS.durationMs,
+            )
+        )
+        assertTrue(
+            AppUpdatePolicy.shouldRunAutoCheck(
+                autoCheckEnabled = true,
+                lastCheckEpochMs = now - AppUpdateCheckInterval.SIX_HOURS.durationMs,
+                nowEpochMs = now,
+                checkIntervalMs = AppUpdateCheckInterval.SIX_HOURS.durationMs,
+            )
+        )
+        assertFalse(
+            AppUpdatePolicy.shouldRunAutoCheck(
+                autoCheckEnabled = true,
+                lastCheckEpochMs = now - (6L * 24L * 60L * 60L * 1000L),
+                nowEpochMs = now,
+                checkIntervalMs = AppUpdateCheckInterval.SEVEN_DAYS.durationMs,
+            )
+        )
 
         val release = AppReleaseInfo(
             tagName = "v1.3.3",

@@ -14,9 +14,9 @@
 - `[SettingsGeneralSection.kt:SettingsGeneralSection]` - `HycoPreferenceSection`・`HycoDropdownPreference`・`HycoSwitchPreference` による初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・再生挙動・`nicovideo.gay` 共有設定セクション。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - `HycoSwitchPreference`・`HycoSliderPreference`・`HycoDropdownPreference` による弾幕設定セクション。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - `HycoSwitchPreference`・`HycoDropdownPreference`・`HycoPreferenceDivider`・`NgTagEditorBlock` カスタムスロットによる NG フィルター管理セクション。
-- `[SettingsBackupSection.kt:SettingsBackupSection]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション。
+- `[SettingsBackupSection.kt:SettingsBackupSection]`, `[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション、および `HycoCheckbox` 項目選択付きインポート確認ダイアログ。
 - `[SettingsStorageSection.kt:SettingsStorageSection]` - 一時ファイル、サムネイルメモリ、オフライン保存の使用量を表示し、確認後に一時キャッシュだけを削除して再計測する。適用中や再試行待ちの更新 APK は保持する。
-- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference`・`HycoSwitchPreference`・`HycoDropdownPreference`・`HycoArrowPreference` によるアプリ情報、起動時アップデート自動確認 ON/OFF・適用方式選択・手動確認（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）、およびサポート・フィードバック導線セクション。
+- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference`・`HycoSwitchPreference`・`HycoDropdownPreference`・`HycoArrowPreference` によるアプリ情報、起動時アップデート自動確認 ON/OFF・確認間隔選択（6h〜7日）・適用方式選択・手動確認（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）、およびサポート・フィードバック導線セクション。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants
@@ -31,7 +31,7 @@
 - `[SettingsScreen.kt:SettingsScreen]` は `PlayerPreferencesDataSource`・`NgPreferencesDataSource` へ非同期保存し、`AuthRepository.logout()` を呼び出す。
 - `[LoginSheet.kt:LoginSheet]` は `AuthRepository.importSessionCookie` を呼び出してセッション検証と暗号化保存を実行する。
 - `[NicoWebLoginView.kt:NicoWebLoginView]` は `WebView` 上で認証ページを読み込み、`CookieManager` 有効化および抽出・破棄時の `clearWebLoginCookies()` 呼び出しを行う。
-- `[SettingsBackupSection.kt:SettingsBackupSection]` は SAF ドキュメントピッカーでファイル選択後まず `BackupManager.previewImportBackup` で検証・件数算出を行い、`HycoAlertDialog` でマージ/上書き方針・対象件数・除外/補正理由を確認した後にのみ `BackupManager.applyPreparedImport` を実行して結果を `Toast` 表示する。
+- `[SettingsBackupSection.kt:SettingsBackupSection]`・`[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` は SAF ドキュメントピッカーでファイル選択後まず `BackupManager.previewImportBackup` で検証・件数算出を行い、項目別 `HycoCheckbox`・件数・除外/補正理由を確認した後にのみ選択セクションへ `BackupManager.applyPreparedImport` を実行して結果を `Toast` 表示する。
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` と `[IssueFeedbackHelper.kt:IssueFeedbackHelper]` は `PackageManager.getPackageInfo` 参照・`HycoShareUtils.copyToClipboard`・`openExternalWebLink` 経由のブラウザ起動を行う。
 
 ## Verification

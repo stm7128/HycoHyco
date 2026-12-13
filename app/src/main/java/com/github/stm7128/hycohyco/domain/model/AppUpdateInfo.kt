@@ -86,6 +86,26 @@ data class AppReleaseInfo(
 )
 
 /**
+ * 起動時自動アップデート確認の実行間隔プリセット
+ */
+enum class AppUpdateCheckInterval(
+    val storageName: String,
+    val displayName: String,
+    val durationMs: Long,
+) {
+    SIX_HOURS("6h", "6 時間", 6L * 60L * 60L * 1000L),
+    TWELVE_HOURS("12h", "12 時間", 12L * 60L * 60L * 1000L),
+    TWENTY_FOUR_HOURS("24h", "24 時間", 24L * 60L * 60L * 1000L),
+    THREE_DAYS("3d", "3 日", 3L * 24L * 60L * 60L * 1000L),
+    SEVEN_DAYS("7d", "7 日", 7L * 24L * 60L * 60L * 1000L);
+
+    companion object {
+        fun fromStorageName(raw: String?): AppUpdateCheckInterval =
+            entries.firstOrNull { it.storageName.equals(raw, ignoreCase = true) } ?: TWENTY_FOUR_HOURS
+    }
+}
+
+/**
  * 自動更新チェックのクールダウン・通知抑止判定ポリシー
  */
 object AppUpdatePolicy {
@@ -96,10 +116,11 @@ object AppUpdatePolicy {
         autoCheckEnabled: Boolean,
         lastCheckEpochMs: Long,
         nowEpochMs: Long,
+        checkIntervalMs: Long = AUTO_CHECK_COOLDOWN_MS,
     ): Boolean {
         if (!autoCheckEnabled) return false
         if (lastCheckEpochMs <= 0L) return true
-        return (nowEpochMs - lastCheckEpochMs) >= AUTO_CHECK_COOLDOWN_MS
+        return (nowEpochMs - lastCheckEpochMs) >= checkIntervalMs.coerceAtLeast(0L)
     }
 
     /** 取得したリリースを起動時自動シートとして表示すべきかを判定する */

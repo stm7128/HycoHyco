@@ -1,8 +1,10 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import com.github.stm7128.hycohyco.data.update.ApkDownloadProgress
+import com.github.stm7128.hycohyco.data.update.ApkInstallOutcome
 import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
+import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
 import com.github.stm7128.hycohyco.domain.model.InstallMethodAvailability
 import com.github.stm7128.hycohyco.domain.model.ParsedReleaseNotes
 import java.util.Locale
@@ -40,6 +42,7 @@ sealed interface AppUpdatePhase {
 data class AppUpdateUiState(
     val isChecking: Boolean = false,
     val autoCheckEnabled: Boolean = true,
+    val checkInterval: AppUpdateCheckInterval = AppUpdateCheckInterval.TWENTY_FOUR_HOURS,
     val activeRelease: AppReleaseInfo? = null,
     val currentVersion: String = "",
     val installMethod: AppInstallMethod = AppInstallMethod.NATIVE,
@@ -79,3 +82,28 @@ internal fun createDebugSampleRelease(): AppReleaseInfo = AppReleaseInfo(
         isStructuredFromJson = true,
     ),
 )
+
+/** インストーラー実行結果からシート表示フェーズへ変換する */
+internal fun ApkInstallOutcome.toAppUpdatePhase(
+    method: AppInstallMethod,
+    apkPath: String,
+    autoLaunchSettings: Boolean,
+): AppUpdatePhase = when (this) {
+    is ApkInstallOutcome.Launched -> AppUpdatePhase.Idle
+    is ApkInstallOutcome.Completed -> AppUpdatePhase.Completed(
+        method = this.method,
+        message = "${this.method.displayName} によるアップデートを適用しました",
+    )
+    is ApkInstallOutcome.NeedsUnknownAppSourcesPermission ->
+        AppUpdatePhase.WaitingUnknownAppPermission(apkPath, autoLaunchSettings)
+    is ApkInstallOutcome.Unavailable -> AppUpdatePhase.Error(
+        message = reason,
+        canFallbackToNative = this.method != AppInstallMethod.NATIVE,
+        downloadedApkPath = apkPath,
+    )
+    is ApkInstallOutcome.Failed -> AppUpdatePhase.Error(
+        message = message,
+        canFallbackToNative = allowNativeFallback && method != AppInstallMethod.NATIVE,
+        downloadedApkPath = apkPath,
+    )
+}

@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.data.update.ApkPackageVerifier
 import com.github.stm7128.hycohyco.data.update.ApkUpdateDownloader
 import com.github.stm7128.hycohyco.data.update.ApkVerificationResult
 import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
+import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
 import com.github.stm7128.hycohyco.domain.model.AppUpdatePolicy
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
@@ -52,7 +53,7 @@ class AppUpdateController(
         appUpdatePreferences.state
             .onEach { prefs ->
                 _uiState.update {
-                    it.copy(autoCheckEnabled = prefs.autoCheckEnabled, installMethod = prefs.installMethod)
+                    it.copy(autoCheckEnabled = prefs.autoCheckEnabled, checkInterval = prefs.checkInterval, installMethod = prefs.installMethod)
                 }
             }
             .launchIn(scope)
@@ -74,7 +75,7 @@ class AppUpdateController(
         }
     }
 
-    /** 起動時に 1 回だけ、設定 ON かつ 24 時間クールダウン経過時のみバックグラウンド確認を実行する */
+    /** 起動時に 1 回だけ、設定 ON かつ設定間隔経過時のみバックグラウンド確認を実行する */
     fun checkOnLaunchIfNeeded(context: Context) {
         if (hasAttemptedLaunchCheck || _uiState.value.isChecking) return
         hasAttemptedLaunchCheck = true
@@ -83,7 +84,7 @@ class AppUpdateController(
         scope.launch {
             val prefs = appUpdatePreferences.state.first()
             val now = System.currentTimeMillis()
-            if (!AppUpdatePolicy.shouldRunAutoCheck(prefs.autoCheckEnabled, prefs.lastCheckEpochMs, now)) {
+            if (!AppUpdatePolicy.shouldRunAutoCheck(prefs.autoCheckEnabled, prefs.lastCheckEpochMs, now, prefs.checkInterval.durationMs)) {
                 return@launch
             }
             val release = appUpdateRepository.fetchLatestRelease().getOrNull() ?: return@launch
@@ -236,30 +237,16 @@ class AppUpdateController(
         if (outcome !is ApkInstallOutcome.NeedsUnknownAppSourcesPermission) {
             refreshInstallAvailability(appContext)
         }
-        val nextPhase = when (outcome) {
-            is ApkInstallOutcome.Launched -> AppUpdatePhase.Idle
-            is ApkInstallOutcome.Completed -> AppUpdatePhase.Completed(
-                method = outcome.method,
-                message = "${outcome.method.displayName} によるアップデートを適用しました",
-            )
-            is ApkInstallOutcome.NeedsUnknownAppSourcesPermission ->
-                AppUpdatePhase.WaitingUnknownAppPermission(apkFile.absolutePath, autoLaunchSettings)
-            is ApkInstallOutcome.Unavailable -> AppUpdatePhase.Error(
-                message = outcome.reason,
-                canFallbackToNative = outcome.method != AppInstallMethod.NATIVE,
-                downloadedApkPath = apkFile.absolutePath,
-            )
-            is ApkInstallOutcome.Failed -> AppUpdatePhase.Error(
-                message = outcome.message,
-                canFallbackToNative = outcome.allowNativeFallback && method != AppInstallMethod.NATIVE,
-                downloadedApkPath = apkFile.absolutePath,
-            )
-        }
+        val nextPhase = outcome.toAppUpdatePhase(method, apkFile.absolutePath, autoLaunchSettings)
         setUpdatePhase(nextPhase)
     }
 
     fun setAutoCheckEnabled(enabled: Boolean) {
         scope.launch { appUpdatePreferences.setAutoCheckEnabled(enabled) }
+    }
+
+    fun setCheckInterval(interval: AppUpdateCheckInterval) {
+        scope.launch { appUpdatePreferences.setCheckInterval(interval) }
     }
 
     fun dismissSheet() {

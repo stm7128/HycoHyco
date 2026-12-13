@@ -4,11 +4,11 @@
 アプリ内の設定（テーマ・プレイヤー・弾幕・NG 設定）およびローカルライブラリデータ（プレイリスト・視聴履歴・検索履歴）を JSON 形式で SAF URI へ一括エクスポート／インポートするバックアップ機能パッケージ。
 
 ## Interface
-- `[BackupManager.kt:BackupManager]`: `exportBackup(context, uri): Result<Int>`, `exportBackupWithReport(context, uri): Result<BackupExportSummary>`, `previewImportBackup(context, uri): Result<BackupImportPreview>`, `applyPreparedImport(preview): Result<BackupRestoreSummary>`, `importBackup(context, uri): Result<BackupRestoreSummary>` を提供する。
-- `[BackupPreferencesCoordinator.kt:BackupPreferencesCoordinator]`: テーマ・プレイヤー・弾幕・NG 設定の共有 `DataStore<Preferences>` に対して対象キーのみをスナップショット退避・単一 `edit` 適用・`rollback()` を行う。
-- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`・`[BackupNgRegexValidator.kt:compileImportedNgRegex]`: バックアップ構造判定（`version` と構成セクションキー必須・空 `{}` 拒否）、エクスポート/インポート共通の容量/件数/ID/URL/安全構造正規表現/弾幕設定検証と除外・補正サマリ算出を行う。
+- `[BackupManager.kt:BackupManager]`: `exportBackup(context, uri): Result<Int>`, `exportBackupWithReport(context, uri): Result<BackupExportSummary>`, `previewImportBackup(context, uri): Result<BackupImportPreview>`, `applyPreparedImport(preview, selectedSections): Result<BackupRestoreSummary>`, `importBackup(context, uri): Result<BackupRestoreSummary>` を提供する。
+- `[BackupPreferencesCoordinator.kt:BackupPreferencesCoordinator]`: テーマ・プレイヤー・弾幕・NG 設定の共有 `DataStore<Preferences>` に対して選択済みかつファイル含有セクションのキーのみをスナップショット退避・単一 `edit` 適用・`rollback()` を行う（未含有・未選択キーは非変更、全省略・全未選択時は空スナップショットで書き込みスキップ）。
+- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`・`[BackupNgRegexValidator.kt:compileImportedNgRegex]`: バックアップ構造判定（構成セクションキー必須・空 `{}` 拒否・`BackupImportSections` 抽出）、エクスポート/インポート共通の容量/件数/ID/URL/安全構造正規表現/弾幕設定検証と除外・補正サマリ算出を行う。
 - `[BackupModels.kt:BackupRootDto]`, `[BackupModels.kt:BackupThemeDto]`, `[BackupModels.kt:BackupPlayerDto]`, `[BackupModels.kt:BackupDanmakuDto]`, `[BackupModels.kt:BackupNgDto]`, `[BackupModels.kt:BackupPlaylistDto]`, `[BackupModels.kt:BackupPlaylistItemDto]`, `[BackupModels.kt:BackupWatchHistoryDto]`, `[BackupModels.kt:BackupSearchHistoryDto]`: `@Serializable` なバックアップ JSON スキーマ DTO 群。
-- `[BackupModels.kt:BackupExportSummary]`, `[BackupModels.kt:BackupRestoreSummary]`, `[BackupModels.kt:BackupImportPreview]`, `[BackupModels.kt:buildBackupImportConfirmMessage]`: 書き出し/復元および事前確認用の件数・除外/補正・マージ方針整形モデル。
+- `[BackupModels.kt:BackupImportSections]`, `[BackupModels.kt:BackupExportSummary]`, `[BackupModels.kt:BackupRestoreSummary]`, `[BackupModels.kt:BackupImportPreview]`, `[BackupModels.kt:buildBackupImportConfirmMessage]`: 実在／選択セクション管理および変更／維持対象・件数・除外/補正・マージ方針整形モデル。
 
 ## Invariants
 - `[BackupManager.kt:exportBackup]`, `[BackupManager.kt:previewImportBackup]`, `[BackupManager.kt:applyPreparedImport]`, `[BackupManager.kt:importBackup]`: `Dispatchers.IO` 上で実行し、例外を `Result` として返す。確認前の `previewImportBackup` ではストレージへ一切書き込まず、ログインセッションおよびオフラインダウンロード実体はバックアップ対象に含めない。
