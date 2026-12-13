@@ -10,12 +10,15 @@ import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -31,12 +34,13 @@ internal class HycoWidgetSyncEngine(
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
     private val forceRequested = AtomicBoolean(false)
     private val observerStarted = AtomicBoolean(false)
-    private val workerStarted = AtomicBoolean(false)
+    private val workerLock = Any()
+    private var workerJob: Job? = null
     private val waiterLock = Any()
     private val pendingWaiters = mutableListOf<CompletableDeferred<Boolean>>()
     private var lastPublishedSnapshot: PlaybackSnapshot? = null
 
-    /** 再生状態フローの監視と直列配信ループを 1 回だけ開始する。 */
+    /** 再生状態フローの監視と直列配信ループを開始する。 */
     fun startObserving(snapshotFlow: Flow<PlaybackSnapshot>) {
         ensureWorkerStarted()
         if (!observerStarted.compareAndSet(false, true)) return
@@ -47,7 +51,9 @@ internal class HycoWidgetSyncEngine(
 
     /** 現在の最新スナップショットで更新を要求し、完了まで待機する。 */
     suspend fun requestSyncAndAwait(force: Boolean): Boolean {
-        ensureWorkerStarted()
+        if (!scope.isActive) {
+            throw CancellationException("ウィジェット同期スコープは停止済みです")
+        }
         val waiter = CompletableDeferred<Boolean>()
         synchronized(waiterLock) {
             pendingWaiters.add(waiter)
@@ -56,35 +62,67 @@ internal class HycoWidgetSyncEngine(
             forceRequested.set(true)
         }
         triggerChannel.trySend(Unit)
+        ensureWorkerStarted()
         return waiter.await()
     }
 
     private fun ensureWorkerStarted() {
-        if (!workerStarted.compareAndSet(false, true)) return
-        scope.launch {
-            for (ignored in triggerChannel) {
-                val waiters = drainWaiters()
-                val force = forceRequested.getAndSet(false)
-                val latest = snapshotProvider()
-                if (!force && latest == lastPublishedSnapshot) {
-                    waiters.forEach { it.complete(true) }
-                    continue
+        val jobToStart = synchronized(workerLock) {
+            if (!scope.isActive || workerJob?.isActive == true) return
+            lateinit var createdJob: Job
+            createdJob = scope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    runWorkerLoop()
+                } finally {
+                    var shouldRestart = false
+                    synchronized(workerLock) {
+                        if (workerJob === createdJob) {
+                            workerJob = null
+                        }
+                        if (!scope.isActive) {
+                            drainWaiters().forEach { it.cancel() }
+                        } else if (hasPendingWaiters()) {
+                            triggerChannel.trySend(Unit)
+                            shouldRestart = workerJob?.isActive != true
+                        }
+                    }
+                    if (shouldRestart) {
+                        ensureWorkerStarted()
+                    }
                 }
-                val succeeded = try {
-                    publisher(latest)
-                } catch (e: CancellationException) {
-                    waiters.forEach { it.cancel(e) }
-                    throw e
-                } catch (e: Exception) {
-                    false
-                }
-                if (succeeded) {
-                    lastPublishedSnapshot = latest
-                }
-                waiters.forEach { it.complete(succeeded) }
             }
+            workerJob = createdJob
+            createdJob
+        }
+        jobToStart.start()
+    }
+
+    private suspend fun runWorkerLoop() {
+        for (ignored in triggerChannel) {
+            val waiters = drainWaiters()
+            val force = forceRequested.getAndSet(false)
+            val latest = snapshotProvider()
+            if (!force && latest == lastPublishedSnapshot) {
+                waiters.forEach { it.complete(true) }
+                continue
+            }
+            val succeeded = try {
+                publisher(latest)
+            } catch (e: CancellationException) {
+                waiters.forEach { it.cancel(e) }
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (succeeded) {
+                lastPublishedSnapshot = latest
+            }
+            waiters.forEach { it.complete(succeeded) }
         }
     }
+
+    private fun hasPendingWaiters(): Boolean =
+        synchronized(waiterLock) { pendingWaiters.isNotEmpty() }
 
     private fun drainWaiters(): List<CompletableDeferred<Boolean>> =
         synchronized(waiterLock) {

@@ -112,13 +112,21 @@ class HycoWidgetUpdaterTest {
         assertEquals(2, callCount)
         engineScope.cancel()
 
-        // CancellationException が握りつぶされないこと。
+        // CancellationException が握りつぶされないこと、かつ親スコープ有効時は次回同期でワーカーが再起動すること。
         var caughtCancel = false
+        var shouldCancel = true
+        var cancelRunCount = 0
         val cancelScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val cancelEngine = HycoWidgetSyncEngine(
             scope = cancelScope,
             snapshotProvider = { stateFlow.value },
-            publisher = { throw CancellationException("キャンセルテスト") },
+            publisher = {
+                cancelRunCount++
+                if (shouldCancel) {
+                    throw CancellationException("キャンセルテスト")
+                }
+                true
+            },
         )
         try {
             cancelEngine.requestSyncAndAwait(force = true)
@@ -126,6 +134,11 @@ class HycoWidgetUpdaterTest {
             caughtCancel = true
         }
         assertTrue(caughtCancel)
+        assertEquals(1, cancelRunCount)
+
+        shouldCancel = false
+        assertTrue(cancelEngine.requestSyncAndAwait(force = true))
+        assertEquals(2, cancelRunCount)
         cancelScope.cancel()
     }
 

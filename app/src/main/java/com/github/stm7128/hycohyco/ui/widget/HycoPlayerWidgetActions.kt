@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.ui.widget
 
 import android.content.Context
-import android.content.Intent
 import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -9,7 +8,6 @@ import androidx.glance.appwidget.action.ActionCallback
 import com.github.stm7128.hycohyco.player.PlaybackCommandDispatcher
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
-import com.github.stm7128.hycohyco.ui.MainActivity
 import org.koin.core.context.GlobalContext
 
 /**
@@ -37,7 +35,6 @@ class HycoWidgetPlaybackAction : ActionCallback {
         if (snapshotStore == null || !snapshotStore.isPlayerAttached) {
             Log.i(TAG, "稼働中プレイヤーが存在しないためウィジェット表示を未再生へ補正します")
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
-            openMainActivitySafely(context)
             return
         }
 
@@ -45,7 +42,6 @@ class HycoWidgetPlaybackAction : ActionCallback {
         if (dispatcher == null) {
             Log.w(TAG, "PlaybackCommandDispatcher を取得できないため未再生表示へ補正します")
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
-            openMainActivitySafely(context)
             return
         }
 
@@ -60,27 +56,10 @@ class HycoWidgetPlaybackAction : ActionCallback {
             "ウィジェット再生操作要求完了 (command=$command, executed=${result.executed}, shouldReset=${result.shouldResetWidget}, shouldOpenApp=${result.shouldOpenApp})",
         )
         // 操作直後の未確定状態でストアを上書きしない。確定同期は Player.Listener.onEvents に委ね、
-        // メディア不在・起動不能などの明示的な復旧時のみ補正・アプリ起動を行う。
-        if (result.shouldResetWidget) {
+        // 再生不能時は BAL 制限に抵触する BroadcastReceiver からの startActivity を行わず、
+        // 未再生表示へ補正して既存の actionStartActivity<MainActivity>() 導線（タップしてアプリを開く）へ誘導する。
+        if (result.shouldResetWidget || result.shouldOpenApp) {
             HycoWidgetUpdater.applySnapshotDirect(context, PlaybackSnapshot.Empty)
-        }
-        if (result.shouldOpenApp) {
-            openMainActivitySafely(context)
-        }
-    }
-
-    private fun openMainActivitySafely(context: Context) {
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP,
-            )
-        }
-        try {
-            context.startActivity(launchIntent)
-        } catch (e: Exception) {
-            Log.w(TAG, "ウィジェットからのアプリ画面起動が抑止または失敗しました: ${e.message}")
         }
     }
 
