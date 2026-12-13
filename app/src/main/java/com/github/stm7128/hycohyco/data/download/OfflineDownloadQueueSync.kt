@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -23,52 +24,55 @@ internal data class OfflineDownloadTask(
     val title: String
 )
 
-internal fun requestQueuedDownloadSync(context: Context) {
-    val intent = Intent(context, OfflineDownloadService::class.java).setAction(OfflineDownloadService.ACTION_SYNC_QUEUED)
+internal fun requestQueuedDownloadSync(context: Context, syncRequestId: Long) {
+    val intent = Intent(context, OfflineDownloadService::class.java)
+        .setAction(OfflineDownloadService.ACTION_SYNC_QUEUED)
+        .putExtra(OfflineDownloadService.EXTRA_SYNC_REQUEST_ID, syncRequestId)
     context.startForegroundService(intent)
 }
 
 /**
- * [OfflineDownloadService.syncQueue] からのキュー反映完了/失敗通知を待ち受ける軽量ブリッジ。
+ * [OfflineDownloadService.syncQueue] からのキュー反映完了/失敗通知を要求 ID ごとに待ち受ける軽量ブリッジ。
  */
 internal object OfflineDownloadQueueSyncNotifier {
     private val lock = Any()
-    private val waiters = LinkedHashSet<CompletableDeferred<Result<Set<String>>>>()
+    private val nextRequestId = AtomicLong(1L)
+    private val waiters = LinkedHashMap<Long, CompletableDeferred<Result<Set<String>>>>()
 
-    fun prepareWaiter(): CompletableDeferred<Result<Set<String>>> = synchronized(lock) {
-        CompletableDeferred<Result<Set<String>>>().also { waiters.add(it) }
+    fun prepareWaiter(): Pair<Long, CompletableDeferred<Result<Set<String>>>> = synchronized(lock) {
+        val requestId = nextRequestId.getAndIncrement()
+        val waiter = CompletableDeferred<Result<Set<String>>>()
+        waiters[requestId] = waiter
+        requestId to waiter
     }
 
-    fun clearWaiter(target: CompletableDeferred<Result<Set<String>>>) {
+    fun clearWaiter(requestId: Long, target: CompletableDeferred<Result<Set<String>>>) {
         synchronized(lock) {
-            waiters.remove(target)
+            if (waiters[requestId] === target) {
+                waiters.remove(requestId)
+            }
         }
         target.cancel()
     }
 
-    fun notifySuccess(queuedIds: Set<String>) {
-        val pending = synchronized(lock) {
-            waiters.toList().also { waiters.clear() }
-        }
-        val result = Result.success(queuedIds)
-        pending.forEach { it.complete(result) }
+    fun notifySuccess(requestId: Long, queuedIds: Set<String>) {
+        val pending = synchronized(lock) { waiters.remove(requestId) } ?: return
+        pending.complete(Result.success(queuedIds))
     }
 
-    fun notifyFailure(error: Throwable) {
-        val pending = synchronized(lock) {
-            waiters.toList().also { waiters.clear() }
-        }
-        val result = Result.failure<Set<String>>(error)
-        pending.forEach { it.complete(result) }
+    fun notifyFailure(requestId: Long, error: Throwable) {
+        val pending = synchronized(lock) { waiters.remove(requestId) } ?: return
+        pending.complete(Result.failure(error))
     }
 
     suspend fun awaitSync(
+        requestId: Long,
         waitHandle: CompletableDeferred<Result<Set<String>>>,
         timeoutMs: Long = 5_000L,
     ): Result<Set<String>> {
         val result = withTimeoutOrNull(timeoutMs) { waitHandle.await() }
         if (result != null) return result
-        clearWaiter(waitHandle)
+        clearWaiter(requestId, waitHandle)
         return Result.failure(IllegalStateException("保存キュー同期の確認がタイムアウトしました"))
     }
 }

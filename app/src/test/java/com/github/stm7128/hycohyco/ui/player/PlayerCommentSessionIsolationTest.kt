@@ -90,6 +90,23 @@ class PlayerCommentSessionIsolationTest {
 
         assertFalse(vm.uiState.value.comments.any { it.id == "cOld" })
         assertNull(vm.uiState.value.pastLogDateLabel)
+        assertFalse(vm.uiState.value.isCommentLoading)
+
+        // 過去ログ表示中に別の過去ログを読み込んでいる最中のアカウント切替でも isCommentLoading が残り続けない
+        repo.pastCommentsDeferred = CompletableDeferred(
+            Result.success(listOf(CommentItem("cPast", 3L, 200L, "過去ログ表示中", isMyComment = false, nicoruId = null)))
+        )
+        vm.loadPastComments(1_700_000_000L, "2023/11/15")
+        awaitState(vm.uiState) { it.pastLogDateLabel == "2023/11/15" && !it.isCommentLoading }
+
+        val stalledPast = CompletableDeferred<Result<List<CommentItem>>>()
+        repo.pastCommentsDeferred = stalledPast
+        vm.loadPastComments(1_700_100_000L, "2023/11/16")
+        awaitState(vm.uiState) { it.isCommentLoading }
+
+        sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
+        awaitState(vm.uiState) { it.sessionGeneration >= 3L }
+        assertFalse(vm.uiState.value.isCommentLoading)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
@@ -44,7 +45,7 @@ object PlayerOfflinePlaybackHelper {
         danmakuSettings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
     ) = withContext(Dispatchers.Default) {
         DanmakuRenderPipeline.filterAndBuild(
-            rawComments = offline.comments,
+            rawComments = offline.comments.map { it.clearAccountOwnership() },
             ngConfig = ngConfig,
             settings = danmakuSettings,
             isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
@@ -77,10 +78,12 @@ object PlayerOfflinePlaybackHelper {
         offline: OfflinePlaybackData,
         initialPositionMs: Long? = null
     ) {
-        val fakeDetail = createOfflineVideoDetail(offline)
+        val cleanedComments = offline.comments.map { it.clearAccountOwnership() }
+        val sanitizedOffline = offline.copy(comments = cleanedComments)
+        val fakeDetail = createOfflineVideoDetail(sanitizedOffline)
         val ngSnapshot = viewModel.uiState.value.ngConfig
         val settingsSnapshot = viewModel.uiState.value.danmakuSettings
-        val renderItems = buildOfflineDanmaku(offline, ngSnapshot, settingsSnapshot)
+        val renderItems = buildOfflineDanmaku(sanitizedOffline, ngSnapshot, settingsSnapshot)
         viewModel.tagMutationJob?.cancel()
         viewModel.danmakuRecomputeJob?.cancel(); viewModel.danmakuRecomputeJob = null
         viewModel.danmakuLayoutGeneration++
@@ -91,7 +94,7 @@ object PlayerOfflinePlaybackHelper {
                 renderItems
             } else {
                 DanmakuRenderPipeline.filterAndBuild(
-                    rawComments = offline.comments,
+                    rawComments = cleanedComments,
                     ngConfig = current.ngConfig,
                     settings = current.danmakuSettings,
                     isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
@@ -101,7 +104,7 @@ object PlayerOfflinePlaybackHelper {
                 videoDetail = fakeDetail,
                 isOfflineMode = true,
                 tagEditState = VideoTagEditState(),
-                comments = offline.comments,
+                comments = cleanedComments,
                 danmakuRenderItems = finalRenderItems,
                 isCommentLoading = false,
             )

@@ -57,6 +57,7 @@ class OfflineDownloadService : Service() {
 
         const val EXTRA_VIDEO_ID = "extra_video_id"
         const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_SYNC_REQUEST_ID = "extra_sync_request_id"
         fun startDownload(context: Context, videoId: String, title: String) {
             val intent = Intent(context, OfflineDownloadService::class.java).apply {
                 action = ACTION_START_DOWNLOAD
@@ -157,19 +158,26 @@ class OfflineDownloadService : Service() {
             safeLogW("OfflineDownloadService", "${operation}に失敗しました", e)
         }
     }
-    private fun syncQueue() {
+    private fun syncQueue(syncRequestId: Long) {
         if (queueWorkerJob?.isActive != true) startForegroundNotification("保存キューを準備中", 0)
         queueSyncJob?.cancel()
         queueSyncJob = serviceScope.launch {
             suspendRunCatching { downloadRepository.readQueuedDownloadTasks() }
                 .onSuccess { tasks ->
                     downloadQueue.appendUnqueued(tasks)
-                    OfflineDownloadQueueSyncNotifier.notifySuccess(downloadQueue.mapTo(HashSet()) { it.videoId })
+                    if (syncRequestId > 0L) {
+                        OfflineDownloadQueueSyncNotifier.notifySuccess(
+                            syncRequestId,
+                            downloadQueue.mapTo(HashSet()) { it.videoId },
+                        )
+                    }
                     if (queueWorkerJob?.isActive != true) startQueueWorker()
                 }
                 .onFailure { error ->
                     safeLogW("OfflineDownloadService", "保存キューを読み込めませんでした", error)
-                    OfflineDownloadQueueSyncNotifier.notifyFailure(error)
+                    if (syncRequestId > 0L) {
+                        OfflineDownloadQueueSyncNotifier.notifyFailure(syncRequestId, error)
+                    }
                     if (queueWorkerJob?.isActive != true) stopForegroundAndSelf()
                 }
         }
@@ -178,7 +186,8 @@ class OfflineDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_SYNC_QUEUED) {
-            syncQueue()
+            val syncRequestId = intent.getLongExtra(EXTRA_SYNC_REQUEST_ID, -1L)
+            syncQueue(syncRequestId)
             return START_NOT_STICKY
         }
         val videoId = intent?.getStringExtra(EXTRA_VIDEO_ID) ?: return START_NOT_STICKY

@@ -184,11 +184,15 @@ class OfflineDownloadRecoveryTest {
         assertEquals(DownloadStatus.FAILED, dbItems["sm_bad"]?.status)
         assertEquals(DownloadStatus.FAILED, dbItems["sm_next"]?.status)
 
-        val w1 = OfflineDownloadQueueSyncNotifier.prepareWaiter()
-        val w2 = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        val (timedOutId, w1) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        val (activeId, w2) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
         assertFalse(w1.isCancelled)
-        OfflineDownloadQueueSyncNotifier.notifySuccess(setOf("sm1", "sm2"))
-        assertEquals(setOf("sm1", "sm2"), w1.await().getOrThrow())
+        OfflineDownloadQueueSyncNotifier.clearWaiter(timedOutId, w1)
+        assertTrue(w1.isCancelled)
+        // タイムアウト済み要求の遅延通知が後続のアクティブ待機を誤完了させない
+        OfflineDownloadQueueSyncNotifier.notifySuccess(timedOutId, setOf("stale_only"))
+        assertFalse(w2.isCompleted)
+        OfflineDownloadQueueSyncNotifier.notifySuccess(activeId, setOf("sm1", "sm2"))
         assertEquals(setOf("sm1", "sm2"), w2.await().getOrThrow())
 
         // syncMutex 直列化確認: 2つの同期要求が同時に confirmQueueSync 内へ入らない

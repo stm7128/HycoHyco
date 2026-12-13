@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.data.model.NvCommentResponseRootDto
 import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
@@ -89,17 +90,26 @@ class DownloadRepositoryImpl(
         isLenient = true
     }
 
-    override fun loadLocalComments(commentsFilePath: String?): List<CommentItem> {
-        if (commentsFilePath.isNullOrBlank()) return emptyList()
-        val file = File(commentsFilePath)
-        if (!file.exists()) return emptyList()
+    override fun loadLocalComments(commentsFilePath: String?): List<CommentItem> =
+        loadSanitizedLocalCommentsFile(commentsFilePath, commentJsonParser)
+}
 
-        return try {
-            val content = file.readText()
-            val rootDto = commentJsonParser.decodeFromString<NvCommentResponseRootDto>(content)
-            rootDto.toDomainComments()
-        } catch (_: Exception) {
-            emptyList()
-        }
+internal fun loadSanitizedLocalCommentsFile(
+    commentsFilePath: String?,
+    json: Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    },
+): List<CommentItem> {
+    if (commentsFilePath.isNullOrBlank()) return emptyList()
+    val file = File(commentsFilePath)
+    if (!file.exists()) return emptyList()
+
+    return try {
+        val content = file.readText()
+        val rootDto = json.decodeFromString<NvCommentResponseRootDto>(content)
+        rootDto.toDomainComments().map { it.clearAccountOwnership() }
+    } catch (_: Exception) {
+        emptyList()
     }
 }

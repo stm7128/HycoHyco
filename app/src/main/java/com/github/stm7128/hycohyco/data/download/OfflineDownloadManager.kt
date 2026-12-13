@@ -45,15 +45,15 @@ class OfflineDownloadManager internal constructor(
         authPreferencesDataSource = authPreferencesDataSource,
         startService = { videoId, title -> OfflineDownloadService.startDownload(context, videoId, title) },
         syncQueuedAndAwait = { _ ->
-            val waiter = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+            val (requestId, waiter) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
             try {
-                requestQueuedDownloadSync(context)
-                OfflineDownloadQueueSyncNotifier.awaitSync(waiter)
+                requestQueuedDownloadSync(context, requestId)
+                OfflineDownloadQueueSyncNotifier.awaitSync(requestId, waiter)
             } catch (error: CancellationException) {
-                OfflineDownloadQueueSyncNotifier.clearWaiter(waiter)
+                OfflineDownloadQueueSyncNotifier.clearWaiter(requestId, waiter)
                 throw error
             } catch (error: RuntimeException) {
-                OfflineDownloadQueueSyncNotifier.clearWaiter(waiter)
+                OfflineDownloadQueueSyncNotifier.clearWaiter(requestId, waiter)
                 Result.failure(error)
             }
         },

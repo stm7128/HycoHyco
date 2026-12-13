@@ -113,6 +113,7 @@ private fun PlayerViewModel.resetSessionBoundState(
             isLikeSubmitting = false,
             isFollowSubmitting = false,
             isCommentSubmitting = false,
+            isCommentLoading = false,
             likeThanksMessage = null,
             playlistMessage = null,
             tagEditState = VideoTagEditState(),
