@@ -13,6 +13,7 @@
 - `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
 - `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - 弾幕表示領域モード Enum（`fromName`）とカスタマイズ設定。
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット付き）。
+- `[DownloadEnqueueResult.kt:DownloadEnqueueResult]`, `[DownloadEnqueueResult.kt:feedbackMessage]` - オフライン保存予約結果（`Enqueued`, `AlreadyRegistered`, `DeletingInProgress`, `ServiceStartFailed`, `Failed`）および共通日本語メッセージ整形。
 - `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（`fromName`）およびパーソナライズ推薦フィードモデル。
 - `[InteractionModels.kt:LikeResult]` - いいね操作結果および投稿者お礼メッセージモデル。
 - `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - 端末視聴履歴・ローカルプレイリスト・検索履歴エンティティ。

@@ -1,0 +1,102 @@
+package com.github.stm7128.hycohyco.data.download
+
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
+import com.github.stm7128.hycohyco.domain.model.DownloadStatus
+import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.model.feedbackMessage
+import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DownloadEnqueueResultTest {
+
+    @Test
+    fun `feedbackMessageとisEnqueuedは全5状態を区別する`() {
+        assertTrue(DownloadEnqueueResult.Enqueued.isEnqueued)
+        assertFalse(DownloadEnqueueResult.AlreadyRegistered.isEnqueued)
+        assertFalse(DownloadEnqueueResult.DeletingInProgress.isEnqueued)
+        assertFalse(DownloadEnqueueResult.ServiceStartFailed("FGS").isEnqueued)
+        assertFalse(DownloadEnqueueResult.Failed("DB").isEnqueued)
+
+        assertEquals("開始しました", DownloadEnqueueResult.Enqueued.feedbackMessage("開始しました"))
+        assertEquals("すでに保存済みまたは保存待機中です", DownloadEnqueueResult.AlreadyRegistered.feedbackMessage("開始しました"))
+        assertEquals("削除処理中のため保存を開始できませんでした", DownloadEnqueueResult.DeletingInProgress.feedbackMessage("開始しました"))
+        assertEquals("保存サービスを開始できませんでした", DownloadEnqueueResult.ServiceStartFailed().feedbackMessage("開始しました"))
+        assertEquals("保存を予約できませんでした", DownloadEnqueueResult.Failed().feedbackMessage("開始しました"))
+    }
+
+    @Test
+    fun `OfflineDownloadManagerのenqueueDownloadとenqueueBatchは全結果と集計を返す`() = runBlocking {
+        var throwOnServiceStart = false
+        val failedUpdates = mutableListOf<Pair<String, String?>>()
+        val startedIds = mutableListOf<String>()
+        val results = mutableMapOf<String, DownloadEnqueueResult>()
+
+        val fakeRepo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = emptyFlow<List<DownloadedVideoItem>>()
+            override fun getDownload(videoId: String): DownloadedVideoItem? =
+                if (results[videoId] == DownloadEnqueueResult.Enqueued) {
+                    DownloadedVideoItem(videoId = videoId, title = videoId, durationMs = 1_000L, status = DownloadStatus.QUEUED)
+                } else null
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult =
+                results[item.videoId] ?: DownloadEnqueueResult.Failed("未設定")
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                if (status == DownloadStatus.FAILED) failedUpdates += videoId to errorMessage
+            }
+        }
+        val manager = OfflineDownloadManager(
+            downloadRepository = fakeRepo,
+            offlineDownloader = null,
+            startService = { id, _ ->
+                if (throwOnServiceStart) error("FGS起動拒否")
+                startedIds += id
+            },
+            syncQueuedService = {
+                if (throwOnServiceStart) error("一括FGS拒否")
+            },
+        )
+
+        assertTrue(manager.enqueueDownload("ss123", "ショート", 10_000L, allowShort = false) is DownloadEnqueueResult.Failed)
+
+        results["sm0"] = DownloadEnqueueResult.Enqueued
+        assertEquals(DownloadEnqueueResult.Enqueued, manager.enqueueDownload("sm0", "通常", 10_000L))
+        assertEquals(listOf("sm0"), startedIds)
+
+        results["sm1"] = DownloadEnqueueResult.AlreadyRegistered
+        assertEquals(DownloadEnqueueResult.AlreadyRegistered, manager.enqueueDownload("sm1", "既登録", 10_000L))
+
+        throwOnServiceStart = true
+        assertTrue(manager.enqueueDownload("sm0", "FGS失敗", 10_000L) is DownloadEnqueueResult.ServiceStartFailed)
+        assertTrue(failedUpdates.any { it.first == "sm0" })
+
+        throwOnServiceStart = false
+        results["sm2"] = DownloadEnqueueResult.AlreadyRegistered
+        results["sm3"] = DownloadEnqueueResult.Failed("IO")
+        results["sm4"] = DownloadEnqueueResult.Enqueued
+        val batchResult = manager.enqueueBatch(
+            videos = listOf(summary("ss1"), summary("sm2"), summary("sm3"), summary("sm4")),
+            existingDownloads = emptyList(),
+            downloadType = DownloadType.VIDEO_AND_DANMAKU,
+        )
+        assertEquals(BatchEnqueueResult(enqueuedCount = 1, skippedCount = 2, failedCount = 1), batchResult)
+    }
+
+    private fun summary(id: String) = VideoSummary(
+        contentId = id, title = id, viewCounter = 0, commentCounter = 0, likeCounter = 0,
+        mylistCounter = 0, lengthSeconds = 30, thumbnailUrl = "", startTime = "",
+    )
+
+    private inline fun <reified T> unusedProxy(): T {
+        val type = T::class.java
+        return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
+            error("想定外呼び出し: ${m.name}")
+        })!!
+    }
+}

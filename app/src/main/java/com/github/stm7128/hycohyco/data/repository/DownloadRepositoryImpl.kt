@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.data.model.NvCommentResponseRootDto
 import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
@@ -42,7 +43,7 @@ class DownloadRepositoryImpl(
         }.flowOn(ioDispatcher)
     }
 
-    override fun reserveDownload(item: DownloadedVideoItem): Boolean = downloadDao.reserve(item)
+    override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult = downloadDao.reserve(item)
 
     override fun updateProgress(videoId: String, progressPercent: Int) {
         downloadDao.updateProgress(videoId, progressPercent)

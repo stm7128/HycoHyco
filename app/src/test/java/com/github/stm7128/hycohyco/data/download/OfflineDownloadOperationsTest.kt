@@ -1,11 +1,13 @@
 package com.github.stm7128.hycohyco.data.download
 
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,13 +45,16 @@ class OfflineDownloadOperationsTest {
 
         stopped.await()
         assertFalse(deleted.get())
-        assertFalse(operations.reserve("sm9") { error("削除中の動画を予約した") })
-        assertTrue(operations.reserve("sm10") { true })
+        assertEquals(
+            DownloadEnqueueResult.DeletingInProgress,
+            operations.reserve("sm9") { error("削除中の動画を予約した") }
+        )
+        assertEquals(DownloadEnqueueResult.Enqueued, operations.reserve("sm10") { DownloadEnqueueResult.Enqueued })
         cleanup.complete(Unit)
 
         deletion.join()
         worker.join()
         assertTrue(deleted.get())
-        assertTrue(operations.reserve("sm9") { true })
+        assertEquals(DownloadEnqueueResult.Enqueued, operations.reserve("sm9") { DownloadEnqueueResult.Enqueued })
     }
 }

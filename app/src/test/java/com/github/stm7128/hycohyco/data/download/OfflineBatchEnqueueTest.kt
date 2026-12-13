@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.download
 
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -41,6 +42,20 @@ class OfflineBatchEnqueueTest {
         queue.appendUnqueued(candidates)
 
         assertEquals(listOf(waiting, fresh), queue.toList())
+    }
+
+    @Test
+    fun `一括保存集計は既登録をスキップに削除中と失敗を失敗件数に仕分ける`() {
+        val accumulator = BatchEnqueueAccumulator(initialSkipped = 1)
+        accumulator.record("sm1", DownloadEnqueueResult.Enqueued)
+        accumulator.record("sm2", DownloadEnqueueResult.AlreadyRegistered)
+        accumulator.record("sm3", DownloadEnqueueResult.DeletingInProgress)
+        accumulator.record("sm4", DownloadEnqueueResult.Failed("DB失敗"))
+        accumulator.record("sm5", DownloadEnqueueResult.ServiceStartFailed("FGS制限"))
+
+        assertEquals(listOf("sm1"), accumulator.reservedIds)
+        assertEquals(2, accumulator.skippedCount)
+        assertEquals(3, accumulator.failedCount)
     }
 
     private fun download(id: String, status: DownloadStatus) =

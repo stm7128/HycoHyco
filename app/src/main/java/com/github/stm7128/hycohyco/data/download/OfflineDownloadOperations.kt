@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.download
 
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,10 +19,10 @@ internal class OfflineDownloadOperations {
     private val reserving = mutableMapOf<String, MutableSet<CompletableDeferred<Unit>>>()
     private val deleting = mutableMapOf<String, CompletableDeferred<Unit>>()
 
-    fun reserve(videoId: String, reserveDownload: () -> Boolean): Boolean {
+    fun reserve(videoId: String, reserveDownload: () -> DownloadEnqueueResult): DownloadEnqueueResult {
         val reservation = CompletableDeferred<Unit>()
         synchronized(reservationLock) {
-            if (videoId in deleting) return false
+            if (videoId in deleting) return DownloadEnqueueResult.DeletingInProgress
             reserving.getOrPut(videoId) { mutableSetOf() }.add(reservation)
         }
         try {

@@ -133,3 +133,19 @@ flowchart TD
 - [PlayerInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerInteractionOperations.kt), [PlayerCommentOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentOperations.kt), [PlayerNicoruOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerNicoruOperations.kt)
 - [ShortsViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsViewModel.kt), [ShortsPageLoadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageLoadOperations.kt), [ShortsSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt), [ShortsQueueOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsQueueOperations.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt), [ShortsPlaylistOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPlaylistOperations.kt)
 - テスト: [InteractionRaceAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/InteractionRaceAndRollbackTest.kt)
+
+---
+
+## Batch M66-2d: `DownloadEnqueueResult` 貫通と予約/失敗の集計分離（`R-025`）
+
+### 1. 責務と概要
+
+オフライン保存予約の戻り値 `Boolean` による「既登録」「削除中」「DB失敗」「サービス起動失敗」の識別欠落を解消するため、5 状態の `DownloadEnqueueResult` シールド型を新設し、`DownloadDao`〜`DownloadRepository`〜`OfflineDownloadOperations`〜`OfflineDownloadManager`〜プレイヤー／ショート／`MainShellVideoActionHost` 呼び出し元まで貫通させた。一括予約 (`enqueueBatch` / `BatchEnqueueAccumulator`) では既登録 (`AlreadyRegistered`) を `skippedCount`、削除中や失敗を `failedCount` として正確に集計する。
+
+### 2. 変更・新設ファイル一覧
+
+- [DownloadEnqueueResult.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/model/DownloadEnqueueResult.kt), [SafeLog.kt](../app/src/main/java/com/github/stm7128/hycohyco/util/SafeLog.kt)
+- [DownloadDao.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/DownloadDao.kt), [DownloadRepository.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/repository/DownloadRepository.kt), [DownloadRepositoryImpl.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/DownloadRepositoryImpl.kt)
+- [OfflineDownloadOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperations.kt), [OfflineBatchEnqueueHelper.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineBatchEnqueueHelper.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt)
+- [PlayerViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerViewModel.kt), [PlayerPlaybackControls.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackControls.kt), [MainShellVideoActionHost.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/MainShellVideoActionHost.kt), [ShortsInteractionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsInteractionOperations.kt)
+- テスト: [DownloadEnqueueResultTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/DownloadEnqueueResultTest.kt), [OfflineBatchEnqueueTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineBatchEnqueueTest.kt), [OfflineDownloadOperationsTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadOperationsTest.kt), [DownloadDaoAndroidTest.kt](../app/src/androidTest/java/com/github/stm7128/hycohyco/data/local/db/DownloadDaoAndroidTest.kt)

@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.local.db
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import kotlinx.coroutines.CompletableDeferred
@@ -12,7 +13,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,20 +44,22 @@ class DownloadDaoAndroidTest {
 
         start.complete(Unit)
 
-        assertEquals(1, attempts.awaitAll().count { it })
+        val results = attempts.awaitAll()
+        assertEquals(1, results.count { it is DownloadEnqueueResult.Enqueued })
+        assertEquals(1, results.count { it is DownloadEnqueueResult.AlreadyRegistered })
         assertEquals(listOf(item), dao.getAllDownloads())
     }
 
     @Test
     fun `失敗済みの予約だけを置き換えられる`() {
-        assertTrue(dao.reserve(item))
+        assertTrue(dao.reserve(item) is DownloadEnqueueResult.Enqueued)
         val retry = item.copy(title = "再試行")
-        assertFalse(dao.reserve(retry))
+        assertTrue(dao.reserve(retry) is DownloadEnqueueResult.AlreadyRegistered)
         assertEquals(item, dao.getDownload(item.videoId))
 
         dao.updateStatus(item.videoId, DownloadStatus.FAILED, errorMessage = "保存失敗")
 
-        assertTrue(dao.reserve(retry))
+        assertTrue(dao.reserve(retry) is DownloadEnqueueResult.Enqueued)
         assertEquals(retry, dao.getDownload(item.videoId))
     }
 }

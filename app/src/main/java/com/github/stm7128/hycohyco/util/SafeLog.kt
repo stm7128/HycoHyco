@@ -12,6 +12,17 @@ internal fun safeLogD(tag: String, message: String) {
     }
 }
 
+internal fun safeLogW(tag: String, message: String, throwable: Throwable? = null) {
+    try {
+        if (throwable != null) {
+            Log.w(tag, message, throwable)
+        } else {
+            Log.w(tag, message)
+        }
+    } catch (_: Throwable) {
+    }
+}
+
 internal fun safeLogE(tag: String, message: String, throwable: Throwable? = null) {
     try {
         if (throwable != null) {

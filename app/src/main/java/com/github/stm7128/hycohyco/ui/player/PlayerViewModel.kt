@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
@@ -160,15 +161,25 @@ class PlayerViewModel(
     /** オフライン保存を予約・開始する */
     fun downloadCurrentVideo(downloadType: DownloadType = DownloadType.VIDEO_AND_DANMAKU) {
         val d = _uiState.value.videoDetail?.takeUnless { it.isShort } ?: return
+        val manager = offlineDownloadManager ?: run {
+            updatePlayerUiState { it.copy(userFeedbackMessage = "ダウンロード機能が利用できません") }
+            return
+        }
         scope.launch {
-            offlineDownloadManager?.enqueueDownload(
+            val result = manager.enqueueDownload(
                 videoId = d.id,
                 title = d.title,
                 durationMs = d.durationSeconds * 1000L,
                 ownerName = d.ownerName,
                 thumbnailUrl = d.thumbnailUrl,
-                downloadType = downloadType
+                downloadType = downloadType,
             )
+            val successText = if (downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU) {
+                "音声のオフライン保存を開始しました"
+            } else {
+                "オフライン保存を開始しました"
+            }
+            updatePlayerUiState { it.copy(userFeedbackMessage = result.feedbackMessage(successText)) }
         }
     }
     /** 再生制御 */

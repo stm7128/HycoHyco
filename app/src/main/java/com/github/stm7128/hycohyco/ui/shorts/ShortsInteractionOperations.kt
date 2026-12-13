@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import kotlinx.coroutines.Dispatchers
@@ -255,7 +256,7 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
             }
             else -> Unit
         }
-        val accepted = manager.enqueueDownload(
+        val result = manager.enqueueDownload(
             videoId = detail.id,
             title = detail.title,
             durationMs = detail.durationSeconds * 1000L,
@@ -264,11 +265,11 @@ fun ShortsViewModel.downloadActiveShort(downloadType: DownloadType = DownloadTyp
             downloadType = downloadType,
             allowShort = true,
         )
-        val message = when {
-            !accepted -> "保存を予約できませんでした"
-            downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU -> "音声のオフライン保存を開始しました"
-            else -> "ショートのオフライン保存を開始しました"
+        val successText = if (downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU) {
+            "音声のオフライン保存を開始しました"
+        } else {
+            "ショートのオフライン保存を開始しました"
         }
-        updateUiState { it.copy(feedbackMessage = message) }
+        updateUiState { it.copy(feedbackMessage = result.feedbackMessage(successText)) }
     }
 }

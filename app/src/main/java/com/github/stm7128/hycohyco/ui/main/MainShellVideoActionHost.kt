@@ -32,6 +32,7 @@ import com.github.stm7128.hycohyco.ui.player.addVideoToMylist
 import com.github.stm7128.hycohyco.ui.player.addVideoToWatchLater
 import com.github.stm7128.hycohyco.ui.player.clearPlaylistMessage
 import com.github.stm7128.hycohyco.ui.player.createPlaylistAndAddVideoSummary
+import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.ui.player.enqueueOfflineDownload
 import com.github.stm7128.hycohyco.ui.player.QueueActionResult
 import com.github.stm7128.hycohyco.ui.player.queueVideo
@@ -137,9 +138,8 @@ internal fun MainShellVideoActionHost(
             }
             VideoItemStandardAction.DOWNLOAD_OFFLINE -> {
                 scope.launch {
-                    val started = playerViewModel.enqueueOfflineDownload(video)
-                    val msg = if (started) "オフライン保存を開始しました" else "オフライン保存を開始できませんでした"
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    val result = playerViewModel.enqueueOfflineDownload(video)
+                    Toast.makeText(context, result.feedbackMessage("オフライン保存を開始しました"), Toast.LENGTH_SHORT).show()
                 }
             }
             VideoItemStandardAction.OPEN_OWNER -> {

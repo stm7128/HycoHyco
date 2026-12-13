@@ -162,6 +162,7 @@
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
 | `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
 | `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）およびカスタマイズ設定 |
+| `DownloadEnqueueResult.kt` | オフライン保存予約結果（5 状態シールド型）と共通通知メッセージ整形 |
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
 | `DownloadType.kt` | 保存種別 Enum（動画＋弾幕 / 音声＋弾幕） |
 | `DownloadedVideoItem.kt` | 保存済みダウンロード項目のメタデータ・容量モデル |

@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.local.db
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
@@ -23,7 +24,7 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         changeNotifier.tryEmit(Unit)
     }
 
-    fun reserve(item: DownloadedVideoItem): Boolean {
+    fun reserve(item: DownloadedVideoItem): DownloadEnqueueResult {
         val values = ContentValues().apply {
             put(COL_VIDEO_ID, item.videoId)
             put(COL_TITLE, item.title)
@@ -42,14 +43,23 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
             put(COL_COMPLETED_AT, item.completedAt)
             put(COL_ERROR_MESSAGE, item.errorMessage)
         }
-        val inserted = dbHelper.writableDatabase.transaction {
-            val status = readDownload(item.videoId)?.status
-            (status == null || status == DownloadStatus.FAILED) &&
-                insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+        val result = try {
+            dbHelper.writableDatabase.transaction {
+                val status = readDownload(item.videoId)?.status
+                if (status != null && status != DownloadStatus.FAILED) {
+                    DownloadEnqueueResult.AlreadyRegistered
+                } else if (insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) {
+                    DownloadEnqueueResult.Enqueued
+                } else {
+                    DownloadEnqueueResult.Failed("DB への保存予約に失敗しました")
+                }
+            }
+        } catch (error: RuntimeException) {
+            DownloadEnqueueResult.Failed(error.localizedMessage ?: "DB への保存予約に失敗しました")
         }
-        if (!inserted) return false
+        if (!result.isEnqueued) return result
         notifyChanged()
-        return true
+        return result
     }
 
     fun updateProgress(videoId: String, progressPercent: Int) {

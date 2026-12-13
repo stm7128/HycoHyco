@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -16,9 +17,9 @@ import kotlinx.coroutines.launch
 /**
  * 任意の [VideoSummary] をオフライン保存（動画＋弾幕）として予約する。
  */
-suspend fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): Boolean {
-    if (video.isShort) return false
-    val manager = offlineDownloadManager ?: return false
+suspend fun PlayerViewModel.enqueueOfflineDownload(video: VideoSummary): DownloadEnqueueResult {
+    if (video.isShort) return DownloadEnqueueResult.Failed("ショート動画はここから保存できません")
+    val manager = offlineDownloadManager ?: return DownloadEnqueueResult.Failed("ダウンロード機能が利用できません")
     return manager.enqueueDownload(
         videoId = video.contentId,
         title = video.title,

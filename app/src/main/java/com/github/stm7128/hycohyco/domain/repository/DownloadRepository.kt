@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.domain.repository
 
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import kotlinx.coroutines.flow.Flow
@@ -28,7 +29,7 @@ interface DownloadRepository {
     /**
      * ダウンロード情報を新規追加または更新
      */
-    fun reserveDownload(item: DownloadedVideoItem): Boolean
+    fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult
 
     /**
      * 進捗パーセントを更新 (0〜100)
