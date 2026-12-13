@@ -52,3 +52,21 @@ flowchart TD
 - 一括タグ編集 (`VideoTagMutationHelper.executeBatch`) やコメント投稿前のキー取得 (`getPostKey` → `postComment`) は 1 操作で複数 HTTP リクエストを発行するため、開始時 1 回だけでなく各 HTTP 送信直前に現在セッション・世代を再検証する。
 - JVM 単体テストでは `android.util.Log` がモックされないため、ViewModel・操作拡張側では `SafeLog` を用いる。
 - アカウント境界と別軸のコメント動画別下書き（保持・失敗時復元・ログイン前導線）は **Batch M66-5a (`R-030`)** で実装する（本バッチでは `CommentInputSheet(sessionKey = uiState.sessionGeneration)` によるセッション切替時の入力状態破棄を担当）。
+
+---
+
+## Batch M66-1b: クラウド履歴・公式一覧の復旧とエラー表示（`R-004`, `R-006`, `R-024`）
+
+### 1. 責務と概要
+
+- **クラウド履歴の同期キャンセル解除（`R-004`）**: 4 種履歴（視聴・いいね・ニコられた・ニコった）の初回／追加読込中にサブタブ切替・大分類タブ切替・投稿者フィルタ切替を行う際、`cloudHistoryRequestId` を更新して Job をキャンセルし、読込中フラグを同期的に解除する。`finally` のフラグ解除も `cloudHistoryRequestId` 一致時のみ実行し、遅延完了した旧処理が新要求を阻害しないようにする。
+- **追加読込失敗時の手動再試行（`R-024`）**: 追加読込失敗時は一覧とカーソルを維持したまま専用の `*LoadMoreError` を設定し、`EndlessScrollEffect`（`shouldAutoLoadMore`）による自動再発行を 1 回で停止してフッターの「再試行」ボタンから同一カーソル/ページで再開可能にする。
+- **公式一覧・詳細のエラー識別とキャンセル（`R-006`）**: 「あとで見る」「公式マイリスト一覧」「マイリスト詳細」へ専用の `watchLaterError` / `cloudMylistsError` / `cloudMylistDetailError` を追加。初回失敗時はエラー＋再試行 UI を表示し（空扱いしない）、更新失敗時は既存一覧を維持しつつインラインバナー＆一時通知を出す。詳細 A→B 切替時は即座に旧動画を消去し、`closeCloudMylist()` で進行中取得をキャンセルする。
+
+### 2. 変更・新設ファイル一覧
+
+- [LibraryUiState.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryUiState.kt), [LibraryViewModel.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryViewModel.kt), [LibrarySessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibrarySessionOperations.kt)
+- [LibraryCloudHistoryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudHistoryOperations.kt), [LibraryCloudNicoruHistoryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudNicoruHistoryOperations.kt), [LibraryCloudMylistOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudMylistOperations.kt)
+- [CloudHistoryPagingComponents.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudHistoryPagingComponents.kt), [CloudHistoryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudHistoryViews.kt), [CloudNicoruHistoryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudNicoruHistoryViews.kt)
+- [WatchLaterListView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/WatchLaterListView.kt), [CloudLibraryViews.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudLibraryViews.kt), [CloudMylistDetailView.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/CloudMylistDetailView.kt), [LibraryTabContainers.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryTabContainers.kt), [LibraryScreen.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryScreen.kt)
+- テスト: [LibraryCloudHistoryAndMylistTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudHistoryAndMylistTest.kt)

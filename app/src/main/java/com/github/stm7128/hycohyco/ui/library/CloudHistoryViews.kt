@@ -63,6 +63,7 @@ fun CloudWatchHistoryView(
     onDeleteItem: (String) -> Unit,
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
+    loadMoreError: String? = null,
     bottomPadding: Dp = 0.dp
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
@@ -76,7 +77,7 @@ fun CloudWatchHistoryView(
         modifier = modifier
     ) {
         val listState = rememberLazyListState()
-        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, onLoadMore = onLoadMore)
+        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -137,7 +138,7 @@ fun CloudWatchHistoryView(
                             )
                         )
                     }
-                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, onLoadMore = onLoadMore)
+                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
                 }
             }
         }
@@ -173,6 +174,7 @@ fun CloudLikeHistoryView(
     onPlayVideo: (String, Long?) -> Unit,
     onUnlikeVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
+    loadMoreError: String? = null,
     bottomPadding: Dp = 0.dp
 ) {
     var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
@@ -186,7 +188,7 @@ fun CloudLikeHistoryView(
         modifier = modifier
     ) {
         val listState = rememberLazyListState()
-        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, onLoadMore = onLoadMore)
+        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
 
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -254,7 +256,7 @@ fun CloudLikeHistoryView(
                             }
                         }
                     }
-                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, onLoadMore = onLoadMore)
+                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
                 }
             }
         }

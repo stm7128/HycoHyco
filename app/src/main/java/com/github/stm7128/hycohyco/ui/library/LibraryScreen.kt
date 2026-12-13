@@ -104,6 +104,7 @@ fun LibraryScreen(
                 onEditMylist = { name, description, isPublic -> viewModel.updateCloudMylist(active.id, name, description, isPublic) },
                 onDeleteMylist = { viewModel.deleteCloudMylist(active.id) },
                 onBatchDownload = { batchVideos = uiState.activeCloudMylistVideos },
+                errorMessage = uiState.cloudMylistDetailError,
                 bottomPadding = bottomPadding
             )
         } else {

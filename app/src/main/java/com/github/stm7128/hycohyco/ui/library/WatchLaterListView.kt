@@ -49,6 +49,7 @@ fun WatchLaterListView(
     onDeleteVideo: ((String) -> Unit)? = null,
     onRefresh: () -> Unit = {},
     onBatchDownload: (() -> Unit)? = null,
+    errorMessage: String? = null,
     bottomPadding: Dp = 0.dp,
 ) {
     val colors = HycoTheme.colors
@@ -57,6 +58,16 @@ fun WatchLaterListView(
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             HycoProgressIndicator(modifier = Modifier.size(36.dp))
         }
+        return
+    }
+
+    if (videos.isEmpty() && errorMessage != null) {
+        CloudEmptyErrorState(
+            errorMessage = errorMessage,
+            isRefreshing = isLoading,
+            onRetry = onRefresh,
+            modifier = modifier
+        )
         return
     }
 
@@ -98,6 +109,9 @@ fun WatchLaterListView(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        if (errorMessage != null) {
+            CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
+        }
         if (onBatchDownload != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
                 BatchDownloadButton(onBatchDownload, enabled = !isLoading)

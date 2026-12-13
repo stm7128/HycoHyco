@@ -59,6 +59,9 @@ data class LibraryUiState(
     val activeCloudMylist: CloudMylist? = null,
     val activeCloudMylistVideos: List<VideoSummary> = emptyList(),
     val isCloudLoading: Boolean = false,
+    val watchLaterError: String? = null,
+    val cloudMylistsError: String? = null,
+    val cloudMylistDetailError: String? = null,
 
     // クラウド視聴履歴 (/v2/users/me/watch/history)
     val cloudWatchItems: List<CloudWatchHistoryItem> = emptyList(),
@@ -67,6 +70,7 @@ data class LibraryUiState(
     val isCloudWatchLoading: Boolean = false,
     val isCloudWatchLoadingMore: Boolean = false,
     val cloudWatchError: String? = null,
+    val cloudWatchLoadMoreError: String? = null,
 
     // いいね！履歴 (/v1/users/me/likes)
     val cloudLikeItems: List<CloudLikeHistoryItem> = emptyList(),
@@ -76,6 +80,7 @@ data class LibraryUiState(
     val isCloudLikeLoading: Boolean = false,
     val isCloudLikeLoadingMore: Boolean = false,
     val cloudLikeError: String? = null,
+    val cloudLikeLoadMoreError: String? = null,
 
     // ニコられた履歴 (/v1/users/me/nicoru/receive)
     val nicoruPassiveItems: List<NicoruHistoryItem> = emptyList(),
@@ -86,6 +91,7 @@ data class LibraryUiState(
     val isNicoruPassiveLoading: Boolean = false,
     val isNicoruPassiveLoadingMore: Boolean = false,
     val nicoruPassiveError: String? = null,
+    val nicoruPassiveLoadMoreError: String? = null,
 
     // ニコった履歴 (/v1/users/me/nicoru/send)
     val nicoruActiveItems: List<NicoruHistoryItem> = emptyList(),
@@ -94,5 +100,6 @@ data class LibraryUiState(
     val isNicoruActiveLoading: Boolean = false,
     val isNicoruActiveLoadingMore: Boolean = false,
     val nicoruActiveError: String? = null,
+    val nicoruActiveLoadMoreError: String? = null,
     val actionMessage: String? = null,
 )

@@ -10,11 +10,26 @@ import kotlinx.coroutines.launch
 /**
  * ライブラリ画面「マイリスト」タブの公式クラウドリソース操作（あとで見る / 公式マイリスト）拡張
  */
+internal fun LibraryViewModel.cancelCloudMylistRequests() {
+    cloudMylistRequestId++
+    cloudMylistJob?.cancel()
+    cloudMylistJob = null
+    updateUiState { it.copy(isCloudLoading = false) }
+}
+
 fun LibraryViewModel.selectMylistSubTab(tab: MylistSubTab) {
     if (uiState.value.selectedMylistSubTab != tab) {
-        cloudMylistJob?.cancel()
+        cancelCloudMylistRequests()
     }
-    updateUiState { it.copy(selectedMylistSubTab = tab, activePlaylist = null, activeCloudMylist = null) }
+    updateUiState {
+        it.copy(
+            selectedMylistSubTab = tab,
+            activePlaylist = null,
+            activeCloudMylist = null,
+            activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailError = null
+        )
+    }
     if (!uiState.value.isUserLoggedIn) return
     when (tab) {
         MylistSubTab.LOCAL -> Unit
@@ -32,58 +47,129 @@ fun LibraryViewModel.refreshCloudData() {
 }
 
 private fun LibraryViewModel.loadWatchLater() {
+    val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
     if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
+    val requestId = ++cloudMylistRequestId
+    updateUiState { it.copy(isCloudLoading = true, watchLaterError = null) }
     cloudMylistJob = scope.launch {
-        updateUiState { it.copy(isCloudLoading = true) }
-        cloudLibraryRepository?.getWatchLaterVideos(expectedSession = guard)?.onSuccess { videos ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { it.copy(watchLaterVideos = videos, isCloudLoading = false) }
-        }?.onFailure { error ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryViewModel", "loadWatchLater失敗: ${error.message}", error)
-            updateUiState { it.copy(isCloudLoading = false) }
+        try {
+            repository.getWatchLaterVideos(expectedSession = guard).onSuccess { videos ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
+                updateUiState { it.copy(watchLaterVideos = videos, isCloudLoading = false, watchLaterError = null) }
+            }.onFailure { error ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
+                safeLogE("LibraryViewModel", "loadWatchLater失敗: ${error.message}", error)
+                val message = error.localizedMessage ?: "「あとで見る」の取得に失敗しました"
+                updateUiState { state ->
+                    state.copy(
+                        isCloudLoading = false,
+                        watchLaterError = message,
+                        actionMessage = if (state.watchLaterVideos.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
+                    )
+                }
+            }
+        } finally {
+            if (cloudMylistRequestId == requestId) {
+                updateUiState { it.copy(isCloudLoading = false) }
+            }
         }
     }
 }
 
 private fun LibraryViewModel.loadCloudMylists() {
+    val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
     if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
+    val requestId = ++cloudMylistRequestId
+    updateUiState { it.copy(isCloudLoading = true, cloudMylistsError = null) }
     cloudMylistJob = scope.launch {
-        updateUiState { it.copy(isCloudLoading = true) }
-        cloudLibraryRepository?.getMylists(expectedSession = guard)?.onSuccess { mylists ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { it.copy(cloudMylists = mylists, isCloudLoading = false) }
-        }?.onFailure { error ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryViewModel", "loadCloudMylists失敗: ${error.message}", error)
-            updateUiState { it.copy(isCloudLoading = false) }
+        try {
+            repository.getMylists(expectedSession = guard).onSuccess { mylists ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
+                updateUiState { it.copy(cloudMylists = mylists, isCloudLoading = false, cloudMylistsError = null) }
+            }.onFailure { error ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
+                safeLogE("LibraryViewModel", "loadCloudMylists失敗: ${error.message}", error)
+                val message = error.localizedMessage ?: "公式マイリストの取得に失敗しました"
+                updateUiState { state ->
+                    state.copy(
+                        isCloudLoading = false,
+                        cloudMylistsError = message,
+                        actionMessage = if (state.cloudMylists.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
+                    )
+                }
+            }
+        } finally {
+            if (cloudMylistRequestId == requestId) {
+                updateUiState { it.copy(isCloudLoading = false) }
+            }
         }
     }
 }
 
 fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
+    val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
-    updateUiState { it.copy(activeCloudMylist = mylist, activeCloudMylistVideos = emptyList(), isCloudLoading = true) }
+    if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
+    val requestId = ++cloudMylistRequestId
+    updateUiState { state ->
+        val switchingMylist = state.activeCloudMylist?.id != mylist.id
+        state.copy(
+            activeCloudMylist = mylist,
+            activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
+            cloudMylistDetailError = null,
+            isCloudLoading = true
+        )
+    }
     cloudMylistJob = scope.launch {
-        cloudLibraryRepository?.getMylistVideos(mylist.id, expectedSession = guard)?.onSuccess { videos ->
-            if (!isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) return@launch
-            updateUiState { it.copy(activeCloudMylistVideos = videos, isCloudLoading = false) }
-        }?.onFailure { error ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryViewModel", "openCloudMylist失敗: ${error.message}", error)
-            updateUiState { it.copy(isCloudLoading = false) }
+        try {
+            repository.getMylistVideos(mylist.id, expectedSession = guard).onSuccess { videos ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
+                    return@onSuccess
+                }
+                updateUiState {
+                    it.copy(
+                        activeCloudMylistVideos = videos,
+                        cloudMylistDetailError = null,
+                        isCloudLoading = false
+                    )
+                }
+            }.onFailure { error ->
+                if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
+                    return@onFailure
+                }
+                safeLogE("LibraryViewModel", "openCloudMylist失敗: ${error.message}", error)
+                val message = error.localizedMessage ?: "マイリストの取得に失敗しました"
+                updateUiState { state ->
+                    state.copy(
+                        isCloudLoading = false,
+                        cloudMylistDetailError = message,
+                        actionMessage = if (state.activeCloudMylistVideos.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
+                    )
+                }
+            }
+        } finally {
+            if (cloudMylistRequestId == requestId) {
+                updateUiState { it.copy(isCloudLoading = false) }
+            }
         }
     }
 }
 
 fun LibraryViewModel.closeCloudMylist() {
-    cloudMylistJob?.cancel()
-    updateUiState { it.copy(activeCloudMylist = null, activeCloudMylistVideos = emptyList(), isCloudLoading = false) }
+    cancelCloudMylistRequests()
+    updateUiState {
+        it.copy(
+            activeCloudMylist = null,
+            activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailError = null,
+            isCloudLoading = false
+        )
+    }
 }
 
 fun LibraryViewModel.createCloudMylist(name: String, description: String, isPublic: Boolean) {
@@ -199,7 +285,7 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
                     it.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
                 }
                 val active = uiState.value.activeCloudMylist
-                if (active != null) openCloudMylist(active)
+                if (active != null && active.id == mylistId) openCloudMylist(active)
             }
     }
 }

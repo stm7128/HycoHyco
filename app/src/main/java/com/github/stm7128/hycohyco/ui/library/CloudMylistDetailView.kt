@@ -58,6 +58,7 @@ fun CloudMylistDetailView(
     onEditMylist: ((String, String, Boolean) -> Unit)? = null,
     onDeleteMylist: (() -> Unit)? = null,
     onBatchDownload: (() -> Unit)? = null,
+    errorMessage: String? = null,
     bottomPadding: Dp = 0.dp
 ) {
     val colors = HycoTheme.colors
@@ -108,6 +109,13 @@ fun CloudMylistDetailView(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 HycoProgressIndicator(modifier = Modifier.size(36.dp))
             }
+        } else if (videos.isEmpty() && errorMessage != null) {
+            CloudEmptyErrorState(
+                errorMessage = errorMessage,
+                isRefreshing = isLoading,
+                onRetry = onRefresh,
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
         } else if (videos.isEmpty()) {
             HycoPullToRefreshBox(
                 isRefreshing = isLoading,
@@ -134,6 +142,9 @@ fun CloudMylistDetailView(
                 videos.applySort(selectedSort)
             }
 
+            if (errorMessage != null) {
+                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
+            }
             VideoSortBar(
                 selectedSort = selectedSort,
                 onSortSelected = { selectedSort = it },

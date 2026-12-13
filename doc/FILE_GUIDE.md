@@ -336,11 +336,12 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ（端末/視聴/いいね/ニコられた/ニコった）・マイリストサブタブ定義 |
+| `LibraryUiState.kt` | ライブラリタブ種別・履歴サブタブ（端末/視聴/いいね/ニコられた/ニコった）・マイリストサブタブ・一覧/追加読込エラー状態定義 |
 | `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロードを管理し、監視中の保存一覧から完了項目の合計容量を集計する |
-| `LibrarySessionOperations.kt` | セッション切替時の進行中クラウド Job キャンセル・クラウド状態初期化拡張（ローカル資産維持） |
-| `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド各種履歴（取得・ページネーション・削除・いいね解除・ニコる解除）拡張 |
-| `LibraryCloudMylistOperations.kt` | `LibraryViewModel` の公式「あとで見る」「マイリスト」取得・並び替え・削除拡張 |
+| `LibrarySessionOperations.kt` | 大分類タブ切替・セッション切替時の進行中クラウド Job キャンセル・クラウド状態初期化拡張（ローカル資産維持） |
+| `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド視聴/いいね履歴・要求世代照合・同期キャンセル解除・追加読込手動再試行拡張 |
+| `LibraryCloudNicoruHistoryOperations.kt` | `LibraryViewModel` のクラウド「ニコられた」「ニコった」履歴および投稿者フィルタ切替拡張 |
+| `LibraryCloudMylistOperations.kt` | `LibraryViewModel` の公式「あとで見る」「マイリスト」取得・詳細切替/キャンセル・一覧/詳細エラー状態管理拡張 |
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |
 | `LibraryTabContainers.kt` | 履歴統合コンテナおよびマイリスト統合コンテナ |
 | `WatchHistoryViews.kt` | 端末視聴履歴一覧（進捗率・経過時間表示・個別/全削除） |
@@ -352,7 +353,7 @@
 | `DownloadViews.kt` | オフラインダウンロード一覧の使用容量表示、検索、絞り込み、個別削除 |
 | `DownloadListFilter.kt` | タイトル・投稿者・動画 ID と保存種別・進行状態による純粋な絞り込み |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・削除操作を表示するカード。削除ボタンで対象名を確認し、確定時だけ削除する |
-| `CloudHistoryPagingComponents.kt` | クラウド履歴共通のローディング/エラー/空状態スキャフォールド＆末尾自動追加読込 |
+| `CloudHistoryPagingComponents.kt` | クラウド履歴共通スキャフォールド、エラー時自動停止付き末尾追加読込、`CloudEmptyErrorState`/`CloudInlineErrorBanner` |
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き）・いいね履歴（お礼メッセージ確認・解除）ビュー |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |

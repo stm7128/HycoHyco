@@ -1,14 +1,69 @@
 package com.github.stm7128.hycohyco.ui.library
 
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.util.safeLogE
 import kotlinx.coroutines.launch
 
 /**
- * ライブラリ画面のニコニコアカウント各種クラウド履歴（視聴・いいね！・ニコられた・ニコった）操作拡張
+ * ライブラリ画面のニコニコアカウント各種クラウド履歴（視聴・いいね！・ニコられた・ニコった）操作拡張。
  */
+internal fun LibraryUiState.clearCloudHistoryLoadingFlags(): LibraryUiState = copy(
+    isCloudWatchLoading = false,
+    isCloudWatchLoadingMore = false,
+    isCloudLikeLoading = false,
+    isCloudLikeLoadingMore = false,
+    isNicoruPassiveLoading = false,
+    isNicoruPassiveLoadingMore = false,
+    isNicoruActiveLoading = false,
+    isNicoruActiveLoadingMore = false,
+)
+
+internal fun LibraryViewModel.cancelCloudHistoryRequests() {
+    cloudHistoryRequestId++
+    cloudHistoryJob?.cancel()
+    cloudHistoryJob = null
+    updateUiState { it.clearCloudHistoryLoadingFlags() }
+}
+
+internal fun <P> LibraryViewModel.launchCloudHistoryRequest(
+    prepareState: (LibraryUiState) -> LibraryUiState,
+    fetch: suspend (SessionRequestGuard) -> Result<P>,
+    onSuccessState: (LibraryUiState, P) -> LibraryUiState,
+    errorLabel: String,
+    defaultErrorMessage: String,
+    onFailureState: (LibraryUiState, String) -> LibraryUiState,
+    auxTask: (suspend (SessionRequestGuard, Long) -> Unit)? = null,
+) {
+    val guard = currentSessionGuard()
+    if (!guard.isLoggedIn) return
+    cloudHistoryJob?.cancel()
+    val requestId = ++cloudHistoryRequestId
+    updateUiState { prepareState(it.clearCloudHistoryLoadingFlags()) }
+    cloudHistoryJob = scope.launch {
+        try {
+            if (auxTask != null) {
+                launch { auxTask(guard, requestId) }
+            }
+            fetch(guard).onSuccess { page ->
+                if (cloudHistoryRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
+                updateUiState { state -> onSuccessState(state, page) }
+            }.onFailure { err ->
+                if (cloudHistoryRequestId != requestId || !isSessionCurrent(guard)) return@onFailure
+                safeLogE("LibraryCloudHistory", "$errorLabel: ${err.message}", err)
+                val message = err.localizedMessage ?: defaultErrorMessage
+                updateUiState { state -> onFailureState(state, message) }
+            }
+        } finally {
+            if (cloudHistoryRequestId == requestId) {
+                updateUiState { it.clearCloudHistoryLoadingFlags() }
+            }
+        }
+    }
+}
+
 fun LibraryViewModel.selectHistorySubTab(subTab: HistorySubTab) {
     if (uiState.value.selectedHistorySubTab != subTab) {
-        cloudHistoryJob?.cancel()
+        cancelCloudHistoryRequests()
     }
     updateUiState { it.copy(selectedHistorySubTab = subTab) }
     if (uiState.value.isUserLoggedIn) {
@@ -45,41 +100,36 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
     val current = uiState.value
     if (reset && current.isCloudWatchLoading) return
     if (!reset && (current.isCloudWatchLoading || current.isCloudWatchLoadingMore || current.cloudWatchNextCursor == null)) return
-
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
     val cursor = if (reset) null else current.cloudWatchNextCursor
-    cloudHistoryJob?.cancel()
-    cloudHistoryJob = scope.launch {
-        updateUiState {
-            if (reset) it.copy(isCloudWatchLoading = true, cloudWatchError = null)
-            else it.copy(isCloudWatchLoadingMore = true)
-        }
-        repo.getCloudWatchHistory(cursor, expectedSession = guard).onSuccess { page ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { state ->
-                val merged = if (reset) page.items else (state.cloudWatchItems + page.items).distinctBy { it.itemId }
-                state.copy(
-                    cloudWatchItems = merged,
-                    cloudWatchNextCursor = page.nextCursor,
-                    cloudWatchHasLoaded = true,
-                    isCloudWatchLoading = false,
-                    isCloudWatchLoadingMore = false,
-                    cloudWatchError = null
-                )
-            }
-        }.onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "loadCloudWatchHistory失敗: ${err.message}", err)
-            updateUiState {
-                it.copy(
-                    isCloudWatchLoading = false,
-                    isCloudWatchLoadingMore = false,
-                    cloudWatchError = if (reset) (err.localizedMessage ?: "視聴履歴の取得に失敗しました") else it.cloudWatchError
-                )
-            }
-        }
-    }
+    launchCloudHistoryRequest(
+        prepareState = {
+            if (reset) it.copy(isCloudWatchLoading = true, cloudWatchError = null, cloudWatchLoadMoreError = null)
+            else it.copy(isCloudWatchLoadingMore = true, cloudWatchLoadMoreError = null)
+        },
+        fetch = { guard -> repo.getCloudWatchHistory(cursor, expectedSession = guard) },
+        onSuccessState = { state, page ->
+            val merged = if (reset) page.items else (state.cloudWatchItems + page.items).distinctBy { it.itemId }
+            state.copy(
+                cloudWatchItems = merged,
+                cloudWatchNextCursor = page.nextCursor,
+                cloudWatchHasLoaded = true,
+                isCloudWatchLoading = false,
+                isCloudWatchLoadingMore = false,
+                cloudWatchError = null,
+                cloudWatchLoadMoreError = null,
+            )
+        },
+        errorLabel = "loadCloudWatchHistory失敗",
+        defaultErrorMessage = "視聴履歴の取得に失敗しました",
+        onFailureState = { state, message ->
+            state.copy(
+                isCloudWatchLoading = false,
+                isCloudWatchLoadingMore = false,
+                cloudWatchError = if (reset) message else state.cloudWatchError,
+                cloudWatchLoadMoreError = if (reset) null else message,
+            )
+        },
+    )
 }
 
 fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String) {
@@ -91,6 +141,7 @@ fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String) {
         repo.deleteCloudWatchHistory(videoId, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
             safeLogE("LibraryCloudHistory", "クラウド視聴履歴削除失敗: ${err.message}", err)
+            cancelCloudHistoryRequests()
             loadCloudWatchHistory(reset = true)
         }
     }
@@ -105,6 +156,7 @@ fun LibraryViewModel.clearAllCloudWatchHistory() {
         repo.deleteCloudWatchHistory(null, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
             safeLogE("LibraryCloudHistory", "クラウド視聴履歴全消去失敗: ${err.message}", err)
+            cancelCloudHistoryRequests()
             loadCloudWatchHistory(reset = true)
         }
     }
@@ -118,42 +170,37 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
     val current = uiState.value
     if (reset && current.isCloudLikeLoading) return
     if (!reset && (current.isCloudLikeLoading || current.isCloudLikeLoadingMore || !current.cloudLikeHasMore)) return
-
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
     val targetPage = if (reset) 1 else current.cloudLikePage + 1
-    cloudHistoryJob?.cancel()
-    cloudHistoryJob = scope.launch {
-        updateUiState {
-            if (reset) it.copy(isCloudLikeLoading = true, cloudLikeError = null)
-            else it.copy(isCloudLikeLoadingMore = true)
-        }
-        repo.getCloudLikeHistory(page = targetPage, expectedSession = guard).onSuccess { page ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { state ->
-                val merged = if (reset) page.items else (state.cloudLikeItems + page.items).distinctBy { it.video.contentId }
-                state.copy(
-                    cloudLikeItems = merged,
-                    cloudLikePage = targetPage,
-                    cloudLikeHasMore = page.hasNext,
-                    cloudLikeHasLoaded = true,
-                    isCloudLikeLoading = false,
-                    isCloudLikeLoadingMore = false,
-                    cloudLikeError = null
-                )
-            }
-        }.onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "loadCloudLikeHistory失敗: ${err.message}", err)
-            updateUiState {
-                it.copy(
-                    isCloudLikeLoading = false,
-                    isCloudLikeLoadingMore = false,
-                    cloudLikeError = if (reset) (err.localizedMessage ?: "いいね！履歴の取得に失敗しました") else it.cloudLikeError
-                )
-            }
-        }
-    }
+    launchCloudHistoryRequest(
+        prepareState = {
+            if (reset) it.copy(isCloudLikeLoading = true, cloudLikeError = null, cloudLikeLoadMoreError = null)
+            else it.copy(isCloudLikeLoadingMore = true, cloudLikeLoadMoreError = null)
+        },
+        fetch = { guard -> repo.getCloudLikeHistory(page = targetPage, expectedSession = guard) },
+        onSuccessState = { state, page ->
+            val merged = if (reset) page.items else (state.cloudLikeItems + page.items).distinctBy { it.video.contentId }
+            state.copy(
+                cloudLikeItems = merged,
+                cloudLikePage = targetPage,
+                cloudLikeHasMore = page.hasNext,
+                cloudLikeHasLoaded = true,
+                isCloudLikeLoading = false,
+                isCloudLikeLoadingMore = false,
+                cloudLikeError = null,
+                cloudLikeLoadMoreError = null,
+            )
+        },
+        errorLabel = "loadCloudLikeHistory失敗",
+        defaultErrorMessage = "いいね！履歴の取得に失敗しました",
+        onFailureState = { state, message ->
+            state.copy(
+                isCloudLikeLoading = false,
+                isCloudLikeLoadingMore = false,
+                cloudLikeError = if (reset) message else state.cloudLikeError,
+                cloudLikeLoadMoreError = if (reset) null else message,
+            )
+        },
+    )
 }
 
 fun LibraryViewModel.unlikeHistoryVideo(videoId: String) {
@@ -165,126 +212,8 @@ fun LibraryViewModel.unlikeHistoryVideo(videoId: String) {
         repo.unlikeCloudVideo(videoId, expectedSession = guard).onFailure { err ->
             if (!isSessionCurrent(guard)) return@launch
             safeLogE("LibraryCloudHistory", "いいね！解除失敗: ${err.message}", err)
+            cancelCloudHistoryRequests()
             loadCloudLikeHistory(reset = true)
-        }
-    }
-}
-
-// ==========================================
-// 3. ニコられた履歴 (/v1/users/me/nicoru/receive)
-// ==========================================
-fun LibraryViewModel.toggleNicoruByVideoOwner(enabled: Boolean) {
-    updateUiState { it.copy(nicoruByVideoOwner = enabled) }
-    loadNicoruPassiveHistory(reset = true)
-}
-
-fun LibraryViewModel.loadNicoruPassiveHistory(reset: Boolean = true) {
-    val repo = cloudLibraryRepository ?: return
-    val current = uiState.value
-    if (reset && current.isNicoruPassiveLoading) return
-    if (!reset && (current.isNicoruPassiveLoading || current.isNicoruPassiveLoadingMore || current.nicoruPassiveNextCursor == null)) return
-
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    cloudHistoryJob?.cancel()
-    cloudHistoryJob = scope.launch {
-        updateUiState {
-            if (reset) it.copy(isNicoruPassiveLoading = true, nicoruPassiveError = null)
-            else it.copy(isNicoruPassiveLoadingMore = true)
-        }
-        if (reset) {
-            launch {
-                repo.getNicoruReceiveCount(expectedSession = guard).onSuccess { count ->
-                    if (isSessionCurrent(guard)) {
-                        updateUiState { it.copy(nicoruPassiveTotalCount = count) }
-                    }
-                }
-            }
-        }
-        val cursor = if (reset) null else current.nicoruPassiveNextCursor
-        val byOwner = uiState.value.nicoruByVideoOwner
-        repo.getNicoruReceiveHistory(cursor = cursor, byVideoOwner = byOwner, expectedSession = guard).onSuccess { page ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { state ->
-                val merged = if (reset) page.items else (state.nicoruPassiveItems + page.items).distinctBy { it.id }
-                state.copy(
-                    nicoruPassiveItems = merged,
-                    nicoruPassiveNextCursor = page.nextCursor,
-                    nicoruPassiveHasLoaded = true,
-                    isNicoruPassiveLoading = false,
-                    isNicoruPassiveLoadingMore = false,
-                    nicoruPassiveError = null
-                )
-            }
-        }.onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "loadNicoruPassiveHistory失敗: ${err.message}", err)
-            updateUiState {
-                it.copy(
-                    isNicoruPassiveLoading = false,
-                    isNicoruPassiveLoadingMore = false,
-                    nicoruPassiveError = if (reset) (err.localizedMessage ?: "ニコられた履歴の取得に失敗しました") else it.nicoruPassiveError
-                )
-            }
-        }
-    }
-}
-
-// ==========================================
-// 4. ニコった履歴 (/v1/users/me/nicoru/send)
-// ==========================================
-fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
-    val repo = cloudLibraryRepository ?: return
-    val current = uiState.value
-    if (reset && current.isNicoruActiveLoading) return
-    if (!reset && (current.isNicoruActiveLoading || current.isNicoruActiveLoadingMore || current.nicoruActiveNextCursor == null)) return
-
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    cloudHistoryJob?.cancel()
-    cloudHistoryJob = scope.launch {
-        updateUiState {
-            if (reset) it.copy(isNicoruActiveLoading = true, nicoruActiveError = null)
-            else it.copy(isNicoruActiveLoadingMore = true)
-        }
-        val cursor = if (reset) null else current.nicoruActiveNextCursor
-        repo.getNicoruSendHistory(cursor = cursor, expectedSession = guard).onSuccess { page ->
-            if (!isSessionCurrent(guard)) return@launch
-            updateUiState { state ->
-                val merged = if (reset) page.items else (state.nicoruActiveItems + page.items).distinctBy { it.id }
-                state.copy(
-                    nicoruActiveItems = merged,
-                    nicoruActiveNextCursor = page.nextCursor,
-                    nicoruActiveHasLoaded = true,
-                    isNicoruActiveLoading = false,
-                    isNicoruActiveLoadingMore = false,
-                    nicoruActiveError = null
-                )
-            }
-        }.onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "loadNicoruActiveHistory失敗: ${err.message}", err)
-            updateUiState {
-                it.copy(
-                    isNicoruActiveLoading = false,
-                    isNicoruActiveLoadingMore = false,
-                    nicoruActiveError = if (reset) (err.localizedMessage ?: "ニコった履歴の取得に失敗しました") else it.nicoruActiveError
-                )
-            }
-        }
-    }
-}
-
-fun LibraryViewModel.deleteNicoruSendHistory(nicoruId: String) {
-    val repo = cloudLibraryRepository ?: return
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    scope.launch {
-        updateUiState { s -> s.copy(nicoruActiveItems = s.nicoruActiveItems.filterNot { it.id == nicoruId }) }
-        repo.deleteNicoruSendItem(nicoruId, expectedSession = guard).onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "ニコる解除失敗: ${err.message}", err)
-            loadNicoruActiveHistory(reset = true)
         }
     }
 }

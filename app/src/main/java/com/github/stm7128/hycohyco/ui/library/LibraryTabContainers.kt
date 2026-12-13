@@ -64,6 +64,7 @@ internal fun HistoryContainer(
                 isLoadingMore = uiState.isCloudWatchLoadingMore,
                 hasMore = uiState.cloudWatchNextCursor != null,
                 errorMessage = uiState.cloudWatchError,
+                loadMoreError = uiState.cloudWatchLoadMoreError,
                 onRefresh = { viewModel.loadCloudWatchHistory(reset = true) },
                 onLoadMore = { viewModel.loadCloudWatchHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
@@ -77,6 +78,7 @@ internal fun HistoryContainer(
                 isLoadingMore = uiState.isCloudLikeLoadingMore,
                 hasMore = uiState.cloudLikeHasMore,
                 errorMessage = uiState.cloudLikeError,
+                loadMoreError = uiState.cloudLikeLoadMoreError,
                 onRefresh = { viewModel.loadCloudLikeHistory(reset = true) },
                 onLoadMore = { viewModel.loadCloudLikeHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
@@ -90,6 +92,7 @@ internal fun HistoryContainer(
                 isLoadingMore = uiState.isNicoruPassiveLoadingMore,
                 hasMore = uiState.nicoruPassiveNextCursor != null,
                 errorMessage = uiState.nicoruPassiveError,
+                loadMoreError = uiState.nicoruPassiveLoadMoreError,
                 totalReceiveCount = uiState.nicoruPassiveTotalCount,
                 byVideoOwner = uiState.nicoruByVideoOwner,
                 onToggleByVideoOwner = { viewModel.toggleNicoruByVideoOwner(it) },
@@ -105,6 +108,7 @@ internal fun HistoryContainer(
                 isLoadingMore = uiState.isNicoruActiveLoadingMore,
                 hasMore = uiState.nicoruActiveNextCursor != null,
                 errorMessage = uiState.nicoruActiveError,
+                loadMoreError = uiState.nicoruActiveLoadMoreError,
                 onRefresh = { viewModel.loadNicoruActiveHistory(reset = true) },
                 onLoadMore = { viewModel.loadNicoruActiveHistory(reset = false) },
                 onPlayVideoAtPosition = onPlayVideoAtPosition,
@@ -166,6 +170,7 @@ internal fun MylistContainer(
                 onDeleteVideo = { viewModel.deleteWatchLaterItem(it) },
                 onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },
+                errorMessage = uiState.watchLaterError,
                 bottomPadding = bottomPadding
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
@@ -174,6 +179,7 @@ internal fun MylistContainer(
                 onMylistClick = { viewModel.openCloudMylist(it) },
                 onCreateMylist = viewModel::createCloudMylist,
                 onRefresh = { viewModel.refreshCloudData() },
+                errorMessage = uiState.cloudMylistsError,
                 bottomPadding = bottomPadding
             )
         }

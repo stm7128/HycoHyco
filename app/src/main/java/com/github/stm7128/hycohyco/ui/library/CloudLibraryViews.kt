@@ -47,6 +47,7 @@ fun CloudMylistListView(
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
     onCreateMylist: ((String, String, Boolean) -> Unit)? = null,
+    errorMessage: String? = null,
     bottomPadding: Dp = 0.dp
 ) {
     var isCreating by remember { mutableStateOf(false) }
@@ -59,7 +60,7 @@ fun CloudMylistListView(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
-        CloudMylistItems(mylists, isLoading, onMylistClick, onRefresh, bottomPadding, Modifier.weight(1f))
+        CloudMylistItems(mylists, isLoading, errorMessage, onMylistClick, onRefresh, bottomPadding, Modifier.weight(1f))
     }
     if (onCreateMylist != null) {
         MylistEditorDialog(isCreating, null, onDismiss = { isCreating = false }) { name, description, isPublic ->
@@ -73,6 +74,7 @@ fun CloudMylistListView(
 private fun CloudMylistItems(
     mylists: List<CloudMylist>,
     isLoading: Boolean,
+    errorMessage: String?,
     onMylistClick: (CloudMylist) -> Unit,
     onRefresh: () -> Unit,
     bottomPadding: Dp,
@@ -84,6 +86,16 @@ private fun CloudMylistItems(
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             HycoProgressIndicator(modifier = Modifier.size(36.dp))
         }
+        return
+    }
+
+    if (mylists.isEmpty() && errorMessage != null) {
+        CloudEmptyErrorState(
+            errorMessage = errorMessage,
+            isRefreshing = isLoading,
+            onRetry = onRefresh,
+            modifier = modifier
+        )
         return
     }
 
@@ -110,74 +122,79 @@ private fun CloudMylistItems(
         return
     }
 
-    HycoPullToRefreshBox(
-        isRefreshing = isLoading,
-        onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize()
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding)
+    Column(modifier = modifier.fillMaxSize()) {
+        if (errorMessage != null) {
+            CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
+        }
+        HycoPullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
-        items(mylists, key = { it.id }) { mylist ->
-            HycoCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                onClick = { onMylistClick(mylist) }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+            items(mylists, key = { it.id }) { mylist ->
+                HycoCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    onClick = { onMylistClick(mylist) }
                 ) {
-                    HycoIcon(
-                        imageVector = HycoIcons.Folder,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HycoText(
-                                text = mylist.name,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.onSurface
-                            )
-                            if (!mylist.isPublic) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                HycoIcon(
-                                    imageVector = HycoIcons.Lock,
-                                    contentDescription = "非公開",
-                                    tint = colors.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HycoIcon(
+                            imageVector = HycoIcons.Folder,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                HycoText(
+                                    text = mylist.name,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onSurface
+                                )
+                                if (!mylist.isPublic) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    HycoIcon(
+                                        imageVector = HycoIcons.Lock,
+                                        contentDescription = "非公開",
+                                        tint = colors.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            if (mylist.description.isNotBlank()) {
+                                HycoText(
+                                    text = mylist.description,
+                                    fontSize = 12.sp,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
-                        }
-                        if (mylist.description.isNotBlank()) {
                             HycoText(
-                                text = mylist.description,
-                                fontSize = 12.sp,
-                                color = colors.onSurfaceVariant,
-                                maxLines = 1
+                                text = "${mylist.itemsCount} 本の動画",
+                                fontSize = 11.sp,
+                                color = colors.primary
                             )
                         }
-                        HycoText(
-                            text = "${mylist.itemsCount} 本の動画",
-                            fontSize = 11.sp,
-                            color = colors.primary
+                        HycoIcon(
+                            imageVector = HycoIcons.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
-                    HycoIcon(
-                        imageVector = HycoIcons.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
                 }
             }
-        }
+            }
         }
     }
 }

@@ -66,7 +66,9 @@ class LibraryViewModel(
     private var enrichHistoryJob: Job? = null
     private var enrichPlaylistJob: Job? = null
     internal var cloudHistoryJob: Job? = null
+    internal var cloudHistoryRequestId: Long = 0L
     internal var cloudMylistJob: Job? = null
+    internal var cloudMylistRequestId: Long = 0L
     internal var cloudMutationJob: Job? = null
 
     init {
@@ -98,18 +100,7 @@ class LibraryViewModel(
     }
 
     /** サブタブ (履歴 / マイリスト / ダウンロード) を切り替える */
-    fun selectSubTab(tab: LibrarySubTab) {
-        if (_uiState.value.selectedSubTab != tab) {
-            cloudHistoryJob?.cancel()
-            cloudMylistJob?.cancel()
-        }
-        _uiState.update { it.copy(selectedSubTab = tab, activePlaylist = null, activeCloudMylist = null) }
-        if (tab == LibrarySubTab.MYLIST && _uiState.value.isUserLoggedIn) {
-            refreshCloudData()
-        } else if (tab == LibrarySubTab.HISTORY && _uiState.value.isUserLoggedIn) {
-            loadHistoryTabIfNeeded(_uiState.value.selectedHistorySubTab)
-        }
-    }
+    fun selectSubTab(tab: LibrarySubTab) = switchLibrarySubTab(tab)
 
     fun deleteDownload(videoId: String) = offlineDownloadManager?.deleteDownload(videoId)
 

@@ -13,6 +13,27 @@ internal fun LibraryViewModel.currentSessionGuard(): SessionRequestGuard =
 internal fun LibraryViewModel.isSessionCurrent(guard: SessionRequestGuard): Boolean =
     sessionTracker.matches(guard)
 
+internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
+    if (uiState.value.selectedSubTab != tab) {
+        cancelCloudHistoryRequests()
+        cancelCloudMylistRequests()
+    }
+    updateUiState {
+        it.copy(
+            selectedSubTab = tab,
+            activePlaylist = null,
+            activeCloudMylist = null,
+            activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailError = null
+        )
+    }
+    if (tab == LibrarySubTab.MYLIST && uiState.value.isUserLoggedIn) {
+        refreshCloudData()
+    } else if (tab == LibrarySubTab.HISTORY && uiState.value.isUserLoggedIn) {
+        loadHistoryTabIfNeeded(uiState.value.selectedHistorySubTab)
+    }
+}
+
 internal fun LibraryViewModel.observeAccountSession() {
     sessionTracker.state
         .onEach { sessionState ->
@@ -43,8 +64,10 @@ internal fun LibraryViewModel.observeAccountSession() {
  * 端末ローカル状態（視聴履歴・ローカルプレイリスト・オフライン保存）は維持する。
  */
 internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolean) {
+    cloudHistoryRequestId++
     cloudHistoryJob?.cancel()
     cloudHistoryJob = null
+    cloudMylistRequestId++
     cloudMylistJob?.cancel()
     cloudMylistJob = null
     cloudMutationJob?.cancel()
@@ -57,12 +80,16 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
             isCloudLoading = false,
+            watchLaterError = null,
+            cloudMylistsError = null,
+            cloudMylistDetailError = null,
             cloudWatchItems = emptyList(),
             cloudWatchNextCursor = null,
             cloudWatchHasLoaded = false,
             isCloudWatchLoading = false,
             isCloudWatchLoadingMore = false,
             cloudWatchError = null,
+            cloudWatchLoadMoreError = null,
             cloudLikeItems = emptyList(),
             cloudLikePage = 1,
             cloudLikeHasMore = false,
@@ -70,6 +97,7 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
             isCloudLikeLoading = false,
             isCloudLikeLoadingMore = false,
             cloudLikeError = null,
+            cloudLikeLoadMoreError = null,
             nicoruPassiveItems = emptyList(),
             nicoruPassiveNextCursor = null,
             nicoruPassiveTotalCount = null,
@@ -77,12 +105,14 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
             isNicoruPassiveLoading = false,
             isNicoruPassiveLoadingMore = false,
             nicoruPassiveError = null,
+            nicoruPassiveLoadMoreError = null,
             nicoruActiveItems = emptyList(),
             nicoruActiveNextCursor = null,
             nicoruActiveHasLoaded = false,
             isNicoruActiveLoading = false,
             isNicoruActiveLoadingMore = false,
             nicoruActiveError = null,
+            nicoruActiveLoadMoreError = null,
         )
     }
 }

@@ -51,6 +51,7 @@ fun CloudNicoruHistoryView(
     onLoadMore: () -> Unit,
     onPlayVideoAtPosition: (String, Long?) -> Unit,
     modifier: Modifier = Modifier,
+    loadMoreError: String? = null,
     totalReceiveCount: Int? = null,
     byVideoOwner: Boolean = false,
     onToggleByVideoOwner: (Boolean) -> Unit = {},
@@ -109,7 +110,13 @@ fun CloudNicoruHistoryView(
             modifier = Modifier.weight(1f)
         ) {
             val listState = rememberLazyListState()
-            EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, onLoadMore = onLoadMore)
+            EndlessScrollEffect(
+                listState = listState,
+                hasMore = hasMore,
+                isLoadingMore = isLoadingMore,
+                loadMoreError = loadMoreError,
+                onLoadMore = onLoadMore
+            )
 
             HycoPullToRefreshBox(
                 isRefreshing = isLoading,
@@ -138,7 +145,12 @@ fun CloudNicoruHistoryView(
                             onDeleteClick = if (!isPassive) ({ deleteTarget = item }) else null
                         )
                     }
-                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, onLoadMore = onLoadMore)
+                    pagingFooterItem(
+                        isLoadingMore = isLoadingMore,
+                        hasMore = hasMore,
+                        loadMoreError = loadMoreError,
+                        onLoadMore = onLoadMore
+                    )
                 }
             }
         }
