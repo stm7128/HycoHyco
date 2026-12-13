@@ -1,8 +1,8 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,15 +27,37 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
         return
     }
     val rawComments = result.getOrDefault(emptyList())
+    val ngSnapshot = uiState.value.ngConfig
+    val settingsSnapshot = uiState.value.danmakuSettings
+    val isPortrait = DanmakuRenderPipeline.isPortraitVideo(videoId)
     val renderItems = withContext(Dispatchers.Default) {
-        DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(rawComments, uiState.value.ngConfig), isPortraitMode = videoId.startsWith("ss", true))
+        DanmakuRenderPipeline.filterAndBuild(
+            rawComments = rawComments,
+            ngConfig = ngSnapshot,
+            settings = settingsSnapshot,
+            isPortraitMode = isPortrait,
+        )
     }
-    updatePlayerUiState {
-        it.copy(
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
+    updatePlayerUiState { current ->
+        val finalRenderItems = if (current.ngConfig == ngSnapshot &&
+            !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
+        ) {
+            renderItems
+        } else {
+            DanmakuRenderPipeline.filterAndBuild(
+                rawComments = rawComments,
+                ngConfig = current.ngConfig,
+                settings = current.danmakuSettings,
+                isPortraitMode = isPortrait,
+            )
+        }
+        current.copy(
             comments = rawComments,
-            danmakuRenderItems = renderItems,
+            danmakuRenderItems = finalRenderItems,
             isCommentLoading = false,
-            pastLogDateLabel = pastLogDateLabel
+            pastLogDateLabel = pastLogDateLabel,
         )
     }
 }

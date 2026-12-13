@@ -1,11 +1,11 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRecomputeTarget
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.player.PlayerQualityResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -104,9 +104,15 @@ internal suspend fun ShortsViewModel.fetchShortPageData(
         val detail = detailDeferred.await().getOrNull() ?: return@coroutineScope null
         val stream = streamDeferred.await().getOrNull()
         val comments = commentsDeferred.await().getOrElse { emptyList() }
-        val filtered = CommentNgFilter.filter(comments, latestNgConfig)
+        val ngSnapshot = latestNgConfig
+        val settingsSnapshot = latestDanmakuSettings
         val danmaku = withContext(Dispatchers.Default) {
-            DanmakuLayoutEngine.buildRenderItems(filtered, isPortraitMode = true)
+            DanmakuRenderPipeline.filterAndBuild(
+                rawComments = comments,
+                ngConfig = ngSnapshot,
+                settings = settingsSnapshot,
+                isPortraitMode = true,
+            )
         }
         ShortPageCache(detail = detail, streamSession = stream, rawComments = comments, danmakuItems = danmaku)
     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -197,15 +203,57 @@ internal fun ShortsViewModel.refreshOwnerFollowState(
     }
 }
 
-internal fun ShortsViewModel.refreshActiveCommentsFilter() {
+internal fun ShortsViewModel.recomputeActiveDanmakuLayout() {
     val activeId = uiState.value.activeDetail?.id ?: return
-    val cached = pageCache[activeId] ?: return
+    val cached = pageCache[activeId]
+    val rawComments = cached?.rawComments ?: uiState.value.comments
+    val targetNg = latestNgConfig
+    val targetSettings = latestDanmakuSettings
     val guard = currentSessionGuard()
-    scope.launch(Dispatchers.Default) {
-        val filtered = CommentNgFilter.filter(cached.rawComments, latestNgConfig)
-        val danmaku = DanmakuLayoutEngine.buildRenderItems(filtered, isPortraitMode = true)
-        if (!isSessionCurrent(guard) || uiState.value.activeDetail?.id != activeId) return@launch
-        updateUiState { it.copy(comments = filtered, danmakuItems = danmaku) }
+    val shortGen = activeShortGeneration
+    val layoutGen = ++danmakuLayoutGeneration
+    val expectedTarget = DanmakuRecomputeTarget(activeId, targetNg, targetSettings)
+    danmakuRecomputeJob?.cancel()
+    danmakuRecomputeJob = scope.launch {
+        val (filtered, danmaku) = withContext(Dispatchers.Default) {
+            DanmakuRenderPipeline.filterAndBuildWithComments(
+                rawComments = rawComments,
+                ngConfig = targetNg,
+                settings = targetSettings,
+                isPortraitMode = true,
+            )
+        }
+        if (!isSessionCurrent(guard) ||
+            activeShortGeneration != shortGen ||
+            !DanmakuRenderPipeline.matchesRecomputeTarget(
+                expectedGeneration = layoutGen,
+                currentGeneration = danmakuLayoutGeneration,
+                expectedTarget = expectedTarget,
+                currentVideoId = uiState.value.activeDetail?.id,
+                currentNgConfig = latestNgConfig,
+                currentSettings = latestDanmakuSettings,
+            )
+        ) {
+            return@launch
+        }
+        pageCache[activeId]?.let { entry ->
+            pageCache[activeId] = entry.copy(danmakuItems = danmaku)
+        }
+        updateUiState { state ->
+            if (!DanmakuRenderPipeline.matchesRecomputeTarget(
+                    expectedGeneration = layoutGen,
+                    currentGeneration = danmakuLayoutGeneration,
+                    expectedTarget = expectedTarget,
+                    currentVideoId = state.activeDetail?.id,
+                    currentNgConfig = latestNgConfig,
+                    currentSettings = latestDanmakuSettings,
+                )
+            ) {
+                state
+            } else {
+                state.copy(comments = filtered, danmakuItems = danmaku)
+            }
+        }
     }
 }
 

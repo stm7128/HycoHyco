@@ -60,7 +60,17 @@ internal fun PlayerViewModel.observePlayerPreferences() {
     }?.launchIn(scope)
     playerPreferencesDataSource?.autoEnterPip?.onEach { pip -> updatePlayerUiState { it.copy(isAutoEnterPip = pip) } }?.launchIn(scope)
     playerPreferencesDataSource?.isResumePlaybackEnabled?.onEach { resume -> updatePlayerUiState { it.copy(isResumePlaybackEnabled = resume) } }?.launchIn(scope)
-    playerPreferencesDataSource?.danmakuSettings?.onEach { settings -> updatePlayerUiState { it.copy(danmakuSettings = settings) } }?.launchIn(scope)
+    playerPreferencesDataSource?.danmakuSettings?.onEach { settings ->
+        val current = uiState.value.danmakuSettings
+        if (danmakuSaveJob?.isActive == true && settings != current) return@onEach
+        updatePlayerUiState { it.copy(danmakuSettings = settings) }
+        if (com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics.layoutKeyChanged(current, settings)) {
+            launchDanmakuRecompute(
+                targetNgConfig = uiState.value.ngConfig,
+                targetSettings = settings,
+            )
+        }
+    }?.launchIn(scope)
     sleepTimerManager?.currentMode?.onEach { mode -> updatePlayerUiState { it.copy(sleepTimerMode = mode) } }?.launchIn(scope)
     sleepTimerManager?.remainingSeconds?.onEach { sec -> updatePlayerUiState { it.copy(sleepTimerRemainingSeconds = sec) } }?.launchIn(scope)
 }
@@ -87,6 +97,11 @@ private fun PlayerViewModel.resetSessionBoundState(
         } else {
             current.comments
         }
+        val hadTempComment = cleanedComments.size != current.comments.size
+        if (hadTempComment) {
+            danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+            danmakuLayoutGeneration++
+        }
         current.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
@@ -102,6 +117,16 @@ private fun PlayerViewModel.resetSessionBoundState(
             tagEditState = VideoTagEditState(),
             activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
+            danmakuRenderItems = if (hadTempComment) {
+                com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline.filterAndBuild(
+                    rawComments = cleanedComments,
+                    ngConfig = current.ngConfig,
+                    settings = current.danmakuSettings,
+                    isPortraitMode = com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline.isPortraitVideo(currentVideoId),
+                )
+            } else {
+                current.danmakuRenderItems
+            },
         )
     }
 

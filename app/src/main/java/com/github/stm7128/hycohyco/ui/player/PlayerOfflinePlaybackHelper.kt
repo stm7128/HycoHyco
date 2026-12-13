@@ -1,11 +1,12 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
 import com.github.stm7128.hycohyco.player.PlaybackEngine
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -39,11 +40,14 @@ object PlayerOfflinePlaybackHelper {
      */
     suspend fun buildOfflineDanmaku(
         offline: OfflinePlaybackData,
-        ngConfig: CommentNgConfig
+        ngConfig: CommentNgConfig,
+        danmakuSettings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
     ) = withContext(Dispatchers.Default) {
-        DanmakuLayoutEngine.buildRenderItems(
-            CommentNgFilter.filter(offline.comments, ngConfig),
-            isPortraitMode = offline.videoId.startsWith("ss", true)
+        DanmakuRenderPipeline.filterAndBuild(
+            rawComments = offline.comments,
+            ngConfig = ngConfig,
+            settings = danmakuSettings,
+            isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
         )
     }
 
@@ -74,16 +78,32 @@ object PlayerOfflinePlaybackHelper {
         initialPositionMs: Long? = null
     ) {
         val fakeDetail = createOfflineVideoDetail(offline)
-        val renderItems = buildOfflineDanmaku(offline, viewModel.uiState.value.ngConfig)
+        val ngSnapshot = viewModel.uiState.value.ngConfig
+        val settingsSnapshot = viewModel.uiState.value.danmakuSettings
+        val renderItems = buildOfflineDanmaku(offline, ngSnapshot, settingsSnapshot)
         viewModel.tagMutationJob?.cancel()
-        viewModel.updatePlayerUiState {
-            it.copy(
+        viewModel.danmakuRecomputeJob?.cancel(); viewModel.danmakuRecomputeJob = null
+        viewModel.danmakuLayoutGeneration++
+        viewModel.updatePlayerUiState { current ->
+            val finalRenderItems = if (current.ngConfig == ngSnapshot &&
+                !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
+            ) {
+                renderItems
+            } else {
+                DanmakuRenderPipeline.filterAndBuild(
+                    rawComments = offline.comments,
+                    ngConfig = current.ngConfig,
+                    settings = current.danmakuSettings,
+                    isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
+                )
+            }
+            current.copy(
                 videoDetail = fakeDetail,
                 isOfflineMode = true,
                 tagEditState = VideoTagEditState(),
                 comments = offline.comments,
-                danmakuRenderItems = renderItems,
-                isCommentLoading = false
+                danmakuRenderItems = finalRenderItems,
+                isCommentLoading = false,
             )
         }
         startOfflinePlayback(viewModel.playbackManager, offline)

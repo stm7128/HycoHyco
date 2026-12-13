@@ -14,7 +14,8 @@ import com.github.stm7128.hycohyco.domain.model.CommentPosition
  * @property lineHeight 仮想座標系での行高 (px)
  * @property textWidth 仮想座標系での最大行幅 (px)
  * @property totalHeight 仮想座標系での全行合計高さ (px)
- * @property virtualY 仮想座標系での描画 Y 座標
+ * @property appliedScale レイアウト計算時に適用済みの文字サイズ倍率
+ * @property appliedSpeedScale レイアウト計算時に適用済みの流れる速度倍率
  */
 data class DanmakuRenderItem(
     val comment: CommentItem,
@@ -26,18 +27,22 @@ data class DanmakuRenderItem(
     val textWidth: Float,
     val totalHeight: Float,
     val virtualY: Float,
-    val virtualCanvasWidth: Float = DanmakuConfig.VIRTUAL_WIDTH
+    val virtualCanvasWidth: Float = DanmakuConfig.VIRTUAL_WIDTH,
+    val appliedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
+    val appliedSpeedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
 ) {
     /**
      * 指定された再生時刻 [currentMs] と速度倍率 [speedScale] における仮想 X 座標を算出する
      */
-    fun calculateVirtualX(currentMs: Long, speedScale: Float = 1.0f): Float {
+    fun calculateVirtualX(currentMs: Long, speedScale: Float = appliedSpeedScale): Float {
         return when (comment.position) {
             CommentPosition.NAKA -> {
                 val elapsed = currentMs - startMs
                 val baseDuration = (endMs - startMs).coerceAtLeast(1L).toFloat()
-                val safeSpeed = if (speedScale > 0.1f) speedScale else 1.0f
-                val duration = baseDuration / safeSpeed
+                val targetSpeed = DanmakuScaleMetrics.normalizeSpeedScale(speedScale)
+                val layoutSpeed = DanmakuScaleMetrics.normalizeSpeedScale(appliedSpeedScale)
+                val relativeSpeed = (targetSpeed / layoutSpeed).coerceAtLeast(0.1f)
+                val duration = (baseDuration / relativeSpeed).coerceAtLeast(1f)
                 val progress = (elapsed / duration).coerceIn(0f, 1f)
                 val totalDistance = virtualCanvasWidth + textWidth
                 virtualCanvasWidth - (totalDistance * progress)

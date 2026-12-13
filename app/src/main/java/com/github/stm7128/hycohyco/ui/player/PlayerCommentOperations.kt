@@ -2,8 +2,8 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentItem
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,13 +69,19 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
 
     val optimisticList = (uiState.value.comments + optimisticComment).sortedBy { it.vposMs }
     val initialNgConfig = uiState.value.ngConfig
+    val initialSettings = uiState.value.danmakuSettings
+    val isPortrait = DanmakuRenderPipeline.isPortraitVideo(targetVideoId)
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
 
     updatePlayerUiState {
         it.copy(
             comments = optimisticList,
-            danmakuRenderItems = DanmakuLayoutEngine.buildRenderItems(
-                CommentNgFilter.filter(optimisticList, initialNgConfig),
-                isPortraitMode = targetVideoId.startsWith("ss", true),
+            danmakuRenderItems = DanmakuRenderPipeline.filterAndBuild(
+                rawComments = optimisticList,
+                ngConfig = initialNgConfig,
+                settings = initialSettings,
+                isPortraitMode = isPortrait,
             ),
             isCommentSubmitting = true,
         )
@@ -107,26 +113,36 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                 val finalComments = snapshot.comments.map {
                     if (it.id == tempId) realComment.copy(isMyComment = true) else it
                 }.sortedBy { it.vposMs }
+                val snapshotSettings = snapshot.danmakuSettings
 
                 val newRenderItems = withContext(Dispatchers.Default) {
-                    DanmakuLayoutEngine.buildRenderItems(
-                        CommentNgFilter.filter(finalComments, snapshot.ngConfig),
-                        isPortraitMode = targetVideoId.startsWith("ss", true),
+                    DanmakuRenderPipeline.filterAndBuild(
+                        rawComments = finalComments,
+                        ngConfig = snapshot.ngConfig,
+                        settings = snapshotSettings,
+                        isPortraitMode = isPortrait,
                     )
                 }
                 if (!isStillCurrent()) return@launch
                 commentDraftStore.clearDraft(accountKey, targetVideoId)
+                danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+                danmakuLayoutGeneration++
                 updatePlayerUiState { current ->
                     if (!isStillCurrent()) return@updatePlayerUiState current
                     val latestList = current.comments.map {
                         if (it.id == tempId) realComment.copy(isMyComment = true) else it
                     }.sortedBy { it.vposMs }
-                    val latestRender = if (latestList == finalComments && current.ngConfig == snapshot.ngConfig) {
+                    val canReuse = latestList == finalComments &&
+                        current.ngConfig == snapshot.ngConfig &&
+                        !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
+                    val latestRender = if (canReuse) {
                         newRenderItems
                     } else {
-                        DanmakuLayoutEngine.buildRenderItems(
-                            CommentNgFilter.filter(latestList, current.ngConfig),
-                            isPortraitMode = targetVideoId.startsWith("ss", true),
+                        DanmakuRenderPipeline.filterAndBuild(
+                            rawComments = latestList,
+                            ngConfig = current.ngConfig,
+                            settings = current.danmakuSettings,
+                            isPortraitMode = isPortrait,
                         )
                     }
                     current.copy(
@@ -155,11 +171,15 @@ private fun PlayerViewModel.rollbackComment(
     videoId: String,
     errorMsg: String,
 ) {
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
     updatePlayerUiState { current ->
         val restored = current.comments.filterNot { it.id == tempId }
-        val restoredRenderItems = DanmakuLayoutEngine.buildRenderItems(
-            CommentNgFilter.filter(restored, current.ngConfig),
-            isPortraitMode = videoId.startsWith("ss", true),
+        val restoredRenderItems = DanmakuRenderPipeline.filterAndBuild(
+            rawComments = restored,
+            ngConfig = current.ngConfig,
+            settings = current.danmakuSettings,
+            isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(videoId),
         )
         current.copy(
             comments = restored,
@@ -189,12 +209,18 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
     fun isStillCurrent(): Boolean =
         isSessionCurrent(guard) && requestCoordinator.isVideoGenerationCurrent(targetVideoId, playGen)
 
+    val isPortrait = DanmakuRenderPipeline.isPortraitVideo(targetVideoId)
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
+
     // 0ms 即時ローカル消去
     updatePlayerUiState { current ->
         val remaining = current.comments.filterNot { it.id == comment.id }
-        val render = DanmakuLayoutEngine.buildRenderItems(
-            CommentNgFilter.filter(remaining, current.ngConfig),
-            isPortraitMode = targetVideoId.startsWith("ss", true),
+        val render = DanmakuRenderPipeline.filterAndBuild(
+            rawComments = remaining,
+            ngConfig = current.ngConfig,
+            settings = current.danmakuSettings,
+            isPortraitMode = isPortrait,
         )
         current.copy(comments = remaining, danmakuRenderItems = render)
     }
@@ -211,22 +237,32 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
             if (!isStillCurrent()) return@launch
             val snapshot = uiState.value
             val restoredSnapshotList = insertRestoredComment(snapshot.comments, comment)
+            val snapshotSettings = snapshot.danmakuSettings
             val restoredRender = withContext(Dispatchers.Default) {
-                DanmakuLayoutEngine.buildRenderItems(
-                    CommentNgFilter.filter(restoredSnapshotList, snapshot.ngConfig),
-                    isPortraitMode = targetVideoId.startsWith("ss", true),
+                DanmakuRenderPipeline.filterAndBuild(
+                    rawComments = restoredSnapshotList,
+                    ngConfig = snapshot.ngConfig,
+                    settings = snapshotSettings,
+                    isPortraitMode = isPortrait,
                 )
             }
             if (!isStillCurrent()) return@launch
+            danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+            danmakuLayoutGeneration++
             updatePlayerUiState { current ->
                 if (!isStillCurrent()) return@updatePlayerUiState current
                 val latestList = insertRestoredComment(current.comments, comment)
-                val finalRender = if (latestList == restoredSnapshotList && current.ngConfig == snapshot.ngConfig) {
+                val canReuse = latestList == restoredSnapshotList &&
+                    current.ngConfig == snapshot.ngConfig &&
+                    !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
+                val finalRender = if (canReuse) {
                     restoredRender
                 } else {
-                    DanmakuLayoutEngine.buildRenderItems(
-                        CommentNgFilter.filter(latestList, current.ngConfig),
-                        isPortraitMode = targetVideoId.startsWith("ss", true),
+                    DanmakuRenderPipeline.filterAndBuild(
+                        rawComments = latestList,
+                        ngConfig = current.ngConfig,
+                        settings = current.danmakuSettings,
+                        isPortraitMode = isPortrait,
                     )
                 }
                 current.copy(

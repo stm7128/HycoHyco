@@ -220,9 +220,11 @@
 | `model/PlaybackSnapshot.kt` | 外部 UI（ウィジェット等）向けの不変再生状態・メタデータスナップショットモデル |
 | `danmaku/DanmakuAreaMode.kt` | 弾幕表示領域モードのプレイヤー層エイリアス |
 | `danmaku/DanmakuConfig.kt` | 16:9 / 9:16 仮想キャンバス座標系・文字サイズ・スクロール時間定数 |
-| `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび時刻・倍速に応じた仮想 X 座標計算ロジック |
-| `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測に基づく衝突回避レーン割り当てエンジン |
-| `danmaku/DanmakuCanvas.kt` | 描画時に位置取得ラムダを読み、事前確保した `Paint`/`Typeface` で弾幕を描画する。時刻順の描画項目を二分探索し、探索範囲に候補がなければ描画用の走査を省く |
+| `danmaku/DanmakuScaleMetrics.kt` | 文字倍率・速度倍率の正規化、動的レーン数・基準レーン高さ、固定 94%/複数行 95% 枠計算ヘルパー |
+| `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび適用済み倍率を考慮した時刻・倍速別仮想 X 座標計算ロジック |
+| `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測および文字倍率・速度倍率に基づく非重複レーン割り当てエンジン |
+| `danmaku/DanmakuRenderPipeline.kt` | 全 7 生成経路の共通 NG フィルタ＋レイアウト構築および非同期再計算の世代・設定照合ヘルパー |
+| `danmaku/DanmakuCanvas.kt` | 描画時に位置取得ラムダを読み、事前計算済み寸法へビューポート倍率のみを掛けて二分探索描画する Canvas（二重倍率なし） |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |

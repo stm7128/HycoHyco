@@ -1,8 +1,8 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,6 +33,8 @@ internal fun ShortsViewModel.loadPageInternal(
     lastRequestedVideoId = target.contentId
 
     playLoadJob?.cancel()
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
     cancelInteractionJobs()
     cancelTagEdit()
     playbackManager.stop()
@@ -79,13 +81,19 @@ internal fun ShortsViewModel.loadPageInternal(
 
         putPageCache(target.contentId, pageData)
         val detail = pageData.detail
-        val filteredComments = withContext(Dispatchers.Default) {
-            CommentNgFilter.filter(pageData.rawComments, latestNgConfig)
-        }
-        val danmaku = withContext(Dispatchers.Default) {
-            DanmakuLayoutEngine.buildRenderItems(filteredComments, isPortraitMode = true)
+        val ngSnapshot = latestNgConfig
+        val settingsSnapshot = latestDanmakuSettings
+        val (filteredComments, danmaku) = withContext(Dispatchers.Default) {
+            DanmakuRenderPipeline.filterAndBuildWithComments(
+                rawComments = pageData.rawComments,
+                ngConfig = ngSnapshot,
+                settings = settingsSnapshot,
+                isPortraitMode = true,
+            )
         }
         if (!isSessionCurrent(guard) || activeShortGeneration != targetGeneration) return@launch
+        danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+        danmakuLayoutGeneration++
 
         updateUiState { state ->
             if (activeShortGeneration != targetGeneration) return@updateUiState state
@@ -115,6 +123,11 @@ internal fun ShortsViewModel.loadPageInternal(
                 likeCount = detail.likeCount,
                 isOwnerFollowed = detail.isOwnerFollowed,
             )
+        }
+        if (latestNgConfig != ngSnapshot ||
+            DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, latestDanmakuSettings)
+        ) {
+            recomputeActiveDanmakuLayout()
         }
 
         playbackManager.prepareAndPlay(

@@ -48,7 +48,14 @@ internal fun ShortsViewModel.observeAccountSession() {
 
 internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
     playerPreferencesDataSource.danmakuSettings
-        .onEach { settings -> updateUiState { it.copy(danmakuSettings = settings) } }
+        .onEach { settings ->
+            val prev = latestDanmakuSettings
+            latestDanmakuSettings = settings
+            updateUiState { it.copy(danmakuSettings = settings) }
+            if (com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics.layoutKeyChanged(prev, settings)) {
+                recomputeActiveDanmakuLayout()
+            }
+        }
         .launchIn(scope)
     playerPreferencesDataSource.useNicovideoGay
         .onEach { gay -> updateUiState { it.copy(useNicovideoGay = gay) } }
@@ -56,7 +63,7 @@ internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
     ngPreferencesDataSource.ngConfig
         .onEach { config ->
             latestNgConfig = config
-            refreshActiveCommentsFilter()
+            recomputeActiveDanmakuLayout()
         }
         .launchIn(scope)
     libraryRepository.getPlaylists()
@@ -75,6 +82,8 @@ internal fun ShortsViewModel.resetSessionBoundState(
 ) {
     activeShortGeneration++
     playLoadJob?.cancel(); playLoadJob = null
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
     tagMutationJob?.cancel(); tagMutationJob = null
     extendJob?.cancel(); extendJob = null
     feedLoadJob?.cancel(); feedLoadJob = null

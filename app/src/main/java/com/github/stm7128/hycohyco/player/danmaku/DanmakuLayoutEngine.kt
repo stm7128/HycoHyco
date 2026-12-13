@@ -10,16 +10,19 @@ import kotlin.math.max
 object DanmakuLayoutEngine {
 
     /**
-     * 生のコメントリストから、衝突回避レーンを適用した描画アイテム一覧を生成する
+     * 生のコメントリストから、衝突回避レーンおよび表示設定（文字倍率・速度倍率）を適用した描画アイテム一覧を生成する
      *
      * @param comments vposMs 昇順ソート済みコメントリスト
      * @param isPortraitMode true の場合は 9:16 縦型ショート向け安全領域でレイアウト
+     * @param settings 文字倍率・速度倍率を反映する表示設定
      * @return 事前レイアウト計算済みの [DanmakuRenderItem] リスト
      */
     fun buildRenderItems(
         comments: List<CommentItem>,
-        isPortraitMode: Boolean = false
+        isPortraitMode: Boolean = false,
+        settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
     ): List<DanmakuRenderItem> {
+        val scaleSpec = DanmakuScaleMetrics.fromSettings(settings)
         val renderItems = ArrayList<DanmakuRenderItem>(comments.size)
         val virtualWidth = if (isPortraitMode) DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH else DanmakuConfig.VIRTUAL_WIDTH
         val virtualHeight = if (isPortraitMode) DanmakuConfig.PORTRAIT_VIRTUAL_HEIGHT else DanmakuConfig.VIRTUAL_HEIGHT
@@ -27,8 +30,9 @@ object DanmakuLayoutEngine {
         val usableBottom = if (isPortraitMode) virtualHeight * DanmakuConfig.PORTRAIT_SAFE_BOTTOM_RATIO else virtualHeight
         val usableHeight = (usableBottom - usableTop).coerceAtLeast(1f)
 
-        // レーンごとの直前コメント終了時刻管理
-        val laneCount = if (isPortraitMode) DanmakuConfig.PORTRAIT_LANE_COUNT else DanmakuConfig.DEFAULT_LANE_COUNT
+        // 文字倍率に応じた基準レーン高さと非重複レーン数を算出
+        val baseLaneHeight = DanmakuScaleMetrics.resolveBaseLaneHeight(scaleSpec.textScale, isPortraitMode)
+        val laneCount = DanmakuScaleMetrics.resolveLaneCount(usableHeight, baseLaneHeight)
         val nakaLaneTailEnterMs = LongArray(laneCount) // 直前コメントの右端が画面に入った時刻
         val nakaLaneLeaveMs = LongArray(laneCount)     // 直前コメントが画面左端から消えた時刻
 
@@ -37,41 +41,19 @@ object DanmakuLayoutEngine {
 
         for (comment in comments) {
             val lines = comment.body.split("\n")
-            val rawFontSize = DanmakuConfig.getFontSize(comment.size, isPortraitMode)
-            val rawLineHeight = DanmakuConfig.getLineHeight(comment.size, isPortraitMode)
-
-            // 1. 複数行 CA の高さ縮小計算 (安全領域高さを超える場合は等倍リサイズ)
-            val lineCount = lines.size
-            val rawTotalHeight = lineCount * rawLineHeight
-            val heightScale = if (rawTotalHeight > usableHeight * 0.95f) {
-                (usableHeight * 0.95f) / rawTotalHeight
-            } else {
-                1.0f
-            }
-
-            // 2. 固定コメント (UE / SHITA) の横幅オートフィット (画面幅を超える長文の左右はみ出し防止)
-            val initialFontSize = rawFontSize * heightScale
-            val initialTextWidth = calculateMaxLineWidth(lines, initialFontSize)
-            val maxSafeWidth = virtualWidth * 0.94f
-            val widthScale = if (comment.position != CommentPosition.NAKA && initialTextWidth > maxSafeWidth) {
-                maxSafeWidth / initialTextWidth
-            } else {
-                1.0f
-            }
-
-            val finalScale = heightScale * widthScale
-            val fontSize = rawFontSize * finalScale
-            val lineHeight = rawLineHeight * finalScale
-            val totalHeight = rawTotalHeight * finalScale
-            val textWidth = calculateMaxLineWidth(lines, fontSize)
+            val metrics = DanmakuScaleMetrics.computeTextMetrics(
+                lines = lines,
+                size = comment.size,
+                position = comment.position,
+                isPortraitMode = isPortraitMode,
+                textScale = scaleSpec.textScale,
+                virtualWidth = virtualWidth,
+                usableHeight = usableHeight,
+            )
 
             val startMs = comment.vposMs
-            val duration = if (comment.position == CommentPosition.NAKA) {
-                DanmakuConfig.FLOW_DURATION_MS
-            } else {
-                DanmakuConfig.FIXED_DURATION_MS
-            }
-            val endMs = startMs + duration
+            val durationMs = DanmakuScaleMetrics.resolveDurationMs(comment.position, scaleSpec.speedScale)
+            val endMs = startMs + durationMs
 
             // 3. レーン (Y 座標) の割り当て
             val virtualY = when (comment.position) {
@@ -79,41 +61,42 @@ object DanmakuLayoutEngine {
                     assignNakaLane(
                         startMs = startMs,
                         endMs = endMs,
-                        totalHeight = totalHeight,
-                        textWidth = textWidth,
-                        lineHeight = lineHeight,
+                        durationMs = durationMs,
+                        totalHeight = metrics.totalHeight,
+                        textWidth = metrics.textWidth,
+                        baseLaneHeight = baseLaneHeight,
                         laneCount = laneCount,
                         tailEnterMsArray = nakaLaneTailEnterMs,
                         leaveMsArray = nakaLaneLeaveMs,
                         virtualWidth = virtualWidth,
                         usableTop = usableTop,
-                        usableBottom = usableBottom
+                        usableBottom = usableBottom,
                     )
                 }
                 CommentPosition.UE -> {
                     assignFixedLane(
                         startMs = startMs,
                         endMs = endMs,
-                        totalHeight = totalHeight,
-                        lineHeight = lineHeight,
+                        totalHeight = metrics.totalHeight,
+                        baseLaneHeight = baseLaneHeight,
                         laneCount = laneCount,
                         laneEndMsArray = ueLaneEndMs,
                         isBottomUp = false,
                         usableTop = usableTop,
-                        usableBottom = usableBottom
+                        usableBottom = usableBottom,
                     )
                 }
                 CommentPosition.SHITA -> {
                     assignFixedLane(
                         startMs = startMs,
                         endMs = endMs,
-                        totalHeight = totalHeight,
-                        lineHeight = lineHeight,
+                        totalHeight = metrics.totalHeight,
+                        baseLaneHeight = baseLaneHeight,
                         laneCount = laneCount,
                         laneEndMsArray = shitaLaneEndMs,
                         isBottomUp = true,
                         usableTop = usableTop,
-                        usableBottom = usableBottom
+                        usableBottom = usableBottom,
                     )
                 }
             }
@@ -124,12 +107,14 @@ object DanmakuLayoutEngine {
                     lines = lines,
                     startMs = startMs,
                     endMs = endMs,
-                    fontSize = fontSize,
-                    lineHeight = lineHeight,
-                    textWidth = textWidth,
-                    totalHeight = totalHeight,
+                    fontSize = metrics.fontSize,
+                    lineHeight = metrics.lineHeight,
+                    textWidth = metrics.textWidth,
+                    totalHeight = metrics.totalHeight,
                     virtualY = virtualY,
-                    virtualCanvasWidth = virtualWidth
+                    virtualCanvasWidth = virtualWidth,
+                    appliedScale = scaleSpec.textScale,
+                    appliedSpeedScale = scaleSpec.speedScale,
                 )
             )
         }
@@ -143,23 +128,28 @@ object DanmakuLayoutEngine {
     private fun assignNakaLane(
         startMs: Long,
         endMs: Long,
+        durationMs: Long,
         totalHeight: Float,
         textWidth: Float,
-        lineHeight: Float,
+        baseLaneHeight: Float,
         laneCount: Int,
         tailEnterMsArray: LongArray,
         leaveMsArray: LongArray,
         virtualWidth: Float,
         usableTop: Float,
-        usableBottom: Float
+        usableBottom: Float,
     ): Float {
         // 自コメントの移動速度 (px/ms)
-        val speed = (virtualWidth + textWidth) / DanmakuConfig.FLOW_DURATION_MS
+        val speed = (virtualWidth + textWidth) / durationMs.toFloat().coerceAtLeast(1f)
         // 自コメントの右端が画面に入りきる時刻
         val selfTailEnterMs = startMs + (textWidth / speed).toLong()
+        // 自コメントの先頭が画面左端に到達する時刻（追いつき衝突防止）
+        val selfHeadLeaveScreenMs = startMs + (virtualWidth / speed).toLong()
 
-        // 複数行コメント (CA) が専有する連続レーン数
-        val spanLanes = kotlin.math.ceil(totalHeight / lineHeight.coerceAtLeast(1f)).toInt().coerceIn(1, laneCount)
+        // 複数行コメントや大きめ文字サイズ (BIG 等) が専有する連続レーン数
+        val spanLanes = kotlin.math.ceil(totalHeight / baseLaneHeight.coerceAtLeast(1f))
+            .toInt()
+            .coerceIn(1, laneCount)
         val maxStartLane = (laneCount - spanLanes).coerceAtLeast(0)
 
         var bestLane = 0
@@ -169,7 +159,7 @@ object DanmakuLayoutEngine {
             var canUse = true
             for (offset in 0 until spanLanes) {
                 val l = lane + offset
-                if (tailEnterMsArray[l] > startMs || leaveMsArray[l] > endMs) {
+                if (tailEnterMsArray[l] > startMs || leaveMsArray[l] > selfHeadLeaveScreenMs) {
                     canUse = false
                     break
                 }
@@ -202,7 +192,7 @@ object DanmakuLayoutEngine {
             leaveMsArray[l] = endMs
         }
 
-        val calculatedY = usableTop + (bestLane * lineHeight)
+        val calculatedY = usableTop + (bestLane * baseLaneHeight)
         val maxAllowedY = (usableBottom - totalHeight).coerceAtLeast(usableTop)
         return calculatedY.coerceIn(usableTop, maxAllowedY)
     }
@@ -214,14 +204,16 @@ object DanmakuLayoutEngine {
         startMs: Long,
         endMs: Long,
         totalHeight: Float,
-        lineHeight: Float,
+        baseLaneHeight: Float,
         laneCount: Int,
         laneEndMsArray: LongArray,
         isBottomUp: Boolean,
         usableTop: Float,
-        usableBottom: Float
+        usableBottom: Float,
     ): Float {
-        val spanLanes = kotlin.math.ceil(totalHeight / lineHeight.coerceAtLeast(1f)).toInt().coerceIn(1, laneCount)
+        val spanLanes = kotlin.math.ceil(totalHeight / baseLaneHeight.coerceAtLeast(1f))
+            .toInt()
+            .coerceIn(1, laneCount)
         val maxStartLane = (laneCount - spanLanes).coerceAtLeast(0)
 
         var assignedLane = 0
@@ -261,33 +253,14 @@ object DanmakuLayoutEngine {
         }
 
         val calculatedY = if (isBottomUp) {
-            // 下固定: 安全領域下端から totalHeight 分上に配置
-            usableBottom - totalHeight - (assignedLane * lineHeight)
+            // 下固定: 安全領域下端から totalHeight と占有レーン分だけ上に配置
+            usableBottom - totalHeight - (assignedLane * baseLaneHeight)
         } else {
             // 上固定: 安全領域上端から下に積む
-            usableTop + (assignedLane * lineHeight)
+            usableTop + (assignedLane * baseLaneHeight)
         }
 
         val maxAllowedY = (usableBottom - totalHeight).coerceAtLeast(usableTop)
         return calculatedY.coerceIn(usableTop, maxAllowedY)
-    }
-
-    /**
-     * テキスト行の最大幅を算出する（全角: 1.0em, 半角: 0.55em）
-     */
-    private fun calculateMaxLineWidth(lines: List<String>, fontSize: Float): Float {
-        var maxWidth = 0f
-        for (line in lines) {
-            var width = 0f
-            for (ch in line) {
-                width += if (ch.code <= 0x7F) {
-                    fontSize * 0.55f
-                } else {
-                    fontSize * 1.0f
-                }
-            }
-            maxWidth = max(maxWidth, width)
-        }
-        return maxWidth
     }
 }

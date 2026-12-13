@@ -7,8 +7,13 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRecomputeTarget
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * PlayerViewModel のジェスチャー設定・弾幕・NG 設定・オフライン予約関連の操作拡張
@@ -34,11 +39,58 @@ private fun PlayerViewModel.persistDanmakuSettings(
     settings: DanmakuDisplaySettings,
     debounceMs: Long = 0L
 ) {
+    val previous = uiState.value.danmakuSettings
     updatePlayerUiState { it.copy(danmakuSettings = settings) }
+    if (DanmakuScaleMetrics.layoutKeyChanged(previous, settings)) {
+        launchDanmakuRecompute(
+            targetNgConfig = uiState.value.ngConfig,
+            targetSettings = settings,
+        )
+    }
     danmakuSaveJob?.cancel()
     danmakuSaveJob = scope.launch {
         if (debounceMs > 0L) delay(debounceMs)
         playerPreferencesDataSource?.setDanmakuSettings(settings)
+    }
+}
+
+internal fun PlayerViewModel.launchDanmakuRecompute(
+    targetNgConfig: CommentNgConfig = uiState.value.ngConfig,
+    targetSettings: DanmakuDisplaySettings = uiState.value.danmakuSettings,
+) {
+    val expectedVideoId = activeVideoId
+    val rawComments = uiState.value.comments
+    val expectedTarget = DanmakuRecomputeTarget(
+        videoId = expectedVideoId,
+        ngConfig = targetNgConfig,
+        settings = targetSettings,
+    )
+    val expectedGeneration = ++danmakuLayoutGeneration
+    danmakuRecomputeJob?.cancel()
+    danmakuRecomputeJob = scope.launch {
+        val isPortrait = DanmakuRenderPipeline.isPortraitVideo(expectedVideoId)
+        val renderItems = withContext(Dispatchers.Default) {
+            DanmakuRenderPipeline.filterAndBuild(
+                rawComments = rawComments,
+                ngConfig = targetNgConfig,
+                settings = targetSettings,
+                isPortraitMode = isPortrait,
+            )
+        }
+        updatePlayerUiState { current ->
+            if (!DanmakuRenderPipeline.matchesRecomputeTarget(
+                    expectedGeneration = expectedGeneration,
+                    currentGeneration = danmakuLayoutGeneration,
+                    expectedTarget = expectedTarget,
+                    currentVideoId = activeVideoId,
+                    currentNgConfig = current.ngConfig,
+                    currentSettings = current.danmakuSettings,
+                )
+            ) {
+                return@updatePlayerUiState current
+            }
+            current.copy(danmakuRenderItems = renderItems)
+        }
     }
 }
 

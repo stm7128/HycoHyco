@@ -7,7 +7,8 @@ import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.player.CommentDraft
 import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
 import kotlinx.coroutines.Dispatchers
@@ -153,15 +154,14 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
                 if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@launch
                 val updatedRaw = (pageCache[targetVideoId]?.rawComments ?: uiState.value.comments) + posted
                 val ngConfigSnapshot = latestNgConfig
-                val filtered = withContext(Dispatchers.Default) {
-                    CommentNgFilter.filter(updatedRaw.sortedBy { it.vposMs }, ngConfigSnapshot)
-                }
-                val danmaku = withContext(Dispatchers.Default) {
-                    DanmakuLayoutEngine.buildRenderItems(filtered, isPortraitMode = true)
+                val settingsSnapshot = latestDanmakuSettings
+                val (filtered, danmaku) = withContext(Dispatchers.Default) {
+                    DanmakuRenderPipeline.filterAndBuildWithComments(updatedRaw.sortedBy { it.vposMs }, ngConfigSnapshot, settingsSnapshot, isPortraitMode = true)
                 }
                 if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@launch
                 commentDraftStore.clearDraft(accountKey, targetVideoId)
-                pageCache[targetVideoId]?.let { pageCache[targetVideoId] = it.copy(rawComments = updatedRaw) }
+                pageCache[targetVideoId]?.let { pageCache[targetVideoId] = it.copy(rawComments = updatedRaw, danmakuItems = danmaku) }
+                danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null; danmakuLayoutGeneration++
                 updateUiState { state ->
                     if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@updateUiState state
                     state.copy(
@@ -172,6 +172,9 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
                         danmakuItems = danmaku,
                         feedbackMessage = "コメントを投稿しました",
                     )
+                }
+                if (latestNgConfig != ngConfigSnapshot || DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, latestDanmakuSettings)) {
+                    recomputeActiveDanmakuLayout()
                 }
             }.onFailure { err ->
                 if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@launch

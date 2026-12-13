@@ -15,6 +15,7 @@ import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.PlaybackEngine
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.player.CommentDraftStore
@@ -57,7 +58,10 @@ class ShortsViewModel(
 
     internal val pageCache = ConcurrentHashMap<String, ShortPageCache>()
     internal var latestNgConfig = CommentNgConfig()
+    internal var latestDanmakuSettings = DanmakuDisplaySettings()
     internal var playLoadJob: Job? = null
+    internal var danmakuRecomputeJob: Job? = null
+    internal var danmakuLayoutGeneration: Long = 0L
     internal var tagMutationJob: Job? = null
     internal var extendJob: Job? = null
     internal var feedLoadJob: Job? = null
@@ -152,6 +156,9 @@ class ShortsViewModel(
         lastRequestedVideoId = null
         playLoadJob?.cancel()
         playLoadJob = null
+        danmakuRecomputeJob?.cancel()
+        danmakuRecomputeJob = null
+        danmakuLayoutGeneration++
         cancelInteractionJobs()
         cancelTagEdit()
         _uiState.update {

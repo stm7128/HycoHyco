@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
-import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -17,11 +16,9 @@ import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.PlaybackEngine
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +28,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * 動画再生画面・ミニプレイヤーおよびコメント弾幕を管理する ViewModel
@@ -68,6 +64,8 @@ class PlayerViewModel(
     internal var commentLoadJob: Job? = null
     internal var auxiliaryLoadJob: Job? = null
     internal var danmakuSaveJob: Job? = null
+    internal var danmakuRecomputeJob: Job? = null
+    internal var danmakuLayoutGeneration: Long = 0L
     internal var queueMetadataJob: Job? = null
     internal var queueMetadataGeneration: Long = 0L
     internal var tagMutationJob: Job? = null
@@ -94,11 +92,11 @@ class PlayerViewModel(
 
         ngPreferencesDataSource.ngConfig
             .onEach { config ->
-                val raw = _uiState.value.comments
-                val renderItems = withContext(Dispatchers.Default) {
-                    DanmakuLayoutEngine.buildRenderItems(CommentNgFilter.filter(raw, config), isPortraitMode = activeVideoId?.startsWith("ss", true) == true)
-                }
-                _uiState.update { it.copy(ngConfig = config, danmakuRenderItems = renderItems) }
+                _uiState.update { it.copy(ngConfig = config) }
+                launchDanmakuRecompute(
+                    targetNgConfig = config,
+                    targetSettings = _uiState.value.danmakuSettings,
+                )
             }.launchIn(scope)
 
         observeAccountSession()
@@ -244,6 +242,8 @@ class PlayerViewModel(
         sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
         commentDeleteJobs.toList().forEach { it.cancel() }
         commentDeleteJobs.clear()
+        danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+        danmakuLayoutGeneration++
     }
 
     fun expandPlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.EXPANDED) }

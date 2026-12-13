@@ -100,10 +100,10 @@ fun DanmakuCanvas(
         drawContext.canvas.nativeCanvas.withSave {
             clipRect(0f, 0f, canvasWidth, canvasHeight)
 
-            val speedScale = if (settings.speedScale > 0.1f) settings.speedScale else 1.0f
+            val speedScale = DanmakuScaleMetrics.normalizeSpeedScale(settings.speedScale)
 
             // 二分探索で現在の再生位置に関連する範囲のみを高速走査 (I-04)
-            val maxFlowDuration = (DanmakuConfig.FLOW_DURATION_MS / speedScale.coerceAtLeast(0.2f)).toLong() + 500L
+            val maxFlowDuration = (DanmakuConfig.FLOW_DURATION_MS / DanmakuScaleMetrics.MIN_SCALE).toLong() + 500L
             val minStartMs = currentPositionMs - maxFlowDuration
             var low = 0
             var high = renderItems.size - 1
@@ -125,9 +125,11 @@ fun DanmakuCanvas(
                     break
                 }
 
-                // 流れるコメント (NAKA) の場合は速度倍率に応じて表示期間を伸縮
+                // 流れるコメント (NAKA) の場合は計算済み速度と現在速度の差分のみを補正
+                val layoutSpeedScale = DanmakuScaleMetrics.normalizeSpeedScale(item.appliedSpeedScale)
+                val relativeSpeed = (speedScale / layoutSpeedScale).coerceAtLeast(0.1f)
                 val effectiveDuration = if (item.comment.position == CommentPosition.NAKA) {
-                    ((item.endMs - item.startMs) / speedScale).toLong()
+                    ((item.endMs - item.startMs) / relativeSpeed).toLong()
                 } else {
                     item.endMs - item.startMs
                 }
@@ -149,8 +151,8 @@ fun DanmakuCanvas(
                     }
                 }
 
-                // フォントスケールを反映した実テキスト幅と X 座標 (M-01: 左端カリング・黄色枠ズレ・中央揃え補正)
-                val realTextWidth = item.textWidth * scale * settings.scale
+                // レイアウト時点でスケーリング済みのため、描画ではビューポート倍率 [scale] のみを適用（二重倍率防止）
+                val realTextWidth = item.textWidth * scale
                 val realX = if (item.comment.position != CommentPosition.NAKA) {
                     offsetX + ((virtualWidth * scale) - realTextWidth) / 2f
                 } else {
@@ -164,8 +166,8 @@ fun DanmakuCanvas(
                     continue
                 }
 
-                val realFontSize = item.fontSize * scale * settings.scale
-                val realLineHeight = item.lineHeight * scale * settings.scale
+                val realFontSize = item.fontSize * scale
+                val realLineHeight = item.lineHeight * scale
                 val strokeWidth = realFontSize * DanmakuConfig.STROKE_WIDTH_RATIO
 
                 // フォント設定 (ゴシック / 明朝) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
@@ -215,13 +217,14 @@ fun DanmakuCanvas(
 
                 // パス 3: 自分が投稿したコメントの場合は黄色い枠線を描画（公式完全再現）
                 if (item.comment.isMyComment) {
-                    val padX = 4f * scale * settings.scale
-                    val padY = 2f * scale * settings.scale
+                    val myPadScale = scale * DanmakuScaleMetrics.normalizeTextScale(item.appliedScale)
+                    val padX = 4f * myPadScale
+                    val padY = 2f * myPadScale
                     val boxLeft = realX - padX
                     val boxTop = baseRealY - padY
                     val boxRight = realX + realTextWidth + padX
-                    val boxBottom = baseRealY + (item.totalHeight * scale * settings.scale) + padY
-                    myBorderPaint.strokeWidth = 2.5f * scale * settings.scale
+                    val boxBottom = baseRealY + (item.totalHeight * scale) + padY
+                    myBorderPaint.strokeWidth = 2.5f * myPadScale
                     myBorderPaint.alpha = finalAlpha
                     drawRect(boxLeft, boxTop, boxRight, boxBottom, myBorderPaint)
                 }
