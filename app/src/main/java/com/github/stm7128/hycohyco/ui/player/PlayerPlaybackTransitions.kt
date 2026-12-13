@@ -1,0 +1,202 @@
+package com.github.stm7128.hycohyco.ui.player
+
+import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.player.SleepTimerMode
+import com.github.stm7128.hycohyco.player.model.PlaybackState
+import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+
+/** 動画再生開始時の既存キュー保持ポリシー。 */
+enum class PlaybackStartQueueMode {
+    /** 既存キューを由来問わずすべて解除する。 */
+    CLEAR_ALL,
+    /** 一覧自動生成キュー・プレイリストキューのみ解除し、手動キューは保持する。 */
+    CLEAR_AUTO_AND_PLAYLIST,
+    /** 現在のキューを維持する（キュー内移動・再試行等）。 */
+    KEEP_EXISTING,
+}
+
+/** 再生開始時に適用するキュー状態の計算結果。 */
+internal data class QueueStartMutation(
+    val playbackQueue: List<String>,
+    val queueOrigin: PlaybackQueueOrigin,
+    val queueVideoSummaries: Map<String, VideoSummary>,
+    val clearedExistingQueue: Boolean,
+)
+
+/** 動画終了時に選択すべき次動作。 */
+internal enum class PlaybackEndAction {
+    STOP_BY_SLEEP_TIMER,
+    REPEAT_CURRENT,
+    PLAY_NEXT_IN_QUEUE,
+    START_SERIES_COUNTDOWN,
+    STOP_AT_END,
+}
+
+/** 再生開始要求種別に応じてキュー状態を純粋計算する。 */
+internal fun resolveQueueOnPlaybackStart(
+    currentQueue: List<String>,
+    currentOrigin: PlaybackQueueOrigin,
+    currentSummaries: Map<String, VideoSummary>,
+    queueMode: PlaybackStartQueueMode,
+    videoDetail: VideoDetail? = null,
+    recommendVideos: List<VideoSummary> = emptyList(),
+): QueueStartMutation {
+    val shouldClear = when (queueMode) {
+        PlaybackStartQueueMode.CLEAR_ALL -> currentQueue.isNotEmpty() || currentOrigin != PlaybackQueueOrigin.NONE
+        PlaybackStartQueueMode.CLEAR_AUTO_AND_PLAYLIST ->
+            currentOrigin == PlaybackQueueOrigin.COLLECTION_AUTO || currentOrigin == PlaybackQueueOrigin.PLAYLIST
+        PlaybackStartQueueMode.KEEP_EXISTING -> false
+    }
+    if (shouldClear) {
+        return QueueStartMutation(
+            playbackQueue = emptyList(),
+            queueOrigin = PlaybackQueueOrigin.NONE,
+            queueVideoSummaries = emptyMap(),
+            clearedExistingQueue = true,
+        )
+    }
+    return QueueStartMutation(
+        playbackQueue = currentQueue,
+        queueOrigin = currentOrigin,
+        queueVideoSummaries = collectKnownQueueSummaries(
+            queueIds = currentQueue,
+            existingSummaries = currentSummaries,
+            videoDetail = videoDetail,
+            recommendVideos = recommendVideos,
+        ),
+        clearedExistingQueue = false,
+    )
+}
+
+/**
+ * 動画終了時の遷移優先順位を純粋判定する。
+ *
+ * 1. 動画終了時スリープタイマー停止 -> 2. リピート -> 3. 有効キュー次動画 -> 4. シリーズ自動再生 -> 5. 停止
+ */
+internal fun resolvePlaybackEndAction(
+    sleepTimerStoppedPlayback: Boolean,
+    sleepTimerMode: SleepTimerMode,
+    isRepeatOne: Boolean,
+    playbackQueue: List<String>,
+    queueOrigin: PlaybackQueueOrigin,
+    currentVideoId: String?,
+    isAutoplayEnabled: Boolean,
+    hasSeriesNext: Boolean,
+): PlaybackEndAction {
+    if (sleepTimerStoppedPlayback || sleepTimerMode == SleepTimerMode.END_OF_VIDEO) {
+        return PlaybackEndAction.STOP_BY_SLEEP_TIMER
+    }
+    if (isRepeatOne) {
+        return PlaybackEndAction.REPEAT_CURRENT
+    }
+    val nav = resolveQueueNavigation(playbackQueue, currentVideoId)
+    if (nav.currentIndex >= 0) {
+        val nextId = nav.nextVideoId ?: return PlaybackEndAction.STOP_AT_END
+        if (nextId.isNotBlank()) {
+            if (queueOrigin == PlaybackQueueOrigin.COLLECTION_AUTO && !isAutoplayEnabled) {
+                return PlaybackEndAction.STOP_AT_END
+            }
+            return PlaybackEndAction.PLAY_NEXT_IN_QUEUE
+        }
+    }
+    if (isAutoplayEnabled && hasSeriesNext) {
+        return PlaybackEndAction.START_SERIES_COUNTDOWN
+    }
+    return PlaybackEndAction.STOP_AT_END
+}
+
+/** [PlayerViewModel] 側の再生状態更新と終了遷移処理を集約する。 */
+internal fun PlayerViewModel.handlePlaybackStateUpdate(state: PlaybackState) {
+    val current = uiState.value
+    if (current.displayMode == PlayerDisplayMode.HIDDEN && current.videoDetail == null) {
+        return
+    }
+    updatePlayerUiState { it.copy(playbackState = state) }
+    if (state is PlaybackState.Ready && !state.isPlaying) {
+        saveCurrentProgress()
+    }
+    if (state is PlaybackState.Ended) {
+        val stoppedBySleep = sleepTimerManager?.consumePendingVideoEndStop() == true
+        val latest = uiState.value
+        val currentId = activeVideoId ?: latest.videoDetail?.id
+        when (
+            resolvePlaybackEndAction(
+                sleepTimerStoppedPlayback = stoppedBySleep,
+                sleepTimerMode = latest.sleepTimerMode,
+                isRepeatOne = latest.isRepeatOne,
+                playbackQueue = latest.playbackQueue,
+                queueOrigin = latest.queueOrigin,
+                currentVideoId = currentId,
+                isAutoplayEnabled = latest.isAutoplayEnabled,
+                hasSeriesNext = latest.videoDetail?.series?.next != null,
+            )
+        ) {
+            PlaybackEndAction.PLAY_NEXT_IN_QUEUE -> playNextInQueue()
+            PlaybackEndAction.START_SERIES_COUNTDOWN -> handleSeriesPlaybackEnded()
+            PlaybackEndAction.STOP_BY_SLEEP_TIMER,
+            PlaybackEndAction.REPEAT_CURRENT,
+            PlaybackEndAction.STOP_AT_END -> Unit
+        }
+    }
+}
+
+/** 世代一致時のみ遅延取得されたサマリーを状態へ反映する純粋関数。 */
+internal fun mergeQueueSummariesIfGenerationMatches(
+    state: PlayerUiState,
+    requestGeneration: Long,
+    currentGeneration: Long,
+    fetchedMap: Map<String, VideoSummary>,
+): PlayerUiState {
+    if (requestGeneration != currentGeneration || fetchedMap.isEmpty()) return state
+    return state.copy(
+        queueVideoSummaries = collectKnownQueueSummaries(
+            queueIds = state.playbackQueue,
+            existingSummaries = state.queueVideoSummaries + fetchedMap,
+            videoDetail = state.videoDetail,
+            recommendVideos = state.recommendVideos,
+        ),
+    )
+}
+
+/** 再生開始時の UI リセットとキュー引き継ぎ/解除を適用した次状態を構築する。 */
+internal fun buildPlaybackStartUiState(
+    current: PlayerUiState,
+    queueMode: PlaybackStartQueueMode,
+): Pair<PlayerUiState, Boolean> {
+    val queueMutation = resolveQueueOnPlaybackStart(
+        currentQueue = current.playbackQueue,
+        currentOrigin = current.queueOrigin,
+        currentSummaries = current.queueVideoSummaries,
+        queueMode = queueMode,
+        videoDetail = current.videoDetail,
+        recommendVideos = current.recommendVideos,
+    )
+    val next = current.copy(
+        displayMode = PlayerDisplayMode.EXPANDED,
+        isLoading = true,
+        isCommentLoading = true,
+        errorMessage = null,
+        videoDetail = null,
+        comments = emptyList(),
+        danmakuRenderItems = emptyList(),
+        recommendVideos = emptyList(),
+        isRecommendLoading = true,
+        isOfflineMode = false,
+        isLiked = false,
+        likeCount = 0L,
+        isOwnerFollowed = false,
+        isSelfOwner = false,
+        nextVideoCountdownSeconds = null,
+        pastLogDateLabel = null,
+        tagEditState = VideoTagEditState(),
+        contentTree = null,
+        isContentTreeLoading = true,
+        contentTreeError = null,
+        playbackQueue = queueMutation.playbackQueue,
+        queueOrigin = queueMutation.queueOrigin,
+        queueVideoSummaries = queueMutation.queueVideoSummaries,
+        isQueueMetadataLoading = if (queueMutation.clearedExistingQueue) false else current.isQueueMetadataLoading,
+    )
+    return next to queueMutation.clearedExistingQueue
+}

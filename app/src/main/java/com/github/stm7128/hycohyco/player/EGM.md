@@ -9,7 +9,7 @@ Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS stream
 - `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` - 再生サービスの安全起動集約と、`Dispatchers.Main.immediate` ＋ `MediaController` 優先によるウィジェット操作（再生/一時停止・シーク・実状態同期）を担うディスパッチャ。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから `mediaId` 付き `MediaSource` を構築する内部ヘルパー。
 - `[SleepTimerManager.kt:SleepTimerMode]` - Enum defining timer modes `OFF`, `MIN_15`, `MIN_30`, `MIN_60`, and `END_OF_VIDEO`.
-- `[SleepTimerManager.kt:SleepTimerManager]` - Sleep timer controller exposing `currentMode: StateFlow<SleepTimerMode>`, `remainingSeconds: StateFlow<Int?>`, `setTimer(mode)`, `onVideoEnded()`, and `cancelTimer()`.
+- `[SleepTimerManager.kt:SleepTimerManager]` - Sleep timer controller exposing `currentMode: StateFlow<SleepTimerMode>`, `remainingSeconds: StateFlow<Int?>`, `setTimer(mode)`, `onVideoEnded()`, `consumePendingVideoEndStop()`, `clearPendingVideoEndStop()`, and `cancelTimer()`.
 - [danmaku](./danmaku/EGM.md) - Virtual-canvas danmaku layout engine and zero-allocation Compose `Canvas` renderer.
 - [gesture](./gesture/EGM.md) - Touch gesture overlay container (`PlayerGestureBox`) and HUD feedback (`PlayerGestureHud`).
 - [model](./model/EGM.md) - `PlaybackState` sealed interface and state accessor extensions.

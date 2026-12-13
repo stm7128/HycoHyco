@@ -19,7 +19,6 @@ import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
-import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoDarkThemeScope
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoBottomBar
@@ -30,7 +29,6 @@ import com.github.stm7128.hycohyco.ui.home.HomeScreen
 import com.github.stm7128.hycohyco.ui.library.LibraryScreen
 import com.github.stm7128.hycohyco.ui.player.PlayerDisplayMode
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
-import com.github.stm7128.hycohyco.ui.player.setPlaybackQueue
 import com.github.stm7128.hycohyco.ui.search.SearchScreen
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsScreen
@@ -115,31 +113,14 @@ fun MainShellScreen(
         }
     }
 
-    val openShort: (String, List<VideoSummary>) -> Unit = { videoId, queue ->
-        playerViewModel.closePlayer()
-        shortsViewModel.openShortById(videoId = videoId, context = context, initialQueue = queue)
-    }
-
-    val playStandardOrShort: (String, Long?, Boolean) -> Unit = { videoId, posMs, forceOffline ->
-        launchPlayStandardOrShort(
-            videoId = videoId, posMs = posMs, forceOffline = forceOffline,
-            selectedTab = selectedTab, onSelectTab = onSelectTab,
-            playerViewModel = playerViewModel, shortsViewModel = shortsViewModel,
-            context = context, openShort = openShort
-        )
-    }
-
-    val playInStandardPlayer: (String) -> Unit = { videoId ->
-        releaseShortsForStandardPlayback(shortsViewModel, selectedTab, onSelectTab)
-        playerViewModel.playVideo(videoId, context)
-    }
-
-    val searchVideoTag: (String) -> Unit = { tag ->
-        launchSearchTagFromShell(tag, false, playerViewModel, shortsViewModel, searchViewModel, onSelectTab)
-    }
-    val searchShortTag: (String) -> Unit = { tag ->
-        launchSearchTagFromShell(tag, true, playerViewModel, shortsViewModel, searchViewModel, onSelectTab)
-    }
+    val actions = rememberMainShellPlaybackActions(
+        context = context,
+        playerViewModel = playerViewModel,
+        shortsViewModel = shortsViewModel,
+        searchViewModel = searchViewModel,
+        selectedTab = selectedTab,
+        onSelectTab = onSelectTab,
+    )
 
     val visibleTabs = remember(showShortsBottomTab) {
         if (showShortsBottomTab) MainTab.entries else MainTab.entries.filter { it != MainTab.SHORTS }
@@ -155,7 +136,7 @@ fun MainShellScreen(
             onExitFullscreen = { if (isFullscreen) toggleFullscreen() },
             playerViewModel = playerViewModel,
             playerUiState = playerUiState,
-            onStartStandardPlayback = playInStandardPlayer,
+            onStartStandardPlayback = actions.playQueuedInStandardPlayer,
             onOpenUser = onOpenUserPage,
             context = context,
         ) {
@@ -196,8 +177,8 @@ fun MainShellScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (selectedTab) {
                         MainTab.HOME -> HomeScreen(
-                            onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                            onOpenShort = openShort,
+                            onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
+                            onOpenShort = actions.openShort,
                             onSearchTag = { tag ->
                                 onSelectTab(MainTab.SEARCH)
                                 searchViewModel.searchTag(tag = tag, isShorts = false)
@@ -209,17 +190,17 @@ fun MainShellScreen(
                             viewModel = shortsViewModel,
                             isOverlayMode = false,
                             onClose = { onSelectTab(MainTab.HOME) },
-                            onOpenBaseVideo = playInStandardPlayer,
+                            onOpenBaseVideo = actions.playInStandardPlayer,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(bottom = innerPadding.calculateBottomPadding()),
                             hasActiveOverlay = hasActiveOverlay,
-                            onSearchShortTag = searchShortTag
+                            onSearchShortTag = actions.searchShortTag
                         )
 
                         MainTab.SEARCH -> SearchScreen(
-                            onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                            onOpenShort = openShort,
+                            onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
+                            onOpenShort = actions.openShort,
                             onOpenMylist = onOpenMylist,
                             onOpenSeries = onOpenSeries,
                             contentPadding = innerPadding,
@@ -229,16 +210,10 @@ fun MainShellScreen(
                         MainTab.LIBRARY -> LibraryScreen(
                             isPlayerExpanded = playerUiState.displayMode == PlayerDisplayMode.EXPANDED,
                             hasActiveOverlay = hasActiveOverlay,
-                            onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                            onPlayVideoAtPosition = { id, posMs -> playStandardOrShort(id, posMs, false) },
-                            onPlayDownloadedVideo = { id -> playStandardOrShort(id, null, true) },
-                            onPlayPlaylist = { videoIds, startIndex ->
-                                val startId = videoIds.getOrNull(startIndex)
-                                if (!startId.isNullOrBlank()) {
-                                    playerViewModel.setPlaybackQueue(videoIds.filter(String::isNotBlank))
-                                    playInStandardPlayer(startId)
-                                }
-                            },
+                            onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
+                            onPlayVideoAtPosition = { id, posMs -> actions.playStandardOrShort(id, posMs, false) },
+                            onPlayDownloadedVideo = { id -> actions.playStandardOrShort(id, null, true) },
+                            onPlayPlaylist = actions.playPlaylistIds,
                             contentPadding = innerPadding
                         )
 
@@ -252,8 +227,8 @@ fun MainShellScreen(
                             onDefaultHomeModeChanged = onDefaultHomeModeChanged,
                             gestureMode = gestureMode,
                             onGestureModeChanged = onGestureModeChanged,
-                            onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                            onOpenShort = openShort,
+                            onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
+                            onOpenShort = actions.openShort,
                             contentPadding = innerPadding
                         )
                     }
@@ -264,14 +239,14 @@ fun MainShellScreen(
         MainShellAuxiliaryOverlays(
             shortsViewModel = shortsViewModel, shortsUiState = shortsUiState,
             isInPip = isInPip, hasActiveOverlay = hasActiveOverlay,
-            onOpenBaseVideoFromShorts = playInStandardPlayer, onSearchShortTag = searchShortTag,
+            onOpenBaseVideoFromShorts = actions.playInStandardPlayer, onSearchShortTag = actions.searchShortTag,
             openedUserId = openedUserId, onCloseUserPage = onCloseUserPage,
-            onPlayVideoFromUser = { id -> playStandardOrShort(id, null, false) },
-            onOpenShortFromUser = openShort,
+            onPlayVideoFromUser = { id -> actions.playStandardOrShort(id, null, false) },
+            onOpenShortFromUser = actions.openShort,
             openedMylistId = openedMylistId, onCloseMylist = onCloseMylist,
-            onPlayVideoFromMylist = { id -> playStandardOrShort(id, null, false) },
+            onPlayVideoFromMylist = { id -> actions.playStandardOrShort(id, null, false) },
             openedSeriesId = openedSeriesId, onCloseSeries = onCloseSeries,
-            onPlayVideoFromSeries = { id -> playStandardOrShort(id, null, false) },
+            onPlayVideoFromSeries = { id -> actions.playStandardOrShort(id, null, false) },
         )
 
         HycoDarkThemeScope(enabled = isFullscreen) {
@@ -279,9 +254,9 @@ fun MainShellScreen(
                 playerViewModel = playerViewModel, playerUiState = playerUiState,
                 isInPip = isInPip, isFullscreen = isFullscreen, hasActiveOverlay = hasActiveOverlay,
                 onToggleFullscreen = toggleFullscreen,
-                onPlayVideo = { id -> playStandardOrShort(id, null, false) },
-                onOpenShort = openShort,
-                onSearchTag = searchVideoTag, onOpenMylist = onOpenMylist,
+                onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
+                onOpenShort = actions.openShort,
+                onSearchTag = actions.searchVideoTag, onOpenMylist = onOpenMylist,
                 onOpenSeries = onOpenSeries, context = context
             )
         }

@@ -11,19 +11,38 @@ import kotlinx.coroutines.withContext
 /**
  * [PlayerViewModel] の再生キュー操作（シート開閉・スキップ・並び替え・削除・メタデータ解決）拡張。
  */
-fun PlayerViewModel.setPlaybackQueue(queue: List<String>) {
+fun PlayerViewModel.setPlaybackQueue(
+    queue: List<String>,
+    origin: PlaybackQueueOrigin = PlaybackQueueOrigin.PLAYLIST,
+    initialSummaries: Map<String, VideoSummary> = emptyMap(),
+) {
+    queueMetadataJob?.cancel()
+    queueMetadataGeneration++
+    val resolvedOrigin = if (queue.isEmpty()) PlaybackQueueOrigin.NONE else origin
     updatePlayerUiState { state ->
         state.copy(
             playbackQueue = queue,
+            queueOrigin = resolvedOrigin,
             queueVideoSummaries = collectKnownQueueSummaries(
                 queueIds = queue,
-                existingSummaries = state.queueVideoSummaries,
+                existingSummaries = state.queueVideoSummaries + initialSummaries,
                 videoDetail = state.videoDetail,
                 recommendVideos = state.recommendVideos,
             ),
+            isQueueMetadataLoading = false,
         )
     }
     if (uiState.value.isQueueSheetVisible) refreshQueueMetadata()
+}
+
+/** 構築済みの [PlaybackQueueLaunchPlan] を適用して開始動画を即座に再生する。 */
+fun PlayerViewModel.playQueueWithPlan(plan: PlaybackQueueLaunchPlan, context: Context? = null) {
+    setPlaybackQueue(
+        queue = plan.queueIds,
+        origin = plan.origin,
+        initialSummaries = plan.initialSummaries,
+    )
+    playQueueVideo(plan.startVideoId, context)
 }
 
 fun PlayerViewModel.toggleQueueSheet(visible: Boolean) {
@@ -32,6 +51,8 @@ fun PlayerViewModel.toggleQueueSheet(visible: Boolean) {
 }
 
 fun PlayerViewModel.refreshQueueMetadata() {
+    queueMetadataJob?.cancel()
+    val generation = ++queueMetadataGeneration
     val state = uiState.value
     val queue = state.playbackQueue
     val initialKnown = collectKnownQueueSummaries(
@@ -44,45 +65,37 @@ fun PlayerViewModel.refreshQueueMetadata() {
         updatePlayerUiState { it.copy(queueVideoSummaries = initialKnown) }
     }
     val missingIds = findMissingQueueVideoIds(queue, initialKnown)
-    if (missingIds.isEmpty()) return
+    if (missingIds.isEmpty()) {
+        updatePlayerUiState { it.copy(isQueueMetadataLoading = false) }
+        return
+    }
 
-    queueMetadataJob?.cancel()
     queueMetadataJob = viewModelScope.launch {
         updatePlayerUiState { it.copy(isQueueMetadataLoading = true) }
         try {
             val offlineMap = resolveOfflineQueueSummaries(missingIds)
+            if (generation != queueMetadataGeneration) return@launch
             if (offlineMap.isNotEmpty()) {
                 updatePlayerUiState { current ->
-                    current.copy(
-                        queueVideoSummaries = collectKnownQueueSummaries(
-                            queueIds = current.playbackQueue,
-                            existingSummaries = current.queueVideoSummaries + offlineMap,
-                            videoDetail = current.videoDetail,
-                            recommendVideos = current.recommendVideos,
-                        )
-                    )
+                    mergeQueueSummariesIfGenerationMatches(current, generation, queueMetadataGeneration, offlineMap)
                 }
             }
             val remaining = missingIds.filter { it !in offlineMap }
             if (remaining.isNotEmpty()) {
                 videoRepository.getVideoSummaries(remaining).onSuccess { fetched ->
+                    if (generation != queueMetadataGeneration) return@launch
                     if (fetched.isNotEmpty()) {
                         val fetchedMap = fetched.associateBy { it.contentId }
                         updatePlayerUiState { current ->
-                            current.copy(
-                                queueVideoSummaries = collectKnownQueueSummaries(
-                                    queueIds = current.playbackQueue,
-                                    existingSummaries = current.queueVideoSummaries + fetchedMap,
-                                    videoDetail = current.videoDetail,
-                                    recommendVideos = current.recommendVideos,
-                                )
-                            )
+                            mergeQueueSummariesIfGenerationMatches(current, generation, queueMetadataGeneration, fetchedMap)
                         }
                     }
                 }
             }
         } finally {
-            updatePlayerUiState { it.copy(isQueueMetadataLoading = false) }
+            if (generation == queueMetadataGeneration) {
+                updatePlayerUiState { it.copy(isQueueMetadataLoading = false) }
+            }
         }
     }
 }
@@ -126,7 +139,7 @@ fun PlayerViewModel.playNextInQueue(context: Context? = null) {
 fun PlayerViewModel.playQueueVideo(videoId: String, context: Context? = null) {
     if (videoId.isBlank()) return
     cancelNextVideoCountdown()
-    playVideo(videoId, context)
+    playVideo(videoId, context, queueMode = PlaybackStartQueueMode.KEEP_EXISTING)
 }
 
 fun PlayerViewModel.moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -167,8 +180,14 @@ fun PlayerViewModel.removeQueueItem(index: Int) {
 
 fun PlayerViewModel.clearPlaybackQueue() {
     queueMetadataJob?.cancel()
+    queueMetadataGeneration++
     updatePlayerUiState {
-        it.copy(playbackQueue = emptyList(), queueVideoSummaries = emptyMap(), isQueueMetadataLoading = false)
+        it.copy(
+            playbackQueue = emptyList(),
+            queueOrigin = PlaybackQueueOrigin.NONE,
+            queueVideoSummaries = emptyMap(),
+            isQueueMetadataLoading = false,
+        )
     }
 }
 
@@ -181,7 +200,15 @@ internal fun PlayerViewModel.queueVideo(videoId: String, playNext: Boolean): Que
         ?: state.videoDetail?.id.takeIf { state.errorMessage == null }
     val result = decideQueueAction(currentId, state.playbackQueue, videoId, playNext)
     if (result.first == QueueActionResult.ADDED || result.first == QueueActionResult.START_NOW) {
-        setPlaybackQueue(result.second)
+        val nextOrigin = if (result.first == QueueActionResult.START_NOW ||
+            state.queueOrigin == PlaybackQueueOrigin.NONE ||
+            state.queueOrigin == PlaybackQueueOrigin.COLLECTION_AUTO
+        ) {
+            PlaybackQueueOrigin.MANUAL
+        } else {
+            state.queueOrigin
+        }
+        setPlaybackQueue(result.second, origin = nextOrigin)
     }
     return result.first
 }

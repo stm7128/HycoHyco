@@ -16,7 +16,6 @@ import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuLayoutEngine
-import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +54,7 @@ class PlayerViewModel(
     internal var auxiliaryLoadJob: kotlinx.coroutines.Job? = null
     internal var danmakuSaveJob: kotlinx.coroutines.Job? = null
     internal var queueMetadataJob: kotlinx.coroutines.Job? = null
+    internal var queueMetadataGeneration: Long = 0L
     internal var tagMutationJob: kotlinx.coroutines.Job? = null
     @Volatile internal var activeVideoId: String? = null
 
@@ -64,22 +64,8 @@ class PlayerViewModel(
 
     init {
         playbackManager.playbackState
-            .onEach { state ->
-                if (_uiState.value.displayMode == PlayerDisplayMode.HIDDEN && _uiState.value.videoDetail == null) {
-                    return@onEach
-                }
-                _uiState.update { it.copy(playbackState = state) }
-                if (state is PlaybackState.Ready && !state.isPlaying) {
-                    saveCurrentProgress()
-                }
-                if (state is PlaybackState.Ended && !_uiState.value.isRepeatOne) {
-                    if (_uiState.value.playbackQueue.isNotEmpty()) {
-                        playNextInQueue()
-                    } else if (_uiState.value.isAutoplayEnabled && _uiState.value.videoDetail?.series?.next != null) {
-                        handleSeriesPlaybackEnded()
-                    }
-                }
-            }.launchIn(viewModelScope)
+            .onEach { handlePlaybackStateUpdate(it) }
+            .launchIn(viewModelScope)
 
         ngPreferencesDataSource.ngConfig
             .onEach { config ->
@@ -110,11 +96,18 @@ class PlayerViewModel(
     }
 
     /** 指定された動画 ID の再生を開始する */
-    fun playVideo(videoId: String, context: Context? = null, forceOffline: Boolean = false, initialPositionMs: Long? = null) {
+    fun playVideo(
+        videoId: String,
+        context: Context? = null,
+        forceOffline: Boolean = false,
+        initialPositionMs: Long? = null,
+        queueMode: PlaybackStartQueueMode = PlaybackStartQueueMode.CLEAR_AUTO_AND_PLAYLIST,
+    ) {
         playJob?.cancel()
         commentLoadJob?.cancel()
         auxiliaryLoadJob?.cancel()
         tagMutationJob?.cancel()
+        sleepTimerManager?.clearPendingVideoEndStop()
         activeVideoId = videoId
         playJob = viewModelScope.launch {
             seriesCountdownJob?.cancel()
@@ -122,15 +115,15 @@ class PlayerViewModel(
             saveCurrentProgress()
             playbackManager.stop()
 
-            _uiState.update {
-                it.copy(
-                    displayMode = PlayerDisplayMode.EXPANDED, isLoading = true, isCommentLoading = true,
-                    errorMessage = null, videoDetail = null, comments = emptyList(), danmakuRenderItems = emptyList(),
-                    recommendVideos = emptyList(), isRecommendLoading = true, isOfflineMode = false,
-                    isLiked = false, likeCount = 0L, isOwnerFollowed = false, isSelfOwner = false,
-                    nextVideoCountdownSeconds = null, pastLogDateLabel = null, tagEditState = VideoTagEditState(),
-                    contentTree = null, isContentTreeLoading = true, contentTreeError = null
-                )
+            var clearedQueue = false
+            _uiState.update { current ->
+                val (nextState, didClear) = buildPlaybackStartUiState(current, queueMode)
+                clearedQueue = didClear
+                nextState
+            }
+            if (clearedQueue) {
+                queueMetadataJob?.cancel()
+                queueMetadataGeneration++
             }
 
             if (context != null) {
@@ -252,7 +245,10 @@ class PlayerViewModel(
 
     fun closePlayer() {
         activeVideoId = null
-        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel(); queueMetadataJob?.cancel(); tagMutationJob?.cancel()
+        seriesCountdownJob?.cancel(); seriesCountdownJob = null
+        playJob?.cancel(); commentLoadJob?.cancel(); auxiliaryLoadJob?.cancel()
+        queueMetadataJob?.cancel(); queueMetadataGeneration++; tagMutationJob?.cancel()
+        sleepTimerManager?.clearPendingVideoEndStop()
         saveCurrentProgress()
         playbackManager.stop()
         _uiState.update {
@@ -260,6 +256,8 @@ class PlayerViewModel(
                 displayMode = PlayerDisplayMode.HIDDEN, videoDetail = null,
                 comments = emptyList(), danmakuRenderItems = emptyList(),
                 errorMessage = null, isOfflineMode = false, tagEditState = VideoTagEditState(),
+                playbackQueue = emptyList(), queueOrigin = PlaybackQueueOrigin.NONE,
+                queueVideoSummaries = emptyMap(), nextVideoCountdownSeconds = null,
                 isQueueSheetVisible = false, isQueueMetadataLoading = false,
             )
         }
@@ -267,20 +265,14 @@ class PlayerViewModel(
 
     /** エラー発生時や読み込み失敗時に現在の動画を再試行する */
     fun retryCurrentVideo(context: Context? = null) {
-        val videoId = _uiState.value.videoDetail?.id
-        if (!videoId.isNullOrBlank()) {
-            val currentPos = _uiState.value.playbackState.currentPositionMs
-            playVideo(videoId, context, initialPositionMs = currentPos)
-        }
+        val videoId = _uiState.value.videoDetail?.id ?: return
+        val currentPos = _uiState.value.playbackState.currentPositionMs
+        playVideo(videoId, context, initialPositionMs = currentPos, queueMode = PlaybackStartQueueMode.KEEP_EXISTING)
     }
 
-    private fun saveCurrentProgress() {
+    internal fun saveCurrentProgress() {
         viewModelScope.launch {
-            PlayerResumeHelper.saveCurrentProgress(
-                libraryRepository,
-                _uiState.value.videoDetail,
-                _uiState.value.playbackState
-            )
+            PlayerResumeHelper.saveCurrentProgress(libraryRepository, _uiState.value.videoDetail, _uiState.value.playbackState)
         }
     }
 

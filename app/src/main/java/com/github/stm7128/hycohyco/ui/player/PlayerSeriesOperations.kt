@@ -69,7 +69,12 @@ fun PlayerViewModel.cancelNextVideoCountdown() {
 fun PlayerViewModel.playNextSeriesVideo(context: Context? = null) {
     val nextVideo = uiState.value.videoDetail?.series?.next ?: return
     cancelNextVideoCountdown()
-    playVideo(videoId = nextVideo.id, context = context)
+    val keepQueue = nextVideo.id in uiState.value.playbackQueue
+    playVideo(
+        videoId = nextVideo.id,
+        context = context,
+        queueMode = if (keepQueue) PlaybackStartQueueMode.KEEP_EXISTING else PlaybackStartQueueMode.CLEAR_ALL,
+    )
 }
 
 /**
@@ -78,5 +83,10 @@ fun PlayerViewModel.playNextSeriesVideo(context: Context? = null) {
 fun PlayerViewModel.playPrevSeriesVideo(context: Context? = null) {
     val prevVideo = uiState.value.videoDetail?.series?.prev ?: return
     cancelNextVideoCountdown()
-    playVideo(videoId = prevVideo.id, context = context)
+    val keepQueue = prevVideo.id in uiState.value.playbackQueue
+    playVideo(
+        videoId = prevVideo.id,
+        context = context,
+        queueMode = if (keepQueue) PlaybackStartQueueMode.KEEP_EXISTING else PlaybackStartQueueMode.CLEAR_ALL,
+    )
 }

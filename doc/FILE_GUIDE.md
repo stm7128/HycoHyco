@@ -250,6 +250,7 @@
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
 | `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションおよび動画アクションホスト連携を統括 |
+| `ui/main/MainShellPlaybackActions.kt` | 通常・ショート・プレイリスト・コレクションキュー付き再生・タグ検索アクションの統括ホルダー |
 | `ui/main/MainShellVideoActionHost.kt` | `HycoOverlayHost` 内側で `LocalVideoItemActionDispatcher` を供給し、`VideoItemActionSheet`・`AddToPlaylistSheet`・`HycoUrlShareSheet` を統括する単一ルートホスト |
 | `ui/main/MainShellOverlayHelpers.kt` | `MainShellScreen` のタグ検索ジャンプ・ショート連携・`MainTab` サニタイズ補助関数群 |
 | `ui/main/MainShellPlayerOverlays.kt` | 展開プレイヤーシートとドラッグ移動可能ミニプレイヤーのオーバーレイホスト |
@@ -360,8 +361,10 @@
 | `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
 | `PlayerViewModel.kt` | 動画読み込み・Media3 再生・コメント取得・画質切替・リトライ・レジューム保存を司る中核 ViewModel |
 | `PlayerPlaybackControls.kt` | ジェスチャー・ダブルタップ秒数・弾幕/NG・音声共存・自動 PiP・レジューム ON/OFF・オフライン保存拡張関数群 |
-| `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・オフライン＋API メタデータ補完）拡張関数群 |
+| `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・プラン付き置換起動・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・世代保護付きメタデータ補完）拡張関数群 |
 | `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの挿入・追加・並び替え・削除・前後ナビゲーション算出・サマリ合成純粋関数および `PlayerQueueActions` |
+| `PlaybackQueueBuilder.kt` | 表示済み一覧からショート・空ID・重複を除外して初期サマリー付きキュープランを生成する純粋ビルダー |
+| `PlayerPlaybackTransitions.kt` | キュー所有権別の開始時保持/解除・動画終了時優先順位・メタデータ世代ガードを担う遷移純粋関数群 |
 | `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー・コメント投稿/削除操作拡張 |
 | `PlayerNicoruOperations.kt` | コメントへのニコる送信/解除操作拡張 |
 | `PlayerPastLogOperations.kt` | 指定日時の過去ログコメント取得・最新コメント復帰操作拡張 |

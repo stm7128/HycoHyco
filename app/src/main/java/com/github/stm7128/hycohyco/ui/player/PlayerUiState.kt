@@ -94,6 +94,9 @@ data class PlayerUiState(
     /** 連続再生キュー (動画IDのリスト) */
     val playbackQueue: List<String> = emptyList(),
 
+    /** 再生キューの生成元（手動追加・ローカルプレイリスト・シリーズ/マイリスト自動生成） */
+    val queueOrigin: PlaybackQueueOrigin = PlaybackQueueOrigin.NONE,
+
     /** 再生キュー一覧・編集シートが表示中かどうか */
     val isQueueSheetVisible: Boolean = false,
 

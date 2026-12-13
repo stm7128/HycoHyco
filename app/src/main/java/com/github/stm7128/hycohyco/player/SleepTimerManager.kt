@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * スリープタイマーのモード
@@ -36,10 +37,12 @@ class SleepTimerManager(
 
     private val _remainingSeconds = MutableStateFlow<Int?>(null)
     val remainingSeconds: StateFlow<Int?> = _remainingSeconds.asStateFlow()
+    private val pendingVideoEndStop = AtomicBoolean(false)
 
     fun setTimer(mode: SleepTimerMode) {
         timerJob?.cancel()
         timerJob = null
+        pendingVideoEndStop.set(false)
         _currentMode.value = mode
 
         val minutes = mode.minutes
@@ -69,10 +72,19 @@ class SleepTimerManager(
      */
     fun onVideoEnded() {
         if (_currentMode.value == SleepTimerMode.END_OF_VIDEO) {
+            pendingVideoEndStop.set(true)
             playbackManager.pause()
             _currentMode.value = SleepTimerMode.OFF
             _remainingSeconds.value = null
         }
+    }
+
+    /** 動画終了時スリープタイマーによる停止要求を 1 回だけ消費する。 */
+    fun consumePendingVideoEndStop(): Boolean = pendingVideoEndStop.getAndSet(false)
+
+    /** 次の動画再生開始前に未消費の終了停止フラグをクリアする。 */
+    fun clearPendingVideoEndStop() {
+        pendingVideoEndStop.set(false)
     }
 
     fun cancelTimer() {
