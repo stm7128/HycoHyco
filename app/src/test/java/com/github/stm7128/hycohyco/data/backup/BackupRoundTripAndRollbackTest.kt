@@ -153,6 +153,28 @@ class BackupRoundTripAndRollbackTest {
         assertEquals(mergedOnce, mergedTwice)
     }
 
+    @Test
+    fun `空JSONや必須キー欠落JSONを拒否し復元確認メッセージへ件数と補正を含める`() {
+        listOf("{}", "[]", """{"foo": "bar"}""", """{"version": 1}""").forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                decodePreparedBackupForImport(json, invalid.length.toLong()) { invalid.byteInputStream() }
+            }
+        }
+        val preview = BackupImportPreview(
+            playlistCount = 2,
+            watchHistoryCount = 5,
+            searchHistoryCount = 3,
+            ngWordCount = 4,
+            excludedItemCount = 1,
+            adjustedFieldCount = 2,
+            exclusionReasons = listOf("不正な動画ID:1件", "弾幕設定値の範囲補正:2件"),
+        )
+        val message = buildBackupImportConfirmMessage(preview)
+        assertTrue(message.contains("プレイリスト 2 件"))
+        assertTrue(message.contains("除外 1 件 / 補正 2 件"))
+        assertTrue(message.contains("不正な動画ID:1件"))
+    }
+
     private class CountingPreferencesDataStore : DataStore<Preferences> {
         private val flow = MutableStateFlow(emptyPreferences())
         var editCount = 0

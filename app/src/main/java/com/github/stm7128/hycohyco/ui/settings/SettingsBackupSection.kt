@@ -13,9 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.data.backup.BackupImportPreview
 import com.github.stm7128.hycohyco.data.backup.BackupManager
+import com.github.stm7128.hycohyco.data.backup.BackupRestoreSummary
+import com.github.stm7128.hycohyco.data.backup.buildBackupImportConfirmMessage
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
@@ -35,6 +39,7 @@ fun SettingsBackupSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isProcessing by remember { mutableStateOf(false) }
+    var pendingPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
 
     // エクスポート用 SAF ランチャー
     val exportLauncher = rememberLauncherForActivityResult(
@@ -66,38 +71,20 @@ fun SettingsBackupSection(
         }
     }
 
-    // インポート用 SAF ランチャー
+    // インポート用 SAF ランチャー（先に事前検証とプレビュー生成のみを行い確認ダイアログを出す）
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             isProcessing = true
             scope.launch {
-                val result = backupManager.importBackup(context, uri)
+                val previewResult = backupManager.previewImportBackup(context, uri)
                 isProcessing = false
-                result.fold(
-                    onSuccess = { summary ->
-                        val extras = buildList {
-                            if (summary.excludedItemCount > 0 || summary.adjustedFieldCount > 0) {
-                                val detail = if (summary.exclusionReasons.isNotEmpty()) {
-                                    "(${summary.exclusionReasons.joinToString("/")})"
-                                } else ""
-                                add("除外:${summary.excludedItemCount}/補正:${summary.adjustedFieldCount}$detail")
-                            }
-                            if (summary.notifyFailed) {
-                                add("画面の最新化は再表示または再起動で反映されます")
-                            }
-                        }
-                        val extraText = if (extras.isNotEmpty()) " [${extras.joinToString("・")}]" else ""
-                        Toast.makeText(
-                            context,
-                            "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, NG:${summary.ngWordCount})$extraText",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    },
+                previewResult.fold(
+                    onSuccess = { preview -> pendingPreview = preview },
                     onFailure = { error ->
-                        Toast.makeText(context, "復元失敗: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
-                    }
+                        Toast.makeText(context, "ファイル検証失敗: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                    },
                 )
             }
         }
@@ -151,4 +138,48 @@ fun SettingsBackupSection(
             }
         )
     }
+
+    HycoAlertDialog(
+        visible = pendingPreview != null,
+        onDismissRequest = { pendingPreview = null },
+        title = "バックアップを復元しますか？",
+        message = pendingPreview?.let(::buildBackupImportConfirmMessage),
+        confirmText = "復元を実行",
+        dismissText = "キャンセル",
+        onConfirm = {
+            val preview = pendingPreview ?: return@HycoAlertDialog
+            pendingPreview = null
+            isProcessing = true
+            scope.launch {
+                val result = backupManager.applyPreparedImport(preview)
+                isProcessing = false
+                result.fold(
+                    onSuccess = { summary ->
+                        Toast.makeText(context, formatRestoreSuccessToast(summary), Toast.LENGTH_LONG).show()
+                    },
+                    onFailure = { error ->
+                        Toast.makeText(context, "復元失敗: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                    },
+                )
+            }
+        },
+    )
+}
+
+private fun formatRestoreSuccessToast(summary: BackupRestoreSummary): String {
+    val extras = buildList {
+        if (summary.excludedItemCount > 0 || summary.adjustedFieldCount > 0) {
+            val detail = if (summary.exclusionReasons.isNotEmpty()) {
+                "(${summary.exclusionReasons.joinToString("/")})"
+            } else {
+                ""
+            }
+            add("除外:${summary.excludedItemCount}/補正:${summary.adjustedFieldCount}$detail")
+        }
+        if (summary.notifyFailed) {
+            add("画面の最新化は再表示または再起動で反映されます")
+        }
+    }
+    val extraText = if (extras.isNotEmpty()) " [${extras.joinToString("・")}]" else ""
+    return "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, NG:${summary.ngWordCount})$extraText"
 }

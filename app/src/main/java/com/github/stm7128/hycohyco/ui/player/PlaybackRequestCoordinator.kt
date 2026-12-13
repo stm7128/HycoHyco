@@ -57,6 +57,12 @@ internal class PlaybackRequestCoordinator {
         }
     }
 
+    fun markPreparedByQualityChange(ticket: QualityChangeTicket) {
+        if (isQualityCurrent(ticket)) {
+            hasPreparedCurrentVideo = true
+        }
+    }
+
     fun beginQualityChange(videoId: String, qualityId: String): QualityChangeTicket? {
         if (activeVideoId != videoId) return null
         qualityGeneration++

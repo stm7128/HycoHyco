@@ -74,4 +74,3 @@ private fun mergeFollowSummary(item: VideoSummary, summary: VideoSummary): Video
         ownerName = summary.ownerName.takeIf { it.isNotBlank() && !it.startsWith("ID:") } ?: item.ownerName,
         ownerId = summary.ownerId.ifBlank { item.ownerId }
     )
-

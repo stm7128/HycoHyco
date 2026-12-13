@@ -123,7 +123,7 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
 
     qualityChangeJob?.cancel()
     qualityChangeJob = scope.launch {
-        updatePlayerUiState { it.copy(isLoading = true) }
+        updatePlayerUiState { it.copy(isLoading = true, errorMessage = null) }
         try {
             videoRepository.getStreamSession(
                 videoId = detail.id,
@@ -131,13 +131,13 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                 expectedSession = guard,
             ).onSuccess { session ->
                 if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onSuccess
+                val wasInitialPreparation = !requestCoordinator.hasPreparedCurrentVideo
+                val initialStartPositionMs = requestCoordinator.lastPlayRequest?.initialPositionMs
                 val livePositionMs = playbackManager.currentPositionMs.takeIf { it > 0L }
-                    ?: uiState.value.playbackState.currentPositionMs
-                val shouldPlay = if (requestCoordinator.hasPreparedCurrentVideo) {
-                    playbackManager.shouldPlayWhenReady
-                } else {
-                    true
-                }
+                    ?: uiState.value.playbackState.currentPositionMs.takeIf { it > 0L }
+                    ?: initialStartPositionMs?.takeIf { wasInitialPreparation && it > 0L }
+                    ?: 0L
+                val shouldPlay = if (wasInitialPreparation) true else playbackManager.shouldPlayWhenReady
                 playbackManager.prepareAndPlay(
                     session = session,
                     title = detail.title,
@@ -146,20 +146,59 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                     initialPositionMs = livePositionMs,
                     playWhenReady = shouldPlay,
                 )
+                requestCoordinator.markPreparedByQualityChange(ticket)
                 val appliedQualityId = session.selectedVideoQualityId.ifBlank { qualityId }
                 updatePlayerUiState {
                     it.copy(
-                        isLoading = false,
                         selectedQualityId = appliedQualityId,
                     )
                 }
+                if (wasInitialPreparation) {
+                    val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first()
+                        ?: uiState.value.isResumePlaybackEnabled
+                    if (!requestCoordinator.isQualityCurrent(ticket)) return@onSuccess
+                    PlayerResumeHelper.restoreResumePosition(
+                        libraryRepository,
+                        playbackManager,
+                        detail.id,
+                        detail.durationSeconds * 1000L,
+                        detail.title,
+                        detail.ownerName,
+                        detail.thumbnailUrl,
+                        initialStartPositionMs,
+                        isResumeEnabled,
+                        canSeek = { requestCoordinator.isQualityCurrent(ticket) },
+                    )
+                }
+                if (requestCoordinator.isQualityCurrent(ticket)) {
+                    updatePlayerUiState { it.copy(isLoading = false) }
+                }
             }.onFailure { error ->
                 if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onFailure
-                updatePlayerUiState {
-                    it.copy(
-                        isLoading = false,
-                        userFeedbackMessage = "画質切替に失敗しました: ${error.localizedMessage ?: "通信エラー"}",
-                    )
+                if (!requestCoordinator.hasPreparedCurrentVideo) {
+                    val offline = offlinePlaybackResolver?.resolve(detail.id)
+                    if (!requestCoordinator.isQualityCurrent(ticket)) return@onFailure
+                    if (offline != null) {
+                        PlayerOfflinePlaybackHelper.playOffline(
+                            this@changeQuality,
+                            offline,
+                            requestCoordinator.lastPlayRequest?.initialPositionMs,
+                        )
+                        return@onFailure
+                    }
+                    updatePlayerUiState {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "画質切替に失敗しました: ${error.localizedMessage ?: "通信エラー"}",
+                        )
+                    }
+                } else {
+                    updatePlayerUiState {
+                        it.copy(
+                            isLoading = false,
+                            userFeedbackMessage = "画質切替に失敗しました: ${error.localizedMessage ?: "通信エラー"}",
+                        )
+                    }
                 }
             }
         } finally {

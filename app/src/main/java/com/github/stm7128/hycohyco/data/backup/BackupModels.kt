@@ -146,3 +146,40 @@ data class BackupRestoreSummary(
     val exclusionReasons: List<String> = emptyList(),
     val notifyFailed: Boolean = false,
 )
+
+/**
+ * バックアップ復元確認画面用の事前検証プレビュー
+ */
+data class BackupImportPreview(
+    val playlistCount: Int,
+    val watchHistoryCount: Int,
+    val searchHistoryCount: Int,
+    val ngWordCount: Int,
+    val excludedItemCount: Int = 0,
+    val adjustedFieldCount: Int = 0,
+    val exclusionReasons: List<String> = emptyList(),
+    internal val preparedPayload: Any? = null,
+)
+
+/**
+ * 確認ダイアログに表示するマージ方針・復元件数・除外/補正内容メッセージを生成する
+ */
+fun buildBackupImportConfirmMessage(preview: BackupImportPreview): String = buildString {
+    appendLine("選択したバックアップファイルを復元します。")
+    appendLine("・テーマ／プレイヤー／弾幕／NG設定: バックアップ内容で上書き")
+    appendLine("・プレイリスト／視聴履歴／検索履歴: 既存データと統合（同IDは上書き）")
+    appendLine()
+    appendLine(
+        "対象件数: プレイリスト ${preview.playlistCount} 件 / " +
+            "視聴履歴 ${preview.watchHistoryCount} 件 / " +
+            "検索履歴 ${preview.searchHistoryCount} 件 / " +
+            "NG項目 ${preview.ngWordCount} 件"
+    )
+    if (preview.excludedItemCount > 0 || preview.adjustedFieldCount > 0) {
+        appendLine()
+        append("事前の除外・補正: 除外 ${preview.excludedItemCount} 件 / 補正 ${preview.adjustedFieldCount} 件")
+        if (preview.exclusionReasons.isNotEmpty()) {
+            append(" (${preview.exclusionReasons.joinToString("/")})")
+        }
+    }
+}

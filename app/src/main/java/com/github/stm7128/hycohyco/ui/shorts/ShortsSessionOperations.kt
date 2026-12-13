@@ -1,6 +1,8 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
+import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.player.CommentDraft
 import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
@@ -105,14 +107,30 @@ internal fun ShortsViewModel.resetSessionBoundState(
     }
 
     updateUiState { state ->
+        val nextComments = if (shouldClearTabFeed) {
+            emptyList()
+        } else {
+            state.comments.filterNot { it.id.startsWith("temp_my_") }.map { it.clearAccountOwnership() }
+        }
+        val commentsChanged = !shouldClearTabFeed && nextComments != state.comments
+        val nextDanmaku = when {
+            shouldClearTabFeed -> emptyList()
+            commentsChanged -> DanmakuRenderPipeline.filterAndBuild(
+                rawComments = nextComments,
+                ngConfig = latestNgConfig,
+                settings = latestDanmakuSettings,
+                isPortraitMode = true,
+            )
+            else -> state.danmakuItems
+        }
         state.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
             items = if (shouldClearTabFeed) emptyList() else state.items,
             currentIndex = if (shouldClearTabFeed) 0 else state.currentIndex,
             activeDetail = if (shouldClearTabFeed) null else state.activeDetail,
-            comments = if (shouldClearTabFeed) emptyList() else state.comments,
-            danmakuItems = if (shouldClearTabFeed) emptyList() else state.danmakuItems,
+            comments = nextComments,
+            danmakuItems = nextDanmaku,
             isLoadingFeed = false,
             isLoadingCurrentVideo = if (shouldClearTabFeed) false else state.isLoadingCurrentVideo,
             userMylists = emptyList(),

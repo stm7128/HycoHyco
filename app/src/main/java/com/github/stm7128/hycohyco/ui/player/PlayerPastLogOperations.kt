@@ -15,11 +15,19 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     whenTimestampSec: Long? = null,
     pastLogDateLabel: String? = null,
     expectedSession: SessionRequestGuard? = null,
+    expectedPlayGeneration: Long = requestCoordinator.playbackGeneration,
 ) {
-    val result = videoRepository.getVideoComments(videoId, whenTimestampSec, expectedSession = expectedSession)
+    val guard = expectedSession ?: currentSessionGuard()
+    fun isTargetCurrent(): Boolean =
+        isSessionCurrent(guard) && requestCoordinator.isVideoGenerationCurrent(videoId, expectedPlayGeneration)
+
+    if (!isTargetCurrent()) return
+    val result = videoRepository.getVideoComments(videoId, whenTimestampSec, expectedSession = guard)
+    if (!isTargetCurrent()) return
     if (result.isFailure) {
-        updatePlayerUiState {
-            it.copy(
+        updatePlayerUiState { current ->
+            if (!isTargetCurrent()) return@updatePlayerUiState current
+            current.copy(
                 isCommentLoading = false,
                 userFeedbackMessage = "コメント取得失敗: ${result.exceptionOrNull()?.localizedMessage ?: "エラー"}"
             )
@@ -38,9 +46,11 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
             isPortraitMode = isPortrait,
         )
     }
+    if (!isTargetCurrent()) return
     danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
     danmakuLayoutGeneration++
     updatePlayerUiState { current ->
+        if (!isTargetCurrent()) return@updatePlayerUiState current
         val finalRenderItems = if (current.ngConfig == ngSnapshot &&
             !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
         ) {
@@ -72,13 +82,16 @@ fun PlayerViewModel.loadPastComments(timestampSec: Long, dateLabel: String) {
         return
     }
     val guard = currentSessionGuard()
-    scope.launch {
+    val playGen = requestCoordinator.playbackGeneration
+    commentLoadJob?.cancel()
+    commentLoadJob = scope.launch {
         updatePlayerUiState { it.copy(isCommentLoading = true) }
         loadCommentsWithTimestamp(
             videoId = detail.id,
             whenTimestampSec = timestampSec,
             pastLogDateLabel = dateLabel,
             expectedSession = guard,
+            expectedPlayGeneration = playGen,
         )
     }
 }
@@ -90,13 +103,16 @@ fun PlayerViewModel.resetToLatestComments() {
     val detail = uiState.value.videoDetail ?: return
     if (uiState.value.pastLogDateLabel == null) return
     val guard = currentSessionGuard()
-    scope.launch {
+    val playGen = requestCoordinator.playbackGeneration
+    commentLoadJob?.cancel()
+    commentLoadJob = scope.launch {
         updatePlayerUiState { it.copy(isCommentLoading = true) }
         loadCommentsWithTimestamp(
             videoId = detail.id,
             whenTimestampSec = null,
             pastLogDateLabel = null,
             expectedSession = guard,
+            expectedPlayGeneration = playGen,
         )
     }
 }

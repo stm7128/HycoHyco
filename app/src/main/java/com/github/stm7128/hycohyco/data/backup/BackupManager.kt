@@ -61,14 +61,50 @@ class BackupManager(
             }
         }
 
+    /** 指定 URI の JSON ファイルを検証し、書き込み前の確認用プレビューを作成する */
+    suspend fun previewImportBackup(context: Context, uri: Uri): Result<BackupImportPreview> =
+        withContext(Dispatchers.IO) {
+            suspendRunCatching {
+                val prepared = decodePreparedFromUri(context, uri)
+                val root = prepared.root
+                BackupImportPreview(
+                    playlistCount = root.playlists.size,
+                    watchHistoryCount = root.watchHistory.size,
+                    searchHistoryCount = root.searchHistory.size,
+                    ngWordCount = root.ngConfig.ngWords.size + root.ngConfig.ngUserIds.size,
+                    excludedItemCount = prepared.report.excludedItemCount,
+                    adjustedFieldCount = prepared.report.adjustedFieldCount,
+                    exclusionReasons = prepared.report.exclusionReasons,
+                    preparedPayload = prepared,
+                )
+            }
+        }
+
+    /** 事前検証済みプレビューを確定適用してデータを復元する */
+    suspend fun applyPreparedImport(preview: BackupImportPreview): Result<BackupRestoreSummary> =
+        withContext(Dispatchers.IO) {
+            suspendRunCatching {
+                val prepared = preview.preparedPayload as? PreparedBackupPayload
+                    ?: throw IllegalStateException("復元プレビューが無効です")
+                applyPreparedPayload(prepared)
+            }
+        }
+
     /** 指定 URI の JSON ファイルから検証・ロールバック保証付きでデータを復元する */
     suspend fun importBackup(context: Context, uri: Uri): Result<BackupRestoreSummary> =
         withContext(Dispatchers.IO) {
             suspendRunCatching {
-                val prepared = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { source ->
-                    decodePreparedBackupForImport(json, source.length, source::createInputStream)
-                } ?: throw IllegalStateException("入力ストリームを開けませんでした")
-                val validatedRoot = prepared.root
+                applyPreparedPayload(decodePreparedFromUri(context, uri))
+            }
+        }
+
+    private fun decodePreparedFromUri(context: Context, uri: Uri): PreparedBackupPayload =
+        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { source ->
+            decodePreparedBackupForImport(json, source.length, source::createInputStream)
+        } ?: throw IllegalStateException("入力ストリームを開けませんでした")
+
+    private suspend fun applyPreparedPayload(prepared: PreparedBackupPayload): BackupRestoreSummary {
+        val validatedRoot = prepared.root
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
                     themePreferences = themePreferences,
@@ -112,18 +148,17 @@ class BackupManager(
                     true
                 }
 
-                BackupRestoreSummary(
-                    playlistCount = validatedRoot.playlists.size,
-                    watchHistoryCount = validatedRoot.watchHistory.size,
-                    searchHistoryCount = validatedRoot.searchHistory.size,
-                    ngWordCount = validatedRoot.ngConfig.ngWords.size + validatedRoot.ngConfig.ngUserIds.size,
-                    excludedItemCount = prepared.report.excludedItemCount,
-                    adjustedFieldCount = prepared.report.adjustedFieldCount,
-                    exclusionReasons = prepared.report.exclusionReasons,
-                    notifyFailed = notifyFailed,
-                )
-            }
-        }
+        return BackupRestoreSummary(
+            playlistCount = validatedRoot.playlists.size,
+            watchHistoryCount = validatedRoot.watchHistory.size,
+            searchHistoryCount = validatedRoot.searchHistory.size,
+            ngWordCount = validatedRoot.ngConfig.ngWords.size + validatedRoot.ngConfig.ngUserIds.size,
+            excludedItemCount = prepared.report.excludedItemCount,
+            adjustedFieldCount = prepared.report.adjustedFieldCount,
+            exclusionReasons = prepared.report.exclusionReasons,
+            notifyFailed = notifyFailed,
+        )
+    }
 
     private suspend fun captureExportRoot(): BackupRootDto {
         val theme = themePreferences.themeSettings.first()

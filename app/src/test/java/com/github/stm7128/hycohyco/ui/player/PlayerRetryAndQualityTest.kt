@@ -112,6 +112,49 @@ class PlayerRetryAndQualityTest {
         assertNull(vm.uiState.value.selectedQualityId)
     }
 
+    @Test
+    fun `初回ソース準備前の画質変更は成功時に準備済み扱いへ昇格し未準備失敗時は再試行可能エラーになる`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeRetryVideoRepo()
+        val engine = RecordingPlaybackEngine()
+        val vm = createPlayerViewModel(scope, repo, engine)
+
+        // 初回詳細取得は成功し、初回HLS取得待ち中に 1080p へ変更して成功
+        val initialStream = CompletableDeferred<Result<VideoStreamSession>>()
+        val q1080 = CompletableDeferred<Result<VideoStreamSession>>()
+        repo.detailQueue += CompletableDeferred(Result.success(detail("smQ1")))
+        repo.streamQueue += listOf(initialStream, q1080)
+        vm.playVideo("smQ1", initialPositionMs = 30_000L)
+
+        vm.changeQuality("1080p")
+        initialStream.complete(Result.success(stream("smQ1", "720p")))
+        q1080.complete(Result.success(stream("smQ1", "1080p")))
+        assertEquals(1, engine.preparedCalls.size)
+        assertEquals("1080p", vm.uiState.value.selectedQualityId)
+        assertTrue(vm.requestCoordinator.hasPreparedCurrentVideo)
+
+        // 一時停止後の次画質変更は playWhenReady=false を引き継ぐ
+        engine.pause()
+        repo.streamQueue += CompletableDeferred(Result.success(stream("smQ1", "720p")))
+        vm.changeQuality("720p")
+        assertFalse(engine.preparedCalls.last().playWhenReady)
+
+        // 未準備状態で初回画質変更が通信失敗した場合は errorMessage へ遷移し retryCurrentVideo で復帰できる
+        val failInitial = CompletableDeferred<Result<VideoStreamSession>>()
+        val failQuality = CompletableDeferred(Result.failure<VideoStreamSession>(IllegalStateException("画質失敗")))
+        repo.detailQueue += CompletableDeferred(Result.success(detail("smQ2")))
+        repo.streamQueue += listOf(failInitial, failQuality)
+        vm.playVideo("smQ2")
+        vm.changeQuality("1080p")
+        assertTrue(vm.uiState.value.errorMessage?.contains("画質切替に失敗") == true)
+
+        repo.detailQueue += CompletableDeferred(Result.success(detail("smQ2")))
+        repo.streamQueue += CompletableDeferred(Result.success(stream("smQ2", "720p")))
+        vm.retryCurrentVideo()
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals("smQ2", engine.preparedCalls.last().videoId)
+    }
+
     private fun createPlayerViewModel(scope: CoroutineScope, repo: FakeRetryVideoRepo, engine: RecordingPlaybackEngine): PlayerViewModel {
         val localRepo = object : LibraryRepository by unusedProxy() {
             override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()

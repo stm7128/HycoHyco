@@ -89,3 +89,7 @@ data class CommentItem(
     val nicoruId: String? = null,
     val isMyComment: Boolean = false
 )
+
+/** アカウント交代時に前アカウント固有の所有者・ニコ済み属性を初期化する。 */
+fun CommentItem.clearAccountOwnership(): CommentItem =
+    if (!isMyComment && nicoruId == null) this else copy(isMyComment = false, nicoruId = null)

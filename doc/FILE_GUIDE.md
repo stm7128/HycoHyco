@@ -115,9 +115,10 @@
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）および書き出し/復元結果サマリ |
-| `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の容量・件数・ID/URL/NG 正規表現・弾幕設定検証と除外/補正レポート生成 |
+| `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
+| `data/backup/BackupNgRegexValidator.kt` | インポート対象 NG 正規表現の文字数上限・静的構造検査（ReDoS 耐性）とコンパイルヘルパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
-| `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。共通事前検証、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
+| `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |

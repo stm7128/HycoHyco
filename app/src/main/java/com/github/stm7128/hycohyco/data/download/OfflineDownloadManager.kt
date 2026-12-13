@@ -32,6 +32,7 @@ class OfflineDownloadManager internal constructor(
     private val authPreferencesDataSource: AuthPreferencesDataSource? = null,
     private val startService: (String, String) -> Unit,
     private val syncQueuedAndAwait: suspend (List<String>) -> Result<Set<String>>,
+    private val deletePartialFiles: (String) -> Unit = { videoId -> offlineDownloader?.deleteDownloadedFiles(videoId) },
 ) {
     constructor(
         context: Context,
@@ -62,6 +63,7 @@ class OfflineDownloadManager internal constructor(
         safeLogE("OfflineDownloadManager", "オフライン保存の操作に失敗しました", error)
     })
     private val stateMutex = Mutex()
+    private val syncMutex = Mutex()
     private var hasRecoveredOnStartup = false
 
     val allDownloads: Flow<List<DownloadedVideoItem>> = downloadRepository.getAllDownloads()
@@ -85,9 +87,11 @@ class OfflineDownloadManager internal constructor(
             for (action in plan.failActions) {
                 try {
                     if (action.deletePartialFiles) {
-                        offlineDownloader?.deleteDownloadedFiles(action.videoId)
+                        deletePartialFiles(action.videoId)
                     }
-                } catch (e: RuntimeException) {
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
                     safeLogW("OfflineDownloadManager", "中断ファイルの削除に失敗しました: ${action.videoId}", e)
                 }
                 try {
@@ -96,7 +100,9 @@ class OfflineDownloadManager internal constructor(
                         status = DownloadStatus.FAILED,
                         errorMessage = action.errorMessage,
                     )
-                } catch (e: RuntimeException) {
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
                     safeLogW("OfflineDownloadManager", "起動時復旧のステータス更新に失敗しました: ${action.videoId}", e)
                 }
             }
@@ -210,8 +216,8 @@ class OfflineDownloadManager internal constructor(
         )
     }
 
-    /** 待機キュー同期を実行し、サービス側キューへの反映を確認できなかった項目を FAILED へ移行する。 */
-    private suspend fun confirmQueueSync(expectedIds: List<String>): Set<String> {
+    /** 待機キュー同期を直列化して実行し、サービス側キューへの反映を確認できなかった項目を FAILED へ移行する。 */
+    private suspend fun confirmQueueSync(expectedIds: List<String>): Set<String> = syncMutex.withLock {
         val syncResult = syncQueuedAndAwait(expectedIds)
         val unconfirmedIds = syncResult.fold(
             onSuccess = { confirmedIds -> expectedIds.filterNotTo(mutableSetOf()) { it in confirmedIds } },
@@ -220,11 +226,13 @@ class OfflineDownloadManager internal constructor(
         unconfirmedIds.forEach { videoId ->
             try {
                 downloadRepository.markQueuedDownloadFailed(videoId, "待機中の保存を開始できませんでした")
-            } catch (statusError: RuntimeException) {
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (statusError: Exception) {
                 safeLogW("OfflineDownloadManager", "保存失敗を記録できませんでした: $videoId", statusError)
             }
         }
-        return unconfirmedIds
+        return@withLock unconfirmedIds
     }
 
     private suspend fun resolveCurrentAccountKey(): String {

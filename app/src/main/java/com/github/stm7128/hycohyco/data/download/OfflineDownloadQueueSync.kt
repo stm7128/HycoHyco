@@ -33,28 +33,33 @@ internal fun requestQueuedDownloadSync(context: Context) {
  */
 internal object OfflineDownloadQueueSyncNotifier {
     private val lock = Any()
-    private var waiter: CompletableDeferred<Result<Set<String>>>? = null
+    private val waiters = LinkedHashSet<CompletableDeferred<Result<Set<String>>>>()
 
     fun prepareWaiter(): CompletableDeferred<Result<Set<String>>> = synchronized(lock) {
-        waiter?.cancel()
-        CompletableDeferred<Result<Set<String>>>().also { waiter = it }
+        CompletableDeferred<Result<Set<String>>>().also { waiters.add(it) }
     }
 
     fun clearWaiter(target: CompletableDeferred<Result<Set<String>>>) {
         synchronized(lock) {
-            if (waiter === target) waiter = null
+            waiters.remove(target)
         }
         target.cancel()
     }
 
     fun notifySuccess(queuedIds: Set<String>) {
-        val current = synchronized(lock) { waiter.also { waiter = null } }
-        current?.complete(Result.success(queuedIds))
+        val pending = synchronized(lock) {
+            waiters.toList().also { waiters.clear() }
+        }
+        val result = Result.success(queuedIds)
+        pending.forEach { it.complete(result) }
     }
 
     fun notifyFailure(error: Throwable) {
-        val current = synchronized(lock) { waiter.also { waiter = null } }
-        current?.complete(Result.failure(error))
+        val pending = synchronized(lock) {
+            waiters.toList().also { waiters.clear() }
+        }
+        val result = Result.failure<Set<String>>(error)
+        pending.forEach { it.complete(result) }
     }
 
     suspend fun awaitSync(

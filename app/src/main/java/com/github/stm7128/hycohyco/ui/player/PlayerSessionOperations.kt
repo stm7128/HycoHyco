@@ -1,8 +1,10 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -83,6 +85,7 @@ private fun PlayerViewModel.resetSessionBoundState(
     likeJob?.cancel(); likeJob = null
     followJob?.cancel(); followJob = null
     followSyncJob?.cancel(); followSyncJob = null
+    commentLoadJob?.cancel(); commentLoadJob = null
     commentSubmitJob?.cancel(); commentSubmitJob = null
     nicoruJob?.cancel(); nicoruJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
@@ -92,13 +95,11 @@ private fun PlayerViewModel.resetSessionBoundState(
     val isOffline = uiState.value.isOfflineMode
 
     updatePlayerUiState { current ->
-        val cleanedComments = if (current.isCommentSubmitting) {
-            current.comments.filterNot { it.id.startsWith("temp_my_") }
-        } else {
-            current.comments
-        }
-        val hadTempComment = cleanedComments.size != current.comments.size
-        if (hadTempComment) {
+        val cleanedComments = current.comments
+            .filterNot { it.id.startsWith("temp_my_") }
+            .map { it.clearAccountOwnership() }
+        val commentsChanged = cleanedComments != current.comments
+        if (commentsChanged) {
             danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
             danmakuLayoutGeneration++
         }
@@ -117,12 +118,12 @@ private fun PlayerViewModel.resetSessionBoundState(
             tagEditState = VideoTagEditState(),
             activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
-            danmakuRenderItems = if (hadTempComment) {
-                com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline.filterAndBuild(
+            danmakuRenderItems = if (commentsChanged) {
+                DanmakuRenderPipeline.filterAndBuild(
                     rawComments = cleanedComments,
                     ngConfig = current.ngConfig,
                     settings = current.danmakuSettings,
-                    isPortraitMode = com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline.isPortraitVideo(currentVideoId),
+                    isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(currentVideoId),
                 )
             } else {
                 current.danmakuRenderItems
@@ -140,9 +141,20 @@ private fun PlayerViewModel.resetSessionBoundState(
 
 private fun PlayerViewModel.refreshSessionScopedVideoState(videoId: String) {
     val guard = currentSessionGuard()
+    val playGen = requestCoordinator.playbackGeneration
     val ownerId = uiState.value.videoDetail?.ownerId ?: 0L
     if (ownerId > 0L) {
         syncOwnerFollowStatus(ownerId)
+    }
+    if (uiState.value.pastLogDateLabel == null) {
+        commentLoadJob?.cancel()
+        commentLoadJob = scope.launch {
+            loadCommentsWithTimestamp(
+                videoId = videoId,
+                expectedSession = guard,
+                expectedPlayGeneration = playGen,
+            )
+        }
     }
     sessionDetailRefreshJob = scope.launch {
         videoRepository.getVideoDetail(videoId, expectedSession = guard).onSuccess { detail ->

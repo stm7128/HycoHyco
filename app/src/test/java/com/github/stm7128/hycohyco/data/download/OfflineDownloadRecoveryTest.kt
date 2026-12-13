@@ -7,14 +7,20 @@ import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.SessionCipher
 import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
+import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import java.io.IOException
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -139,6 +145,105 @@ class OfflineDownloadRecoveryTest {
         assertThrows(DownloadAccountMismatchException::class.java) {
             runBlocking { resolveVerifiedDownloadCookie(auth, DownloadedVideoItem.ACCOUNT_KEY_UNKNOWN) }
         }
+    }
+
+    @Test
+    fun `途中ファイル削除がIOExceptionでも後続復旧を継続しキュー同期待機は先行をキャンセルしない`() = runBlocking {
+        val dbItems = linkedMapOf(
+            "sm_bad" to item("sm_bad", DownloadStatus.DOWNLOADING, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+            "sm_next" to item("sm_next", DownloadStatus.DOWNLOADING, DownloadedVideoItem.ACCOUNT_KEY_GUEST),
+        )
+        val repo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = MutableStateFlow(dbItems.values.toList())
+            override fun getDownload(videoId: String) = dbItems[videoId]
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                dbItems[videoId]?.let { dbItems[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+        }
+        val firstSyncEntered = CompletableDeferred<Unit>()
+        val allowFirstSyncFinish = CompletableDeferred<Unit>()
+        var concurrentCalls = 0
+        var maxConcurrent = 0
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = { ids ->
+                concurrentCalls++
+                if (concurrentCalls > maxConcurrent) maxConcurrent = concurrentCalls
+                if (!firstSyncEntered.isCompleted) {
+                    firstSyncEntered.complete(Unit)
+                    allowFirstSyncFinish.await()
+                }
+                concurrentCalls--
+                Result.success(ids.toSet())
+            },
+            deletePartialFiles = { videoId -> if (videoId == "sm_bad") throw IOException("削除失敗") },
+        )
+        manager.recoverInterruptedDownloads()
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_bad"]?.status)
+        assertEquals(DownloadStatus.FAILED, dbItems["sm_next"]?.status)
+
+        val w1 = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        val w2 = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        assertFalse(w1.isCancelled)
+        OfflineDownloadQueueSyncNotifier.notifySuccess(setOf("sm1", "sm2"))
+        assertEquals(setOf("sm1", "sm2"), w1.await().getOrThrow())
+        assertEquals(setOf("sm1", "sm2"), w2.await().getOrThrow())
+
+        // syncMutex 直列化確認: 2つの同期要求が同時に confirmQueueSync 内へ入らない
+        val batchDb = linkedMapOf<String, DownloadedVideoItem>()
+        val batchRepo = object : DownloadRepository by unusedProxy() {
+            override fun getAllDownloads() = MutableStateFlow(batchDb.values.toList())
+            override fun getDownload(videoId: String) = batchDb[videoId]
+            override fun reserveDownload(item: DownloadedVideoItem): DownloadEnqueueResult {
+                batchDb[item.videoId] = item
+                return DownloadEnqueueResult.Enqueued
+            }
+            override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) {
+                batchDb[videoId]?.let { batchDb[videoId] = it.copy(status = status, errorMessage = errorMessage) }
+            }
+        }
+        val serialEntered = CompletableDeferred<Unit>()
+        val allowSerialFinish = CompletableDeferred<Unit>()
+        var serialConcurrent = 0
+        var serialMaxConcurrent = 0
+        val serialManager = OfflineDownloadManager(
+            downloadRepository = batchRepo,
+            offlineDownloader = null,
+            startService = { _, _ -> },
+            syncQueuedAndAwait = { ids ->
+                serialConcurrent++
+                if (serialConcurrent > serialMaxConcurrent) serialMaxConcurrent = serialConcurrent
+                try {
+                    if (!serialEntered.isCompleted) serialEntered.complete(Unit)
+                    allowSerialFinish.await()
+                    Result.success(ids.toSet())
+                } finally {
+                    serialConcurrent--
+                }
+            },
+        )
+        serialManager.recoverInterruptedDownloads()
+        val batchJob1 = async(Dispatchers.Default) {
+            serialManager.enqueueBatch(
+                listOf(VideoSummary("sm_b1", "b1", 1, 0, 0, 0, 10, "", "")),
+                emptyList(),
+                DownloadType.VIDEO_AND_DANMAKU,
+            )
+        }
+        serialEntered.await()
+        val batchJob2 = async(Dispatchers.Default) {
+            serialManager.enqueueBatch(
+                listOf(VideoSummary("sm_b2", "b2", 1, 0, 0, 0, 10, "", "")),
+                emptyList(),
+                DownloadType.VIDEO_AND_DANMAKU,
+            )
+        }
+        allowSerialFinish.complete(Unit)
+        batchJob1.await()
+        batchJob2.await()
+        assertEquals(1, serialMaxConcurrent)
     }
 
     private fun item(id: String, status: DownloadStatus, accountKey: String) = DownloadedVideoItem(

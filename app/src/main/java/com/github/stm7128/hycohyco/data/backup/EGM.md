@@ -4,15 +4,15 @@
 アプリ内の設定（テーマ・プレイヤー・弾幕・NG 設定）およびローカルライブラリデータ（プレイリスト・視聴履歴・検索履歴）を JSON 形式で SAF URI へ一括エクスポート／インポートするバックアップ機能パッケージ。
 
 ## Interface
-- `[BackupManager.kt:BackupManager]`: `exportBackup(context, uri): Result<Int>`, `exportBackupWithReport(context, uri): Result<BackupExportSummary>`, `importBackup(context, uri): Result<BackupRestoreSummary>` を提供する。
+- `[BackupManager.kt:BackupManager]`: `exportBackup(context, uri): Result<Int>`, `exportBackupWithReport(context, uri): Result<BackupExportSummary>`, `previewImportBackup(context, uri): Result<BackupImportPreview>`, `applyPreparedImport(preview): Result<BackupRestoreSummary>`, `importBackup(context, uri): Result<BackupRestoreSummary>` を提供する。
 - `[BackupPreferencesCoordinator.kt:BackupPreferencesCoordinator]`: テーマ・プレイヤー・弾幕・NG 設定の共有 `DataStore<Preferences>` に対して対象キーのみをスナップショット退避・単一 `edit` 適用・`rollback()` を行う。
-- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`: エクスポート・インポート共通の容量/件数/ID/URL/正規表現/弾幕設定検証と除外・補正サマリ算出を行う。
+- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`・`[BackupNgRegexValidator.kt:compileImportedNgRegex]`: バックアップ構造判定（`version` と構成セクションキー必須・空 `{}` 拒否）、エクスポート/インポート共通の容量/件数/ID/URL/安全構造正規表現/弾幕設定検証と除外・補正サマリ算出を行う。
 - `[BackupModels.kt:BackupRootDto]`, `[BackupModels.kt:BackupThemeDto]`, `[BackupModels.kt:BackupPlayerDto]`, `[BackupModels.kt:BackupDanmakuDto]`, `[BackupModels.kt:BackupNgDto]`, `[BackupModels.kt:BackupPlaylistDto]`, `[BackupModels.kt:BackupPlaylistItemDto]`, `[BackupModels.kt:BackupWatchHistoryDto]`, `[BackupModels.kt:BackupSearchHistoryDto]`: `@Serializable` なバックアップ JSON スキーマ DTO 群。
-- `[BackupModels.kt:BackupExportSummary]`, `[BackupModels.kt:BackupRestoreSummary]`: 書き出し/復元件数・除外/補正件数・通知失敗フラグを保持するサマリモデル。
+- `[BackupModels.kt:BackupExportSummary]`, `[BackupModels.kt:BackupRestoreSummary]`, `[BackupModels.kt:BackupImportPreview]`, `[BackupModels.kt:buildBackupImportConfirmMessage]`: 書き出し/復元および事前確認用の件数・除外/補正・マージ方針整形モデル。
 
 ## Invariants
-- `[BackupManager.kt:exportBackup]`, `[BackupManager.kt:importBackup]`: `Dispatchers.IO` 上で実行し、例外を `Result` として返す。ログインセッション（`AuthPreferencesDataSource`）およびオフラインダウンロード実体はバックアップ対象に含めない。
-- `[BackupManager.kt:exportBackupWithReport]` / `[BackupManager.kt:importBackup]`: 書き出し前と復元前に同一検証（弾幕 `0.1f..1.0f` / `0.5f..2.0f` 補正、200 文字以下かつ安全構造の NG 正規表現、有効動画 ID、HTTPS かつ認証なしサムネイル URL）を適用し、除外・補正がある場合はサマリへ件数と理由を記録する。
+- `[BackupManager.kt:exportBackup]`, `[BackupManager.kt:previewImportBackup]`, `[BackupManager.kt:applyPreparedImport]`, `[BackupManager.kt:importBackup]`: `Dispatchers.IO` 上で実行し、例外を `Result` として返す。確認前の `previewImportBackup` ではストレージへ一切書き込まず、ログインセッションおよびオフラインダウンロード実体はバックアップ対象に含めない。
+- `[BackupImportValidation.kt:decodePreparedBackupForImport]`: ルートが `JsonObject` であり、かつ `version` キーと 1 つ以上のバックアップ構成セクションキーが存在しない場合（`{}` 等）は設定上書き前に失敗返却する。書き出し前と復元前に同一検証（弾幕 `0.1f..1.0f` / `0.5f..2.0f` 補正、200 文字以下かつ安全構造の NG 正規表現、有効動画 ID、HTTPS かつ認証なしサムネイル URL）を適用し、除外・補正がある場合はサマリへ件数と理由を記録する。
 - **失敗分類と原子性境界**:
   1. 事前検証・JSON デコード失敗時は DataStore・SQLite ともに未変更で失敗返却する。
   2. 単一 `DataStore.edit` 失敗時は DataStore 側が原子的のため未変更で失敗返却する。

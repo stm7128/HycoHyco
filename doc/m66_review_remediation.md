@@ -305,3 +305,22 @@ flowchart TD
 
 > [!NOTE]
 > `M66-6b`（`R-023`: ProGuard 広域 keep の 1 ライブラリ単位最適化）は設計判断 `D-1` に基づき本編完了後の別検証枠として保留しています。
+
+---
+
+## Batch M66-6c: 実装レビュー是正（復元前確認・コメント所有初期化・初回画質競合・DL 同期競合）
+
+### 1. 責務と概要
+
+- **バックアップ復元前の確認画面 & 非バックアップ JSON 拒否（`R-002`・`R-008`）**: `decodePreparedBackupForImport` にルート `JsonObject` ＋`version`・バックアップ構成セクションキー必須検証（`{}` 等拒否）を追加し、あわせて `BackupNgRegexValidator.kt` を分離して 300 行制限を維持した。`BackupManager.previewImportBackup` / `applyPreparedImport` と `SettingsBackupSection` の `HycoAlertDialog` により、ファイル選択後にマージ/上書き方針・復元件数・除外/補正理由を確認してから適用する 3 段階フローを実装した。
+- **アカウント切替後のコメント所有情報初期化・再取得・世代照合（`R-001`）**: `CommentItem.clearAccountOwnership()` を新設し、通常 (`PlayerSessionOperations`)・ショート (`ShortsSessionOperations`) 双方でセッション切替時に即座に `isMyComment` / `nicoruId` と `danmakuRenderItems` を初期化するとともに、オンライン通常再生時は新セッションでコメントを再取得するよう修正した。`PlayerPastLogOperations.loadCommentsWithTimestamp` でも取得前後に `expectedSession` と `playbackGeneration` を照合して遅延応答を破棄する。
+- **初回再生準備中の画質変更競合 & `hasPreparedCurrentVideo` 整合（`R-005`）**: `PlaybackRequestCoordinator.markPreparedByQualityChange` を追加し、未準備中の `changeQuality` 成功時は準備済み昇格とレジューム位置復元を行い、未準備時の `changeQuality` 失敗時はオフライン代替または再試行可能な `errorMessage` へ遷移するようにした。
+- **DL キュー同期待機競合と途中ファイル削除 `IOException` 継続（`R-018`）**: `OfflineDownloadManager` に `syncMutex` を追加してキュー同期を直列化しつつ、`OfflineDownloadQueueSyncNotifier` を複数待機リスト管理へ変更して先行待機キャンセルを解消した。また `recoverInterruptedDownloads` で `CancellationException` を再送出しながら `IOException` 等を項目単位で捕捉して後続復旧を継続し、`HomeSessionOperations` の末尾空行 1 件を除去した。
+
+### 2. 変更・新設ファイル一覧
+
+- [BackupNgRegexValidator.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupNgRegexValidator.kt), [BackupImportValidation.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupImportValidation.kt), [BackupModels.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupModels.kt), [BackupManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/BackupManager.kt), [SettingsBackupSection.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsBackupSection.kt)
+- [CommentItem.kt](../app/src/main/java/com/github/stm7128/hycohyco/domain/model/CommentItem.kt), [PlayerSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerSessionOperations.kt), [PlayerPastLogOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPastLogOperations.kt), [ShortsSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt)
+- [PlaybackRequestCoordinator.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlaybackRequestCoordinator.kt), [PlayerQualityAndRetryOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerQualityAndRetryOperations.kt)
+- [OfflineDownloadQueueSync.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSync.kt), [OfflineDownloadManager.kt](../app/src/main/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadManager.kt), [HomeSessionOperations.kt](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/HomeSessionOperations.kt)
+- テスト: [BackupRoundTripAndRollbackTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt), [OfflineDownloadRecoveryTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt), [PlayerRetryAndQualityTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerRetryAndQualityTest.kt), [PlayerCommentSessionIsolationTest.kt](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentSessionIsolationTest.kt)
