@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Checkbox as MaterialCheckbox
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch as MaterialSwitch
@@ -20,10 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 /**
@@ -75,6 +78,42 @@ fun HycoSwitch(
                 } else {
                     null
                 }
+            )
+        }
+    }
+}
+
+/**
+ * デュアル・デザインシステム対応共通チェックボックス
+ *
+ * @param checked チェック状態
+ * @param onCheckedChange 状態変更コールバック（行全体が `toggleable` の場合は null 可）
+ * @param modifier 修飾子
+ * @param enabled 有効/無効状態
+ */
+@Composable
+fun HycoCheckbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    when (LocalAppThemeMode.current) {
+        AppThemeMode.HYPER_OS -> {
+            MiuixCheckbox(
+                state = if (checked) ToggleableState.On else ToggleableState.Off,
+                onClick = onCheckedChange?.let { callback -> { callback(!checked) } },
+                modifier = modifier,
+                enabled = enabled,
+            )
+        }
+
+        AppThemeMode.MATERIAL_YOU -> {
+            MaterialCheckbox(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = modifier,
+                enabled = enabled,
             )
         }
     }

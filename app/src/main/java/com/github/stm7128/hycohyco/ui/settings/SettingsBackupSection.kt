@@ -16,10 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.backup.BackupImportPreview
 import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.data.backup.BackupRestoreSummary
-import com.github.stm7128.hycohyco.data.backup.buildBackupImportConfirmMessage
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
@@ -139,19 +137,14 @@ fun SettingsBackupSection(
         )
     }
 
-    HycoAlertDialog(
-        visible = pendingPreview != null,
+    SettingsBackupConfirmDialog(
+        preview = pendingPreview,
         onDismissRequest = { pendingPreview = null },
-        title = "バックアップを復元しますか？",
-        message = pendingPreview?.let(::buildBackupImportConfirmMessage),
-        confirmText = "復元を実行",
-        dismissText = "キャンセル",
-        onConfirm = {
-            val preview = pendingPreview ?: return@HycoAlertDialog
+        onConfirm = { preview, selectedSections ->
             pendingPreview = null
             isProcessing = true
             scope.launch {
-                val result = backupManager.applyPreparedImport(preview)
+                val result = backupManager.applyPreparedImport(preview, selectedSections)
                 isProcessing = false
                 result.fold(
                     onSuccess = { summary ->

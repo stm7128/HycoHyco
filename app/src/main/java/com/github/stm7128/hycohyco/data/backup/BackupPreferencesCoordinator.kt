@@ -54,11 +54,13 @@ private object BackupPreferenceKeys {
     val ALL_THEME_KEYS: List<Preferences.Key<*>> = listOf(
         THEME_MODE, DARK_CONFIG, DYNAMIC_COLOR, AMOLED_BLACK, BLUR_ENABLED, DEFAULT_HOME_MODE
     )
-    val ALL_PLAYER_KEYS: List<Preferences.Key<*>> = listOf(
+    val ALL_PLAYER_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
         GESTURE_MODE, AUTOPLAY_ENABLED, DOUBLE_TAP_SEEK_SECONDS, USE_NICOVIDEO_GAY,
         DEFAULT_QUALITY_WIFI, DEFAULT_QUALITY_CELLULAR, COEXIST_AUDIO, AUTO_ENTER_PIP,
-        SHOW_SHORTS_BOTTOM_TAB, RESUME_PLAYBACK_ENABLED, DANMAKU_ENABLED, DANMAKU_ALPHA,
-        DANMAKU_SCALE, DANMAKU_SPEED_SCALE, DANMAKU_AREA_MODE,
+        SHOW_SHORTS_BOTTOM_TAB, RESUME_PLAYBACK_ENABLED,
+    )
+    val ALL_DANMAKU_KEYS: List<Preferences.Key<*>> = listOf(
+        DANMAKU_ENABLED, DANMAKU_ALPHA, DANMAKU_SCALE, DANMAKU_SPEED_SCALE, DANMAKU_AREA_MODE,
     )
     val ALL_NG_KEYS: List<Preferences.Key<*>> = listOf(
         NG_HIDE_184, NG_MIN_SCORE, NG_USER_IDS, NG_WORDS, NG_REGEX_PATTERNS
@@ -93,6 +95,7 @@ internal object BackupPreferencesCoordinator {
         ngPreferences: NgPreferencesDataSource,
         root: BackupRootDto,
         compiledRegexes: List<Regex>,
+        sections: BackupImportSections = BackupImportSections(),
     ): BackupPreferencesSnapshot {
         val writersByStore = linkedMapOf<DataStore<Preferences>, MutableList<Pair<List<Preferences.Key<*>>, (MutablePreferences) -> Unit>>>()
 
@@ -100,42 +103,54 @@ internal object BackupPreferencesCoordinator {
             writersByStore.getOrPut(store) { mutableListOf() }.add(keys to writer)
         }
 
-        register(themePreferences.preferenceStore, BackupPreferenceKeys.ALL_THEME_KEYS) { prefs ->
-            val themeMode = runCatching { AppThemeMode.valueOf(root.themeSettings.themeMode) }.getOrDefault(AppThemeMode.HYPER_OS)
-            val darkConfig = runCatching { DarkThemeConfig.valueOf(root.themeSettings.darkThemeConfig) }.getOrDefault(DarkThemeConfig.FOLLOW_SYSTEM)
-            prefs[BackupPreferenceKeys.THEME_MODE] = themeMode.name
-            prefs[BackupPreferenceKeys.DARK_CONFIG] = darkConfig.name
-            prefs[BackupPreferenceKeys.DYNAMIC_COLOR] = root.themeSettings.isDynamicColor
-            prefs[BackupPreferenceKeys.AMOLED_BLACK] = root.themeSettings.isAmoledBlack
-            prefs[BackupPreferenceKeys.BLUR_ENABLED] = root.themeSettings.isBlurEnabled
-            root.themeSettings.defaultHomeMode?.let {
-                prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = HomeMode.fromName(it).name
+        if (sections.themeSettings) {
+            register(themePreferences.preferenceStore, BackupPreferenceKeys.ALL_THEME_KEYS) { prefs ->
+                val themeMode = runCatching { AppThemeMode.valueOf(root.themeSettings.themeMode) }.getOrDefault(AppThemeMode.HYPER_OS)
+                val darkConfig = runCatching { DarkThemeConfig.valueOf(root.themeSettings.darkThemeConfig) }.getOrDefault(DarkThemeConfig.FOLLOW_SYSTEM)
+                prefs[BackupPreferenceKeys.THEME_MODE] = themeMode.name
+                prefs[BackupPreferenceKeys.DARK_CONFIG] = darkConfig.name
+                prefs[BackupPreferenceKeys.DYNAMIC_COLOR] = root.themeSettings.isDynamicColor
+                prefs[BackupPreferenceKeys.AMOLED_BLACK] = root.themeSettings.isAmoledBlack
+                prefs[BackupPreferenceKeys.BLUR_ENABLED] = root.themeSettings.isBlurEnabled
+                root.themeSettings.defaultHomeMode?.let {
+                    prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = HomeMode.fromName(it).name
+                }
             }
         }
-        register(playerPreferences.preferenceStore, BackupPreferenceKeys.ALL_PLAYER_KEYS) { prefs ->
-            prefs[BackupPreferenceKeys.GESTURE_MODE] = PlayerGestureMode.fromName(root.playerSettings.gestureMode).name
-            prefs[BackupPreferenceKeys.AUTOPLAY_ENABLED] = root.playerSettings.isAutoplayEnabled
-            prefs[BackupPreferenceKeys.DOUBLE_TAP_SEEK_SECONDS] = root.playerSettings.doubleTapSeekSeconds
-            prefs[BackupPreferenceKeys.USE_NICOVIDEO_GAY] = root.playerSettings.useNicovideoGay
-            prefs[BackupPreferenceKeys.DEFAULT_QUALITY_WIFI] = QualityPreference.fromName(root.playerSettings.defaultQualityWifi).name
-            prefs[BackupPreferenceKeys.DEFAULT_QUALITY_CELLULAR] = QualityPreference.fromName(root.playerSettings.defaultQualityCellular).name
-            prefs[BackupPreferenceKeys.COEXIST_AUDIO] = root.playerSettings.coexistAudio
-            prefs[BackupPreferenceKeys.AUTO_ENTER_PIP] = root.playerSettings.autoEnterPip
-            prefs[BackupPreferenceKeys.SHOW_SHORTS_BOTTOM_TAB] = root.playerSettings.showShortsBottomTab
-            prefs[BackupPreferenceKeys.RESUME_PLAYBACK_ENABLED] = root.playerSettings.isResumePlaybackEnabled
-            prefs[BackupPreferenceKeys.DANMAKU_ENABLED] = root.danmakuSettings.isEnabled
-            prefs[BackupPreferenceKeys.DANMAKU_ALPHA] = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
-            prefs[BackupPreferenceKeys.DANMAKU_SCALE] = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
-            prefs[BackupPreferenceKeys.DANMAKU_SPEED_SCALE] = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
-            prefs[BackupPreferenceKeys.DANMAKU_AREA_MODE] = DanmakuAreaMode.fromName(root.danmakuSettings.areaMode).name
+        if (sections.playerSettings) {
+            register(playerPreferences.preferenceStore, BackupPreferenceKeys.ALL_PLAYER_SETTINGS_KEYS) { prefs ->
+                prefs[BackupPreferenceKeys.GESTURE_MODE] = PlayerGestureMode.fromName(root.playerSettings.gestureMode).name
+                prefs[BackupPreferenceKeys.AUTOPLAY_ENABLED] = root.playerSettings.isAutoplayEnabled
+                prefs[BackupPreferenceKeys.DOUBLE_TAP_SEEK_SECONDS] = root.playerSettings.doubleTapSeekSeconds
+                prefs[BackupPreferenceKeys.USE_NICOVIDEO_GAY] = root.playerSettings.useNicovideoGay
+                prefs[BackupPreferenceKeys.DEFAULT_QUALITY_WIFI] = QualityPreference.fromName(root.playerSettings.defaultQualityWifi).name
+                prefs[BackupPreferenceKeys.DEFAULT_QUALITY_CELLULAR] = QualityPreference.fromName(root.playerSettings.defaultQualityCellular).name
+                prefs[BackupPreferenceKeys.COEXIST_AUDIO] = root.playerSettings.coexistAudio
+                prefs[BackupPreferenceKeys.AUTO_ENTER_PIP] = root.playerSettings.autoEnterPip
+                prefs[BackupPreferenceKeys.SHOW_SHORTS_BOTTOM_TAB] = root.playerSettings.showShortsBottomTab
+                prefs[BackupPreferenceKeys.RESUME_PLAYBACK_ENABLED] = root.playerSettings.isResumePlaybackEnabled
+            }
         }
-        register(ngPreferences.preferenceStore, BackupPreferenceKeys.ALL_NG_KEYS) { prefs ->
-            prefs[BackupPreferenceKeys.NG_HIDE_184] = root.ngConfig.hide184Comments
-            prefs[BackupPreferenceKeys.NG_MIN_SCORE] = root.ngConfig.minScoreThreshold
-            prefs[BackupPreferenceKeys.NG_USER_IDS] = root.ngConfig.ngUserIds.toSet()
-            prefs[BackupPreferenceKeys.NG_WORDS] = root.ngConfig.ngWords.toSet()
-            prefs[BackupPreferenceKeys.NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
+        if (sections.danmakuSettings) {
+            register(playerPreferences.preferenceStore, BackupPreferenceKeys.ALL_DANMAKU_KEYS) { prefs ->
+                prefs[BackupPreferenceKeys.DANMAKU_ENABLED] = root.danmakuSettings.isEnabled
+                prefs[BackupPreferenceKeys.DANMAKU_ALPHA] = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
+                prefs[BackupPreferenceKeys.DANMAKU_SCALE] = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
+                prefs[BackupPreferenceKeys.DANMAKU_SPEED_SCALE] = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
+                prefs[BackupPreferenceKeys.DANMAKU_AREA_MODE] = DanmakuAreaMode.fromName(root.danmakuSettings.areaMode).name
+            }
         }
+        if (sections.ngConfig) {
+            register(ngPreferences.preferenceStore, BackupPreferenceKeys.ALL_NG_KEYS) { prefs ->
+                prefs[BackupPreferenceKeys.NG_HIDE_184] = root.ngConfig.hide184Comments
+                prefs[BackupPreferenceKeys.NG_MIN_SCORE] = root.ngConfig.minScoreThreshold
+                prefs[BackupPreferenceKeys.NG_USER_IDS] = root.ngConfig.ngUserIds.toSet()
+                prefs[BackupPreferenceKeys.NG_WORDS] = root.ngConfig.ngWords.toSet()
+                prefs[BackupPreferenceKeys.NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
+            }
+        }
+
+        if (writersByStore.isEmpty()) return BackupPreferencesSnapshot(emptyList())
 
         val capturedSnapshots = mutableListOf<Pair<DataStore<Preferences>, Map<Preferences.Key<*>, Any?>>>()
         val appliedStores = mutableListOf<Pair<DataStore<Preferences>, Map<Preferences.Key<*>, Any?>>>()
@@ -156,7 +171,10 @@ internal object BackupPreferencesCoordinator {
             }
         } catch (error: Throwable) {
             if (appliedStores.isNotEmpty()) {
-                runCatching { BackupPreferencesSnapshot(appliedStores).rollback() }
+                try {
+                    BackupPreferencesSnapshot(appliedStores).rollback()
+                } catch (_: Throwable) {
+                }
             }
             throw error
         }

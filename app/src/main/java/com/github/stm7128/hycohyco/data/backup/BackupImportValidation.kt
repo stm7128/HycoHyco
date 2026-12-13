@@ -1,11 +1,13 @@
 package com.github.stm7128.hycohyco.data.backup
 
 import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
+import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
@@ -19,18 +21,22 @@ internal data class PreparedBackupPayload(
     val root: BackupRootDto,
     val compiledNgRegexes: List<Regex>,
     val report: BackupValidationReport,
+    val presentSections: BackupImportSections = BackupImportSections(),
 )
 
 internal fun BackupRootDto.withValidatedVideos(): BackupRootDto =
     sanitizeBackupPayload(this).root
 
-internal fun prepareValidatedBackup(root: BackupRootDto): PreparedBackupPayload {
+internal fun prepareValidatedBackup(
+    root: BackupRootDto,
+    presentSections: BackupImportSections = BackupImportSections(),
+): PreparedBackupPayload {
     require(root.version == SUPPORTED_BACKUP_VERSION) { "このバージョンのバックアップには対応していません" }
     val records = root.playlists.sumOf { 1L + it.items.size } + root.watchHistory.size + root.searchHistory.size
     require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴の合計件数が上限を超えています" }
     val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
     require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
-    return sanitizeBackupPayload(root)
+    return sanitizeBackupPayload(root, presentSections)
 }
 
 internal fun decodePreparedBackupForImport(
@@ -54,22 +60,26 @@ internal fun decodePreparedBackupForImport(
     val rawText = bytes.decodeToString(throwOnInvalidSequence = true)
     val jsonObject = runCatching { json.parseToJsonElement(rawText) as? JsonObject }.getOrNull()
         ?: throw IllegalArgumentException("HycoHyco のバックアップ JSON 形式ではありません")
-    require(REQUIRED_BACKUP_SECTION_KEYS.any { it in jsonObject }) {
+    val presentSections = BackupImportSections(
+        themeSettings = jsonObject.hasBackupSection("themeSettings"),
+        playerSettings = jsonObject.hasBackupSection("playerSettings"),
+        danmakuSettings = jsonObject.hasBackupSection("danmakuSettings"),
+        ngConfig = jsonObject.hasBackupSection("ngConfig"),
+        playlists = jsonObject.hasBackupSection("playlists"),
+        watchHistory = jsonObject.hasBackupSection("watchHistory"),
+        searchHistory = jsonObject.hasBackupSection("searchHistory"),
+    )
+    require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
     }
     val root = json.decodeFromJsonElement<BackupRootDto>(jsonObject)
-    return prepareValidatedBackup(root)
+    return prepareValidatedBackup(root, presentSections)
 }
 
-private val REQUIRED_BACKUP_SECTION_KEYS = setOf(
-    "themeSettings",
-    "playerSettings",
-    "danmakuSettings",
-    "ngConfig",
-    "playlists",
-    "watchHistory",
-    "searchHistory",
-)
+private fun JsonObject.hasBackupSection(key: String): Boolean {
+    val element = this[key] ?: return false
+    return element !is JsonNull
+}
 
 internal fun encodeValidatedBackupForExport(
     json: Json,
@@ -81,7 +91,10 @@ internal fun encodeValidatedBackupForExport(
     return bytes to prepared
 }
 
-private fun sanitizeBackupPayload(root: BackupRootDto): PreparedBackupPayload {
+private fun sanitizeBackupPayload(
+    root: BackupRootDto,
+    presentSections: BackupImportSections = BackupImportSections(),
+): PreparedBackupPayload {
     var excludedVideos = 0
     var excludedSearches = 0
     var adjustedUrls = 0
@@ -164,6 +177,7 @@ private fun sanitizeBackupPayload(root: BackupRootDto): PreparedBackupPayload {
             adjustedFieldCount = adjustedUrls + adjustedSettings,
             exclusionReasons = reasons,
         ),
+        presentSections = presentSections,
     )
 }
 
@@ -171,3 +185,28 @@ private const val SUPPORTED_BACKUP_VERSION = 1
 
 private fun validatedThumbnailUrl(value: String): String =
     if (value.isEmpty() || parseHttpsUrl(value) != null) value else ""
+
+internal fun encodeBackupForExport(
+    json: Json,
+    root: BackupRootDto,
+    searchHistory: List<SearchHistoryItem>,
+): ByteArray = encodeBackupForExportWithReport(json, root, searchHistory).first
+
+internal fun encodeBackupForExportWithReport(
+    json: Json,
+    root: BackupRootDto,
+    searchHistory: List<SearchHistoryItem>,
+): Pair<ByteArray, PreparedBackupPayload> {
+    val search = searchHistory.map { item ->
+        BackupSearchHistoryDto(keyword = item.keyword, isPinned = item.isPinned, searchedAt = item.searchedAt)
+    }
+    return encodeValidatedBackupForExport(json, root.copy(searchHistory = search))
+}
+
+internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
+internal const val MAX_BACKUP_RECORDS = 50_000
+internal const val MAX_BACKUP_NG_ENTRIES = 2_000
+
+/** 申告サイズ、実際の UTF-8 バイト数、復元対象の件数をストレージへの反映前に検証する。 */
+internal fun decodeBackupForImport(json: Json, declaredSize: Long, openInput: () -> InputStream): BackupRootDto =
+    decodePreparedBackupForImport(json, declaredSize, openInput).root

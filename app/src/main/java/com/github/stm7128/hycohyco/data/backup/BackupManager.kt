@@ -7,10 +7,8 @@ import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
 import com.github.stm7128.hycohyco.data.local.db.importLibraryBackup
-import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
-import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -75,18 +73,24 @@ class BackupManager(
                     excludedItemCount = prepared.report.excludedItemCount,
                     adjustedFieldCount = prepared.report.adjustedFieldCount,
                     exclusionReasons = prepared.report.exclusionReasons,
+                    presentSections = prepared.presentSections,
                     preparedPayload = prepared,
                 )
             }
         }
 
-    /** 事前検証済みプレビューを確定適用してデータを復元する */
-    suspend fun applyPreparedImport(preview: BackupImportPreview): Result<BackupRestoreSummary> =
+    /** 事前検証済みプレビューの選択項目を確定適用してデータを復元する */
+    suspend fun applyPreparedImport(
+        preview: BackupImportPreview,
+        selectedSections: BackupImportSections = preview.presentSections,
+    ): Result<BackupRestoreSummary> =
         withContext(Dispatchers.IO) {
             suspendRunCatching {
                 val prepared = preview.preparedPayload as? PreparedBackupPayload
                     ?: throw IllegalStateException("復元プレビューが無効です")
-                applyPreparedPayload(prepared)
+                val effectiveSections = prepared.presentSections.intersect(selectedSections)
+                require(effectiveSections.hasAnySelected) { "インポートする項目を1つ以上選択してください" }
+                applyPreparedPayload(prepared, effectiveSections)
             }
         }
 
@@ -94,7 +98,8 @@ class BackupManager(
     suspend fun importBackup(context: Context, uri: Uri): Result<BackupRestoreSummary> =
         withContext(Dispatchers.IO) {
             suspendRunCatching {
-                applyPreparedPayload(decodePreparedFromUri(context, uri))
+                val prepared = decodePreparedFromUri(context, uri)
+                applyPreparedPayload(prepared, prepared.presentSections)
             }
         }
 
@@ -103,8 +108,14 @@ class BackupManager(
             decodePreparedBackupForImport(json, source.length, source::createInputStream)
         } ?: throw IllegalStateException("入力ストリームを開けませんでした")
 
-    private suspend fun applyPreparedPayload(prepared: PreparedBackupPayload): BackupRestoreSummary {
+    private suspend fun applyPreparedPayload(
+        prepared: PreparedBackupPayload,
+        sections: BackupImportSections,
+    ): BackupRestoreSummary {
         val validatedRoot = prepared.root
+        val playlistsToImport = if (sections.playlists) validatedRoot.playlists else emptyList()
+        val historyToImport = if (sections.watchHistory) validatedRoot.watchHistory else emptyList()
+        val searchesToImport = if (sections.searchHistory) validatedRoot.searchHistory else emptyList()
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
                     themePreferences = themePreferences,
@@ -112,13 +123,14 @@ class BackupManager(
                     ngPreferences = ngPreferences,
                     root = validatedRoot,
                     compiledRegexes = prepared.compiledNgRegexes,
+                    sections = sections,
                 )
 
                 try {
                     dbHelper.importLibraryBackup(
-                        validatedRoot.playlists,
-                        validatedRoot.watchHistory,
-                        validatedRoot.searchHistory,
+                        playlistsToImport,
+                        historyToImport,
+                        searchesToImport,
                     )
                 } catch (ce: CancellationException) {
                     withContext(NonCancellable) { runCatching { snapshot.rollback() } }
@@ -149,10 +161,14 @@ class BackupManager(
                 }
 
         return BackupRestoreSummary(
-            playlistCount = validatedRoot.playlists.size,
-            watchHistoryCount = validatedRoot.watchHistory.size,
-            searchHistoryCount = validatedRoot.searchHistory.size,
-            ngWordCount = validatedRoot.ngConfig.ngWords.size + validatedRoot.ngConfig.ngUserIds.size,
+            playlistCount = playlistsToImport.size,
+            watchHistoryCount = historyToImport.size,
+            searchHistoryCount = searchesToImport.size,
+            ngWordCount = if (sections.ngConfig) {
+                validatedRoot.ngConfig.ngWords.size + validatedRoot.ngConfig.ngUserIds.size
+            } else {
+                0
+            },
             excludedItemCount = prepared.report.excludedItemCount,
             adjustedFieldCount = prepared.report.adjustedFieldCount,
             exclusionReasons = prepared.report.exclusionReasons,
@@ -258,28 +274,3 @@ class BackupManager(
         )
     }
 }
-
-internal fun encodeBackupForExport(
-    json: Json,
-    root: BackupRootDto,
-    searchHistory: List<SearchHistoryItem>,
-): ByteArray = encodeBackupForExportWithReport(json, root, searchHistory).first
-
-internal fun encodeBackupForExportWithReport(
-    json: Json,
-    root: BackupRootDto,
-    searchHistory: List<SearchHistoryItem>,
-): Pair<ByteArray, PreparedBackupPayload> {
-    val search = searchHistory.map { item ->
-        BackupSearchHistoryDto(keyword = item.keyword, isPinned = item.isPinned, searchedAt = item.searchedAt)
-    }
-    return encodeValidatedBackupForExport(json, root.copy(searchHistory = search))
-}
-
-internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
-internal const val MAX_BACKUP_RECORDS = 50_000
-internal const val MAX_BACKUP_NG_ENTRIES = 2_000
-
-/** 申告サイズ、実際の UTF-8 バイト数、復元対象の件数をストレージへの反映前に検証する。 */
-internal fun decodeBackupForImport(json: Json, declaredSize: Long, openInput: () -> InputStream): BackupRootDto =
-    decodePreparedBackupForImport(json, declaredSize, openInput).root

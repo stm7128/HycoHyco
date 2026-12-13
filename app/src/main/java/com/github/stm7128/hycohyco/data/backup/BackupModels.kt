@@ -148,6 +148,50 @@ data class BackupRestoreSummary(
 )
 
 /**
+ * バックアップ JSON に含まれるセクション、またはユーザーがインポート対象に選択したセクション群
+ */
+data class BackupImportSections(
+    val themeSettings: Boolean = true,
+    val playerSettings: Boolean = true,
+    val danmakuSettings: Boolean = true,
+    val ngConfig: Boolean = true,
+    val playlists: Boolean = true,
+    val watchHistory: Boolean = true,
+    val searchHistory: Boolean = true,
+) {
+    val hasPreferenceSections: Boolean
+        get() = themeSettings || playerSettings || danmakuSettings || ngConfig
+
+    val hasLibrarySections: Boolean
+        get() = playlists || watchHistory || searchHistory
+
+    val hasAnySelected: Boolean
+        get() = hasPreferenceSections || hasLibrarySections
+
+    fun intersect(other: BackupImportSections): BackupImportSections = BackupImportSections(
+        themeSettings = themeSettings && other.themeSettings,
+        playerSettings = playerSettings && other.playerSettings,
+        danmakuSettings = danmakuSettings && other.danmakuSettings,
+        ngConfig = ngConfig && other.ngConfig,
+        playlists = playlists && other.playlists,
+        watchHistory = watchHistory && other.watchHistory,
+        searchHistory = searchHistory && other.searchHistory,
+    )
+
+    companion object {
+        val NONE = BackupImportSections(
+            themeSettings = false,
+            playerSettings = false,
+            danmakuSettings = false,
+            ngConfig = false,
+            playlists = false,
+            watchHistory = false,
+            searchHistory = false,
+        )
+    }
+}
+
+/**
  * バックアップ復元確認画面用の事前検証プレビュー
  */
 data class BackupImportPreview(
@@ -158,23 +202,46 @@ data class BackupImportPreview(
     val excludedItemCount: Int = 0,
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),
+    val presentSections: BackupImportSections = BackupImportSections(),
     internal val preparedPayload: Any? = null,
 )
 
 /**
- * 確認ダイアログに表示するマージ方針・復元件数・除外/補正内容メッセージを生成する
+ * 確認ダイアログに表示する変更／維持対象・マージ方針・復元件数・除外/補正内容メッセージを生成する
  */
-fun buildBackupImportConfirmMessage(preview: BackupImportPreview): String = buildString {
+fun buildBackupImportConfirmMessage(
+    preview: BackupImportPreview,
+    selectedSections: BackupImportSections = preview.presentSections,
+): String = buildString {
+    val effective = preview.presentSections.intersect(selectedSections)
+    val updatedLabels = buildList {
+        if (effective.themeSettings) add("テーマ設定（上書き）")
+        if (effective.playerSettings) add("プレイヤー設定（上書き）")
+        if (effective.danmakuSettings) add("弾幕設定（上書き）")
+        if (effective.ngConfig) add("NG設定 ${preview.ngWordCount} 件（上書き）")
+        if (effective.playlists) add("プレイリスト ${preview.playlistCount} 件（統合）")
+        if (effective.watchHistory) add("視聴履歴 ${preview.watchHistoryCount} 件（統合）")
+        if (effective.searchHistory) add("検索履歴 ${preview.searchHistoryCount} 件（統合）")
+    }
+    val preservedLabels = buildList {
+        if (!effective.themeSettings) add("テーマ設定")
+        if (!effective.playerSettings) add("プレイヤー設定")
+        if (!effective.danmakuSettings) add("弾幕設定")
+        if (!effective.ngConfig) add("NG設定")
+        if (!effective.playlists) add("プレイリスト")
+        if (!effective.watchHistory) add("視聴履歴")
+        if (!effective.searchHistory) add("検索履歴")
+    }
+
     appendLine("選択したバックアップファイルを復元します。")
-    appendLine("・テーマ／プレイヤー／弾幕／NG設定: バックアップ内容で上書き")
-    appendLine("・プレイリスト／視聴履歴／検索履歴: 既存データと統合（同IDは上書き）")
-    appendLine()
-    appendLine(
-        "対象件数: プレイリスト ${preview.playlistCount} 件 / " +
-            "視聴履歴 ${preview.watchHistoryCount} 件 / " +
-            "検索履歴 ${preview.searchHistoryCount} 件 / " +
-            "NG項目 ${preview.ngWordCount} 件"
-    )
+    if (updatedLabels.isNotEmpty()) {
+        appendLine("・変更・統合対象: ${updatedLabels.joinToString(" / ")}")
+    } else {
+        appendLine("・変更・統合対象: なし（1つ以上選択してください）")
+    }
+    if (preservedLabels.isNotEmpty()) {
+        appendLine("・維持対象: ${preservedLabels.joinToString(" / ")}")
+    }
     if (preview.excludedItemCount > 0 || preview.adjustedFieldCount > 0) {
         appendLine()
         append("事前の除外・補正: 除外 ${preview.excludedItemCount} 件 / 補正 ${preview.adjustedFieldCount} 件")

@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.data.local.db.assignDeterministicImportPlayli
 import com.github.stm7128.hycohyco.data.local.db.mergeNormalizedPlaylistItems
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -173,6 +174,99 @@ class BackupRoundTripAndRollbackTest {
         assertTrue(message.contains("プレイリスト 2 件"))
         assertTrue(message.contains("除外 1 件 / 補正 2 件"))
         assertTrue(message.contains("不正な動画ID:1件"))
+    }
+
+    @Test
+    fun `部分バックアップ復元と選択除外では未含有または未選択の設定やNGを初期化せず維持する`() = runBlocking {
+        val store = CountingPreferencesDataStore()
+        val themePrefs = ThemePreferencesDataSource(store)
+        val playerPrefs = PlayerPreferencesDataSource(store)
+        val ngPrefs = NgPreferencesDataSource(store)
+
+        themePrefs.setThemeMode(AppThemeMode.MATERIAL_YOU)
+        playerPrefs.setAutoplayEnabled(false)
+        playerPrefs.setDoubleTapSeekSeconds(30)
+        playerPrefs.setDanmakuSettings(DanmakuDisplaySettings(alpha = 0.5f))
+        ngPrefs.addNgWord("維持ワード")
+        ngPrefs.addNgUserId("keep_user")
+        store.editCount = 0
+
+        val playlistOnlyJson = """{"version":1,"playlists":[{"id":"pl1","title":"P","items":[{"videoId":"sm9"}]}]}"""
+        val playlistPrepared = decodePreparedBackupForImport(json, playlistOnlyJson.length.toLong()) {
+            playlistOnlyJson.byteInputStream()
+        }
+        assertEquals(
+            BackupImportSections(
+                themeSettings = false,
+                playerSettings = false,
+                danmakuSettings = false,
+                ngConfig = false,
+                playlists = true,
+                watchHistory = false,
+                searchHistory = false,
+            ),
+            playlistPrepared.presentSections,
+        )
+
+        BackupPreferencesCoordinator.applyWithSnapshot(
+            themePreferences = themePrefs,
+            playerPreferences = playerPrefs,
+            ngPreferences = ngPrefs,
+            root = playlistPrepared.root,
+            compiledRegexes = playlistPrepared.compiledNgRegexes,
+            sections = playlistPrepared.presentSections,
+        )
+        assertEquals(0, store.editCount)
+        assertEquals(AppThemeMode.MATERIAL_YOU, themePrefs.themeSettings.first().themeMode)
+        assertEquals(false, playerPrefs.autoplayEnabled.first())
+        assertEquals(30, playerPrefs.doubleTapSeekSeconds.first())
+        assertEquals(0.5f, playerPrefs.danmakuSettings.first().alpha, 0.001f)
+        assertEquals(listOf("維持ワード"), ngPrefs.ngConfig.first().ngWords)
+        assertEquals(listOf("keep_user"), ngPrefs.ngConfig.first().ngUserIds)
+
+        val playerOnlyJson = """{"version":1,"playerSettings":{"doubleTapSeekSeconds":15,"isAutoplayEnabled":true},"ngConfig":{"ngWords":["新規NG"]}}"""
+        val playerPrepared = decodePreparedBackupForImport(json, playerOnlyJson.length.toLong()) {
+            playerOnlyJson.byteInputStream()
+        }
+        val selectedOnlyPlayer = BackupImportSections(
+            themeSettings = false,
+            playerSettings = true,
+            danmakuSettings = false,
+            ngConfig = false,
+            playlists = false,
+            watchHistory = false,
+            searchHistory = false,
+        )
+        val effective = playerPrepared.presentSections.intersect(selectedOnlyPlayer)
+        val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
+            themePreferences = themePrefs,
+            playerPreferences = playerPrefs,
+            ngPreferences = ngPrefs,
+            root = playerPrepared.root,
+            compiledRegexes = playerPrepared.compiledNgRegexes,
+            sections = effective,
+        )
+        assertEquals(15, playerPrefs.doubleTapSeekSeconds.first())
+        assertEquals(true, playerPrefs.autoplayEnabled.first())
+        assertEquals(0.5f, playerPrefs.danmakuSettings.first().alpha, 0.001f)
+        assertEquals(listOf("維持ワード"), ngPrefs.ngConfig.first().ngWords)
+
+        val confirmMessage = buildBackupImportConfirmMessage(
+            BackupImportPreview(
+                playlistCount = 0,
+                watchHistoryCount = 0,
+                searchHistoryCount = 0,
+                ngWordCount = 1,
+                presentSections = playerPrepared.presentSections,
+            ),
+            selectedSections = selectedOnlyPlayer,
+        )
+        assertTrue(confirmMessage.contains("変更・統合対象: プレイヤー設定（上書き）"))
+        assertTrue(confirmMessage.contains("維持対象:") && confirmMessage.contains("弾幕設定") && confirmMessage.contains("NG設定"))
+
+        snapshot.rollback()
+        assertEquals(30, playerPrefs.doubleTapSeekSeconds.first())
+        assertEquals(false, playerPrefs.autoplayEnabled.first())
     }
 
     private class CountingPreferencesDataStore : DataStore<Preferences> {
