@@ -83,7 +83,17 @@ internal fun HistoryContainer(
                 onPlayVideo = onPlayVideoAtPosition,
                 onDeleteItem = { viewModel.deleteCloudWatchHistoryItem(it) },
                 onClearAll = { viewModel.clearAllCloudWatchHistory() },
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_WATCH_HISTORY, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.CLOUD_WATCH_HISTORY, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onIssueConfirmToken = { viewModel.issueCloudBatchConfirmToken() },
+                onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
+                onBatchDelete = { token, ids -> viewModel.deleteSelectedCloudWatchHistory(token, ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
             HistorySubTab.CLOUD_LIKE -> CloudLikeHistoryView(
                 items = uiState.cloudLikeItems,
@@ -96,7 +106,17 @@ internal fun HistoryContainer(
                 onLoadMore = { viewModel.loadCloudLikeHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
                 onUnlikeVideo = { viewModel.unlikeHistoryVideo(it) },
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_LIKE_HISTORY, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.CLOUD_LIKE_HISTORY, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onIssueConfirmToken = { viewModel.issueCloudBatchConfirmToken() },
+                onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
+                onBatchUnlike = { token, ids -> viewModel.unlikeSelectedCloudHistory(token, ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
             HistorySubTab.CLOUD_NICORU_PASSIVE -> CloudNicoruHistoryView(
                 isPassive = true,
@@ -126,7 +146,17 @@ internal fun HistoryContainer(
                 onLoadMore = { viewModel.loadNicoruActiveHistory(reset = false) },
                 onPlayVideoAtPosition = onPlayVideoAtPosition,
                 onDeleteNicoruSend = { viewModel.deleteNicoruSendHistory(it) },
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_NICORU_ACTIVE, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.CLOUD_NICORU_ACTIVE, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onIssueConfirmToken = { viewModel.issueCloudBatchConfirmToken() },
+                onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
+                onBatchDeleteNicoru = { token, ids -> viewModel.deleteSelectedNicoruSendItems(token, ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
         }
     }
@@ -193,7 +223,17 @@ internal fun MylistContainer(
                 onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },
                 errorMessage = uiState.watchLaterError,
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.WATCH_LATER, keys, initialKey = initial) },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.WATCH_LATER, keys) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onIssueConfirmToken = { viewModel.issueCloudBatchConfirmToken() },
+                onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
+                onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedWatchLaterItems(token, ids) },
+                onDialogVisibilityChanged = onDialogVisibilityChanged,
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
                 mylists = uiState.cloudMylists,

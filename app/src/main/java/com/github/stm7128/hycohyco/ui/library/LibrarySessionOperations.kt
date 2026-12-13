@@ -79,6 +79,7 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
     cloudMylistJob = null
     cloudMutationJob?.cancel()
     cloudMutationJob = null
+    cloudBatchCoordinator.invalidate()
     updateUiState {
         it.copy(
             isUserLoggedIn = isLoggedIn,

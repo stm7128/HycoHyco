@@ -61,16 +61,22 @@ fun HttpRequestBuilder.applyNicoHeaders(
 /**
  * ニコニコ API 通信例外
  */
-class NicoApiException(val statusCode: Int, message: String) : Exception(message)
+class NicoApiException(
+    val statusCode: Int,
+    message: String,
+    val retryAfterSeconds: Long? = null,
+) : Exception(message)
 
 /**
  * HTTP レスポンスステータスが 2xx 成功でない場合に例外をスローする
  */
 fun HttpResponse.ensureSuccess(endpointName: String = "API") {
     if (!status.isSuccess()) {
+        val retryAfter = headers["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it >= 0L }
         throw NicoApiException(
             statusCode = status.value,
-            message = "[$endpointName] HTTP 通信エラー: ${status.value} ${status.description}"
+            message = "[$endpointName] HTTP 通信エラー: ${status.value} ${status.description}",
+            retryAfterSeconds = retryAfter,
         )
     }
 }

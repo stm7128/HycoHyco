@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -51,8 +53,28 @@ fun WatchLaterListView(
     onBatchDownload: (() -> Unit)? = null,
     errorMessage: String? = null,
     bottomPadding: Dp = 0.dp,
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onIssueConfirmToken: () -> Long = { 0L },
+    onCancelConfirmToken: () -> Unit = {},
+    onBatchDeleteItems: (Long, List<Long>) -> Unit = { _, _ -> },
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val colors = HycoTheme.colors
+    var pendingBatch by remember { mutableStateOf<Pair<Long, List<Long>>?>(null) }
+    val visibleKeys = remember(videos) {
+        videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
+    }
+    val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.WATCH_LATER
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
+    }
+    LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
+    LaunchedEffect(pendingBatch != null) { onDialogVisibilityChanged(pendingBatch != null) }
 
     if (isLoading && videos.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -112,9 +134,23 @@ fun WatchLaterListView(
         if (errorMessage != null) {
             CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
         }
-        if (onBatchDownload != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
-                BatchDownloadButton(onBatchDownload, enabled = !isLoading)
+        if (isSelectionActive) {
+            LibrarySelectionBar(
+                selectedCount = effectiveSelected.size,
+                totalVisibleCount = visibleKeys.size,
+                onClose = onExitSelection,
+                onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                onConfirmAction = {
+                    val ids = effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
+                    if (ids.isNotEmpty()) pendingBatch = onIssueConfirmToken() to ids
+                },
+                isBusy = selectionState.isBusy,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        } else if (onBatchDownload != null || visibleKeys.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                if (onBatchDownload != null) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
             }
         }
         VideoSortBar(
@@ -135,6 +171,7 @@ fun WatchLaterListView(
                 contentPadding = PaddingValues(bottom = bottomPadding),
             ) {
                 items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
+                    val itemKey = video.cloudItemId?.takeIf { it > 0L }?.toString()
                     VideoItemCard(
                         video = video,
                         onClick = {
@@ -146,19 +183,46 @@ fun WatchLaterListView(
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         hideWatchLaterAction = true,
-                        contextActions = onDeleteVideo?.let { onDelete ->
-                            listOf(
-                                VideoCardContextAction(
-                                    id = "delete_watch_later",
-                                    label = "「あとで見る」から削除",
-                                    isDestructive = true,
-                                    onClick = { onDelete(video.cloudItemId?.toString() ?: video.contentId) },
+                        contextActions = buildList {
+                            if (itemKey != null) {
+                                add(
+                                    VideoCardContextAction(
+                                        id = "select_watch_later",
+                                        label = "選択して削除",
+                                        onClick = { onEnterSelection(visibleKeys, itemKey) },
+                                    ),
                                 )
-                            )
-                        } ?: emptyList(),
+                            }
+                            onDeleteVideo?.let { onDelete ->
+                                add(
+                                    VideoCardContextAction(
+                                        id = "delete_watch_later",
+                                        label = "「あとで見る」から削除",
+                                        isDestructive = true,
+                                        onClick = { onDelete(itemKey ?: video.contentId) },
+                                    ),
+                                )
+                            }
+                        },
+                        isSelectionMode = isSelectionActive,
+                        isSelected = itemKey != null && itemKey in effectiveSelected,
+                        onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
                     )
                 }
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingBatch != null,
+        title = "「あとで見る」から削除",
+        message = "選択した ${pendingBatch?.second?.size ?: 0} 件の動画を削除しますか？",
+        confirmText = "削除",
+        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
+        onConfirm = {
+            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
+            pendingBatch = null
+            onBatchDeleteItems(token, ids)
+        },
+    )
 }

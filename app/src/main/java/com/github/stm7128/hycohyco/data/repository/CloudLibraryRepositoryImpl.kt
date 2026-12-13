@@ -149,6 +149,14 @@ class CloudLibraryRepositoryImpl(
     override suspend fun deleteCloudWatchHistory(videoId: String?, expectedSession: SessionRequestGuard?): Result<Unit> =
         withCookie(expectedSession) { cloudHistoryApiClient.deleteWatchHistory(it, target = videoId ?: "all") }
 
+    override suspend fun deleteCloudWatchHistoryVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> {
+        val trimmed = videoId.trim()
+        if (trimmed.isEmpty() || trimmed.equals("all", ignoreCase = true)) {
+            return Result.failure(IllegalArgumentException("削除対象の動画IDが不正です"))
+        }
+        return withCookie(expectedSession) { cloudHistoryApiClient.deleteWatchHistory(it, target = trimmed) }
+    }
+
     override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudLikeHistoryItem>> =
         withCookie(expectedSession) { cloudHistoryApiClient.fetchLikeHistory(it, page = page) }
 

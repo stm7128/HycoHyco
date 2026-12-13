@@ -132,6 +132,9 @@ interface CloudLibraryRepository {
     /** クラウド視聴履歴を削除する (videoId = null 時は全件削除) */
     suspend fun deleteCloudWatchHistory(videoId: String? = null, expectedSession: SessionRequestGuard? = null): Result<Unit>
 
+    /** 指定動画 1 件のクラウド視聴履歴を削除する（空文字・`"all"` は拒否）。 */
+    suspend fun deleteCloudWatchHistoryVideo(videoId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
+
     /** いいね！履歴を取得する */
     suspend fun getCloudLikeHistory(page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<CloudHistoryPage<CloudLikeHistoryItem>>
 

@@ -114,8 +114,9 @@ fun NicoruHistoryItemDto.toDomain(): NicoruHistoryItem? {
     // ニコる API の commentVpos は 10ms 単位 (Math.floor(commentVpos / 100) で秒換算される) のため * 10L でミリ秒化する
     val vposMs = (commentVpos * 10L).coerceAtLeast(0L)
     val resolvedCount = if (count > 0) count else totalCount
+    val apiNicoruId = id.takeIf { it.isNotBlank() }
     return NicoruHistoryItem(
-        id = id.ifBlank { "${videoDto.id}_${commentVpos}_${commentBody.hashCode()}" },
+        id = apiNicoruId ?: "${videoDto.id}_${commentVpos}_${commentBody.hashCode()}",
         commentBody = commentBody,
         commentVposMs = vposMs,
         nicoruCount = resolvedCount,
@@ -123,7 +124,8 @@ fun NicoruHistoryItemDto.toDomain(): NicoruHistoryItem? {
         commentCreatedAt = commentCreatedAt.orEmpty(),
         isVideoOwnerNicoru = isVideoOwnerNicoru,
         isFeatured = isFeatured,
-        video = videoDto.toVideoSummary()
+        video = videoDto.toVideoSummary(),
+        deletableNicoruId = apiNicoruId,
     )
 }
 

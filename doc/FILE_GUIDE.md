@@ -389,7 +389,10 @@
 | `DownloadListFilter.kt` | タイトル・投稿者・動画 ID と保存種別・進行状態による純粋な絞り込み |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・削除操作を表示するカード。削除ボタンで対象名を確認し、確定時だけ削除する |
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通スキャフォールド、エラー時自動停止付き末尾追加読込、`CloudEmptyErrorState`/`CloudInlineErrorBanner` |
-| `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き）・いいね履歴（お礼メッセージ確認・解除）ビュー |
+| `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き・選択一括削除対応）ビュー |
+| `CloudLikeHistoryView.kt` | いいね履歴（お礼メッセージ確認・解除・選択一括解除対応）ビュー |
+| `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・`CloudBatchCoordinator`（Cookie 非露出・二重送信防止） |
+| `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張 |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
 | `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -64,9 +66,29 @@ fun CloudWatchHistoryView(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
     loadMoreError: String? = null,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onIssueConfirmToken: () -> Long = { 0L },
+    onCancelConfirmToken: () -> Unit = {},
+    onBatchDelete: (Long, List<String>) -> Unit = { _, _ -> },
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
+    val visibleKeys = remember(items) {
+        items.map { it.video.contentId }.filter { it.isNotBlank() && !it.equals("all", ignoreCase = true) }.toSet()
+    }
+    val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_WATCH_HISTORY
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
+    }
+    LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
+    LaunchedEffect(showClearDialog, pendingBatch != null) { onDialogVisibilityChanged(showClearDialog || pendingBatch != null) }
 
     CloudHistoryStateScaffold(
         isEmpty = items.isEmpty(),
@@ -80,22 +102,37 @@ fun CloudWatchHistoryView(
         EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
 
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText(
-                    text = "アカウント視聴履歴 (${items.size}件${if (hasMore) "+" else ""})",
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onBackgroundVariant
+            if (isSelectionActive) {
+                LibrarySelectionBar(
+                    selectedCount = effectiveSelected.size,
+                    totalVisibleCount = visibleKeys.size,
+                    onClose = onExitSelection,
+                    onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                    onConfirmAction = { pendingBatch = onIssueConfirmToken() to effectiveSelected.toList() },
+                    isBusy = selectionState.isBusy,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HycoIconButton(onClick = onRefresh) {
-                        HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
-                    }
-                    HycoIconButton(onClick = { showClearDialog = true }) {
-                        HycoIcon(HycoIcons.DeleteOutline, contentDescription = "全消去", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HycoText(
+                        text = "アカウント視聴履歴 (${items.size}件${if (hasMore) "+" else ""})",
+                        fontSize = 12.sp,
+                        color = HycoTheme.colors.onBackgroundVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (visibleKeys.isNotEmpty()) {
+                            HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                        }
+                        HycoIconButton(onClick = onRefresh) {
+                            HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
+                        }
+                        HycoIconButton(onClick = { showClearDialog = true }) {
+                            HycoIcon(HycoIcons.DeleteOutline, contentDescription = "全消去", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -123,6 +160,7 @@ fun CloudWatchHistoryView(
                             "${formatDuration(item.playbackPositionSec * 1000L)} / ${formatDuration(durMs)}"
                         } else null
 
+                        val canSelectItem = item.video.contentId in visibleKeys
                         VideoItemCard(
                             video = item.video.copy(startTime = item.viewedAt.ifBlank { item.video.startTime }),
                             onClick = { onPlayVideo(item.video.contentId, posMs) },
@@ -130,12 +168,20 @@ fun CloudWatchHistoryView(
                             progressDurationText = progressText,
                             contextActions = listOf(
                                 VideoCardContextAction(
+                                    id = "select_cloud_history",
+                                    label = "選択して削除",
+                                    onClick = { if (canSelectItem) onEnterSelection(visibleKeys, item.video.contentId) },
+                                ),
+                                VideoCardContextAction(
                                     id = "delete_cloud_history",
                                     label = "クラウド視聴履歴から削除",
                                     isDestructive = true,
                                     onClick = { onDeleteItem(item.video.contentId) }
                                 )
-                            )
+                            ),
+                            isSelectionMode = isSelectionActive,
+                            isSelected = item.video.contentId in effectiveSelected,
+                            onToggleSelect = if (canSelectItem) ({ onToggleSelect(item.video.contentId, visibleKeys) }) else null,
                         )
                     }
                     pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
@@ -143,6 +189,19 @@ fun CloudWatchHistoryView(
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingBatch != null,
+        title = "クラウド視聴履歴を削除",
+        message = "選択した ${pendingBatch?.second?.size ?: 0} 件の動画を視聴履歴から削除しますか？",
+        confirmText = "削除",
+        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
+        onConfirm = {
+            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
+            pendingBatch = null
+            onBatchDelete(token, ids)
+        },
+    )
 
     HycoAlertDialog(
         visible = showClearDialog,
@@ -157,126 +216,4 @@ fun CloudWatchHistoryView(
         dismissText = "キャンセル",
         isDestructive = true
     )
-}
-
-/**
- * いいね！履歴一覧ビュー (/v1/users/me/likes)
- */
-@Composable
-fun CloudLikeHistoryView(
-    items: List<CloudLikeHistoryItem>,
-    isLoading: Boolean,
-    isLoadingMore: Boolean,
-    hasMore: Boolean,
-    errorMessage: String?,
-    onRefresh: () -> Unit,
-    onLoadMore: () -> Unit,
-    onPlayVideo: (String, Long?) -> Unit,
-    onUnlikeVideo: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    loadMoreError: String? = null,
-    bottomPadding: Dp = 0.dp
-) {
-    var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
-
-    CloudHistoryStateScaffold(
-        isEmpty = items.isEmpty(),
-        isLoading = isLoading,
-        errorMessage = errorMessage,
-        emptyText = "「いいね！」した動画はありません",
-        onRetry = onRefresh,
-        modifier = modifier
-    ) {
-        val listState = rememberLazyListState()
-        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HycoText("いいね！履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = onRefresh) {
-                    HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            HycoPullToRefreshBox(
-                isRefreshing = isLoading,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxWidth().weight(1f)
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 4.dp,
-                        bottom = 4.dp + bottomPadding
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(items, key = { it.video.contentId }) { item ->
-                        val ownerAccent = HycoTheme.colors.ownerAccent
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            VideoItemCard(
-                                video = item.video.copy(startTime = item.likedAt.ifBlank { item.video.startTime }),
-                                onClick = { onPlayVideo(item.video.contentId, null) },
-                                contextActions = listOf(
-                                    VideoCardContextAction(
-                                        id = "unlike_video",
-                                        label = "いいね！を解除",
-                                        isDestructive = true,
-                                        onClick = { unlikeTarget = item }
-                                    )
-                                )
-                            )
-                            // お礼メッセージが存在する場合はカード直下に表示
-                            if (!item.thanksMessage.isNullOrBlank()) {
-                                HycoSurface(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = ownerAccent.copy(alpha = 0.08f),
-                                    border = BorderStroke(0.5.dp, ownerAccent.copy(alpha = 0.25f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        HycoIcon(HycoIcons.Favorite, contentDescription = null, tint = ownerAccent, modifier = Modifier.size(14.dp).padding(top = 2.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Column {
-                                            HycoText("投稿者のお礼メッセージ", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ownerAccent)
-                                            HycoText(item.thanksMessage, fontSize = 12.sp, color = HycoTheme.colors.onSurface, lineHeight = 16.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    pagingFooterItem(isLoadingMore = isLoadingMore, hasMore = hasMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
-                }
-            }
-        }
-    }
-
-    HycoAnimatedOverlaySlot(targetState = unlikeTarget) { visible, target, onDismissFinished ->
-        HycoAlertDialog(
-            visible = visible,
-            onDismissRequest = { unlikeTarget = null },
-            title = "「いいね！」を解除",
-            message = "「${target.video.title}」のいいね！を取り消しますか？",
-            confirmText = "解除する",
-            onConfirm = {
-                val vid = target.video.contentId
-                unlikeTarget = null
-                onUnlikeVideo(vid)
-            },
-            dismissText = "キャンセル",
-            isDestructive = true,
-            onDismissFinished = onDismissFinished
-        )
-    }
 }

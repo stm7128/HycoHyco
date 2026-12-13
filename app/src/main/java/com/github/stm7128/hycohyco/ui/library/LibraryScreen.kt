@@ -127,7 +127,20 @@ fun LibraryScreen(
                 onDeleteMylist = { viewModel.deleteCloudMylist(active.id) },
                 onBatchDownload = { batchVideos = uiState.activeCloudMylistVideos },
                 errorMessage = uiState.cloudMylistDetailError,
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                isOwnedMylist = uiState.cloudMylists.any { it.id == active.id },
+                selectionState = uiState.selectionState,
+                onEnterSelection = { keys, initial ->
+                    viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_MYLIST_DETAIL, keys, detailId = active.id.toString(), initialKey = initial)
+                },
+                onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
+                onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.CLOUD_MYLIST_DETAIL, keys, expectedDetailId = active.id.toString()) },
+                onExitSelection = { viewModel.exitSelectionMode() },
+                onIssueConfirmToken = { viewModel.issueCloudBatchConfirmToken() },
+                onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
+                onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedCloudMylistItems(token, active.id, ids) },
+                onDialogVisibilityChanged = { hasInnerBatchDialog = it },
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)

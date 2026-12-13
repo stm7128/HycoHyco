@@ -202,6 +202,7 @@ class UserDetailOperationsTest {
         override suspend fun searchUsers(keyword: String, offset: Int): Result<UserSearchPage> = Result.success(UserSearchPage())
         override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudWatchHistoryItem>> = Result.failure(UnsupportedOperationException())
         override suspend fun deleteCloudWatchHistory(videoId: String?, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
+        override suspend fun deleteCloudWatchHistoryVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
         override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudLikeHistoryItem>> = Result.failure(UnsupportedOperationException())
         override suspend fun unlikeCloudVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
         override suspend fun getNicoruReceiveHistory(cursor: String?, byVideoOwner: Boolean, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<NicoruHistoryItem>> = Result.failure(UnsupportedOperationException())

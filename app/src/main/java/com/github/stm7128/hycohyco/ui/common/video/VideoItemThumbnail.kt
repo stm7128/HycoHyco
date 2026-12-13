@@ -32,9 +32,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 internal fun VideoItemThumbnail(
     video: VideoSummary,
     progressFraction: Float?,
+    modifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val thumbnailCornerRadius = 10.dp
     Box(

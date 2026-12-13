@@ -56,7 +56,9 @@ data class NicoruHistoryItem(
     val commentCreatedAt: String,
     val isVideoOwnerNicoru: Boolean,
     val isFeatured: Boolean,
-    val video: VideoSummary
+    val video: VideoSummary,
+    /** API 由来の削除可能なニコる ID（合成 ID の場合は null） */
+    val deletableNicoruId: String? = null,
 ) {
     /** ニコる発生日の表示テキスト */
     val formattedCreatedDate: String

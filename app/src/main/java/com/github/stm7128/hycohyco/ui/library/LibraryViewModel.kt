@@ -72,7 +72,7 @@ class LibraryViewModel(
     internal var cloudMylistJob: Job? = null
     internal var cloudMylistRequestId: Long = 0L
     internal var cloudMutationJob: Job? = null
-
+    internal val cloudBatchCoordinator = CloudBatchCoordinator()
     init {
         // 視聴履歴の購読 & 最新情報の非同期自動補完
         libraryRepository.getWatchHistory()

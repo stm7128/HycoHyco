@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
@@ -56,9 +58,29 @@ fun CloudNicoruHistoryView(
     byVideoOwner: Boolean = false,
     onToggleByVideoOwner: (Boolean) -> Unit = {},
     onDeleteNicoruSend: (String) -> Unit = {},
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    selectionState: LibrarySelectionState = LibrarySelectionState(),
+    onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
+    onToggleSelect: (String, Set<String>) -> Unit = { _, _ -> },
+    onToggleSelectAll: (Set<String>) -> Unit = {},
+    onPruneSelection: (Set<String>) -> Unit = {},
+    onExitSelection: () -> Unit = {},
+    onIssueConfirmToken: () -> Long = { 0L },
+    onCancelConfirmToken: () -> Unit = {},
+    onBatchDeleteNicoru: (Long, List<String>) -> Unit = { _, _ -> },
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var deleteTarget by remember { mutableStateOf<NicoruHistoryItem?>(null) }
+    var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
+    val visibleKeys = remember(items, isPassive) {
+        if (isPassive) emptySet() else items.mapNotNull { it.deletableNicoruId }.toSet()
+    }
+    val isSelectionActive = !isPassive && selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_NICORU_ACTIVE
+    val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
+        selectionState.selectedKeys.intersect(visibleKeys)
+    }
+    LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
+    LaunchedEffect(deleteTarget != null, pendingBatch != null) { onDialogVisibilityChanged(deleteTarget != null || pendingBatch != null) }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (isPassive) {
@@ -88,6 +110,17 @@ fun CloudNicoruHistoryView(
                     }
                 }
             }
+        } else if (isSelectionActive) {
+            LibrarySelectionBar(
+                selectedCount = effectiveSelected.size,
+                totalVisibleCount = visibleKeys.size,
+                onClose = onExitSelection,
+                onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                onConfirmAction = { pendingBatch = onIssueConfirmToken() to effectiveSelected.toList() },
+                actionLabel = "解除",
+                isBusy = selectionState.isBusy,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -95,8 +128,11 @@ fun CloudNicoruHistoryView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HycoText("ニコった履歴 (${items.size}件${if (hasMore) "+" else ""})", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                HycoIconButton(onClick = onRefresh) {
-                    HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                    HycoIconButton(onClick = onRefresh) {
+                        HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -135,6 +171,7 @@ fun CloudNicoruHistoryView(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(items, key = { it.id }) { item ->
+                        val deletableId = item.deletableNicoruId
                         NicoruHistoryCard(
                             item = item,
                             isPassive = isPassive,
@@ -142,7 +179,10 @@ fun CloudNicoruHistoryView(
                             onPlayAtCommentTime = {
                                 onPlayVideoAtPosition(item.video.contentId, item.commentVposMs.coerceAtLeast(1L))
                             },
-                            onDeleteClick = if (!isPassive) ({ deleteTarget = item }) else null
+                            onDeleteClick = if (!isPassive && deletableId != null) ({ deleteTarget = item }) else null,
+                            isSelectionMode = isSelectionActive,
+                            isSelected = deletableId != null && deletableId in effectiveSelected,
+                            onToggleSelect = if (deletableId != null) ({ onToggleSelect(deletableId, visibleKeys) }) else null,
                         )
                     }
                     pagingFooterItem(
@@ -155,6 +195,19 @@ fun CloudNicoruHistoryView(
             }
         }
     }
+
+    LibraryBatchActionConfirmDialog(
+        visible = pendingBatch != null,
+        title = "ニコるを解除",
+        message = "選択した ${pendingBatch?.second?.size ?: 0} 件のニコるを解除しますか？",
+        confirmText = "解除する",
+        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
+        onConfirm = {
+            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
+            pendingBatch = null
+            onBatchDeleteNicoru(token, ids)
+        },
+    )
 
     HycoAnimatedOverlaySlot(targetState = deleteTarget) { visible, target, onDismissFinished ->
         HycoAlertDialog(

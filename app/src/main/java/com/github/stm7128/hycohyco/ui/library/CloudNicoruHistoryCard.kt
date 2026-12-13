@@ -43,13 +43,16 @@ internal fun NicoruHistoryCard(
     isPassive: Boolean,
     onPlayVideo: () -> Unit,
     onPlayAtCommentTime: () -> Unit,
-    onDeleteClick: (() -> Unit)?
+    onDeleteClick: (() -> Unit)?,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null,
 ) {
     val gold = HycoTheme.colors.nicoruAccent
 
     HycoCard(
         modifier = Modifier.fillMaxWidth(),
-        onClick = onPlayAtCommentTime,
+        onClick = if (isSelectionMode) ({ onToggleSelect?.invoke(); Unit }) else onPlayAtCommentTime,
         contentPadding = PaddingValues(12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -94,7 +97,14 @@ internal fun NicoruHistoryCard(
                         HycoText("${item.nicoruCount}", color = gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (onDeleteClick != null) {
+                if (isSelectionMode) {
+                    HycoIcon(
+                        imageVector = if (isSelected) HycoIcons.CheckCircle else HycoIcons.SentimentSatisfiedAlt,
+                        contentDescription = null,
+                        tint = if (isSelected) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else if (onDeleteClick != null) {
                     HycoIconButton(onClick = onDeleteClick) {
                         HycoIcon(HycoIcons.DeleteOutline, contentDescription = "履歴から削除", tint = HycoTheme.colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
