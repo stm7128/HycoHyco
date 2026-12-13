@@ -41,7 +41,7 @@ android {
     defaultConfig {
         applicationId = "com.github.stm7128.hycohyco"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 16
         versionName = "1.5.2"
 

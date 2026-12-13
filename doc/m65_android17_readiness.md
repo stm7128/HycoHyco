@@ -30,3 +30,5 @@ Android 17 (`targetSdk = 37`) では、バックグラウンド音声再生の�
 ## 3. 検証ゲート基準（Android 17 移行時）
 
 Batch M65-1a 以降、各バッチ完了時に Debug 4 タスクだけでなく `:app:assembleRelease`・`:app:lintRelease` もゲートへ含め、R8 有効状態での安全性を確認する。
+
+- **M65-1b 反映済み**: `app/build.gradle.kts` を `targetSdk = 37` へ引き上げ、役目を終えた `app/lint.xml`（`OldTargetApi` 抑止）を削除済み。Android 17 環境での実機動作は第 2 節の実機検証ポイントで確認する。
