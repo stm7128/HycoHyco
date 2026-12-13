@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.ui.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.util.Rational
+import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
+import org.koin.core.context.GlobalContext
 
 /**
  * Android Picture-in-Picture (PiP) モード遷移ヘルパー
@@ -59,12 +61,17 @@ object PipHelper {
     fun enterPip(
         activity: Activity,
         aspectRatioWidth: Int = 16,
-        aspectRatioHeight: Int = 9
+        aspectRatioHeight: Int = 9,
+        isPlaying: Boolean? = null,
     ): Boolean {
         if (activity.isInPictureInPictureMode) return false
+        val effectiveIsPlaying = isPlaying
+            ?: GlobalContext.getOrNull()?.getOrNull<PlaybackSnapshotStore>()?.snapshot?.value?.isPlaying
+            ?: true
         val validRatio = buildValidRational(aspectRatioWidth, aspectRatioHeight)
         val params = PictureInPictureParams.Builder()
             .setAspectRatio(validRatio)
+            .setActions(PipRemoteActions.buildActionsForActivity(activity, effectiveIsPlaying))
             .build()
         return runCatching { activity.enterPictureInPictureMode(params) }.getOrDefault(false)
     }

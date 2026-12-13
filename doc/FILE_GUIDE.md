@@ -399,9 +399,10 @@
 | `NextVideoCountdownOverlay.kt` | シリーズ次枠自動再生カウントダウンオーバーレイ |
 | `PlayerFeedbackOverlay.kt` | 共有シートおよび操作フィードバック通知バナーオーバーレイ |
 | `PlayerPredictiveBack.kt` | Android 14+ 予測型「戻る」スワイプ縮小アニメーション状態管理 |
-| `PipHelper.kt` | 動画アスペクト比に応じた Picture-in-Picture モード遷移ヘルパー（API `< 31` 自動 PiP / 手動 PiP・`buildValidRational` 共通化） |
+| `PipHelper.kt` | 動画アスペクト比と明示 `RemoteAction` 付きで Picture-in-Picture モードへ遷移するヘルパー（API `< 31` 自動 PiP / 手動 PiP・`buildValidRational` 共通化） |
+| `PipRemoteActions.kt` | HyperOS 4 / Android 17 対応の白単色ベクター `Icon`・状態別 `requestCode` を用いた PiP 3ボタン `RemoteAction` 生成・`RECEIVER_NOT_EXPORTED` 受信ヘルパー |
 | `PipAutoEnterPolicy.kt` | API 31+ シームレス自動 PiP の状態算出（`PipAutoEnterSpec`）・`PipRect` 検証・差分 IPC 抑止純粋ロジック |
-| `PipAutoEnterCoordinator.kt` | `LocalPipSourceRectReporter`・`reportPipSourceRect`・`MainActivity` 側単一 `setPictureInPictureParams` 同期コーディネーター |
+| `PipAutoEnterCoordinator.kt` | `LocalPipSourceRectReporter`・`reportPipSourceRect`・PiP 操作レシーバーおよび `setPictureInPictureParams`（PiP 中アクション動的更新含む）単一同期コーディネーター |
 
 #### 動画詳細・コメント・設定・共有ボトムシート群
 | ファイル | 役割・概要 |

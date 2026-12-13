@@ -1,6 +1,8 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.graphics.Rect
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -16,7 +18,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
@@ -36,8 +41,8 @@ val LocalPipSourceRectReporter = staticCompositionLocalOf<(PipSurfaceSource, Pip
 }
 
 /**
- * API 31+ (`Build.VERSION_CODES.S` 以上) 向けに `setPictureInPictureParams` の
- * `autoEnterEnabled`・アスペクト比・`sourceRectHint` を一元管理するコーディネーター。
+ * Android 8.0+ (API 26+) の PiP メディアコントロール (`RemoteAction`) 受信・動的更新、および
+ * API 31+ (`Build.VERSION_CODES.S` 以上) 向けの `autoEnterEnabled`・アスペクト比・`sourceRectHint` を一元管理するコーディネーター。
  */
 class PipAutoEnterCoordinator(
     private val activity: ComponentActivity,
@@ -48,14 +53,17 @@ class PipAutoEnterCoordinator(
     private var mainRect: PipRect? = null
     private var miniRect: PipRect? = null
     private var lastAppliedSpec: PipAutoEnterSpec? = null
+    private var lastAppliedInPipPlaying: Boolean? = null
     private var isAttached = false
+    private var pipControlReceiver: BroadcastReceiver? = null
 
     /**
-     * プレイヤー／ショート／再生状態の Flow を監視し、API 31+ の OS 側 PiP パラメータを自動同期する。
+     * プレイヤー／ショート／再生状態の Flow と PiP 操作レシーバーを接続し、OS 側の PiP パラメータ・アクションを自動同期する。
      */
     fun attach() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isAttached) return
+        if (isAttached) return
         isAttached = true
+        registerControlReceiver()
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val playerRelevantFlow = playerViewModel.uiState
@@ -99,19 +107,68 @@ class PipAutoEnterCoordinator(
      * PiP 復帰直後など、前回送信キャッシュを破棄して強制再同期する。
      */
     fun invalidateAndSync() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         lastAppliedSpec = null
+        lastAppliedInPipPlaying = null
         syncCurrentState()
     }
 
+    private fun registerControlReceiver() {
+        val receiver = PipRemoteActions.createControlReceiver(
+            onRewind = { playbackManager.seekBy(-PipRemoteActions.PIP_SEEK_STEP_MS) },
+            onPlay = {
+                if (playerViewModel.uiState.value.nextVideoCountdownSeconds != null) {
+                    playerViewModel.cancelNextVideoCountdown()
+                }
+                playbackManager.play()
+                syncCurrentState()
+            },
+            onPause = {
+                playbackManager.pause()
+                syncCurrentState()
+            },
+            onForward = { playbackManager.seekBy(PipRemoteActions.PIP_SEEK_STEP_MS) },
+        )
+        ContextCompat.registerReceiver(
+            activity,
+            receiver,
+            IntentFilter(PipRemoteActions.ACTION_PIP_MEDIA_CONTROL),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        pipControlReceiver = receiver
+        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                pipControlReceiver?.let { registered ->
+                    try {
+                        activity.unregisterReceiver(registered)
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
+                pipControlReceiver = null
+            }
+        })
+    }
+
     private fun syncCurrentState() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        if (activity.isInPictureInPictureMode || activity.isFinishing || activity.isDestroyed) return
+        if (activity.isFinishing || activity.isDestroyed) return
 
         val pState = playerViewModel.uiState.value
+        val currentIsPlaying = playbackManager.exoPlayer.isPlaying
+        if (activity.isInPictureInPictureMode) {
+            if (lastAppliedInPipPlaying != currentIsPlaying) {
+                val (aspectW, aspectH) = PipHelper.resolvePipAspectRatio(
+                    isPortraitVideo = pState.videoDetail?.isPortraitVideo == true,
+                )
+                applyInPipActions(currentIsPlaying, aspectW, aspectH)
+            }
+            return
+        }
+
+        lastAppliedInPipPlaying = null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+
         val spec = PipAutoEnterPolicy.resolveSpec(
             isShortsActive = shortsViewModel.uiState.value.isActiveOverlay,
-            isPlaying = playbackManager.exoPlayer.isPlaying,
+            isPlaying = currentIsPlaying,
             isAutoEnterPip = pState.isAutoEnterPip,
             displayMode = pState.displayMode,
             isPortraitVideo = pState.videoDetail?.isPortraitVideo == true,
@@ -120,6 +177,18 @@ class PipAutoEnterCoordinator(
         )
         if (spec.isEquivalentTo(lastAppliedSpec)) return
         applySpecApi31(spec)
+    }
+
+    private fun applyInPipActions(isPlaying: Boolean, aspectW: Int, aspectH: Int) {
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(PipHelper.buildValidRational(aspectW, aspectH))
+            .setActions(PipRemoteActions.buildActionsForActivity(activity, isPlaying))
+        try {
+            activity.setPictureInPictureParams(builder.build())
+            lastAppliedInPipPlaying = isPlaying
+        } catch (_: Throwable) {
+            // PiP 終了遷移中などの例外ではアプリを落とさない
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -133,6 +202,7 @@ class PipAutoEnterCoordinator(
                     aspectRatioHeight = spec.aspectRatioHeight,
                 )
             )
+            .setActions(PipRemoteActions.buildActionsForActivity(activity, spec.isPlaying))
         val rect = spec.sourceRect
         if (rect != null) {
             builder.setSourceRectHint(Rect(rect.left, rect.top, rect.right, rect.bottom))

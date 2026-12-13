@@ -103,5 +103,30 @@ class PipAutoEnterPolicyTest {
         val disabledA = PipAutoEnterSpec(false, 16, 9, null)
         val disabledB = PipAutoEnterSpec(false, 16, 9, mainRect)
         assertTrue(disabledA.isEquivalentTo(disabledB))
+
+        // autoEnterEnabled == false の間でも、PiP アクションアイコン追従のため isPlaying の変化は別スペック扱いとなる。
+        val pausedDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = false)
+        val playingDisabled = PipAutoEnterSpec(false, 16, 9, null, isPlaying = true)
+        assertFalse(pausedDisabled.isEquivalentTo(playingDisabled))
+    }
+
+    @Test
+    fun `PiPコントロールボタンは再生状態と上限数に応じて重複しないrequestCodeで組み立てられる`() {
+        val playingButtons = PipRemoteActions.resolveControlButtons(isPlaying = true, maxActions = 3)
+        assertEquals(
+            listOf(PipControlButton.REWIND_10S, PipControlButton.PAUSE, PipControlButton.FORWARD_10S),
+            playingButtons,
+        )
+
+        val pausedButtons = PipRemoteActions.resolveControlButtons(isPlaying = false, maxActions = 3)
+        assertEquals(
+            listOf(PipControlButton.REWIND_10S, PipControlButton.PLAY, PipControlButton.FORWARD_10S),
+            pausedButtons,
+        )
+        assertTrue(PipControlButton.PLAY.requestCode != PipControlButton.PAUSE.requestCode)
+
+        val compactButtons = PipRemoteActions.resolveControlButtons(isPlaying = true, maxActions = 2)
+        assertEquals(listOf(PipControlButton.PAUSE), compactButtons)
+        assertTrue(PipRemoteActions.resolveControlButtons(isPlaying = true, maxActions = 0).isEmpty())
     }
 }

@@ -209,9 +209,10 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
         val isShortsActive = shortsViewModel.uiState.value.isActiveOverlay
         val pState = playerViewModel.uiState.value
+        val isPlayingNow = playbackManager.exoPlayer.isPlaying
         if (PipHelper.shouldAutoEnterPip(
                 isShortsActive = isShortsActive,
-                isPlaying = playbackManager.exoPlayer.isPlaying,
+                isPlaying = isPlayingNow,
                 isAutoEnterPip = pState.isAutoEnterPip,
                 displayMode = pState.displayMode,
             )
@@ -219,7 +220,7 @@ class MainActivity : ComponentActivity() {
             val (w, h) = PipHelper.resolvePipAspectRatio(
                 isPortraitVideo = pState.videoDetail?.isPortraitVideo == true
             )
-            PipHelper.enterPip(this, aspectRatioWidth = w, aspectRatioHeight = h)
+            PipHelper.enterPip(this, aspectRatioWidth = w, aspectRatioHeight = h, isPlaying = isPlayingNow)
         }
     }
 

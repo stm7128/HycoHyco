@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
 import com.github.stm7128.hycohyco.ui.player.*
 
@@ -90,7 +91,19 @@ internal fun MainShellPlayerOverlays(
             onSeekTo = { pos -> playerViewModel.seekTo(pos) },
             onSeekBy = { delta -> playerViewModel.seekBy(delta) },
             onSpeedChange = { speed -> playerViewModel.setPlaybackSpeed(speed) },
-            onEnterPip = { (context as? Activity)?.let { PipHelper.enterPip(it) } },
+            onEnterPip = {
+                (context as? Activity)?.let { act ->
+                    val (w, h) = PipHelper.resolvePipAspectRatio(
+                        isPortraitVideo = playerUiState.videoDetail?.isPortraitVideo == true,
+                    )
+                    PipHelper.enterPip(
+                        activity = act,
+                        aspectRatioWidth = w,
+                        aspectRatioHeight = h,
+                        isPlaying = playerUiState.playbackState.isPlaying,
+                    )
+                }
+            },
             onMinimize = { playerViewModel.minimizePlayer() },
             onClose = { playerViewModel.closePlayer() },
             onRetry = { playerViewModel.retryCurrentVideo(context) },
