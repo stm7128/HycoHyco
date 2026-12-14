@@ -8,6 +8,7 @@
 - `[SessionCookieInput.kt:normalizeSessionCookie]`: 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値検証・正規化純粋関数。
 - `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` 変換を行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド視聴/いいね/ニコる履歴 CRUD を提供する。
+- `[CollectionPageLoader.kt:CollectionPageLoader]`: あとで見る・マイリスト・シリーズの直列ページング取得（1 ページ 100 件・安全上限 100 ページ・シリーズ一括→不足時ページ方式切替・`cloudItemId` 優先重複排除・異常停止）を提供する。
 - `[DomandStreamSelection.kt:resolveDomandStreamPlan]`: Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定画質／ABR 出力組を解決する純粋ヘルパー。
 - `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]`: HTTP 送信直前に期待された `SessionRequestGuard` と現在セッション・世代の一致を検証し、不一致時は `SessionMismatchException` を送出する共通ヘルパー。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[DownloadRepositoryImpl.kt:loadSanitizedLocalCommentsFile]`: `DownloadRepository` 実装。`getAllDownloads()`, `getDownload()`, `getDownloadFlow()`, `reserveDownload()`, `updateProgress()`, `updateProgressIfCurrent()`, `updateStatus()`, `updateStatusIfCurrent()`, `updateStatusIfLegacyEmptyReservation()`, `assignReservationIdIfEmpty()`, `markCompleted()`, `markCompletedIfCurrent()`, `deleteDownload()`, `deleteDownloadIfCurrent()`, `getTotalDownloadSizeBytes()`, `loadLocalComments()` を提供する。

@@ -27,6 +27,7 @@
 - `[AppInstallMethod.kt:AppInstallMethod]`, `[AppInstallMethod.kt:InstallMethodAvailability]` - 4 種のアプリ内 APK インストール方式（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と端末上の利用可否状態モデル。
 - `[VideoDetail.kt:VideoDetail]`, `[VideoDetail.kt:VideoTag]`, `[VideoDetail.kt:mergeNicodicMetadataFrom]`, `[VideoDetail.kt:BaseVideoInfo]`, `[VideoDetail.kt:VideoSeriesNav]`, `[VideoDetail.kt:VideoSeriesItem]`, `[VideoDetail.kt:VideoQualityOption]`, `[VideoDetail.kt:VideoStreamSession]` - 動画詳細メタデータ、タグ/大百科マージ、シリーズ導線、画質候補、HLS セッション。
 - `[VideoDetail.kt:TagMutationOperation]` はタグ編集の追加・削除・ロック状態指定を表す。`[VideoDetail.kt:TagBatchMutationResult]` は最新の確定一覧、総件数、成功件数、ロックスキップ件数、最初の失敗理由を保持する。
+- `[VideoCollection.kt:CloudMylistAccessScope]`, `[VideoCollection.kt:VideoCollectionTarget]`, `[VideoCollection.kt:CollectionMetadata]`, `[VideoCollection.kt:LoadedVideoCollection]` - コレクション取得の対象種別（自分用／公開／所有者不明マイリスト・あとで見る・シリーズ）、メタ情報、適用順、総数有無、除外件数を表す純粋 Kotlin モデル。
 - `[VideoSortOrder.kt:VideoSortOrder]`, `[VideoSortOrder.kt:applySort]`, `[VideoSummary.kt:VideoSummary]` - 公式完全網羅ソート順（`USER_VIDEO_SORT_ORDERS`, `SERIES_SORT_ORDERS`, `MYLIST_SORT_ORDERS`）、ソート拡張、および `Locale.ROOT` 統一済みフォーマットを持つ動画サマリ。
 
 ## Invariants

@@ -36,3 +36,49 @@ internal fun VideoSortOrder.toUserVideoApiSortOrNull(): NicoApiSortParam? = when
     VideoSortOrder.MEMO_ASC,
     VideoSortOrder.MEMO_DESC -> null
 }
+
+/**
+ * 公式マイリスト API（自分用 `v1`・公開 `v2` 共通）向けの並び替えクエリ文字列へ変換する。
+ * メモ軸は公式仕様どおり `mylistComment` を使用する。
+ */
+internal fun VideoSortOrder.toMylistApiSort(): NicoApiSortParam = when (this) {
+    VideoSortOrder.ADDED_AT_DESC -> NicoApiSortParam("addedAt", "desc")
+    VideoSortOrder.ADDED_AT_ASC -> NicoApiSortParam("addedAt", "asc")
+    VideoSortOrder.TITLE_ASC -> NicoApiSortParam("title", "asc")
+    VideoSortOrder.TITLE_DESC -> NicoApiSortParam("title", "desc")
+    VideoSortOrder.MEMO_ASC -> NicoApiSortParam("mylistComment", "asc")
+    VideoSortOrder.MEMO_DESC -> NicoApiSortParam("mylistComment", "desc")
+    else -> requireNotNull(toUserVideoApiSortOrNull())
+}
+
+/**
+ * 公式「あとで見る」API (`v1/users/me/watch-later`) 向けの並び替えクエリ文字列へ変換する。
+ * メモ軸は公式仕様どおり `memo` を使用する。
+ */
+internal fun VideoSortOrder.toWatchLaterApiSort(): NicoApiSortParam = when (this) {
+    VideoSortOrder.MEMO_ASC -> NicoApiSortParam("memo", "asc")
+    VideoSortOrder.MEMO_DESC -> NicoApiSortParam("memo", "desc")
+    else -> toMylistApiSort()
+}
+
+/**
+ * マイリスト設定の `defaultSortKey` / `defaultSortOrder` を [VideoSortOrder] へ変換する。
+ */
+internal fun parseMylistDefaultSortOrder(sortKey: String?, sortOrder: String?): VideoSortOrder? {
+    val asc = sortOrder.equals("asc", ignoreCase = true)
+    val desc = sortOrder.equals("desc", ignoreCase = true)
+    if (!asc && !desc) return null
+    return when (sortKey) {
+        "addedAt" -> if (asc) VideoSortOrder.ADDED_AT_ASC else VideoSortOrder.ADDED_AT_DESC
+        "title" -> if (asc) VideoSortOrder.TITLE_ASC else VideoSortOrder.TITLE_DESC
+        "mylistComment", "memo" -> if (asc) VideoSortOrder.MEMO_ASC else VideoSortOrder.MEMO_DESC
+        "registeredAt" -> if (asc) VideoSortOrder.REGISTERED_AT_ASC else VideoSortOrder.REGISTERED_AT_DESC
+        "viewCount" -> if (asc) VideoSortOrder.VIEW_COUNT_ASC else VideoSortOrder.VIEW_COUNT_DESC
+        "lastCommentTime" -> if (asc) VideoSortOrder.COMMENT_TIME_ASC else VideoSortOrder.COMMENT_TIME_DESC
+        "commentCount" -> if (asc) VideoSortOrder.COMMENT_COUNT_ASC else VideoSortOrder.COMMENT_COUNT_DESC
+        "likeCount" -> if (asc) VideoSortOrder.LIKE_COUNT_ASC else VideoSortOrder.LIKE_COUNT_DESC
+        "mylistCount" -> if (asc) VideoSortOrder.MYLIST_COUNT_ASC else VideoSortOrder.MYLIST_COUNT_DESC
+        "duration" -> if (asc) VideoSortOrder.DURATION_ASC else VideoSortOrder.DURATION_DESC
+        else -> null
+    }
+}

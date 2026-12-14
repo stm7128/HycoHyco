@@ -67,6 +67,7 @@
 | `NicoTrustedUrls.kt` | 公式ドメイン（`nicovideo.jp`・`dmc.nico`・`nimg.jp`）の HTTPS 検証およびコメント API URL ビルダー |
 | `NicoAuthApiClient.kt` | ログイン中のアカウントプロフィール（`/v1/users/me`）取得・セッション検証クライアント |
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（あとで見る・マイリスト一覧/詳細・フォロー新着タイムライン）取得・追加・削除クライアント |
+| `NicoCollectionPageApi.kt` | あとで見る・マイリスト・所有マイリスト一覧・シリーズの単発 GET 読取と欠損保持デコードを行うクライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
 | `NicoCommonsApiClient.kt` | コンテンツツリー API（`public-api.commons.nicovideo.jp/v1/tree/`）から親作品・子作品を取得 |
@@ -92,6 +93,7 @@
 | `InteractionDtos.kt` | いいね・コメント投稿 `postKey`・フォロー・ニコる操作レスポンス DTO |
 | `NicoAccountDtos.kt` | ユーザーセッション確認用 `/v1/users/me` レスポンス DTO |
 | `NicoCloudDtos.kt` | 公式「あとで見る」「マイリスト」「フォロー新着」レスポンス DTO 群 |
+| `NicoCollectionDtos.kt` | あとで見る・マイリスト・シリーズ・所有マイリスト一覧の複数ページ読取専用 DTO（欠損値保持用） |
 | `NicoCommonsDtos.kt` | コンテンツツリー（親作品・子作品）API レスポンス DTO 群 |
 | `NicoShortsDtos.kt` | ショート連続視聴プレイリスト・ショート検索 API レスポンス DTO |
 | `NicoVideoDtos.kt` | `/v1/videos` 基本情報 API レスポンス DTO |
@@ -158,6 +160,7 @@
 | `AppUpdateRepositoryImpl.kt` | `GitHubReleaseApiClient` 結果の許可ドメイン検証・`.apk` 解決・[AppReleaseInfo] 変換実装 |
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証、あとで見る・マイリストへの追加成功時の変更通知） |
+| `CollectionPageLoader.kt` | コレクション（あとで見る・マイリスト・シリーズ）の直列全件取得・重複排除・終端整合性検証・安全上限判定を行う共通ローダー |
 | `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
@@ -202,6 +205,7 @@
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
 | `VideoDetail.kt` | 動画詳細・投稿者本人フラグ・タグ・シリーズ・統計に加え、`TagMutationOperation` と `TagBatchMutationResult` を定義 |
+| `VideoCollection.kt` | サーバーから全件取得するコレクションの対象種別（`VideoCollectionTarget`）・メタ情報（`CollectionMetadata`）・結果モデル（`LoadedVideoCollection`） |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
 
