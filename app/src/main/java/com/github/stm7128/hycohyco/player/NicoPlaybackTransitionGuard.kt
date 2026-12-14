@@ -1,8 +1,11 @@
 package com.github.stm7128.hycohyco.player
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
+import java.util.IdentityHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +27,8 @@ internal data class PlaybackTransitionState(
  */
 internal class NicoPlaybackTransitionGuard {
     private var state: PlaybackTransitionState? = null
+    private val externalStopLock = Any()
+    private val externalStopHandlers = IdentityHashMap<Any, () -> Unit>()
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version.asStateFlow()
 
@@ -32,6 +37,25 @@ internal class NicoPlaybackTransitionGuard {
 
     val current: PlaybackTransitionState?
         get() = state
+
+    fun attachExternalStopHandler(owner: Any, handler: () -> Unit) {
+        synchronized(externalStopLock) {
+            externalStopHandlers[owner] = handler
+        }
+    }
+
+    fun detachExternalStopHandler(owner: Any) {
+        synchronized(externalStopLock) {
+            externalStopHandlers.remove(owner)
+        }
+    }
+
+    fun notifyExternalStopHandlers() {
+        val snapshot = synchronized(externalStopLock) {
+            externalStopHandlers.values.toList()
+        }
+        snapshot.forEach { it.invoke() }
+    }
 
     fun beginTransition(
         token: Long,
@@ -60,19 +84,81 @@ internal class NicoPlaybackTransitionGuard {
         return true
     }
 
-    /** 古い `transitionToken` の prepare 要求であれば `false` を返して破棄する。 */
+    /** 遷移中は一致トークンのみ、非遷移時は `token == null`（通常画質変更・ショート）のみ受理する。 */
     fun resolveForPrepare(token: Long?): Boolean {
-        val currentState = state ?: return true
-        return token == null || currentState.token == token
+        val currentState = state
+        return if (token != null) {
+            currentState != null && currentState.token == token
+        } else {
+            currentState == null
+        }
     }
 
     /** 遷移を無条件消費・解除し、予約されていた `desiredPlayWhenReady` を返す。 */
     fun completeTransition(token: Long?): Boolean {
-        val currentState = state ?: return true
-        if (token != null && currentState.token != token) return false
+        val currentState = state ?: return token == null
+        if (token == null || currentState.token != token) return false
         state = null
         _version.value++
         return currentState.desiredPlayWhenReady
+    }
+
+    fun resolveSessionVideoId(baseMediaId: String?): String? =
+        state?.targetVideoId?.takeIf { it.isNotBlank() } ?: baseMediaId
+
+    fun resolvePipControlState(exoPlayer: Player): Pair<Boolean, Boolean> {
+        val active = state
+        if (active != null) return false to active.desiredPlayWhenReady
+        val isPlayingNow = exoPlayer.isPlaying
+        val isControlActive = PlaybackSnapshot.isPlaybackActiveOrBuffering(
+            isPlaying = isPlayingNow,
+            playWhenReady = exoPlayer.playWhenReady,
+            hasMedia = exoPlayer.mediaItemCount > 0,
+            playbackState = exoPlayer.playbackState,
+        )
+        return isPlayingNow to isControlActive
+    }
+
+    fun createExoPlayerListener(
+        onUpdateState: () -> Unit,
+        onVideoEnded: () -> Unit,
+        onRepeatCycleEnded: () -> Unit,
+        onPlayingChanged: (Boolean) -> Unit,
+        onSnapshotAffectingEvents: (Player) -> Unit,
+        onPlayerError: (String) -> Unit,
+    ): Player.Listener = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            if (isTransitioning) return
+            onUpdateState()
+            if (state == Player.STATE_ENDED) onVideoEnded()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (!isTransitioning && reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                onRepeatCycleEnded()
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isTransitioning) return
+            onUpdateState()
+            onPlayingChanged(isPlaying)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!isTransitioning) onUpdateState()
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (!isTransitioning && PlaybackSnapshotStore.hasSnapshotAffectingEvent(events)) {
+                onSnapshotAffectingEvents(player)
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (isTransitioning) return
+            onPlayerError(error.localizedMessage ?: "再生エラーが発生しました")
+        }
     }
 
     /** 現在トークンと一致した場合のみ遷移状態を解除して `true` を返す。 */

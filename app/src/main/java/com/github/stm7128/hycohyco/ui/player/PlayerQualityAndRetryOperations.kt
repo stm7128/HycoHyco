@@ -154,7 +154,13 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                 preferredQualityId = qualityId,
                 expectedSession = guard,
             ).onSuccess { session ->
-                if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onSuccess
+                if (!isSessionCurrent(guard)) {
+                    if (requestCoordinator.isQualityCurrent(ticket) && !requestCoordinator.hasPreparedCurrentVideo) {
+                        playbackManager.abortTransition(ticket.playbackGeneration)
+                    }
+                    return@onSuccess
+                }
+                if (!requestCoordinator.isQualityCurrent(ticket)) return@onSuccess
                 val wasInitialPreparation = !requestCoordinator.hasPreparedCurrentVideo
                 val initialStartPositionMs = requestCoordinator.lastPlayRequest?.initialPositionMs
                 val livePositionMs = playbackManager.currentPositionMs.takeIf { it > 0L }
@@ -200,7 +206,13 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                     updatePlayerUiState { it.copy(isLoading = false) }
                 }
             }.onFailure { error ->
-                if (!isSessionCurrent(guard) || !requestCoordinator.isQualityCurrent(ticket)) return@onFailure
+                if (!isSessionCurrent(guard)) {
+                    if (requestCoordinator.isQualityCurrent(ticket) && !requestCoordinator.hasPreparedCurrentVideo) {
+                        playbackManager.abortTransition(ticket.playbackGeneration)
+                    }
+                    return@onFailure
+                }
+                if (!requestCoordinator.isQualityCurrent(ticket)) return@onFailure
                 if (!requestCoordinator.hasPreparedCurrentVideo) {
                     val offline = offlinePlaybackResolver?.resolve(detail.id)
                     if (!requestCoordinator.isQualityCurrent(ticket)) return@onFailure

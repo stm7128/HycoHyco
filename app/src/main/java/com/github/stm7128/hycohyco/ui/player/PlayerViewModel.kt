@@ -17,18 +17,12 @@ import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
-import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
-import com.github.stm7128.hycohyco.util.safeLogW
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -103,6 +97,7 @@ class PlayerViewModel(
         libraryRepository.getPlaylists().onEach { playlists -> _uiState.update { it.copy(availablePlaylists = playlists) } }.launchIn(scope)
         observePlayerPreferences()
         registerQueueBridge()
+        registerExternalStopHandler()
     }
 
     /** 指定された動画 ID の再生を開始する */
@@ -256,43 +251,22 @@ class PlayerViewModel(
     fun minimizePlayer() = _uiState.update { it.copy(displayMode = PlayerDisplayMode.MINI) }
     fun toggleControlsVisibility() = _uiState.update { it.copy(isControlsVisible = !it.isControlsVisible) }
 
-    internal fun saveCurrentProgress() {
-        val detail = _uiState.value.videoDetail ?: return
-        if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
-        val state = _uiState.value.playbackState
-        scope.launch {
-            try {
-                PlayerResumeHelper.saveCurrentProgress(libraryRepository, detail, state)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                safeLogW("PlayerViewModel", "再生位置の保存に失敗: videoId=${detail.id}", e)
-            }
-        }
-    }
+    internal fun saveCurrentProgress() =
+        saveProgressWithSnapshot(scope, "再生位置の保存に失敗")
 
     fun setBottomTab(tab: PlayerBottomTab) = _uiState.update { it.copy(selectedBottomTab = tab) }
     fun clearUserFeedbackMessage() = _uiState.update { it.copy(userFeedbackMessage = null) }
 
     /** ViewModel 破棄後のベストエフォート保存（viewModelScope 終了後のためアプリ寿命 IO スコープへ委譲し失敗時は警告ログのみ） */
-    internal fun persistOnClearedProgress() {
-        val detail = _uiState.value.videoDetail ?: return
-        if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
-        val state = _uiState.value.playbackState
-        val saveScope = onClearedSaveScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        saveScope.launch {
-            try {
-                PlayerResumeHelper.saveCurrentProgress(libraryRepository, detail, state)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                safeLogW("PlayerViewModel", "終了時の再生位置保存に失敗: videoId=${detail.id}", e)
-            }
-        }
-    }
+    internal fun persistOnClearedProgress() =
+        persistProgressWithFallbackScope(onClearedSaveScope)
 
     override fun onCleared() {
         playbackQueueBridge?.detachNavigator(this)
+        playbackManager.detachExternalStopHandler(this)
         persistOnClearedProgress()
+        if (playbackManager.isTransitioning) {
+            playbackManager.abortTransition(requestCoordinator.currentPlaybackGeneration)
+        }
     }
 }

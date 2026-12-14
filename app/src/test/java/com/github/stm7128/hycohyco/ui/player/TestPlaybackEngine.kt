@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
+import java.util.IdentityHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -11,20 +12,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal open class TestPlaybackEngine(
     initialState: PlaybackState = PlaybackState.Ready(true, 1_000L, 60_000L, 1_000L),
     var livePositionMs: Long = 1_000L,
+    var liveDurationMs: Long = 60_000L,
     var nextPrepareResult: Boolean = true,
 ) : PlaybackEngine {
     override val playbackState = MutableStateFlow(initialState)
     private var repeatOneState: Boolean = false
     override val isRepeatOne: Boolean get() = repeatOneState
     override var currentPlaybackSpeed: Float = 1.0f
-    override val currentPositionMs: Long get() = livePositionMs
+    override val currentPositionMs: Long get() = if (isTransitioning) 0L else livePositionMs
+    override val durationMs: Long get() = if (isTransitioning) 0L else liveDurationMs
     override var shouldPlayWhenReady: Boolean = true
     override var isTransitioning: Boolean = false
     var lastTransitionToken: Long? = null
     var lastAbortedToken: Long? = null
+    var lastPreparedVideoId: String? = null
+    var prepareInvocationCount: Int = 0
+    private val externalStopHandlers = IdentityHashMap<Any, () -> Unit>()
 
     override fun ensurePlaybackServiceStarted(): Boolean = true
     override fun setAudioCoexistence(enabled: Boolean) = Unit
+    override fun attachExternalStopHandler(owner: Any, onExternalStop: () -> Unit) {
+        externalStopHandlers[owner] = onExternalStop
+    }
+    override fun detachExternalStopHandler(owner: Any) {
+        externalStopHandlers.remove(owner)
+    }
 
     override fun beginTransition(
         transitionToken: Long,
@@ -48,6 +60,13 @@ internal open class TestPlaybackEngine(
     override fun resolvePipControlState(): Pair<Boolean, Boolean> =
         if (isTransitioning) false to shouldPlayWhenReady else shouldPlayWhenReady to shouldPlayWhenReady
 
+    private fun canAcceptPrepare(transitionToken: Long?): Boolean =
+        if (transitionToken != null) {
+            isTransitioning && lastTransitionToken == transitionToken
+        } else {
+            !isTransitioning
+        }
+
     override fun prepareAndPlay(
         session: VideoStreamSession,
         title: String,
@@ -58,7 +77,9 @@ internal open class TestPlaybackEngine(
         playWhenReady: Boolean,
         transitionToken: Long?,
     ): Boolean {
-        if (!nextPrepareResult) return false
+        if (!canAcceptPrepare(transitionToken) || !nextPrepareResult) return false
+        prepareInvocationCount++
+        lastPreparedVideoId = session.videoId
         isTransitioning = false
         shouldPlayWhenReady = playWhenReady
         livePositionMs = initialPositionMs
@@ -75,8 +96,11 @@ internal open class TestPlaybackEngine(
         videoId: String,
         transitionToken: Long?,
     ): Boolean {
-        if (!nextPrepareResult) return false
+        if (!canAcceptPrepare(transitionToken) || !nextPrepareResult) return false
+        prepareInvocationCount++
+        lastPreparedVideoId = videoId
         isTransitioning = false
+        liveDurationMs = durationMs
         return true
     }
 
@@ -87,5 +111,14 @@ internal open class TestPlaybackEngine(
     override fun seekBy(deltaMs: Long) { if (!isTransitioning) livePositionMs = (livePositionMs + deltaMs).coerceAtLeast(0L) }
     override fun setPlaybackSpeed(speed: Float) { currentPlaybackSpeed = speed }
     override fun setRepeatOne(enabled: Boolean) { repeatOneState = enabled }
-    override fun stop() { isTransitioning = false }
+    override fun stop() {
+        isTransitioning = false
+        lastTransitionToken = null
+        playbackState.value = PlaybackState.Idle
+    }
+
+    fun stopFromSession() {
+        stop()
+        externalStopHandlers.values.toList().forEach { it.invoke() }
+    }
 }

@@ -15,12 +15,15 @@ interface PlaybackEngine {
     val isRepeatOne: Boolean
     val currentPlaybackSpeed: Float
     val currentPositionMs: Long
+    val durationMs: Long get() = 0L
     val shouldPlayWhenReady: Boolean get() = true
     val isTransitioning: Boolean get() = false
     val platformPlayer: ExoPlayer? get() = null
 
     fun ensurePlaybackServiceStarted(): Boolean
     fun setAudioCoexistence(enabled: Boolean)
+    fun attachExternalStopHandler(owner: Any, onExternalStop: () -> Unit) {}
+    fun detachExternalStopHandler(owner: Any) {}
     fun beginTransition(
         transitionToken: Long,
         targetVideoId: String,

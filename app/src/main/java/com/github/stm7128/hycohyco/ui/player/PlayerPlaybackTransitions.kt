@@ -5,6 +5,12 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.SleepTimerMode
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import com.github.stm7128.hycohyco.util.safeLogW
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** 動画再生開始時の既存キュー保持ポリシー。 */
 enum class PlaybackStartQueueMode {
@@ -113,32 +119,111 @@ internal fun PlayerViewModel.handlePlaybackStateUpdate(state: PlaybackState) {
         return
     }
     updatePlayerUiState { it.copy(playbackState = state) }
-    if (state is PlaybackState.Ready && !state.isPlaying) {
-        saveCurrentProgress()
+    val resolvedId = uiState.value.resolvedCurrentVideoId
+    when (state) {
+        is PlaybackState.Ready -> {
+            val isFirstReady = !requestCoordinator.hasReachedReadyForCurrentVideo &&
+                resolvedId != null &&
+                requestCoordinator.preparedVideoId == resolvedId &&
+                !playbackManager.isTransitioning
+            if (isFirstReady) {
+                requestCoordinator.markReachedReadyForCurrentVideo()
+                saveCurrentProgress()
+            } else if (!state.isPlaying) {
+                saveCurrentProgress()
+            }
+        }
+        is PlaybackState.Error -> {
+            if (!requestCoordinator.hasReachedReadyForCurrentVideo && !playbackManager.isTransitioning) {
+                requestCoordinator.clearPreparedVideo()
+                updatePlayerUiState {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = it.errorMessage ?: state.message,
+                    )
+                }
+            }
+        }
+        is PlaybackState.Ended -> {
+            val stoppedBySleep = sleepTimerManager?.consumePendingVideoEndStop() == true
+            val latest = uiState.value
+            val currentId = latest.resolvedCurrentVideoId
+            when (
+                resolvePlaybackEndAction(
+                    sleepTimerStoppedPlayback = stoppedBySleep,
+                    sleepTimerMode = latest.sleepTimerMode,
+                    isRepeatOne = latest.isRepeatOne,
+                    playbackQueue = latest.playbackQueue,
+                    queueOrigin = latest.queueOrigin,
+                    currentVideoId = currentId,
+                    isAutoplayEnabled = latest.isAutoplayEnabled,
+                    hasSeriesNext = latest.videoDetail?.series?.next != null,
+                )
+            ) {
+                PlaybackEndAction.PLAY_NEXT_IN_QUEUE -> playNextInQueue()
+                PlaybackEndAction.START_SERIES_COUNTDOWN -> handleSeriesPlaybackEnded()
+                PlaybackEndAction.STOP_BY_SLEEP_TIMER,
+                PlaybackEndAction.REPEAT_CURRENT,
+                PlaybackEndAction.STOP_AT_END -> Unit
+            }
+        }
+        else -> Unit
     }
-    if (state is PlaybackState.Ended) {
-        val stoppedBySleep = sleepTimerManager?.consumePendingVideoEndStop() == true
-        val latest = uiState.value
-        val currentId = latest.resolvedCurrentVideoId
-        when (
-            resolvePlaybackEndAction(
-                sleepTimerStoppedPlayback = stoppedBySleep,
-                sleepTimerMode = latest.sleepTimerMode,
-                isRepeatOne = latest.isRepeatOne,
-                playbackQueue = latest.playbackQueue,
-                queueOrigin = latest.queueOrigin,
-                currentVideoId = currentId,
-                isAutoplayEnabled = latest.isAutoplayEnabled,
-                hasSeriesNext = latest.videoDetail?.series?.next != null,
-            )
-        ) {
-            PlaybackEndAction.PLAY_NEXT_IN_QUEUE -> playNextInQueue()
-            PlaybackEndAction.START_SERIES_COUNTDOWN -> handleSeriesPlaybackEnded()
-            PlaybackEndAction.STOP_BY_SLEEP_TIMER,
-            PlaybackEndAction.REPEAT_CURRENT,
-            PlaybackEndAction.STOP_AT_END -> Unit
+}
+
+/** OS 等の外部経路から停止要求を受けた際に進行中の再生・画質変更要求を同期無効化する。 */
+internal fun PlayerViewModel.registerExternalStopHandler() {
+    playbackManager.attachExternalStopHandler(this) { handleExternalStop() }
+}
+
+internal fun PlayerViewModel.handleExternalStop() {
+    val hasActiveRequest = requestCoordinator.activeVideoId != null ||
+        playJob?.isActive == true ||
+        qualityChangeJob?.isActive == true ||
+        uiState.value.activeVideoId != null ||
+        uiState.value.isLoading
+    if (!hasActiveRequest) return
+    seriesCountdownJob?.cancel(); seriesCountdownJob = null
+    cancelPlaybackScopedJobs()
+    queueMetadataJob?.cancel(); queueMetadataGeneration++
+    requestCoordinator.closePlayback()
+    sleepTimerManager?.clearPendingVideoEndStop()
+    updatePlayerUiState {
+        it.copy(
+            isLoading = false,
+            activeVideoId = null,
+            nextVideoCountdownSeconds = null,
+        )
+    }
+}
+
+/** ライブ再生位置・動画長を同期採取し、指定スコープで進捗を保存する。 */
+internal fun PlayerViewModel.saveProgressWithSnapshot(
+    targetScope: CoroutineScope,
+    logPrefix: String,
+) {
+    val detail = uiState.value.videoDetail ?: return
+    if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
+    val snapshot = PlayerResumeHelper.captureProgressSnapshot(
+        detail = detail,
+        playbackState = uiState.value.playbackState,
+        livePositionMs = playbackManager.currentPositionMs,
+        liveDurationMs = playbackManager.durationMs,
+    )
+    targetScope.launch {
+        try {
+            PlayerResumeHelper.saveProgressSnapshot(libraryRepository, snapshot)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            safeLogW("PlayerViewModel", "$logPrefix: videoId=${detail.id}", e)
         }
     }
+}
+
+internal fun PlayerViewModel.persistProgressWithFallbackScope(onClearedSaveScope: CoroutineScope?) {
+    val saveScope = onClearedSaveScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    saveProgressWithSnapshot(saveScope, "終了時の再生位置保存に失敗")
 }
 
 /** 世代一致時のみ遅延取得されたサマリーを状態へ反映する純粋関数。 */

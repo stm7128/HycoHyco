@@ -36,6 +36,8 @@ interface PlaybackSessionControlDelegate {
 
     fun resolveSessionMediaMetadata(baseMetadata: MediaMetadata): MediaMetadata = baseMetadata
 
+    fun resolveSessionVideoId(baseMediaId: String?): String? = baseMediaId
+
     private companion object {
         val DefaultTransitionStateVersion: StateFlow<Long> = MutableStateFlow(0L)
     }

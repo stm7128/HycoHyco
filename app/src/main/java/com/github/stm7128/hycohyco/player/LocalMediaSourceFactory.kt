@@ -38,16 +38,27 @@ internal object LocalMediaSourceFactory {
             .build()
         val dataSourceFactory = DefaultDataSource.Factory(context)
 
-        if (!masterPlaylistPath.isNullOrBlank() && File(masterPlaylistPath).exists()) {
-            val item = buildItem(File(masterPlaylistPath), videoId, metadata)
+        val masterFile = masterPlaylistPath
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::File)
+            ?.takeIf(::isReadableNonEmptyFile)
+        if (masterFile != null) {
+            val item = buildItem(masterFile, videoId, metadata)
             return HlsMediaSource.Factory(dataSourceFactory)
                 .setAllowChunklessPreparation(true)
                 .createMediaSource(item)
         }
+        if (!masterPlaylistPath.isNullOrBlank()) return null
+
+        val hasVideoPath = !videoFilePath.isNullOrBlank()
+        val hasAudioPath = !audioFilePath.isNullOrBlank()
+        val videoFile = videoFilePath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf(::isReadableNonEmptyFile)
+        val audioFile = audioFilePath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf(::isReadableNonEmptyFile)
+        if ((hasVideoPath && videoFile == null) || (hasAudioPath && audioFile == null)) return null
 
         val progressiveFactory = ProgressiveMediaSource.Factory(dataSourceFactory)
-        val videoSource = videoFilePath?.let { progressiveFactory.createMediaSource(buildItem(File(it), videoId, metadata)) }
-        val audioSource = audioFilePath?.let { progressiveFactory.createMediaSource(buildItem(File(it), videoId, metadata)) }
+        val videoSource = videoFile?.let { progressiveFactory.createMediaSource(buildItem(it, videoId, metadata)) }
+        val audioSource = audioFile?.let { progressiveFactory.createMediaSource(buildItem(it, videoId, metadata)) }
         return when {
             videoSource != null && audioSource != null -> MergingMediaSource(videoSource, audioSource)
             videoSource != null -> videoSource
@@ -55,6 +66,9 @@ internal object LocalMediaSourceFactory {
             else -> null
         }
     }
+
+    private fun isReadableNonEmptyFile(file: File): Boolean =
+        file.exists() && file.isFile && file.length() > 0L
 
     /** ローカル再生アイテムに付与する mediaId を正規化する。空白のみの場合は null。 */
     fun normalizeMediaId(videoId: String): String? = videoId.trim().takeIf { it.isNotBlank() }

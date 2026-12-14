@@ -37,8 +37,12 @@ internal class PlaybackRequestCoordinator {
         private set
     var hasPreparedCurrentVideo: Boolean = false
         private set
+    var hasReachedReadyForCurrentVideo: Boolean = false
+        private set
     var preparedVideoId: String? = null
         private set
+    val currentPlaybackGeneration: Long
+        get() = playbackGeneration
 
     fun beginPlayback(request: PlaybackStartRequest): PlaybackRequestTicket {
         playbackGeneration++
@@ -46,6 +50,7 @@ internal class PlaybackRequestCoordinator {
         activeVideoId = request.videoId
         lastPlayRequest = request
         hasPreparedCurrentVideo = false
+        hasReachedReadyForCurrentVideo = false
         preparedVideoId = null
         return PlaybackRequestTicket(
             videoId = request.videoId,
@@ -66,6 +71,18 @@ internal class PlaybackRequestCoordinator {
             hasPreparedCurrentVideo = true
             preparedVideoId = ticket.videoId
         }
+    }
+
+    fun markReachedReadyForCurrentVideo() {
+        if (preparedVideoId != null) {
+            hasReachedReadyForCurrentVideo = true
+        }
+    }
+
+    fun clearPreparedVideo() {
+        hasPreparedCurrentVideo = false
+        hasReachedReadyForCurrentVideo = false
+        preparedVideoId = null
     }
 
     fun beginQualityChange(videoId: String, qualityId: String): QualityChangeTicket? {
@@ -92,6 +109,7 @@ internal class PlaybackRequestCoordinator {
         activeVideoId = null
         lastPlayRequest = null
         hasPreparedCurrentVideo = false
+        hasReachedReadyForCurrentVideo = false
         preparedVideoId = null
     }
 

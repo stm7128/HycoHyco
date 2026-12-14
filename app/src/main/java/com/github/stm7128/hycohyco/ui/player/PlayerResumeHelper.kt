@@ -7,10 +7,63 @@ import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.durationMs
 
+/** 進捗保存用に同期採取した現在位置・動画長のスナップショット。 */
+data class ProgressSnapshot(
+    val detail: VideoDetail,
+    val positionMs: Long,
+    val durationMs: Long,
+)
+
 /**
  * 視聴履歴・レジューム再生の保存と復元を担うヘルパークラス
  */
 object PlayerResumeHelper {
+
+    /**
+     * ライブ再生位置・`Ended` 状態・動画長を統合した進捗スナップショットを同期採取する。
+     */
+    fun captureProgressSnapshot(
+        detail: VideoDetail,
+        playbackState: PlaybackState,
+        livePositionMs: Long,
+        liveDurationMs: Long,
+    ): ProgressSnapshot {
+        val resolvedDurationMs = liveDurationMs.takeIf { it > 0L }
+            ?: playbackState.durationMs.takeIf { it > 0L }
+            ?: (detail.durationSeconds * 1000L).coerceAtLeast(0L)
+        val resolvedPositionMs = when {
+            playbackState is PlaybackState.Ended -> resolvedDurationMs
+            livePositionMs > 0L -> livePositionMs
+            else -> playbackState.currentPositionMs.coerceAtLeast(0L)
+        }
+        return ProgressSnapshot(
+            detail = detail,
+            positionMs = resolvedPositionMs,
+            durationMs = resolvedDurationMs,
+        )
+    }
+
+    /** 採取済みスナップショットを視聴履歴へ永続化する。 */
+    suspend fun saveProgressSnapshot(
+        libraryRepository: LibraryRepository,
+        snapshot: ProgressSnapshot,
+    ) {
+        val detail = snapshot.detail
+        // 再生位置が 0L 以下（未再生・バッファリング直後）の場合は、既存のレジューム位置を上書き消去しないよう保護
+        val targetPos = if (snapshot.positionMs <= 0L) {
+            libraryRepository.getLastPosition(detail.id)
+        } else {
+            snapshot.positionMs
+        }
+        libraryRepository.saveWatchProgress(
+            videoId = detail.id,
+            title = detail.title,
+            thumbnailUrl = detail.thumbnailUrl,
+            durationMs = snapshot.durationMs,
+            positionMs = targetPos,
+            ownerName = detail.ownerName,
+        )
+    }
 
     /**
      * 現在の再生位置を視聴履歴に保存する
@@ -21,18 +74,13 @@ object PlayerResumeHelper {
         playbackState: PlaybackState
     ) {
         val detail = videoDetail ?: return
-        val pos = playbackState.currentPositionMs
-        val dur = playbackState.durationMs
-        // 再生位置が 0L 以下（未再生・バッファリング直後）の場合は、既存のレジューム位置を上書き消去しないよう保護
-        val targetPos = if (pos <= 0L) libraryRepository.getLastPosition(detail.id) else pos
-        libraryRepository.saveWatchProgress(
-            videoId = detail.id,
-            title = detail.title,
-            thumbnailUrl = detail.thumbnailUrl,
-            durationMs = dur,
-            positionMs = targetPos,
-            ownerName = detail.ownerName
+        val snapshot = captureProgressSnapshot(
+            detail = detail,
+            playbackState = playbackState,
+            livePositionMs = playbackState.currentPositionMs,
+            liveDurationMs = playbackState.durationMs,
         )
+        saveProgressSnapshot(libraryRepository, snapshot)
     }
 
     /**
@@ -65,13 +113,5 @@ object PlayerResumeHelper {
         if (targetPos > 0L) {
             playbackManager.seekTo(targetPos)
         }
-        libraryRepository.saveWatchProgress(
-            videoId = videoId,
-            title = title,
-            thumbnailUrl = thumbnailUrl,
-            durationMs = durationMs,
-            positionMs = targetPos,
-            ownerName = ownerName
-        )
     }
 }

@@ -82,6 +82,7 @@ private fun PlayerViewModel.resetSessionBoundState(
     generation: Long,
 ) {
     playlistJob?.cancel(); playlistJob = null
+    qualityChangeJob?.cancel(); qualityChangeJob = null
     likeJob?.cancel(); likeJob = null
     followJob?.cancel(); followJob = null
     followSyncJob?.cancel(); followSyncJob = null
@@ -90,6 +91,14 @@ private fun PlayerViewModel.resetSessionBoundState(
     nicoruJob?.cancel(); nicoruJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
     sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
+
+    val shouldAbortOrphanedInitialTransition =
+        !requestCoordinator.hasPreparedCurrentVideo &&
+            playbackManager.isTransitioning &&
+            playJob?.isActive != true
+    if (shouldAbortOrphanedInitialTransition) {
+        playbackManager.abortTransition(requestCoordinator.currentPlaybackGeneration)
+    }
 
     val currentVideoId = activeVideoId
     val isOffline = uiState.value.isOfflineMode
@@ -114,6 +123,7 @@ private fun PlayerViewModel.resetSessionBoundState(
             isFollowSubmitting = false,
             isCommentSubmitting = false,
             isCommentLoading = false,
+            isLoading = if (shouldAbortOrphanedInitialTransition) false else current.isLoading,
             likeThanksMessage = null,
             playlistMessage = null,
             tagEditState = VideoTagEditState(),

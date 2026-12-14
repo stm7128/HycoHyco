@@ -102,6 +102,7 @@ class ShortsViewModel(
     init {
         observeAccountSession()
         observeShortsPreferencesAndLibrary()
+        playbackManager.attachExternalStopHandler(this) { handleExternalStop() }
     }
 
     internal fun updateUiState(transform: (ShortsUiState) -> ShortsUiState) {
@@ -202,5 +203,16 @@ class ShortsViewModel(
                 isDetailSheetVisible = false
             )
         }
+    }
+
+    private fun handleExternalStop() {
+        if (!isShortsSessionActive && playLoadJob == null) return
+        activeShortGeneration++
+        playLoadJob?.cancel(); playLoadJob = null
+        _uiState.update { it.copy(isLoadingCurrentVideo = false) }
+    }
+
+    override fun onCleared() {
+        playbackManager.detachExternalStopHandler(this)
     }
 }

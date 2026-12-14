@@ -88,9 +88,10 @@ class PlayerTransitionStateMachineTest {
         engine.play()
         assertEquals(false to true, engine.resolvePipControlState())
 
-        // 切替中の seek は抑止される
+        // 切替中の seek は抑止され、公開位置は 0L になる
         engine.livePositionMs = 5_000L
         engine.seekTo(20_000L)
-        assertEquals(5_000L, engine.currentPositionMs)
+        assertEquals(0L, engine.currentPositionMs)
+        assertEquals(5_000L, engine.livePositionMs)
     }
 }
