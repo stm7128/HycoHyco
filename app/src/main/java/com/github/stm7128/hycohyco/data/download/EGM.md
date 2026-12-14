@@ -1,5 +1,7 @@
 # download
 
+関連する処理と回帰テストは [ダウンロード予約と復旧](../../../../../../../../../../doc/flows/downloads.md) を参照。
+
 ## Overview
 Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とローカル `EXT-X-BYTERANGE` VOD プレイリスト生成、コメント JSON およびサムネイルの保存、ならびに Foreground Service によるキュー実行・進捗通知を統合管理するオフラインダウンロードパッケージ。
 
