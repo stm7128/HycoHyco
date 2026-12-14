@@ -13,6 +13,8 @@
 
 [開発規約](../AGENTS.md) を確認し、該当する行の **責務と影響先** を開く。各フォルダの `EGM.md` は担当範囲と副作用を説明する。実装を探すときは索引の該当節へ進み、関連テストで期待する挙動を確認する。
 
+複数の機能に関わる場合は [クラウド一覧の更新](flows/cloud_library.md)、[再生キューと外部停止](flows/playback.md)、[ダウンロード予約と復旧](flows/downloads.md)、[認証とアカウント切替](flows/session.md)、[弾幕の時刻と配置](flows/danmaku.md) から該当する処理をたどる。
+
 | 依頼・症状 | 責務と影響先 | ファイル・通信仕様 | 関連テストの例 |
 | --- | --- | --- | --- |
 | あとで見る・公式マイリストへの追加や削除が反映されない | [一覧](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/EGM.md)・[変更通知](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/CloudLibraryRepositoryImpl.kt)・[ショート](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/EGM.md) | [索引 6.5](FILE_GUIDE.md#65-ライブラリクラウド履歴オフライン-uilibrary)・[マイリスト API](NICO_API_REFERENCE.md#5-公式クラウドライブラリ-api-あとで見るマイリスト) | [排他中の通知と件数](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudReloadFollowUpTest.kt) |
