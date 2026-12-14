@@ -44,3 +44,11 @@ if ($over) { throw ($over -join [Environment]::NewLine) }
 ```
 
 コミット前は `git diff --check` と `git diff --cached --check` で差分を確認し、未追跡の追加ファイルも含めて対象を照合する。リリース手順は [リリースノート運用](../releases/README.md) を参照。
+
+## 文書を更新した時の確認
+
+リポジトリ直下から `python -B .github/scripts/check_documentation.py` を実行する。新しい参照先は先に Git の追跡対象に含める。検査は現在のファイル内容を読み、追跡外のファイル、削除、パスの大小文字違い、Kotlin 索引の漏れ・重複・古い行を報告する。
+
+- 対象は開発規約、README、EGM、概要、引き継ぎ、開発手順、機能仕様、ソース索引、API 資料。本文中の相対リンク・画像と HTML の `href`・`src` を確認する。外部 URL、見出しの存在、コード例、説明内容の正確性は検査しない。見出しを変えたら目次と他の文書からの遷移も確認する。
+- [ソース索引](../FILE_GUIDE.md) の Kotlin 行は、表の先頭列にバッククォートで囲んだパスを書く。単一フォルダの節は見出しのフォルダから、複数または指定なしの節はパッケージルートから解決する。変更後は `python -B -m unittest discover -s .github/scripts -p "test_check_documentation.py"` で検査自体の回帰を確認できる。
+- [文書 CI](../../.github/workflows/docs-ci.yml) は main・master への push とそれらを対象とするプルリクエストで文書と検査を確認する。画像やソースの削除も検出するため、変更ファイルの拡張子で実行を制限しない。Markdown のみなら Android CI は従来どおり起動しない。

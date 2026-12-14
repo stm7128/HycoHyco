@@ -1,0 +1,23 @@
+name: 開発文書の検査
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: 検査の回帰テスト
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_check_documentation.py'
+      - name: 参照先と Kotlin 索引を照合
+        run: python3 -B .github/scripts/check_documentation.py
