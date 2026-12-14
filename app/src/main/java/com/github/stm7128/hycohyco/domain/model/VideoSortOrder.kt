@@ -67,6 +67,11 @@ enum class VideoSortOrder(val defaultLabel: String) {
             DURATION_ASC
         )
 
+        /** 単独シリーズ詳細用の並び替え項目一覧（コメント日時順を除く全12項目） */
+        val SERIES_SORT_ORDERS = USER_VIDEO_SORT_ORDERS.filterNot {
+            it == COMMENT_TIME_DESC || it == COMMENT_TIME_ASC
+        }
+
         /** マイリスト・あとで見る用の並び替え項目一覧（全20項目） */
         val MYLIST_SORT_ORDERS = listOf(
             ADDED_AT_DESC,

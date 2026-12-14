@@ -78,6 +78,7 @@
 | `NicoShortsApiClient.kt` | ニコニコショート専用フィード・連続視聴プレイリスト・ショート検索 API クライアント |
 | `NicoTagApiClient.kt` | 動画タグ追加・削除・ロック・解除 API クライアントおよび編集キー期限切れ例外 `TagKeyExpiredException` |
 | `NicoUserApiClient.kt` | ユーザープロフィール・投稿動画・公開マイリスト・シリーズ・フォロー/フォロワー・ユーザーキーワード検索クライアント |
+| `NicoVideoSortMapping.kt` | `VideoSortOrder` から投稿動画 API 並び替えクエリ文字列への型付き変換ヘルパー |
 | `NicoVideoApiClient.kt` | 動画基本情報 API（`/v1/videos?watchIds=`）クライアント（検索未反映の最新動画補完用） |
 | `NicoWatchApiClient.kt` | Watch API（`v3` / `v3_guest`）および Domand HLS ストリームアクセス権（`access-rights/hls`）取得クライアント |
 | `GitHubReleaseApiClient.kt` | GitHub Releases API (`releases/latest`) から最新安定版情報を取得するクライアント |

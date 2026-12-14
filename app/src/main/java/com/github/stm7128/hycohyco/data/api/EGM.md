@@ -17,7 +17,8 @@
 - `[NicoCloudApiClient.kt:NicoCloudApiClient]`: あとで見る・マイリスト一覧/詳細取得およびアイテム追加/削除（`fetchMylists`, `fetchMylistVideos`, `fetchMylistDetail`, `addMylistItem`, `deleteWatchLater`, `deleteMylistItem`）・フォロー新着フィード (`fetchFollowFeed`) を提供する。`deleteWatchLater` と `deleteMylistItem` は正の数値 `itemId`（`Long > 0L`）のみを受理し、非数値・0 以下は曖昧な一覧再検索を行わず `IllegalArgumentException` を返す。
 - `[NicoMylistMutationApiClient.kt:NicoMylistMutationApiClient]`: 公式マイリストの作成・更新・削除（既定順引き継ぎ・フォーム送信フォールバック対応）を提供する。
 - `[NicoCloudHistoryApiClient.kt:NicoCloudHistoryApiClient]`: クラウド視聴履歴・いいね履歴・ニコる送受信履歴の取得および削除を提供する。
-- `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画 (`fetchUserVideos`, `UserVideoPage` 返却, `selectContentType` 任意指定)・投稿者ショート (`fetchUserShorts`, `selectContentType="short"`, `UserVideoPage` 返却)・プロフィール (`followeeCount`/`followerCount` 取得)・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers(keyword, offset, limit)` は `UserSearchPage` を返す) を提供する。
+- `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画 (`fetchUserVideos`, `UserVideoPage` 返却, `VideoSortOrder` 型指定, `selectContentType` 任意指定)・投稿者ショート (`fetchUserShorts`, `selectContentType="short"`, `UserVideoPage` 返却)・プロフィール (`followeeCount`/`followerCount` 取得)・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers(keyword, offset, limit)` は `UserSearchPage` を返す) を提供する。
+- `[NicoVideoSortMapping.kt:toUserVideoApiSortOrNull]`: `VideoSortOrder` から投稿動画・ショート API の `sortKey` / `sortOrder` 文字列組 (`NicoApiSortParam`) への変換を提供し、未対応順は `null` を返して送信前に拒否する。
 - `[NicoInteractionApiClient.kt:NicoInteractionApiClient]`: いいね送信/解除、ユーザーフォロー/解除/判定、コメント投稿/削除キー取得と実行、ニコるキー取得と実行/解除を提供する。
 - `[NicoTagApiClient.kt:NicoTagApiClient]` はタグの追加（`addTag`）、削除（`deleteTag`）、ロック・解除（`setTagLock`）を提供する。ロックはクエリに `tag` と `isLocked` を載せ、ボディを付けずに `PUT .../tags/lock` を送信する。
 - `[NicoCommonsApiClient.kt:NicoCommonsApiClient]`: `fetchRelatives()` / `fetchRelativesPage()` でコンテンツツリー（親作品・子作品）を取得する。
@@ -34,6 +35,7 @@
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。
+- `[NicoUserApiClient.kt:buildUserVideoPage]`: `meta` エラーおよび `data` 欠損を例外とし、空 ID・ページ内重複を除外した `videos` と変換前の生件数 `rawItemCount`、負値除外済みの `totalCount` を返す。
 - `[NicoUserApiClient.kt:searchUsers]`: `api.cas.nicovideo.jp/v1/search/users` の仕様上限に従い `limit` を `USER_SEARCH_MAX_LIMIT = 25` 以内にクランプし、`offset >= 0` を付与する（`26` 以上は HTTP 400 となるため禁止）。戻り値は `UserSearchPage`（`meta.totalCount` と生件数から `hasMore` / `nextOffset` を算出）。ユーザーID直接指定は `offset <= 0` のときのみ 1 件解決して `hasMore = false` で終了する。
 
 ## Side Effects

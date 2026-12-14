@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
@@ -32,16 +33,17 @@ class NicoUserApiClient(
         userId: Long,
         page: Int = 1,
         pageSize: Int = 25,
-        sortKey: String = "registeredAt",
-        sortOrder: String = "desc",
+        sortOrder: VideoSortOrder = VideoSortOrder.REGISTERED_AT_DESC,
         selectContentType: String? = null
     ): Result<UserVideoPage> = suspendRunCatching {
+        val apiSort = sortOrder.toUserVideoApiSortOrNull()
+            ?: throw IllegalArgumentException("投稿動画では利用できない並び順です: $sortOrder")
         val response = httpClient.get("https://nvapi.nicovideo.jp/v3/users/$userId/videos") {
             applyNicoHeaders()
             parameter("pageSize", pageSize)
             parameter("page", page)
-            parameter("sortKey", sortKey)
-            parameter("sortOrder", sortOrder)
+            parameter("sortKey", apiSort.sortKey)
+            parameter("sortOrder", apiSort.sortOrder)
             if (!selectContentType.isNullOrBlank()) {
                 parameter("selectContentType", selectContentType)
             }
@@ -56,13 +58,11 @@ class NicoUserApiClient(
         userId: Long,
         page: Int = 1,
         pageSize: Int = 25,
-        sortKey: String = "registeredAt",
-        sortOrder: String = "desc"
+        sortOrder: VideoSortOrder = VideoSortOrder.REGISTERED_AT_DESC
     ): Result<UserVideoPage> = fetchUserVideos(
         userId = userId,
         page = page,
         pageSize = pageSize,
-        sortKey = sortKey,
         sortOrder = sortOrder,
         selectContentType = CONTENT_TYPE_SHORT
     )
@@ -72,9 +72,28 @@ class NicoUserApiClient(
         internal const val USER_SEARCH_MAX_LIMIT = 25
 
         internal fun buildUserVideoPage(dto: UserVideosRootDto): UserVideoPage {
-            val videos = dto.data?.items.orEmpty().mapNotNull { it.essential?.toVideoSummary() }
-            val total = dto.data?.totalCount?.let { count -> maxOf(count.coerceAtLeast(0), videos.size) }
-            return UserVideoPage(videos = videos, totalCount = total)
+            val meta = dto.meta
+            if (meta != null && meta.status !in 200..299) {
+                throw NicoApiException(
+                    statusCode = meta.status,
+                    message = "[fetchUserVideos] API エラー: ${meta.status} ${meta.errorCode}".trim()
+                )
+            }
+            val data = dto.data ?: throw IllegalStateException("投稿動画データが見つかりません")
+            val rawItemCount = data.items.size
+            val videos = data.items
+                .mapNotNull { item ->
+                    val essential = item.essential ?: return@mapNotNull null
+                    if (essential.id.isBlank()) return@mapNotNull null
+                    essential.toVideoSummary()
+                }
+                .distinctBy { it.contentId }
+            val total = data.totalCount?.takeIf { it >= 0 }
+            return UserVideoPage(
+                videos = videos,
+                totalCount = total,
+                rawItemCount = rawItemCount,
+            )
         }
     }
 

@@ -6,7 +6,7 @@ Repository 契約を定義し、ドメイン層と画面から、データ層の
 ## Interface
 - `[AuthRepository.kt:AuthRepository]` - Observes `userSession` `Flow` and provides `importSessionCookie`, `refreshProfile`, and `logout`.
 - `[AppUpdateRepository.kt:AppUpdateRepository]` - GitHub Releases から最新の安定版リリース情報 (`AppReleaseInfo`) を取得する契約。
-- `[CloudLibraryRepository.kt:CloudLibraryRepository]` - あとで見る・公式マイリスト・フォロー新着・投稿者動画/ショート (`getOwnerVideos` / `getOwnerShorts` → `UserVideoPage`)・プロフィール・シリーズ・公開マイリスト・フォロー/フォロワー・ユーザー検索・クラウド各種履歴の契約。
+- `[CloudLibraryRepository.kt:CloudLibraryRepository]` - あとで見る・公式マイリスト・フォロー新着・投稿者動画/ショート (`getOwnerVideos` / `getOwnerShorts`: `VideoSortOrder` 型指定 → `UserVideoPage`)・プロフィール・シリーズ・公開マイリスト・フォロー/フォロワー・ユーザー検索・クラウド各種履歴の契約。
 - `[DownloadRepository.kt:DownloadRepository]` - Observes and updates offline download records (`getAllDownloads`, `getDownload`, `getDownloadFlow`, `reserveDownload`, `updateProgress`, `updateProgressIfCurrent`, `updateStatus`, `updateStatusIfCurrent`, `assignReservationIdIfEmpty`, `markCompleted`, `markCompletedIfCurrent`, `deleteDownload`, `deleteDownloadIfCurrent`, `getTotalDownloadSizeBytes`, `loadLocalComments`).
 - `[InteractionRepository.kt:InteractionRepository]` - Contract for video likes (`likeVideo`, `unlikeVideo`), user follow (`followUser`, `unfollowUser`, `isUserFollowed`), comments (`postComment`, `deleteComment`), and nicoru (`postNicoru`, `deleteNicoru`).
 - `[LibraryRepository.kt:LibraryRepository]` - Contract for local watch history, local playlists and playlist items, search history/pinned tags, and `notifyDataChanged`.

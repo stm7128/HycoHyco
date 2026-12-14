@@ -74,12 +74,14 @@ data class OwnerProfile(
 /**
  * 投稿者動画・ショート一覧の 1 ページ分の結果
  *
- * @property videos 当該ページの動画一覧
+ * @property videos 空 ID 除外・ページ内重複排除後の動画一覧
  * @property totalCount API (`data.totalCount`) が返す投稿総数 (欠損時は null)
+ * @property rawItemCount API (`data.items`) から受信した変換前の生件数
  */
 data class UserVideoPage(
     val videos: List<VideoSummary> = emptyList(),
-    val totalCount: Int? = null
+    val totalCount: Int? = null,
+    val rawItemCount: Int = videos.size,
 )
 
 /**

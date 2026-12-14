@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationTarget
@@ -100,19 +101,17 @@ class CloudLibraryRepositoryImpl(
     override suspend fun getOwnerVideos(
         userId: Long,
         page: Int,
-        sortKey: String,
-        sortOrder: String
+        sortOrder: VideoSortOrder
     ): Result<UserVideoPage> {
-        return userApiClient.fetchUserVideos(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
+        return userApiClient.fetchUserVideos(userId, page = page, sortOrder = sortOrder)
     }
 
     override suspend fun getOwnerShorts(
         userId: Long,
         page: Int,
-        sortKey: String,
-        sortOrder: String
+        sortOrder: VideoSortOrder
     ): Result<UserVideoPage> {
-        return userApiClient.fetchUserShorts(userId, page = page, sortKey = sortKey, sortOrder = sortOrder)
+        return userApiClient.fetchUserShorts(userId, page = page, sortOrder = sortOrder)
     }
 
     override suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile> {

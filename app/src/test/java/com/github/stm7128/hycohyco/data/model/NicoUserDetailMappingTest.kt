@@ -1,10 +1,12 @@
 package com.github.stm7128.hycohyco.data.model
 
 import com.github.stm7128.hycohyco.data.api.NicoApiConstants
+import com.github.stm7128.hycohyco.data.api.NicoApiException
 import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -70,6 +72,7 @@ class NicoUserDetailMappingTest {
         val page = NicoUserApiClient.buildUserVideoPage(dto)
         assertEquals(142, page.totalCount)
         assertEquals(1, page.videos.size)
+        assertEquals(1, page.rawItemCount)
     }
 
     @Test
@@ -99,11 +102,50 @@ class NicoUserDetailMappingTest {
         val missingPage = NicoUserApiClient.buildUserVideoPage(missingDto)
         assertNull(missingPage.totalCount)
         assertEquals(1, missingPage.videos.size)
+        assertEquals(2, missingPage.rawItemCount)
 
         val zeroRaw = """{ "meta": { "status": 200 }, "data": { "totalCount": 0, "items": [] } }"""
         val zeroDto = NicoApiConstants.sharedJsonParser.decodeFromString<UserVideosRootDto>(zeroRaw)
         val zeroPage = NicoUserApiClient.buildUserVideoPage(zeroDto)
         assertEquals(0, zeroPage.totalCount)
         assertEquals(0, zeroPage.videos.size)
+        assertEquals(0, zeroPage.rawItemCount)
+    }
+
+    @Test
+    fun `空IDとページ内重複を除外しつつ生件数とAPI総数を維持する`() {
+        val raw = """
+            {
+              "meta": { "status": 200 },
+              "data": {
+                "totalCount": 1,
+                "items": [
+                  { "essential": { "id": "", "title": "空ID" } },
+                  { "essential": { "id": "sm11", "title": "先頭" } },
+                  { "essential": { "id": "sm11", "title": "重複" } },
+                  { "essential": { "id": "sm12", "title": "2件目" } }
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val dto = NicoApiConstants.sharedJsonParser.decodeFromString<UserVideosRootDto>(raw)
+        val page = NicoUserApiClient.buildUserVideoPage(dto)
+        assertEquals(4, page.rawItemCount)
+        assertEquals(1, page.totalCount)
+        assertEquals(listOf("sm11", "sm12"), page.videos.map { it.contentId })
+        assertEquals("先頭", page.videos.first().title)
+    }
+
+    @Test
+    fun `data欠損またはmetaエラー時はbuildUserVideoPageが例外を送出する`() {
+        assertThrows(IllegalStateException::class.java) {
+            NicoUserApiClient.buildUserVideoPage(UserVideosRootDto(meta = CloudMetaDto(200), data = null))
+        }
+        assertThrows(NicoApiException::class.java) {
+            NicoUserApiClient.buildUserVideoPage(
+                UserVideosRootDto(meta = CloudMetaDto(400, "INVALID_PARAMETER"), data = UserVideosDataDto())
+            )
+        }
     }
 }

@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.flow.Flow
@@ -91,8 +92,7 @@ interface CloudLibraryRepository {
     suspend fun getOwnerVideos(
         userId: Long,
         page: Int = 1,
-        sortKey: String = "registeredAt",
-        sortOrder: String = "desc"
+        sortOrder: VideoSortOrder = VideoSortOrder.REGISTERED_AT_DESC
     ): Result<UserVideoPage>
 
     /**
@@ -101,8 +101,7 @@ interface CloudLibraryRepository {
     suspend fun getOwnerShorts(
         userId: Long,
         page: Int = 1,
-        sortKey: String = "registeredAt",
-        sortOrder: String = "desc"
+        sortOrder: VideoSortOrder = VideoSortOrder.REGISTERED_AT_DESC
     ): Result<UserVideoPage>
 
     /**

@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
@@ -190,8 +191,8 @@ class UserDetailOperationsTest {
         override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
         override suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Pair<CloudMylist, List<VideoSummary>>> = Result.failure(UnsupportedOperationException())
         override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
-        override suspend fun getOwnerVideos(userId: Long, page: Int, sortKey: String, sortOrder: String): Result<UserVideoPage> = Result.success(UserVideoPage())
-        override suspend fun getOwnerShorts(userId: Long, page: Int, sortKey: String, sortOrder: String): Result<UserVideoPage> = Result.success(UserVideoPage())
+        override suspend fun getOwnerVideos(userId: Long, page: Int, sortOrder: VideoSortOrder): Result<UserVideoPage> = Result.success(UserVideoPage())
+        override suspend fun getOwnerShorts(userId: Long, page: Int, sortOrder: VideoSortOrder): Result<UserVideoPage> = Result.success(UserVideoPage())
         override suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun getOwnerSeries(userId: Long): Result<List<UserSeries>> = Result.success(emptyList())
         override suspend fun getSeriesVideos(seriesId: Long): Result<List<VideoSummary>> = Result.success(emptyList())

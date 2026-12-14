@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.api
 
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -55,8 +56,7 @@ class NicoCollectionRequestTest {
                 userId = 58474000L,
                 page = 2,
                 pageSize = 10,
-                sortKey = "viewCount",
-                sortOrder = "asc",
+                sortOrder = VideoSortOrder.VIEW_COUNT_ASC,
             ).getOrThrow()
             val req = requests.single()
 

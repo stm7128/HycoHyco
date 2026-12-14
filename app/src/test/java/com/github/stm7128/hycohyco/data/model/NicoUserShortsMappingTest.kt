@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.model
 
+import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,8 +53,11 @@ class NicoUserShortsMappingTest {
         val root = json.decodeFromString<UserVideosRootDto>(rawJson)
         assertEquals(19, root.data?.totalCount)
 
-        val summary = root.data?.items?.firstOrNull()?.essential?.toVideoSummary()
-        requireNotNull(summary)
+        val page = NicoUserApiClient.buildUserVideoPage(root)
+        assertEquals(19, page.totalCount)
+        assertEquals(1, page.rawItemCount)
+
+        val summary = page.videos.single()
         assertEquals("ss46873033", summary.contentId)
         assertEquals("short", summary.contentType)
         assertTrue(summary.isShort)
