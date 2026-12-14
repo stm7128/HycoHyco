@@ -389,7 +389,8 @@ sequenceDiagram
 ## 5. 公式クラウドライブラリ API (あとで見る・マイリスト)
 
 ### 5.1 「あとで見る」一覧
-- **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/watch-later?page={page}&pageSize={pageSize}`（`NicoCloudApiClient` 既定値: `pageSize=100`、`hasNext` 判定で最大 `10` ページ = 1000 件まで自動取得）
+- **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/watch-later?page={page}&pageSize={pageSize}`（現行クライアント既定値: `pageSize=100`。M67-0 時点の実装は最大 `10` ページ固定かつ 2 ページ目以降の失敗で部分結果を返す制限あり）
+- **未確認事項（認証必須・実測待ち）**: `sortKey` / `sortOrder` パラメーターの受付可否と有効値、アイテムのメモ欄フィールド有無、`data.watchLater.totalCount`・`hasNext`・削除済み／非公開動画混在時の件数関係（Cookie なし時は `401 UNAUTHORIZED`）。
 - **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`
 
 ### 5.2 マイリスト一覧
@@ -401,10 +402,15 @@ sequenceDiagram
   - 自身のアカウントのマイリスト（非公開含む）: `GET https://nvapi.nicovideo.jp/v1/users/me/mylists/{mylistId}?page={page}&pageSize={pageSize}`
   - 他人の公開マイリスト: `GET https://nvapi.nicovideo.jp/v2/mylists/{mylistId}?page={page}&pageSize={pageSize}`
   - ※注意: 自身の非公開マイリスト（`isPublic: false`）に対して `v2/mylists/{id}` を呼び出すと、ログインセッションがあっても `403 FORBIDDEN` となるため、`v1/users/me/mylists/{id}` を優先使用すること。
-  - ※実装知見（`NicoCloudApiClient`）: ログイン中はまず `/v1/users/me/mylists/{mylistId}` を叩き、失敗した場合（他人の公開マイリスト等）に `/v2/mylists/{mylistId}` へ自動フォールバックする。動画一覧取得は `hasNext` で最大 `10` ページ（`pageSize=100`）まで連結取得し、`item.itemId` を `cloudItemId` として保持する。
+  - ※実装知見（`NicoCloudApiClient`）: 現行実装はログイン中に `/v1/users/me/mylists/{mylistId}` が失敗すると理由を区別せず `/v2/mylists/{mylistId}` へフォールバックし、動画一覧は最大 `10` ページ（`pageSize=100`）で打ち切り、`fetchMylistDetail` は 1 ページ目のみ取得している（M67 で解消予定）。
+- **公開マイリスト (`v2/mylists/{id}`) のレスポンス仕様（2026-12-14 観測: `mylistId=24972054`・全 337 件）**:
+  - `data.mylist` フィールド: `id`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `items`, `totalItemCount`, `hasNext`, `isPublic`, `owner`, `hasInvisibleItems`, `followerCount`, `isFollowing`。総数キーは `totalCount` ではなく **`totalItemCount`**（1〜3 ページ目各 100 件 `hasNext=true`、4 ページ目 37 件 `hasNext=false`）。
+  - `items[]` 要素: `itemId`, `watchId`, `description`（メモ本文）, `decoratedDescriptionHtml`, `addedAt`, `status`（`"public"` / `"deleted"` 等）, `video`。`status == "deleted"` の項目も `items[]` と `totalItemCount` に含まれ、標本では `public` 329 件 + `deleted` 8 件 = 337 件（`video.title = "削除された動画"`, `video.duration = 0` 等）となる。
+  - 存在しないマイリスト ID は `404 NOT_FOUND`。
+- **自分用マイリスト (`v1/users/me/mylists/{id}`) の未確認事項（認証必須・実測待ち）**: Cookie なし時は `401 UNAUTHORIZED`。他人の公開マイリスト・存在しない ID を指定した際の HTTP ステータス／`errorCode`、`sortKey` / `sortOrder` 受付可否、`isPublic` や `items[].description` の返却仕様、`defaultSortKey` が `addedAt` 以外の場合の既定挙動は利用者環境での実測待ち。
 - **サムネイル解決フォールバック (`CloudVideoItemDto.toVideoSummary`)**:
   - `thumbnail` の一部フィールドは `null` ではなく空文字 `""` が返ることがあるため、単純な `?:` ではなく `isNotBlank()` 判定で `largeUrl -> middleUrl -> url -> shortUrl -> short` の順に解決する。また `contentType` 欠損時は動画 ID の `ss` プレフィックスで `"short"` / `"long"` を補完する。
-- **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`
+- **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`（公開経路 `v2/mylists/{id}` は Cookie 不要）
 
 ### 5.4 「あとで見る」追加 (POST)
 - **URL**: `POST https://nvapi.nicovideo.jp/v1/users/me/watch-later`
@@ -540,6 +546,29 @@ sequenceDiagram
   - `Cookie: user_session=...`
 - **成功時レスポンス (`200 OK`)**: `{"meta":{"status":200}}`
 
+### 5.11 入口別 並び替えパラメーター・ページング対応表（M67-0 調査整理）
+
+2026-12-14 の Cookie なし GET 観測と未確認事項の整理。公開 API の観測値も恒久的な保証ではない。認証が必要な経路および公式 Web の操作対応は、利用者のアカウント実測後に確定する。
+
+| 並び軸（`VideoSortOrder`） | 投稿動画 `v3/users/{id}/videos` | 投稿ショート `selectContentType=short` | 公開マイリスト `v2/mylists/{id}` | 自分用マイリスト `v1/users/me/mylists/{id}` | あとで見る `v1/users/me/watch-later` | シリーズ `v1/series/{id}` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 登録日時 (`ADDED_AT_*`) | 非対象（`addedAt` は `400`） | 非対象（`400`） | `addedAt`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | 非対象（登録日時なし） |
+| タイトル (`TITLE_*`) | 非対象 | 非対象 | `title`（200・asc/desc 反転確認） | **未確認（認証必須）** | **未確認（認証必須）** | 非対象（端末比較可） |
+| メモ (`MEMO_*`) | 非対象 | 非対象 | `mylistComment`（200・`items[].description` 降順/昇順確認。※ `description` / `memo` は `500`） | **未確認（認証必須）** | **未確認（認証必須・メモ欄有無含む）** | 非対象（メモ項目なし） |
+| 投稿日時 (`REGISTERED_AT_*`) | `registeredAt`（200・p1/p2 境界整合） | `registeredAt`（200・p1/p2 境界整合） | `registeredAt`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+| 再生数 (`VIEW_COUNT_*`) | `viewCount`（200・p1/p2 境界整合） | `viewCount`（200・p1/p2 境界整合） | `viewCount`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+| コメント日時 (`COMMENT_TIME_*`) | `lastCommentTime`（200・asc/desc 先頭差あり。比較値欠損のため公式 Web 要確認。※ `latestCommentAt` は `400`） | `lastCommentTime`（200・asc/desc 先頭差あり。比較値欠損） | `lastCommentTime`（200・asc/desc 先頭差あり。比較値欠損。※ `latestCommentAt` は `500`） | **未確認（認証必須）** | **未確認（認証必須）** | **非対応**（サーバー無視かつ比較用コメント時刻なし） |
+| コメント数 (`COMMENT_COUNT_*`) | `commentCount`（200・p1/p2 境界整合） | `commentCount`（200・p1/p2 境界整合） | `commentCount`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+| いいね！数 (`LIKE_COUNT_*`) | `likeCount`（200・p1/p2 境界整合） | `likeCount`（200・p1/p2 境界整合） | `likeCount`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+| マイリスト数 (`MYLIST_COUNT_*`) | `mylistCount`（200・p1/p2 境界整合） | `mylistCount`（200・p1/p2 境界整合） | `mylistCount`（200・p1/p2 境界整合） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+| 再生時間 (`DURATION_*`) | `duration`（200・p1/p2 境界整合） | `duration`（200・p1/p2 境界整合） | `duration`（200・`status=="public"` のみ厳密整合。`deleted` は `duration=0` のため見かけ逆転あり） | **未確認（認証必須）** | **未確認（認証必須）** | サーバー無視（端末比較可） |
+
+- **非対応パラメーター時の応答**: `v3/users/{id}/videos` は不正な `sortKey` / `sortOrder` で `400 INVALID_PARAMETER`。`v2/mylists/{id}` は非対応 `sortKey`（`description`, `memo`, `latestCommentAt` 等）や不正 `sortOrder` で `500 INTERNAL_SERVER_ERROR`。`v1/series/{id}` は `sortKey` / `sortOrder` を渡しても `200 OK` のまま無視して設定順（`items[].meta.order` 昇順）を返す。
+- **ページング終端仕様（観測済み）**:
+  - `v3/users/{id}/videos`: `data.totalCount` と `items[].essential`。ページは `page` (1始まり) / `pageSize` (アプリ既定 `25`)。
+  - `v2/mylists/{id}`: `data.mylist.totalItemCount` と `data.mylist.hasNext`（`pageSize=100` 確認済み）。
+  - `v1/series/{id}`: `data.hasNext` **なし**。`data.totalCount` と `items` 配列のみ。無指定時は 178 件（100 件超）も一括返却、明示 `page` / `pageSize=100` 分割と同一順序・境界を確認。
+
 ---
 
 ## 6. フォロー新着タイムライン API (2024年8月リニューアル版)
@@ -631,6 +660,9 @@ sequenceDiagram
 - **コンテンツ種別フィルタ**:
   - `selectContentType` 未指定、または `selectContentType=long`: 通常動画のみを返却（ショート動画は含まれない）。
   - `selectContentType=short`: 投稿者のショート動画一覧のみを返却（`ss...` ID、`contentType="short"`、`thumbnail.shortUrl` 付き）。※ `selectContentType=shorts` は HTTP 400。
+- **並び替え検証結果（2026-12-14 観測・`5.11` 参照）**:
+  - 通常動画（`userId=1582258`, `totalCount=281`, `pageSize=25`）・ショート（`userId=58474000`, `totalCount=18`, `pageSize=10`）の両方で、`registeredAt` / `viewCount` / `commentCount` / `mylistCount` / `likeCount` / `duration` の asc/desc とも 1–2 ページ内とページ境界の整合を確認済み。
+  - `sortKey=lastCommentTime` は通常・ショートとも両方向 `200` で先頭 ID が異なるが、`essential` にコメント時刻フィールドが存在しないため公式 Web の送信値対応は要確認（`latestCommentAt` は `400`）。
 - **レスポンス**: `data.totalCount` に指定コンテンツ種別の投稿総数が返却され、`data.items[].essential` に動画情報・種別・統計情報 (`count`) が完全に入った状態で返却される。
 
 ### 8.3 ユーザーシリーズ一覧 & シリーズ詳細・動画一覧
@@ -638,10 +670,12 @@ sequenceDiagram
   - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}/series`
   - **取得可能データ**: `id`, `title`, `description`, `thumbnailUrl`, `itemsCount`
 - **シリーズ詳細 & 収録動画一覧 (`NicoUserApiClient.fetchSeriesDetail` / `fetchSeriesVideos`)**:
-  - **URL**: `GET https://nvapi.nicovideo.jp/v1/series/{seriesId}`
-  - **レスポンス構造 (`SeriesDetailRootDto`)**:
-    - `data.detail`: シリーズメタ情報 (`id`, `title`, `description`, `thumbnailUrl`, `itemsCount`)
-    - `data.items[].video`: シリーズ内の動画一覧 (`CloudVideoItemDto` 形式)
+  - **URL**: `GET https://nvapi.nicovideo.jp/v1/series/{seriesId}`（明示ページ取得時は `?page={page}&pageSize={pageSize}`）
+  - **レスポンス構造（2026-12-14 観測: `seriesId=321570` 107件 / `80913` 178件 / `23191` 15件）**:
+    - `data.detail`: シリーズメタ情報 (`id`, `owner`, `title`, `description`, `decoratedDescriptionHtml`, `thumbnailUrl`, `isListed`, `createdAt`, `updatedAt`)。**`detail.itemsCount` は `v1/series/{id}` の JSON には存在しない**（`v1/users/{id}/series` 側のフィールド）。
+    - `data.totalCount`: シリーズ総本数。**`data.hasNext` は存在しない**。
+    - `data.items[]`: `meta` (`id`, `order`, `createdAt`, `updatedAt`) と `video` (`CloudVideoItemDto` 形式)。削除済み等の欠番がある場合、`23191` では `meta.order` に飛び番（`7 -> 9`）が生じ、`totalCount` と `items.size` はいずれも欠番除外後の件数（`15`）で一致した（※非公開動画を含むシリーズでの `totalCount` 挙動は別途確認対象）。
+    - **ページング・並び替え**: `page` / `pageSize` 無指定時に 178 件（100 件超）の一括返却を確認済み。`page=1&pageSize=100` + `page=2&pageSize=100` の結果と一致する。`sortKey` / `sortOrder` は `200 OK` のまま無視され、`meta.order` 昇順で返る。
 
 ### 8.4 ユーザー公開マイリスト一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}/mylists` (`NicoUserApiClient.fetchUserPublicMylists`)
