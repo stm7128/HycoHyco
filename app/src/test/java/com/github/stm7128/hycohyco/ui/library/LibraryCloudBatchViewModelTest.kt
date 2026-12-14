@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
@@ -248,6 +249,7 @@ class LibraryCloudBatchViewModelTest {
     }
 
     private class FakeBatchCloudRepo : CloudLibraryRepository by unusedProxy() {
+        override val cloudMutations: Flow<CloudLibraryMutationEvent> = emptyFlow()
         val deletedWatchLaterIds = mutableListOf<String>()
         val deletedMylistItemIds = mutableListOf<String>()
         val watchLaterDeleteGates = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()

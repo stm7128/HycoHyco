@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
@@ -178,6 +179,7 @@ class LibraryCloudReloadTest {
     }
 
     private class FakeReloadRepo : CloudLibraryRepository by reloadUnusedProxy() {
+        override val cloudMutations: Flow<CloudLibraryMutationEvent> = emptyFlow()
         var watchFetchCalls = 0
         var watchLaterFetchCalls = 0
         val likePages = mutableListOf<Int>()

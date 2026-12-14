@@ -24,6 +24,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
@@ -35,6 +36,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import java.lang.reflect.Proxy
 
@@ -55,6 +57,7 @@ internal class MutableAuthRepo(initial: UserSession) : AuthRepository {
 }
 
 internal class SessionCloudStub : CloudLibraryRepository by sessionUnusedProxy() {
+    override val cloudMutations: Flow<CloudLibraryMutationEvent> = emptyFlow()
     var getMylistsCallCount = 0
     val mylistsByCookie = mutableMapOf<String, Result<List<CloudMylist>>>(
         "user_session=cookieA" to Result.success(listOf(CloudMylist(11L, "Aのマイリスト"))),

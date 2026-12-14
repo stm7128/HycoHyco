@@ -24,6 +24,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
@@ -218,6 +219,7 @@ class LibraryCloudBatchCoverageTest {
     }
 
     private class RecordingCloudRepo : CloudLibraryRepository by cloudCoverageUnusedProxy() {
+        override val cloudMutations: Flow<CloudLibraryMutationEvent> = emptyFlow()
         val watchLaterDeleted = mutableListOf<String>()
         val mylistItemDeleted = mutableListOf<Pair<Long, String>>()
         val watchHistoryDeleted = mutableListOf<String>()

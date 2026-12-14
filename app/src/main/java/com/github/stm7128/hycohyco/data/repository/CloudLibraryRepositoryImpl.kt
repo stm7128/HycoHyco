@@ -15,10 +15,15 @@ import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationTarget
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * ニコニコ公式クラウドライブラリリポジトリの実装クラス
@@ -32,11 +37,18 @@ class CloudLibraryRepositoryImpl(
     private val sessionTracker: AccountSessionTracker? = null,
 ) : CloudLibraryRepository {
 
+    private val _cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>(extraBufferCapacity = 32)
+    override val cloudMutations: Flow<CloudLibraryMutationEvent> = _cloudMutations.asSharedFlow()
+
     override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
         withCookie(expectedSession) { cloudApiClient.fetchWatchLater(it, page = page) }
 
     override suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
-        withCookie(expectedSession) { cloudApiClient.addWatchLater(it, videoId) }
+        withCookie(expectedSession) { cloudApiClient.addWatchLater(it, videoId) }.also { result ->
+            if (result.isSuccess) {
+                emitCloudMutation(CloudLibraryMutationTarget.WATCH_LATER, expectedSession = expectedSession)
+            }
+        }
 
     override suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
         withCookie(expectedSession) { cloudApiClient.deleteWatchLater(it, itemId) }
@@ -63,7 +75,15 @@ class CloudLibraryRepositoryImpl(
         withCookie(expectedSession) { mylistMutationApiClient.deleteMylist(it, mylistId) }
 
     override suspend fun addMylistItem(mylistId: Long, videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
-        withCookie(expectedSession) { cloudApiClient.addMylistItem(it, mylistId = mylistId, videoId = videoId) }
+        withCookie(expectedSession) { cloudApiClient.addMylistItem(it, mylistId = mylistId, videoId = videoId) }.also { result ->
+            if (result.isSuccess) {
+                emitCloudMutation(
+                    target = CloudLibraryMutationTarget.MYLIST,
+                    mylistId = mylistId,
+                    expectedSession = expectedSession,
+                )
+            }
+        }
 
     override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
         withCookie(expectedSession) { cloudApiClient.deleteMylistItem(it, mylistId = mylistId, itemId = itemId) }
@@ -125,6 +145,21 @@ class CloudLibraryRepositoryImpl(
 
     override suspend fun searchUsers(keyword: String, offset: Int): Result<UserSearchPage> {
         return userApiClient.searchUsers(keyword, offset = offset)
+    }
+
+    private fun emitCloudMutation(
+        target: CloudLibraryMutationTarget,
+        mylistId: Long? = null,
+        expectedSession: SessionRequestGuard? = null,
+    ) {
+        val generation = expectedSession?.generation ?: sessionTracker?.currentGuard()?.generation
+        _cloudMutations.tryEmit(
+            CloudLibraryMutationEvent(
+                target = target,
+                mylistId = mylistId,
+                sessionGeneration = generation,
+            )
+        )
     }
 
     private suspend inline fun <T> withCookie(

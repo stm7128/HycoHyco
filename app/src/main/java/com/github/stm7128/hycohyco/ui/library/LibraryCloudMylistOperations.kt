@@ -56,22 +56,22 @@ internal fun LibraryViewModel.loadWatchLater() {
         it.copy(
             isCloudLoading = true,
             watchLaterError = null,
-            dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.WATCH_LATER,
-            cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.WATCH_LATER,
-            suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.WATCH_LATER,
         )
     }
     cloudMylistJob = scope.launch {
         try {
             repository.getWatchLaterVideos(expectedSession = guard).onSuccess { videos ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
+                val scope = LibrarySelectionScope.WATCH_LATER
                 updateUiState {
                     it.copy(
                         watchLaterVideos = videos,
                         watchLaterHasLoaded = true,
                         isCloudLoading = false,
                         watchLaterError = null,
-                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.WATCH_LATER,
+                        dirtyCloudScopes = it.dirtyCloudScopes - scope,
+                        cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - scope,
+                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - scope,
                     )
                 }
             }.onFailure { error ->
@@ -106,7 +106,7 @@ internal fun LibraryViewModel.loadCloudMylists() {
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
     updateUiState {
-        it.copy(isCloudLoading = true, cloudMylistsError = null, dirtyCloudMylists = false)
+        it.copy(isCloudLoading = true, cloudMylistsError = null)
     }
     cloudMylistJob = scope.launch {
         try {
@@ -156,9 +156,6 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
             activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
             cloudMylistDetailError = null,
             isCloudLoading = true,
-            dirtyCloudScopes = state.dirtyCloudScopes - LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
-            cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
-            suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
         )
     }
     cloudMylistJob = scope.launch {
@@ -167,12 +164,15 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
                     return@onSuccess
                 }
+                val detailScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL
                 updateUiState {
                     it.copy(
                         activeCloudMylistVideos = videos,
                         cloudMylistDetailError = null,
                         isCloudLoading = false,
-                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+                        dirtyCloudScopes = it.dirtyCloudScopes - detailScope,
+                        cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - detailScope,
+                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - detailScope,
                     )
                 }
             }.onFailure { error ->
@@ -212,6 +212,8 @@ fun LibraryViewModel.closeCloudMylist() {
             isCloudLoading = false
         )
     }
+    if (!uiState.value.isUserLoggedIn || cloudBatchCoordinator.isMutationRunning) return
+    loadMylistTabIfNeeded(uiState.value.selectedMylistSubTab)
 }
 
 /** 一時メッセージ表示フラグをクリアする */

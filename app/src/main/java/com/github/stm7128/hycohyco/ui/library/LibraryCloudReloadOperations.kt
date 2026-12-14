@@ -1,12 +1,19 @@
 package com.github.stm7128.hycohyco.ui.library
 
 import com.github.stm7128.hycohyco.data.api.NicoApiException
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationTarget
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.io.IOException
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /**
  * クラウドライブラリ変更操作後の自動再取得判断・レート制限/エラー抑止の一元管理ヘルパー。
  */
+internal fun Throwable.isRateLimit429CloudError(): Boolean =
+    (this as? NicoApiException)?.statusCode == 429 || cause?.isRateLimit429CloudError() == true
+
 internal fun Throwable.isAutoReloadSuppressedCloudError(): Boolean {
     if (this is NicoApiException && statusCode in setOf(401, 403, 429)) return true
     if (this is IOException) return true
@@ -21,15 +28,15 @@ internal fun LibraryUiState.withCloudFailureSuppression(
     error: Throwable,
     nowMs: Long,
 ): LibraryUiState {
-    val is429 = (error as? NicoApiException)?.statusCode == 429 ||
-        (error.cause as? NicoApiException)?.statusCode == 429
+    val is429 = error.isRateLimit429CloudError()
     val nextRateLimits = if (is429) {
         val cooldownSec = (error.extractRetryAfterSeconds() ?: DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS).coerceAtLeast(1L)
         cloudRateLimitUntilMs + (scope to (nowMs + cooldownSec * 1000L))
     } else {
         cloudRateLimitUntilMs
     }
-    val nextSuppressed = if (error.isAutoReloadSuppressedCloudError()) {
+    // 429 は時限クールダウン（cloudRateLimitUntilMs）で制御し、401/403/IOException のみ手動更新まで抑止する
+    val nextSuppressed = if (!is429 && error.isAutoReloadSuppressedCloudError()) {
         suppressedAutoReloadScopes + scope
     } else {
         suppressedAutoReloadScopes
@@ -43,9 +50,7 @@ internal fun LibraryUiState.withCloudFailureSuppression(
 internal fun LibraryViewModel.isActiveCloudTabAutoLoadAllowed(
     state: LibraryUiState,
     scope: LibrarySelectionScope,
-): Boolean =
-    isCloudScopeAutoLoadAllowed(state, scope, cloudBatchCoordinator.currentTimeMs()) &&
-        scope !in state.suppressedAutoReloadScopes
+): Boolean = isCloudScopeAutoLoadAllowed(state, scope, cloudBatchCoordinator.currentTimeMs())
 
 internal fun isViewingCloudScope(
     state: LibraryUiState,
@@ -148,5 +153,68 @@ internal fun LibraryViewModel.reconcileCloudReloadAfterMutation(
             }
         }
         LibrarySubTab.DOWNLOADS -> Unit
+    }
+}
+
+/**
+ * 他画面（プレイヤー／ショート等）でのクラウド追加完了通知を購読し、現在セッション分だけキャッシュを dirty 化する。
+ */
+internal fun LibraryViewModel.observeCloudMutations() {
+    val repository = cloudLibraryRepository ?: return
+    repository.cloudMutations
+        .onEach { event -> handleCloudMutationEvent(event) }
+        .launchIn(scope)
+}
+
+internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutationEvent) {
+    val current = uiState.value
+    if (!current.isUserLoggedIn || cloudBatchCoordinator.isMutationRunning) return
+    val currentGeneration = current.sessionGeneration
+    if (event.sessionGeneration != null && event.sessionGeneration != currentGeneration) return
+
+    when (event.target) {
+        CloudLibraryMutationTarget.WATCH_LATER -> {
+            updateUiState { state ->
+                state.copy(dirtyCloudScopes = state.dirtyCloudScopes + LibrarySelectionScope.WATCH_LATER)
+            }
+            val latest = uiState.value
+            if (isViewingCloudScope(latest, LibrarySelectionScope.WATCH_LATER) &&
+                latest.watchLaterError == null &&
+                isActiveCloudTabAutoLoadAllowed(latest, LibrarySelectionScope.WATCH_LATER)
+            ) {
+                loadWatchLater()
+            }
+        }
+        CloudLibraryMutationTarget.MYLIST -> {
+            val activeMylist = current.activeCloudMylist
+            val detailDirty = activeMylist != null && event.mylistId != null && activeMylist.id == event.mylistId
+            updateUiState { state ->
+                state.copy(
+                    dirtyCloudMylists = true,
+                    dirtyCloudScopes = if (detailDirty) {
+                        state.dirtyCloudScopes + LibrarySelectionScope.CLOUD_MYLIST_DETAIL
+                    } else {
+                        state.dirtyCloudScopes
+                    },
+                )
+            }
+            val latest = uiState.value
+            val latestMylist = latest.activeCloudMylist
+            if (latestMylist != null &&
+                latest.activePlaylist == null &&
+                event.mylistId == latestMylist.id &&
+                latest.cloudMylistDetailError == null &&
+                isActiveCloudTabAutoLoadAllowed(latest, LibrarySelectionScope.CLOUD_MYLIST_DETAIL)
+            ) {
+                openCloudMylist(latestMylist)
+            } else if (latest.selectedSubTab == LibrarySubTab.MYLIST &&
+                latest.selectedMylistSubTab == MylistSubTab.CLOUD_MYLIST &&
+                latestMylist == null &&
+                latest.activePlaylist == null &&
+                latest.cloudMylistsError == null
+            ) {
+                loadCloudMylists()
+            }
+        }
     }
 }

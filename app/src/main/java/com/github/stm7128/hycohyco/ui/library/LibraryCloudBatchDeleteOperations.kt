@@ -55,13 +55,14 @@ data class CloudBatchDeleteResult<T>(
         }
 }
 
-/** クラウド画面で自動ページング追加取得を許可してよいか判定する（操作中・429クールダウン中は抑止）。 */
+/** クラウド画面で自動更新・自動ページング追加取得を許可してよいか判定する（操作中・エラー抑止・429クールダウン中は抑止）。 */
 internal fun isCloudScopeAutoLoadAllowed(
     state: LibraryUiState,
     scope: LibrarySelectionScope,
     nowMs: Long = System.currentTimeMillis(),
 ): Boolean {
     if (state.selectionState.isBusy) return false
+    if (scope in state.suppressedAutoReloadScopes) return false
     val untilMs = state.cloudRateLimitUntilMs[scope] ?: return true
     return nowMs >= untilMs
 }

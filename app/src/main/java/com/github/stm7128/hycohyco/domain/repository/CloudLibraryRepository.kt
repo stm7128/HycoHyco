@@ -11,11 +11,30 @@ import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** 他画面等からのクラウド一覧変更対象種別。 */
+enum class CloudLibraryMutationTarget {
+    WATCH_LATER,
+    MYLIST,
+}
+
+/** クラウドライブラリ変更通知イベント（他画面での追加等によるキャッシュ無効化用）。 */
+data class CloudLibraryMutationEvent(
+    val target: CloudLibraryMutationTarget,
+    val mylistId: Long? = null,
+    val sessionGeneration: Long? = null,
+)
 
 /**
  * ニコニコ公式クラウドライブラリ（あとで見る、公式マイリスト、フォロー新着、投稿者動画）リポジトリ
  */
 interface CloudLibraryRepository {
+
+    /** 他画面等によるクラウド一覧変更の通知ストリーム。 */
+    val cloudMutations: Flow<CloudLibraryMutationEvent>
+        get() = emptyFlow()
 
     /**
      * 公式「あとで見る」の動画一覧を取得する

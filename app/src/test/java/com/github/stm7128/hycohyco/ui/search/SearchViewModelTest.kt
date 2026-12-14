@@ -8,6 +8,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
@@ -16,6 +17,7 @@ import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -264,6 +266,7 @@ class SearchViewModelTest {
     }
 
     private class UserSearchStub : CloudLibraryRepository by unusedRepository<CloudLibraryRepository>() {
+        override val cloudMutations: Flow<CloudLibraryMutationEvent> = emptyFlow()
         val requests = mutableListOf<Pair<String, Int>>()
         var shouldFail = false
 

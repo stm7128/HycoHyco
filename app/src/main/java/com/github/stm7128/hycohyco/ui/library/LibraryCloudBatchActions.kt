@@ -90,7 +90,6 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                     val suppressAutoReload = result.stopReason in setOf(
                         CloudBatchStopReason.UNAUTHORIZED_401,
                         CloudBatchStopReason.FORBIDDEN_403,
-                        CloudBatchStopReason.RATE_LIMITED_429,
                         CloudBatchStopReason.NETWORK_ERROR,
                     )
                     optimistic.copy(

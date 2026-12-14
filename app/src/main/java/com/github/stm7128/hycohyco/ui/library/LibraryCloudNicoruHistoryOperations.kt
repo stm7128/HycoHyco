@@ -54,7 +54,7 @@ fun LibraryViewModel.loadNicoruPassiveHistory(reset: Boolean = true) {
         },
         errorLabel = "loadNicoruPassiveHistory失敗",
         defaultErrorMessage = "ニコられた履歴の取得に失敗しました",
-        onFailureState = { state, message ->
+        onFailureState = { state, message, _ ->
             state.copy(
                 isNicoruPassiveLoading = false,
                 isNicoruPassiveLoadingMore = false,
@@ -79,9 +79,6 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
                     isNicoruActiveLoading = true,
                     nicoruActiveError = null,
                     nicoruActiveLoadMoreError = null,
-                    dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
-                    cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
-                    suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
                 )
             } else {
                 it.copy(isNicoruActiveLoadingMore = true, nicoruActiveLoadMoreError = null)
@@ -90,6 +87,7 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
         fetch = { guard -> repo.getNicoruSendHistory(cursor = cursor, expectedSession = guard) },
         onSuccessState = { state, page ->
             val merged = if (reset) page.items else (state.nicoruActiveItems + page.items).distinctBy { it.id }
+            val scope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE
             state.copy(
                 nicoruActiveItems = merged,
                 nicoruActiveNextCursor = page.nextCursor,
@@ -98,14 +96,19 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
                 isNicoruActiveLoadingMore = false,
                 nicoruActiveError = null,
                 nicoruActiveLoadMoreError = null,
-                cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
-                suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                dirtyCloudScopes = if (reset) state.dirtyCloudScopes - scope else state.dirtyCloudScopes,
+                cloudRateLimitUntilMs = if (reset) state.cloudRateLimitUntilMs - scope else state.cloudRateLimitUntilMs,
+                suppressedAutoReloadScopes = if (reset) state.suppressedAutoReloadScopes - scope else state.suppressedAutoReloadScopes,
             )
         },
         errorLabel = "loadNicoruActiveHistory失敗",
         defaultErrorMessage = "ニコった履歴の取得に失敗しました",
-        onFailureState = { state, message ->
-            state.copy(
+        onFailureState = { state, message, err ->
+            state.withCloudFailureSuppression(
+                scope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                error = err,
+                nowMs = cloudBatchCoordinator.currentTimeMs(),
+            ).copy(
                 isNicoruActiveLoading = false,
                 isNicoruActiveLoadingMore = false,
                 nicoruActiveError = if (reset) message else state.nicoruActiveError,

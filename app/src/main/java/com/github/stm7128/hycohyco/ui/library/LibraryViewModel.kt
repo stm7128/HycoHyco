@@ -93,6 +93,8 @@ class LibraryViewModel(
 
         // ログイン・アカウント切替状態の購読
         observeAccountSession()
+        // 他画面等によるクラウド一覧変更通知の購読
+        observeCloudMutations()
     }
 
     /** サブタブ (履歴 / マイリスト / ダウンロード) を切り替える */
