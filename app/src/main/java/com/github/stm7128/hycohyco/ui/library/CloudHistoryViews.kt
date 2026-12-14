@@ -77,6 +77,7 @@ fun CloudWatchHistoryView(
     onCancelConfirmToken: () -> Unit = {},
     onBatchDelete: (Long, List<String>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    autoPagingEnabled: Boolean = true,
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
     var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
@@ -99,7 +100,14 @@ fun CloudWatchHistoryView(
         modifier = modifier
     ) {
         val listState = rememberLazyListState()
-        EndlessScrollEffect(listState = listState, hasMore = hasMore, isLoadingMore = isLoadingMore, loadMoreError = loadMoreError, onLoadMore = onLoadMore)
+        EndlessScrollEffect(
+            listState = listState,
+            hasMore = hasMore,
+            isLoadingMore = isLoadingMore,
+            loadMoreError = loadMoreError,
+            enabled = autoPagingEnabled && !isLoading && !selectionState.isBusy,
+            onLoadMore = onLoadMore,
+        )
 
         Column(modifier = Modifier.fillMaxSize()) {
             if (isSelectionActive) {

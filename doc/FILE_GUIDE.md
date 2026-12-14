@@ -394,8 +394,9 @@
 | `CloudHistoryPagingComponents.kt` | クラウド履歴共通スキャフォールド、エラー時自動停止付き末尾追加読込、`CloudEmptyErrorState`/`CloudInlineErrorBanner` |
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き・選択一括削除対応）ビュー |
 | `CloudLikeHistoryView.kt` | いいね履歴（お礼メッセージ確認・解除・選択一括解除対応）ビュー |
-| `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・`CloudBatchCoordinator`（Cookie 非露出・二重送信防止） |
-| `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張 |
+| `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・429 自動取得抑止・`CloudBatchCoordinator`（Cookie 非露出・操作 ID 所有権） |
+| `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張（`UNDISPATCHED`・別タブ遅延再取得） |
+| `LibraryCloudSingleActions.kt` | `LibraryViewModel` 向けのクラウド単体削除 6 操作・マイリスト CRUD 統一排他アクション拡張 |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
 | `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |

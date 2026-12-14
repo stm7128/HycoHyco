@@ -1,6 +1,9 @@
 package com.github.stm7128.hycohyco.ui.library
 
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -14,8 +17,39 @@ fun LibraryViewModel.cancelCloudBatchConfirmation() {
     cloudBatchCoordinator.invalidate()
 }
 
+private fun isViewingCloudScope(
+    state: LibraryUiState,
+    scope: LibrarySelectionScope,
+    detailId: String? = null,
+): Boolean = when (scope) {
+    LibrarySelectionScope.WATCH_LATER ->
+        state.selectedSubTab == LibrarySubTab.MYLIST &&
+            state.selectedMylistSubTab == MylistSubTab.WATCH_LATER &&
+            state.activeCloudMylist == null &&
+            state.activePlaylist == null
+    LibrarySelectionScope.CLOUD_MYLIST_DETAIL -> state.activeCloudMylist?.id?.toString() == detailId
+    LibrarySelectionScope.CLOUD_WATCH_HISTORY ->
+        state.selectedSubTab == LibrarySubTab.HISTORY &&
+            state.selectedHistorySubTab == HistorySubTab.CLOUD_WATCH &&
+            state.activeCloudMylist == null &&
+            state.activePlaylist == null
+    LibrarySelectionScope.CLOUD_LIKE_HISTORY ->
+        state.selectedSubTab == LibrarySubTab.HISTORY &&
+            state.selectedHistorySubTab == HistorySubTab.CLOUD_LIKE &&
+            state.activeCloudMylist == null &&
+            state.activePlaylist == null
+    LibrarySelectionScope.CLOUD_NICORU_ACTIVE ->
+        state.selectedSubTab == LibrarySubTab.HISTORY &&
+            state.selectedHistorySubTab == HistorySubTab.CLOUD_NICORU_ACTIVE &&
+            state.activeCloudMylist == null &&
+            state.activePlaylist == null
+    else -> false
+}
+
 private fun <T> LibraryViewModel.launchCloudBatchMutation(
     confirmationToken: Long,
+    targetScope: LibrarySelectionScope,
+    targetDetailId: String? = null,
     targets: List<T>,
     actionLabel: String,
     validateId: (T) -> Boolean,
@@ -24,22 +58,41 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
     reloadAfterCompletion: () -> Unit,
 ) {
     if (targets.isEmpty()) { exitSelectionMode(); return }
-    val guard = cloudBatchCoordinator.consumeConfirmation(confirmationToken) ?: run {
-        updateUiState { it.copy(actionMessage = "確認情報が無効になったため再度お試しください") }
+    if (cloudLibraryRepository == null) {
+        cloudBatchCoordinator.invalidate()
         return
     }
-    if (!cloudBatchCoordinator.mutationMutex.tryLock()) return
-    val repo = cloudLibraryRepository ?: run {
-        cloudBatchCoordinator.mutationMutex.unlock()
-        return
-    }
-
-    cloudHistoryRequestId++
-    cloudMylistRequestId++
-    updateUiState { it.copy(selectionState = it.selectionState.copy(isBusy = true)) }
-    cloudMutationJob = scope.launch {
+    val opId = cloudBatchCoordinator.nextOperationId()
+    val launched = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        if (!isActive || !cloudBatchCoordinator.mutationMutex.tryLock()) {
+            updateUiState { it.copy(actionMessage = "他のクラウド操作を実行中です") }
+            return@launch
+        }
+        var completedNormally = false
         var shouldReload = false
+        var reloadGuard: SessionRequestGuard? = null
         try {
+            cloudBatchCoordinator.markOperationStarted(opId)
+            val guard = cloudBatchCoordinator.consumeConfirmation(confirmationToken)
+            if (guard == null || !isSessionCurrent(guard)) {
+                updateUiState {
+                    it.copy(
+                        selectionState = if (it.selectionState.scope == targetScope) LibrarySelectionState() else it.selectionState,
+                        actionMessage = "確認情報が無効になったため再度お試しください",
+                    )
+                }
+                return@launch
+            }
+            reloadGuard = guard
+            // 一括削除中は既存のクラウド取得 Job をキャンセルし、Loading 固着を防止する
+            cancelCloudHistoryRequests()
+            cancelCloudMylistRequests()
+            updateUiState {
+                it.copy(
+                    selectionState = it.selectionState.copy(isBusy = true),
+                    dirtyCloudScopes = it.dirtyCloudScopes - targetScope,
+                )
+            }
             val result = executeCloudBatchDelete(
                 targets = targets,
                 validateId = validateId,
@@ -47,6 +100,7 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                 sendDelete = { target -> sendDelete(target, guard) },
             )
             shouldReload = result.shouldReload
+            completedNormally = true
             if (isSessionCurrent(guard)) {
                 updateUiState { state ->
                     val optimistic = if (result.succeededKeys.isNotEmpty()) {
@@ -54,21 +108,44 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                     } else {
                         state
                     }
+                    val updatedRateLimits = if (result.stopReason == CloudBatchStopReason.RATE_LIMITED_429) {
+                        val cooldownSec = (result.retryAfterSeconds ?: DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS).coerceAtLeast(1L)
+                        optimistic.cloudRateLimitUntilMs + (targetScope to (cloudBatchCoordinator.currentTimeMs() + cooldownSec * 1000L))
+                    } else {
+                        optimistic.cloudRateLimitUntilMs
+                    }
                     optimistic.copy(
+                        cloudRateLimitUntilMs = updatedRateLimits,
                         selectionState = LibrarySelectionState(),
                         actionMessage = buildCloudBatchDeleteSummaryMessage(actionLabel, result),
                     )
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } finally {
-            if (cloudBatchCoordinator.mutationMutex.isLocked) {
-                cloudBatchCoordinator.mutationMutex.unlock()
+            cloudBatchCoordinator.releaseOperation(opId)
+            if (!completedNormally) {
+                updateUiState { state ->
+                    if (state.selectionState.scope == targetScope || state.selectionState.scope == null) {
+                        state.copy(selectionState = LibrarySelectionState())
+                    } else {
+                        state
+                    }
+                }
             }
         }
-        // デッドロック防止のため Mutex 解放後にバックグラウンド再読込を起動する
-        if (shouldReload && isSessionCurrent(guard)) {
-            reloadAfterCompletion()
+        // デッドロック防止のため Mutex 解放後に再読込または別タブ戻りの再読込予約を行う
+        if (shouldReload && isSessionCurrent(reloadGuard)) {
+            if (isViewingCloudScope(uiState.value, targetScope, targetDetailId)) {
+                reloadAfterCompletion()
+            } else {
+                updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
+            }
         }
+    }
+    if (launched.isActive) {
+        cloudMutationJob = launched
     }
 }
 
@@ -78,6 +155,7 @@ fun LibraryViewModel.deleteSelectedWatchLaterItems(confirmationToken: Long, item
     val distinct = itemIds.distinct()
     launchCloudBatchMutation(
         confirmationToken = confirmationToken,
+        targetScope = LibrarySelectionScope.WATCH_LATER,
         targets = distinct,
         actionLabel = "あとで見るから削除",
         validateId = { it > 0L },
@@ -102,6 +180,8 @@ fun LibraryViewModel.deleteSelectedCloudMylistItems(confirmationToken: Long, myl
     val distinct = itemIds.distinct()
     launchCloudBatchMutation(
         confirmationToken = confirmationToken,
+        targetScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+        targetDetailId = mylistId.toString(),
         targets = distinct,
         actionLabel = "マイリストから削除",
         validateId = { it > 0L },
@@ -126,6 +206,7 @@ fun LibraryViewModel.deleteSelectedCloudWatchHistory(confirmationToken: Long, vi
     val distinct = videoIds.distinct()
     launchCloudBatchMutation(
         confirmationToken = confirmationToken,
+        targetScope = LibrarySelectionScope.CLOUD_WATCH_HISTORY,
         targets = distinct,
         actionLabel = "視聴履歴から削除",
         validateId = { it.isNotBlank() && !it.equals("all", ignoreCase = true) },
@@ -144,6 +225,7 @@ fun LibraryViewModel.unlikeSelectedCloudHistory(confirmationToken: Long, videoId
     val distinct = videoIds.distinct()
     launchCloudBatchMutation(
         confirmationToken = confirmationToken,
+        targetScope = LibrarySelectionScope.CLOUD_LIKE_HISTORY,
         targets = distinct,
         actionLabel = "いいねを解除",
         validateId = { it.isNotBlank() },
@@ -162,6 +244,7 @@ fun LibraryViewModel.deleteSelectedNicoruSendItems(confirmationToken: Long, nico
     val distinct = nicoruIds.distinct()
     launchCloudBatchMutation(
         confirmationToken = confirmationToken,
+        targetScope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
         targets = distinct,
         actionLabel = "ニコるを解除",
         validateId = { it.isNotBlank() },

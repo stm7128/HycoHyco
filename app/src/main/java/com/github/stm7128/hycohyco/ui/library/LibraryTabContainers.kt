@@ -94,6 +94,11 @@ internal fun HistoryContainer(
                 onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
                 onBatchDelete = { token, ids -> viewModel.deleteSelectedCloudWatchHistory(token, ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
+                autoPagingEnabled = isCloudScopeAutoLoadAllowed(
+                    uiState,
+                    LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                    viewModel.cloudBatchCoordinator.currentTimeMs(),
+                ),
             )
             HistorySubTab.CLOUD_LIKE -> CloudLikeHistoryView(
                 items = uiState.cloudLikeItems,
@@ -117,6 +122,11 @@ internal fun HistoryContainer(
                 onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
                 onBatchUnlike = { token, ids -> viewModel.unlikeSelectedCloudHistory(token, ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
+                autoPagingEnabled = isCloudScopeAutoLoadAllowed(
+                    uiState,
+                    LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                    viewModel.cloudBatchCoordinator.currentTimeMs(),
+                ),
             )
             HistorySubTab.CLOUD_NICORU_PASSIVE -> CloudNicoruHistoryView(
                 isPassive = true,
@@ -157,6 +167,11 @@ internal fun HistoryContainer(
                 onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
                 onBatchDeleteNicoru = { token, ids -> viewModel.deleteSelectedNicoruSendItems(token, ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
+                autoPagingEnabled = isCloudScopeAutoLoadAllowed(
+                    uiState,
+                    LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                    viewModel.cloudBatchCoordinator.currentTimeMs(),
+                ),
             )
         }
     }

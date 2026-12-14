@@ -87,3 +87,19 @@ internal fun hasSelectionTargetsChanged(
     snapshotKeys: List<String>,
     latestKeys: List<String>,
 ): Boolean = snapshotKeys != latestKeys
+
+/** クラウド側の選択スコープ（アカウント切替時に強制解除すべき対象）か判定する。 */
+internal fun LibrarySelectionScope?.isCloudSelectionScope(): Boolean = when (this) {
+    LibrarySelectionScope.WATCH_LATER,
+    LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+    LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+    LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+    LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+    -> true
+    LibrarySelectionScope.DOWNLOADS,
+    LibrarySelectionScope.LOCAL_HISTORY,
+    LibrarySelectionScope.LOCAL_PLAYLISTS,
+    LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL,
+    null,
+    -> false
+}

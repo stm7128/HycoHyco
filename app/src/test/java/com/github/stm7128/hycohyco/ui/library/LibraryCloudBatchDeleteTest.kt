@@ -4,6 +4,8 @@ import com.github.stm7128.hycohyco.data.api.NicoApiException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +46,17 @@ class LibraryCloudBatchDeleteTest {
             result.succeededCount + result.alreadyDeleted404Count + result.invalidIdFailedCount +
                 result.failedCount + result.unknownCount + result.unprocessedCount,
         )
+
+        // Y-02: 不正 ID のみでは shouldReload == false
+        val onlyInvalid = executeCloudBatchDelete(
+            targets = listOf("", "all"),
+            validateId = { it.isNotBlank() && !it.equals("all", ignoreCase = true) },
+            isSessionCurrent = { true },
+            sendDelete = { Result.success(Unit) },
+            intervalMs = 0L,
+        )
+        assertEquals(2, onlyInvalid.invalidIdFailedCount)
+        assertFalse(onlyInvalid.shouldReload)
     }
 
     @Test
@@ -59,6 +72,33 @@ class LibraryCloudBatchDeleteTest {
         assertEquals(1, r401.failedCount)
         assertEquals(2, r401.unprocessedCount)
         assertFalse(r401.shouldReload)
+
+        val r403 = executeCloudBatchDelete(
+            targets = listOf("a", "b"),
+            validateId = { true },
+            isSessionCurrent = { true },
+            sendDelete = { Result.failure(NicoApiException(403, "forbidden")) },
+            intervalMs = 0L,
+        )
+        assertEquals(CloudBatchStopReason.FORBIDDEN_403, r403.stopReason)
+        assertEquals(1, r403.failedCount)
+        assertEquals(1, r403.unprocessedCount)
+        assertFalse(r403.shouldReload)
+
+        val r5xx = executeCloudBatchDelete(
+            targets = listOf("1", "ok", "2", "3", "4", "rest"),
+            validateId = { true },
+            isSessionCurrent = { true },
+            sendDelete = { id ->
+                if (id == "ok") Result.success(Unit) else Result.failure(NicoApiException(503, "unavailable"))
+            },
+            intervalMs = 0L,
+        )
+        assertEquals(CloudBatchStopReason.SERVER_ERROR_LIMIT, r5xx.stopReason)
+        assertEquals(listOf("ok"), r5xx.succeededKeys)
+        assertEquals(4, r5xx.unknownCount)
+        assertEquals(1, r5xx.unprocessedCount)
+        assertTrue(r5xx.shouldReload)
 
         val r429 = executeCloudBatchDelete(
             targets = listOf("a", "b"),
@@ -88,17 +128,54 @@ class LibraryCloudBatchDeleteTest {
         assertEquals(1, rNet.unprocessedCount)
         assertFalse(rNet.shouldReload)
 
-        val rCancel = executeCloudBatchDelete(
-            targets = listOf("a", "b", "c"),
-            validateId = { true },
-            isSessionCurrent = { true },
-            sendDelete = { throw CancellationException("cancelled after send") },
-            intervalMs = 0L,
-        )
+        var partial: CloudBatchDeleteResult<String>? = null
+        var caughtCancel: CancellationException? = null
+        try {
+            executeCloudBatchDelete(
+                targets = listOf("a", "b", "c"),
+                validateId = { true },
+                isSessionCurrent = { true },
+                sendDelete = { throw CancellationException("cancelled after send") },
+                intervalMs = 0L,
+                onCancelledResult = { partial = it },
+            )
+        } catch (ce: CancellationException) {
+            caughtCancel = ce
+        }
+        assertNotNull(caughtCancel)
+        val rCancel = requireNotNull(partial)
         assertEquals(CloudBatchStopReason.CANCELLED, rCancel.stopReason)
         assertEquals(1, rCancel.unknownCount)
         assertEquals(2, rCancel.unprocessedCount)
         assertFalse(rCancel.shouldReload)
+
+        // 送信前待機中のキャンセルは unknownCount = 0・残件を unprocessed にして再送出する
+        val delayEntered = CompletableDeferred<Unit>()
+        var preSendPartial: CloudBatchDeleteResult<String>? = null
+        var preSendCaught: CancellationException? = null
+        val job = launch {
+            try {
+                executeCloudBatchDelete(
+                    targets = listOf("a", "b", "c"),
+                    validateId = { true },
+                    isSessionCurrent = { true },
+                    sendDelete = { Result.success(Unit) },
+                    intervalMs = 5_000L,
+                    onCancelledResult = { preSendPartial = it },
+                )
+            } catch (ce: CancellationException) {
+                preSendCaught = ce
+            }
+        }
+        kotlinx.coroutines.yield()
+        delayEntered.complete(Unit)
+        job.cancel()
+        job.join()
+        assertNotNull(preSendCaught)
+        val pre = requireNotNull(preSendPartial)
+        assertEquals(listOf("a"), pre.succeededKeys)
+        assertEquals(0, pre.unknownCount)
+        assertEquals(2, pre.unprocessedCount)
     }
 
     @Test

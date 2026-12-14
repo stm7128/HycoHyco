@@ -15,7 +15,7 @@ internal fun LibraryViewModel.isSessionCurrent(guard: SessionRequestGuard): Bool
 
 internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
     val tabChanged = uiState.value.selectedSubTab != tab
-    if (tabChanged) {
+    if (tabChanged && !cloudBatchCoordinator.isMutationRunning) {
         cancelCloudHistoryRequests()
         cancelCloudMylistRequests()
     }
@@ -34,6 +34,7 @@ internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
             selectionState = nextSelection,
         )
     }
+    if (cloudBatchCoordinator.isMutationRunning) return
     if (tab == LibrarySubTab.MYLIST && uiState.value.isUserLoggedIn) {
         refreshCloudData()
     } else if (tab == LibrarySubTab.HISTORY && uiState.value.isUserLoggedIn) {
@@ -121,7 +122,13 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
             isNicoruActiveLoadingMore = false,
             nicoruActiveError = null,
             nicoruActiveLoadMoreError = null,
-            selectionState = if (it.selectionState.isBusy) it.selectionState else LibrarySelectionState(),
+            cloudRateLimitUntilMs = emptyMap(),
+            dirtyCloudScopes = emptySet(),
+            selectionState = if (it.selectionState.scope.isCloudSelectionScope() || !it.selectionState.isBusy) {
+                LibrarySelectionState()
+            } else {
+                it.selectionState
+            },
         )
     }
 }

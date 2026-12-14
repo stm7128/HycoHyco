@@ -1,12 +1,11 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import com.github.stm7128.hycohyco.util.safeLogE
-import kotlinx.coroutines.launch
-
 /**
- * ライブラリ画面のニコニコアカウント「ニコられた」「ニコった」履歴操作拡張。
+ * ライブラリ画面のニコニコアカウント「ニコられた」「ニコった」履歴読込・フィルタ拡張
+ * （単体削除は [LibraryCloudSingleActions] へ集約）。
  */
 fun LibraryViewModel.toggleNicoruByVideoOwner(enabled: Boolean) {
+    if (cloudBatchCoordinator.isMutationRunning) return
     cancelCloudHistoryRequests()
     updateUiState {
         it.copy(
@@ -19,6 +18,7 @@ fun LibraryViewModel.toggleNicoruByVideoOwner(enabled: Boolean) {
 }
 
 fun LibraryViewModel.loadNicoruPassiveHistory(reset: Boolean = true) {
+    if (cloudBatchCoordinator.isMutationRunning) return
     val repo = cloudLibraryRepository ?: return
     val current = uiState.value
     if (reset && current.isNicoruPassiveLoading) return
@@ -66,6 +66,7 @@ fun LibraryViewModel.loadNicoruPassiveHistory(reset: Boolean = true) {
 }
 
 fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
+    if (cloudBatchCoordinator.isMutationRunning) return
     val repo = cloudLibraryRepository ?: return
     val current = uiState.value
     if (reset && current.isNicoruActiveLoading) return
@@ -73,8 +74,17 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
     val cursor = if (reset) null else current.nicoruActiveNextCursor
     launchCloudHistoryRequest(
         prepareState = {
-            if (reset) it.copy(isNicoruActiveLoading = true, nicoruActiveError = null, nicoruActiveLoadMoreError = null)
-            else it.copy(isNicoruActiveLoadingMore = true, nicoruActiveLoadMoreError = null)
+            if (reset) {
+                it.copy(
+                    isNicoruActiveLoading = true,
+                    nicoruActiveError = null,
+                    nicoruActiveLoadMoreError = null,
+                    dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                    cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                )
+            } else {
+                it.copy(isNicoruActiveLoadingMore = true, nicoruActiveLoadMoreError = null)
+            }
         },
         fetch = { guard -> repo.getNicoruSendHistory(cursor = cursor, expectedSession = guard) },
         onSuccessState = { state, page ->
@@ -87,6 +97,7 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
                 isNicoruActiveLoadingMore = false,
                 nicoruActiveError = null,
                 nicoruActiveLoadMoreError = null,
+                cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
             )
         },
         errorLabel = "loadNicoruActiveHistory失敗",
@@ -100,19 +111,4 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
             )
         },
     )
-}
-
-fun LibraryViewModel.deleteNicoruSendHistory(nicoruId: String) {
-    val repo = cloudLibraryRepository ?: return
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    scope.launch {
-        updateUiState { s -> s.copy(nicoruActiveItems = s.nicoruActiveItems.filterNot { it.id == nicoruId }) }
-        repo.deleteNicoruSendItem(nicoruId, expectedSession = guard).onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "ニコる解除失敗", err)
-            cancelCloudHistoryRequests()
-            loadNicoruActiveHistory(reset = true)
-        }
-    }
 }

@@ -69,6 +69,7 @@ fun CloudNicoruHistoryView(
     onCancelConfirmToken: () -> Unit = {},
     onBatchDeleteNicoru: (Long, List<String>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    autoPagingEnabled: Boolean = true,
 ) {
     var deleteTarget by remember { mutableStateOf<NicoruHistoryItem?>(null) }
     var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
@@ -151,7 +152,8 @@ fun CloudNicoruHistoryView(
                 hasMore = hasMore,
                 isLoadingMore = isLoadingMore,
                 loadMoreError = loadMoreError,
-                onLoadMore = onLoadMore
+                enabled = autoPagingEnabled && !isLoading && !selectionState.isBusy,
+                onLoadMore = onLoadMore,
             )
 
             HycoPullToRefreshBox(
@@ -217,9 +219,11 @@ fun CloudNicoruHistoryView(
             message = "コメント「${target.commentBody}」へのニコるを解除し、履歴から削除しますか？",
             confirmText = "削除する",
             onConfirm = {
-                val id = target.id
+                val id = target.deletableNicoruId
                 deleteTarget = null
-                onDeleteNicoruSend(id)
+                if (!id.isNullOrBlank()) {
+                    onDeleteNicoruSend(id)
+                }
             },
             dismissText = "キャンセル",
             isDestructive = true,

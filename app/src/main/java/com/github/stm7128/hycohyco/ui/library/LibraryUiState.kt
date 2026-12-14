@@ -101,6 +101,8 @@ data class LibraryUiState(
     val isNicoruActiveLoadingMore: Boolean = false,
     val nicoruActiveError: String? = null,
     val nicoruActiveLoadMoreError: String? = null,
+    val cloudRateLimitUntilMs: Map<LibrarySelectionScope, Long> = emptyMap(),
+    val dirtyCloudScopes: Set<LibrarySelectionScope> = emptySet(),
     val selectionState: LibrarySelectionState = LibrarySelectionState(),
     val actionMessage: String? = null,
 )

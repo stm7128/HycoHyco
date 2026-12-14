@@ -5,10 +5,14 @@ import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 
 internal const val CLOUD_BATCH_REQUEST_INTERVAL_MS = 120L
+internal const val DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 60L
 private const val MAX_CONSECUTIVE_5XX_ERRORS = 3
 
 /** クラウド一括操作の中断理由。 */
@@ -47,19 +51,55 @@ data class CloudBatchDeleteResult<T>(
             CloudBatchStopReason.CANCELLED,
             -> false
             CloudBatchStopReason.SERVER_ERROR_LIMIT -> succeededKeys.isNotEmpty()
-            CloudBatchStopReason.NONE -> succeededKeys.isNotEmpty() || alreadyDeleted404Count > 0 || invalidIdFailedCount > 0
+            CloudBatchStopReason.NONE -> succeededKeys.isNotEmpty() || alreadyDeleted404Count > 0
         }
+}
+
+/** クラウド画面で自動ページング追加取得を許可してよいか判定する（操作中・429クールダウン中は抑止）。 */
+internal fun isCloudScopeAutoLoadAllowed(
+    state: LibraryUiState,
+    scope: LibrarySelectionScope,
+    nowMs: Long = System.currentTimeMillis(),
+): Boolean {
+    if (state.selectionState.isBusy) return false
+    val untilMs = state.cloudRateLimitUntilMs[scope] ?: return true
+    return nowMs >= untilMs
 }
 
 /**
  * `SessionRequestGuard`（Cookie 保持）を ViewModel 外・UI 状態へ露出せず、
- * 使い捨て確認トークンと二重送信防止 `Mutex` を管理するホルダ。
+ * 使い捨て確認トークン・二重送信防止 `Mutex`・操作所有権 ID を管理するホルダ。
  */
 internal class CloudBatchCoordinator {
     val mutationMutex = Mutex()
+    internal var clockMs: () -> Long = System::currentTimeMillis
     private val tokenGenerator = AtomicLong(1L)
+    private val operationIdGenerator = AtomicLong(1L)
     private var activeToken: Long? = null
     private var activeGuard: SessionRequestGuard? = null
+
+    @Volatile
+    private var activeOperationId: Long? = null
+
+    val isMutationRunning: Boolean
+        get() = activeOperationId != null || mutationMutex.isLocked
+
+    fun currentTimeMs(): Long = clockMs()
+
+    fun nextOperationId(): Long = operationIdGenerator.getAndIncrement()
+
+    fun markOperationStarted(operationId: Long) {
+        activeOperationId = operationId
+    }
+
+    fun releaseOperation(operationId: Long) {
+        if (activeOperationId == operationId) {
+            activeOperationId = null
+        }
+        if (mutationMutex.isLocked) {
+            mutationMutex.unlock()
+        }
+    }
 
     /** 確認ダイアログ表示時にトークンを発行し、裏側だけで `SessionRequestGuard` を保持する。 */
     fun issueConfirmation(guard: SessionRequestGuard): Long {
@@ -93,6 +133,7 @@ internal suspend fun <T> executeCloudBatchDelete(
     isSessionCurrent: () -> Boolean,
     sendDelete: suspend (T) -> Result<Unit>,
     intervalMs: Long = CLOUD_BATCH_REQUEST_INTERVAL_MS,
+    onCancelledResult: ((CloudBatchDeleteResult<T>) -> Unit)? = null,
 ): CloudBatchDeleteResult<T> {
     if (targets.isEmpty()) return CloudBatchDeleteResult(totalCount = 0)
     val succeeded = mutableListOf<T>()
@@ -105,44 +146,42 @@ internal suspend fun <T> executeCloudBatchDelete(
     var stopReason = CloudBatchStopReason.NONE
     var retryAfterSeconds: Long? = null
 
+    fun snapshotResult() = CloudBatchDeleteResult(
+        totalCount = targets.size,
+        succeededKeys = succeeded.toList(),
+        alreadyDeleted404Count = alreadyDeleted404,
+        invalidIdFailedCount = invalidIdFailed,
+        failedCount = failed,
+        unknownCount = unknown,
+        unprocessedCount = unprocessed,
+        stopReason = stopReason,
+        retryAfterSeconds = retryAfterSeconds,
+    )
+
     for ((index, target) in targets.withIndex()) {
+        if (!currentCoroutineContext().isActive) {
+            stopReason = CloudBatchStopReason.CANCELLED; unprocessed = targets.size - index
+            onCancelledResult?.invoke(snapshotResult()); currentCoroutineContext().ensureActive()
+        }
         if (!isSessionCurrent()) {
-            stopReason = CloudBatchStopReason.SESSION_CHANGED
-            unprocessed = targets.size - index
-            break
+            stopReason = CloudBatchStopReason.SESSION_CHANGED; unprocessed = targets.size - index; break
         }
-        if (!validateId(target)) {
-            invalidIdFailed++
-            continue
-        }
+        if (!validateId(target)) { invalidIdFailed++; continue }
         if (index > 0 && intervalMs > 0L) {
-            try {
-                delay(intervalMs)
-            } catch (ce: CancellationException) {
-                stopReason = CloudBatchStopReason.CANCELLED
-                unprocessed = targets.size - index
-                break
+            try { delay(intervalMs) } catch (ce: CancellationException) {
+                stopReason = CloudBatchStopReason.CANCELLED; unprocessed = targets.size - index
+                onCancelledResult?.invoke(snapshotResult()); throw ce
             }
         }
         if (!isSessionCurrent()) {
-            stopReason = CloudBatchStopReason.SESSION_CHANGED
-            unprocessed = targets.size - index
-            break
+            stopReason = CloudBatchStopReason.SESSION_CHANGED; unprocessed = targets.size - index; break
         }
-
-        val result = try {
-            sendDelete(target)
-        } catch (ce: CancellationException) {
-            // 送信開始後のキャンセルは結果未確定のため unknown 扱い
-            unknown++
-            stopReason = CloudBatchStopReason.CANCELLED
-            unprocessed = targets.size - index - 1
-            break
+        val result = try { sendDelete(target) } catch (ce: CancellationException) {
+            // 送信開始後のキャンセルは結果未確定を計測した上で CancellationException を正規伝播する
+            unknown++; stopReason = CloudBatchStopReason.CANCELLED; unprocessed = targets.size - index - 1
+            onCancelledResult?.invoke(snapshotResult()); throw ce
         } catch (io: IOException) {
-            unknown++
-            stopReason = CloudBatchStopReason.NETWORK_ERROR
-            unprocessed = targets.size - index - 1
-            break
+            unknown++; stopReason = CloudBatchStopReason.NETWORK_ERROR; unprocessed = targets.size - index - 1; break
         }
 
         if (result.isSuccess) {

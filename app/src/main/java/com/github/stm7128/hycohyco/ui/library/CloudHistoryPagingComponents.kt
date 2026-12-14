@@ -97,8 +97,9 @@ internal fun shouldAutoLoadMore(
     isNearBottom: Boolean,
     hasMore: Boolean,
     isLoadingMore: Boolean,
-    loadMoreError: String?
-): Boolean = isNearBottom && hasMore && !isLoadingMore && loadMoreError == null
+    loadMoreError: String?,
+    enabled: Boolean = true,
+): Boolean = enabled && isNearBottom && hasMore && !isLoadingMore && loadMoreError == null
 
 @Composable
 internal fun EndlessScrollEffect(
@@ -106,7 +107,8 @@ internal fun EndlessScrollEffect(
     hasMore: Boolean,
     isLoadingMore: Boolean,
     loadMoreError: String? = null,
-    onLoadMore: () -> Unit
+    enabled: Boolean = true,
+    onLoadMore: () -> Unit,
 ) {
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -115,8 +117,8 @@ internal fun EndlessScrollEffect(
             total > 0 && lastVisible >= total - 3
         }
     }
-    LaunchedEffect(shouldLoadMore, hasMore, isLoadingMore, loadMoreError) {
-        if (shouldAutoLoadMore(shouldLoadMore, hasMore, isLoadingMore, loadMoreError)) onLoadMore()
+    LaunchedEffect(enabled, shouldLoadMore, hasMore, isLoadingMore, loadMoreError) {
+        if (shouldAutoLoadMore(shouldLoadMore, hasMore, isLoadingMore, loadMoreError, enabled)) onLoadMore()
     }
 }
 

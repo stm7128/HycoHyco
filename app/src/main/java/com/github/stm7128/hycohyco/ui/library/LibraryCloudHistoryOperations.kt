@@ -63,7 +63,7 @@ internal fun <P> LibraryViewModel.launchCloudHistoryRequest(
 
 fun LibraryViewModel.selectHistorySubTab(subTab: HistorySubTab) {
     val tabChanged = uiState.value.selectedHistorySubTab != subTab
-    if (tabChanged) {
+    if (tabChanged && !cloudBatchCoordinator.isMutationRunning) {
         cancelCloudHistoryRequests()
     }
     updateUiState {
@@ -74,12 +74,13 @@ fun LibraryViewModel.selectHistorySubTab(subTab: HistorySubTab) {
         }
         it.copy(selectedHistorySubTab = subTab, selectionState = nextSelection)
     }
-    if (uiState.value.isUserLoggedIn) {
+    if (uiState.value.isUserLoggedIn && !cloudBatchCoordinator.isMutationRunning) {
         loadHistoryTabIfNeeded(subTab)
     }
 }
 
 fun LibraryViewModel.refreshSelectedHistoryIfCloud() {
+    if (cloudBatchCoordinator.isMutationRunning) return
     when (uiState.value.selectedHistorySubTab) {
         HistorySubTab.LOCAL -> Unit
         HistorySubTab.CLOUD_WATCH -> loadCloudWatchHistory(reset = true)
@@ -93,10 +94,10 @@ fun LibraryViewModel.loadHistoryTabIfNeeded(subTab: HistorySubTab) {
     val s = uiState.value
     when (subTab) {
         HistorySubTab.LOCAL -> Unit
-        HistorySubTab.CLOUD_WATCH -> if (!s.cloudWatchHasLoaded || s.cloudWatchError != null) loadCloudWatchHistory(reset = true)
-        HistorySubTab.CLOUD_LIKE -> if (!s.cloudLikeHasLoaded || s.cloudLikeError != null) loadCloudLikeHistory(reset = true)
+        HistorySubTab.CLOUD_WATCH -> if (!s.cloudWatchHasLoaded || s.cloudWatchError != null || LibrarySelectionScope.CLOUD_WATCH_HISTORY in s.dirtyCloudScopes) loadCloudWatchHistory(reset = true)
+        HistorySubTab.CLOUD_LIKE -> if (!s.cloudLikeHasLoaded || s.cloudLikeError != null || LibrarySelectionScope.CLOUD_LIKE_HISTORY in s.dirtyCloudScopes) loadCloudLikeHistory(reset = true)
         HistorySubTab.CLOUD_NICORU_PASSIVE -> if (!s.nicoruPassiveHasLoaded || s.nicoruPassiveError != null) loadNicoruPassiveHistory(reset = true)
-        HistorySubTab.CLOUD_NICORU_ACTIVE -> if (!s.nicoruActiveHasLoaded || s.nicoruActiveError != null) loadNicoruActiveHistory(reset = true)
+        HistorySubTab.CLOUD_NICORU_ACTIVE -> if (!s.nicoruActiveHasLoaded || s.nicoruActiveError != null || LibrarySelectionScope.CLOUD_NICORU_ACTIVE in s.dirtyCloudScopes) loadNicoruActiveHistory(reset = true)
     }
 }
 
@@ -104,6 +105,7 @@ fun LibraryViewModel.loadHistoryTabIfNeeded(subTab: HistorySubTab) {
 // 1. クラウド視聴履歴 (/v2/users/me/watch/history)
 // ==========================================
 fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
+    if (cloudBatchCoordinator.isMutationRunning) return
     val repo = cloudLibraryRepository ?: return
     val current = uiState.value
     if (reset && current.isCloudWatchLoading) return
@@ -111,8 +113,17 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
     val cursor = if (reset) null else current.cloudWatchNextCursor
     launchCloudHistoryRequest(
         prepareState = {
-            if (reset) it.copy(isCloudWatchLoading = true, cloudWatchError = null, cloudWatchLoadMoreError = null)
-            else it.copy(isCloudWatchLoadingMore = true, cloudWatchLoadMoreError = null)
+            if (reset) {
+                it.copy(
+                    isCloudWatchLoading = true,
+                    cloudWatchError = null,
+                    cloudWatchLoadMoreError = null,
+                    dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                    cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                )
+            } else {
+                it.copy(isCloudWatchLoadingMore = true, cloudWatchLoadMoreError = null)
+            }
         },
         fetch = { guard -> repo.getCloudWatchHistory(cursor, expectedSession = guard) },
         onSuccessState = { state, page ->
@@ -125,6 +136,7 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
                 isCloudWatchLoadingMore = false,
                 cloudWatchError = null,
                 cloudWatchLoadMoreError = null,
+                cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
             )
         },
         errorLabel = "loadCloudWatchHistory失敗",
@@ -140,40 +152,11 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
     )
 }
 
-fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String) {
-    val repo = cloudLibraryRepository ?: return
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    scope.launch {
-        updateUiState { s -> s.copy(cloudWatchItems = s.cloudWatchItems.filterNot { it.video.contentId == videoId }) }
-        repo.deleteCloudWatchHistory(videoId, expectedSession = guard).onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "クラウド視聴履歴削除失敗", err)
-            cancelCloudHistoryRequests()
-            loadCloudWatchHistory(reset = true)
-        }
-    }
-}
-
-fun LibraryViewModel.clearAllCloudWatchHistory() {
-    val repo = cloudLibraryRepository ?: return
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    scope.launch {
-        updateUiState { it.copy(cloudWatchItems = emptyList(), cloudWatchNextCursor = null) }
-        repo.deleteCloudWatchHistory(null, expectedSession = guard).onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "クラウド視聴履歴全消去失敗", err)
-            cancelCloudHistoryRequests()
-            loadCloudWatchHistory(reset = true)
-        }
-    }
-}
-
 // ==========================================
 // 2. いいね！履歴 (/v1/users/me/likes)
 // ==========================================
 fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
+    if (cloudBatchCoordinator.isMutationRunning) return
     val repo = cloudLibraryRepository ?: return
     val current = uiState.value
     if (reset && current.isCloudLikeLoading) return
@@ -181,8 +164,17 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
     val targetPage = if (reset) 1 else current.cloudLikePage + 1
     launchCloudHistoryRequest(
         prepareState = {
-            if (reset) it.copy(isCloudLikeLoading = true, cloudLikeError = null, cloudLikeLoadMoreError = null)
-            else it.copy(isCloudLikeLoadingMore = true, cloudLikeLoadMoreError = null)
+            if (reset) {
+                it.copy(
+                    isCloudLikeLoading = true,
+                    cloudLikeError = null,
+                    cloudLikeLoadMoreError = null,
+                    dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                    cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                )
+            } else {
+                it.copy(isCloudLikeLoadingMore = true, cloudLikeLoadMoreError = null)
+            }
         },
         fetch = { guard -> repo.getCloudLikeHistory(page = targetPage, expectedSession = guard) },
         onSuccessState = { state, page ->
@@ -196,6 +188,7 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
                 isCloudLikeLoadingMore = false,
                 cloudLikeError = null,
                 cloudLikeLoadMoreError = null,
+                cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
             )
         },
         errorLabel = "loadCloudLikeHistory失敗",
@@ -209,19 +202,4 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
             )
         },
     )
-}
-
-fun LibraryViewModel.unlikeHistoryVideo(videoId: String) {
-    val repo = cloudLibraryRepository ?: return
-    val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
-    scope.launch {
-        updateUiState { s -> s.copy(cloudLikeItems = s.cloudLikeItems.filterNot { it.video.contentId == videoId }) }
-        repo.unlikeCloudVideo(videoId, expectedSession = guard).onFailure { err ->
-            if (!isSessionCurrent(guard)) return@launch
-            safeLogE("LibraryCloudHistory", "いいね！解除失敗", err)
-            cancelCloudHistoryRequests()
-            loadCloudLikeHistory(reset = true)
-        }
-    }
 }
