@@ -25,10 +25,12 @@ app/debug/
 keystore.properties
 release-keystore*
 
-# Internal progress / roadmap docs (local only)
+# 作業計画・マイルストーン別の記録・レビュー確認票はローカル管理
 /ROADMAP.md
 /doc/0[1-9]_*.md
-/doc/[1-9][0-9]_*.md
+/doc/[1-9][0-9]*_*.md
+/doc/[mM][0-9]*_*.md
+/doc/[vV][0-9]*_review*.md
 
 # Python cache
 __pycache__/
