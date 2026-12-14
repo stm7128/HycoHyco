@@ -181,7 +181,14 @@ internal class CloudCollectionReader(
         val isNotFound = (error as? NicoApiException)?.statusCode == 404
         if (!isNotFound) throw error
 
-        val ownedList = fetchOwnedMylists(expectedSession, requireCompleteTotal = true) ?: throw error
+        val ownedList = fetchOwnedMylistsVerified(
+            pageApi = pageApi,
+            requireCompleteTotal = true,
+            verifyCookie = { verifySession(expectedSession, requireLoggedIn = true) },
+        ).getOrElse { verifyErr ->
+            if (verifyErr is OwnedMylistListIncompleteException) throw error
+            throw verifyErr
+        }
         if (ownedList.any { it.id == target.mylistId }) {
             throw error
         }
@@ -240,41 +247,24 @@ internal class CloudCollectionReader(
     ): LoadedVideoCollection {
         val meta = loaded.metadata as? CollectionMetadata.Mylist ?: return loaded
         if (!meta.isOwned || meta.isPublicKnown) return loaded
-        val matched = suspendRunCatching { fetchOwnedMylists(expectedSession, requireCompleteTotal = false) }
-            .getOrNull()
-            ?.firstOrNull { it.id == mylistId }
-            ?: return loaded
+        val result = fetchOwnedMylistsVerified(
+            pageApi = pageApi,
+            requireCompleteTotal = false,
+            verifyCookie = { verifySession(expectedSession, requireLoggedIn = true) },
+        )
+        result.exceptionOrNull()?.let { err ->
+            if (err is CancellationException || err is com.github.stm7128.hycohyco.domain.session.SessionMismatchException) {
+                throw err
+            }
+            return loaded
+        }
+        val matched = result.getOrNull()?.firstOrNull { it.id == mylistId } ?: return loaded
         return loaded.copy(
             metadata = meta.copy(
                 mylist = meta.mylist.copy(isPublic = matched.isPublic),
                 isPublicKnown = true,
             )
         )
-    }
-
-    private suspend fun fetchOwnedMylists(
-        expectedSession: SessionRequestGuard?,
-        requireCompleteTotal: Boolean = true,
-    ): List<CloudMylist>? {
-        val all = mutableListOf<CloudMylist>()
-        var consumed = 0
-        var page = 1
-        while (page <= CollectionPageLoader.DEFAULT_MAX_PAGES) {
-            val cookie = verifySession(expectedSession, requireLoggedIn = true)
-            val result = pageApi.fetchOwnedMylistsPage(
-                userSessionCookie = cookie,
-                page = page,
-                pageSize = NicoCollectionPageApi.OWNED_MYLIST_LIST_PAGE_SIZE,
-            ).getOrNull() ?: return null
-            all.addAll(result.mylists)
-            consumed += result.rawItemCount
-            val total = result.totalCount
-            if (total == null) return if (requireCompleteTotal) null else all
-            if (result.hasNext == false || consumed >= total) return all
-            if (result.rawItemCount == 0) return null
-            page++
-        }
-        return null
     }
 
     private suspend fun verifySession(

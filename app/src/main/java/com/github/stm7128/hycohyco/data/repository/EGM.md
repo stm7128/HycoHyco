@@ -8,7 +8,8 @@
 - `[SessionCookieInput.kt:normalizeSessionCookie]`: 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値検証・正規化純粋関数。
 - `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` 変換を行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・シリーズ (`getVideoCollection`)・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド各種履歴 CRUD を提供する。
-- `[CloudCollectionReader.kt:CloudCollectionReader]`: 入口別（`WatchLater`, `Mylist(OWNED/PUBLIC/UNKNOWN_OWNER)`, `Series`）の認証境界・経路固定（`UNKNOWN_OWNER` での `404` かつ所有リスト完全性検証時のみ `v2` 切替）・所有公開フラグ補完を統括する。
+- `[CloudCollectionReader.kt:CloudCollectionReader]`: 入口別（`WatchLater`, `Mylist(OWNED/PUBLIC/UNKNOWN_OWNER)`, `Series`）の認証境界・経路固定（`UNKNOWN_OWNER` での初回 `404` かつ `[OwnedMylistListVerifier.kt:fetchOwnedMylistsVerified]` による所有一覧完全性検証・対象不在確定時のみ `v2` 切替）・所有公開フラグ補完を統括する。
+- `[OwnedMylistListVerifier.kt:fetchOwnedMylistsVerified]`: 所有マイリスト一覧の全ページ完全性（総数既知・不変・不正 ID なし・重複なし・早期終了なし・終端件数一致）を検証し、429/401/5xx 等の失敗理由を呼び出し元へそのまま返す。
 - `[CollectionPageLoader.kt:CollectionPageLoader]`: あとで見る・マイリスト・シリーズの直列ページング取得（1 ページ 100 件・安全上限 100 ページ・シリーズ一括→不足時ページ方式切替・`cloudItemId` 優先重複排除・異常停止）を提供する。
 - `[DomandStreamSelection.kt:resolveDomandStreamPlan]`: Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定画質／ABR 出力組を解決する純粋ヘルパー。
 - `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]`: HTTP 送信直前に期待された `SessionRequestGuard` と現在セッション・世代の一致を検証し、不一致時は `SessionMismatchException` を送出する共通ヘルパー。

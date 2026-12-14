@@ -161,6 +161,7 @@
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証、あとで見る・マイリストへの追加成功時の変更通知） |
 | `CloudCollectionReader.kt` | あとで見る・マイリスト（所有/公開/所有者不明）・シリーズの認証境界・経路固定・公開補完を統合する全件取得リーダー |
+| `OwnedMylistListVerifier.kt` | 所有マイリスト一覧 (`/v1/users/me/mylists`) の完全性（総数整合性・不正 ID・重複・早期終了・上限超過）を検証する補助処理 |
 | `CollectionPageLoader.kt` | コレクション（あとで見る・マイリスト・シリーズ）の直列全件取得・重複排除・削除済み行仕分け・終端整合性検証・安全上限判定を行う共通ローダー |
 | `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
