@@ -9,9 +9,34 @@
 
 ---
 
+## 依頼から調べ始める
+
+[開発規約](../AGENTS.md) を確認し、該当する行の **責務と影響先** を開く。各フォルダの `EGM.md` は担当範囲と副作用を説明する。実装を探すときは索引の該当節へ進み、関連テストで期待する挙動を確認する。
+
+| 依頼・症状 | 責務と影響先 | ファイル・通信仕様 | 関連テストの例 |
+| --- | --- | --- | --- |
+| あとで見る・公式マイリストへの追加や削除が反映されない | [一覧](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/EGM.md)・[変更通知](../app/src/main/java/com/github/stm7128/hycohyco/data/repository/CloudLibraryRepositoryImpl.kt)・[ショート](../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/EGM.md) | [索引 6.5](FILE_GUIDE.md#65-ライブラリクラウド履歴オフライン-uilibrary)・[マイリスト API](NICO_API_REFERENCE.md#5-公式クラウドライブラリ-api-あとで見るマイリスト) | [排他中の通知と件数](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudReloadFollowUpTest.kt) |
+| クラウド履歴の削除・再取得・ページ送り | [選択と再取得](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/EGM.md)・[世代](../app/src/main/java/com/github/stm7128/hycohyco/domain/session/EGM.md) | [索引 6.5](FILE_GUIDE.md#65-ライブラリクラウド履歴オフライン-uilibrary)・[履歴 API](NICO_API_REFERENCE.md#10-アカウント各種クラウド履歴-api-視聴いいねニコられたニコった) | [抑止と再取得](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudReloadEdgeTest.kt) |
+| 端末履歴・ローカルプレイリストの編集 | [操作](../app/src/main/java/com/github/stm7128/hycohyco/ui/library/EGM.md)・[SQLite](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/EGM.md) | [索引 3.3](FILE_GUIDE.md#33-ローカル保存dbバックアップオフライン-dl-datalocal-databackup-datadownload) | [一括削除](../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryLocalBatchDeleteTest.kt) |
+| 再生位置・通知からの停止・PiP | [再生状態](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/EGM.md)・[エンジン](../app/src/main/java/com/github/stm7128/hycohyco/player/EGM.md) | [索引 6.6](FILE_GUIDE.md#66-通常全画面ミニプレイヤー-uiplayer)・[再生 API](NICO_API_REFERENCE.md#2-watch-api--domand-hls-動画再生基盤) | [停止前の位置](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerFinalStabilizationTest.kt) |
+| 再生キューの前後操作・ウィジェット | [MediaSession](../app/src/main/java/com/github/stm7128/hycohyco/player/service/EGM.md)・[Glance](../app/src/main/java/com/github/stm7128/hycohyco/ui/widget/EGM.md) | [索引 5](FILE_GUIDE.md#5-プレイヤー弾幕ジェスチャーエンジン-player) | [実コントローラー（端末）](../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) |
+| 一括保存・再予約・起動時復旧 | [予約とサービス](../app/src/main/java/com/github/stm7128/hycohyco/data/download/EGM.md)・[オフライン再生](../app/src/main/java/com/github/stm7128/hycohyco/domain/usecase/EGM.md) | [索引 3.3](FILE_GUIDE.md#33-ローカル保存dbバックアップオフライン-dl-datalocal-databackup-datadownload)・[配信 API](NICO_API_REFERENCE.md#2-watch-api--domand-hls-動画再生基盤) | [予約の照合](../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadReservationExecTest.kt) |
+| ログイン・アカウント切替 | [ログイン](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)・[セッション](../app/src/main/java/com/github/stm7128/hycohyco/domain/session/EGM.md)・[保存](../app/src/main/java/com/github/stm7128/hycohyco/data/local/EGM.md) | [索引 4.2](FILE_GUIDE.md#42-repository-契約usecaseユーティリティ-domainrepository-domainusecase-domainutil)・[認証 API](NICO_API_REFERENCE.md#1-共通ルール認証必須ヘッダー) | [送信前の照合](../app/src/test/java/com/github/stm7128/hycohyco/domain/session/AccountSessionRepositoryGuardTest.kt) |
+| 弾幕の位置・表示タイミング | [配置と描画](../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/EGM.md)・[設定の反映](../app/src/main/java/com/github/stm7128/hycohyco/ui/player/EGM.md) | [索引 5](FILE_GUIDE.md#5-プレイヤー弾幕ジェスチャーエンジン-player)・[コメント API](NICO_API_REFERENCE.md#3-nvcomment-api-コメント取得投稿自コメント削除ニコる) | [描画境界](../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt) |
+| ボタン・ダイアログ・両テーマの差 | [テーマ](../app/src/main/java/com/github/stm7128/hycohyco/ui/designsystem/EGM.md)・[部品](../app/src/main/java/com/github/stm7128/hycohyco/ui/designsystem/components/EGM.md) | [索引 6.2](FILE_GUIDE.md#62-デュアルデザインシステム-uidesignsystem) | [テーマ色](../app/src/test/java/com/github/stm7128/hycohyco/ui/designsystem/HycoThemeColorsTest.kt) |
+| 動画カードと共通メニュー | [カード](../app/src/main/java/com/github/stm7128/hycohyco/ui/common/video/EGM.md)・[メニューの表示先](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/EGM.md) | [索引 6.1](FILE_GUIDE.md#61-アクティビティメインシェル共通-ui-uimain-uicommon-uisetup)・[タグ API](NICO_API_REFERENCE.md#12-動画タグ-tags-取得追加削除ロック-api) | [操作の選択](../app/src/test/java/com/github/stm7128/hycohyco/ui/common/video/VideoItemActionResolverTest.kt) |
+| ホーム・検索・ランキング | [ホーム](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/EGM.md)・[検索](../app/src/main/java/com/github/stm7128/hycohyco/ui/search/EGM.md) | [索引 6.4](FILE_GUIDE.md#64-検索画面-uisearch)・[検索 API](NICO_API_REFERENCE.md#4-スナップショット検索-api-v2--ランキング) | [検索状態](../app/src/test/java/com/github/stm7128/hycohyco/ui/search/SearchViewModelTest.kt) |
+| 投稿者・シリーズ・動画一覧 | [投稿者](../app/src/main/java/com/github/stm7128/hycohyco/ui/user/EGM.md)・[シリーズ](../app/src/main/java/com/github/stm7128/hycohyco/ui/series/EGM.md) | [索引 6.8](FILE_GUIDE.md#68-ユーザーシリーズ設定ウィジェット-uiuser-uiseries-uisettings-uiwidget)・[ユーザー API](NICO_API_REFERENCE.md#8-ユーザーシリーズレコメンド検索-api) | [キューの組み立て](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackQueueBuilderTest.kt) |
+| バックアップ・復元 | [入出力](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/EGM.md)・[DB](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/EGM.md) | [索引 3.3](FILE_GUIDE.md#33-ローカル保存dbバックアップオフライン-dl-datalocal-databackup-datadownload) | [復元失敗時の扱い](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt) |
+| アプリ内更新 | [APK検証](../app/src/main/java/com/github/stm7128/hycohyco/data/update/EGM.md)・[更新画面](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/EGM.md) | [索引 6.1](FILE_GUIDE.md#61-アクティビティメインシェル共通-ui-uimain-uicommon-uisetup) | [更新ファイル](../app/src/test/java/com/github/stm7128/hycohyco/data/update/ApkUpdateVerificationTest.kt) |
+
+たとえば「ショートで追加した動画が一覧に出ない」場合は、追加元の `ShortsPlaylistOperations`、成功時の `cloudMutations`、一覧側の `LibraryCloudReloadOperations` を順に確認する。アカウント切替と、別の削除操作中に通知が届く場合も確認する。
+
+このページは現行機能の案内。計画書や監査結果は作成時点の記録として扱う。配布済みの版については [リリースノート](releases/) を参照。テスト例は検証先を示し、端末での実行結果は含まない。
+
 ## 2. コアアーキテクチャ
 
-Clean Architecture + Unidirectional Data Flow（UDF）を採用し、レイヤー間の依存方向を一方向に整理しています。
+画面は ViewModel の状態を表示し、操作をイベントとして渡す。下図は主要な依存関係を示す。起動処理、通知、永続化の影響は [全体の責務分担](../EGM.md) を参照。
 
 ```mermaid
 graph TD
@@ -45,6 +70,7 @@ graph TD
     UI --> Domain
     Player --> Domain
     Data --> Domain
+    Service -. 通知タップ先 .-> UI
 ```
 
 ### 設計方針一覧
@@ -70,6 +96,7 @@ app/src/main/java/com/github/stm7128/hycohyco/
  ├── data/
  │    ├── api/                  # ニコニコ各種 Web API クライアント & 共通 OkHttp/Ktor エンジン
  │    ├── backup/               # JSON 一括エクスポート・復元マネージャー & DTO
+ │    ├── update/               # 更新用 APK の取得・検証・インストール連携
  │    ├── download/             # HLS 解析・AES-128 復号・オフライン保存サービス
  │    ├── local/                # DataStore 設定永続化 & db/ (SQLite 履歴・プレイリスト・DL DAO)
  │    ├── model/                # API レスポンス DTO 群
@@ -77,6 +104,7 @@ app/src/main/java/com/github/stm7128/hycohyco/
  ├── domain/
  │    ├── model/                # ドメインモデル・NG判定・コマンド/並び替え定義
  │    ├── repository/           # Repository インターフェース群
+ │    ├── session/              # セッション世代と送信時の照合
  │    ├── usecase/              # オフライン再生データ解決 UseCase
  │    └── util/                 # URL/共有インテント解析・日付フォーマット等
  ├── player/
@@ -103,7 +131,9 @@ app/src/main/java/com/github/stm7128/hycohyco/
  │    ├── user/                 # ユーザー詳細シート（投稿動画/シリーズ/マイリスト/フォロー）
  │    └── widget/               # Jetpack Compose Glance ホーム画面再生ウィジェット
  └── util/
-      └── NetworkHelper.kt      # Wi-Fi / 有線LAN 接続判定ヘルパー
+      ├── NetworkHelper.kt      # ネットワーク種別の判定
+      ├── SafeLog.kt            # ログ出力の制御
+      └── WebLoginCookies.kt    # ログイン用 Cookie の消去
 ```
 
 ---

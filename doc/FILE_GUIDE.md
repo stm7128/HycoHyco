@@ -4,10 +4,12 @@
 
 ---
 
+[依頼別の案内](00_overview.md) から関連テストを選べます。表の Kotlin パスは単一フォルダの節では見出しのフォルダから、複数フォルダを扱う節と第2節ではパッケージルートからの相対パスです。
+
 ## 目次
 
 1. [ルート・ビルド・設定ファイル](#1-ルートビルド設定ファイル)
-2. [エントリーポイント・DI (`HycoHycoApp.kt`, `di/`, `util/`)](#2-エントリーポイントdi-util)
+2. [エントリーポイント・DI (`HycoHycoApp.kt`, `di/`, `util/`)](#2-エントリーポイントdi-di-util)
 3. [データ層 (`data/`)](#3-データ層-data)
 4. [ドメイン層 (`domain/`)](#4-ドメイン層-domain)
 5. [プレイヤー・弾幕・ジェスチャーエンジン (`player/`)](#5-プレイヤー弾幕ジェスチャーエンジン-player)
@@ -151,7 +153,7 @@
 | `AuthRepositoryImpl.kt` | ログインセッション抽出・Cookie 検証・保存・プロフィール検証・ログアウト実装 |
 | `AppUpdateRepositoryImpl.kt` | `GitHubReleaseApiClient` 結果の許可ドメイン検証・`.apk` 解決・[AppReleaseInfo] 変換実装 |
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
-| `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証付き） |
+| `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証、あとで見る・マイリストへの追加成功時の変更通知） |
 | `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
@@ -205,7 +207,7 @@
 | :--- | :--- |
 | `domain/repository/AuthRepository.kt` | アカウント認証・セッション監視契約インターフェース |
 | `domain/repository/AppUpdateRepository.kt` | GitHub Releases からの最新リリース取得契約インターフェース |
-| `domain/repository/CloudLibraryRepository.kt` | 公式クラウドライブラリ・投稿者動画・フォロー/フォロワー取得契約 |
+| `domain/repository/CloudLibraryRepository.kt` | クラウド一覧の取得・編集・変更通知（`cloudMutations`）と投稿者動画・フォロー関係の取得契約 |
 | `domain/repository/DownloadRepository.kt` | オフライン保存一覧・容量・削除契約 |
 | `domain/repository/InteractionRepository.kt` | いいね・コメント・ニコる・フォロー・クラウド履歴契約 |
 | `domain/repository/LibraryRepository.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴契約 |
@@ -398,7 +400,7 @@
 | `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・429 自動取得抑止・`CloudBatchCoordinator`（Cookie 非露出・操作 ID 所有権） |
 | `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張（`UNDISPATCHED`・キャンセル部分反映・再取得一元連携） |
 | `LibraryCloudSingleActions.kt` | `LibraryViewModel` 向けのセッション世代必須付きクラウド単体削除 6 操作・マイリスト CRUD 統一排他アクション拡張 |
-| `LibraryCloudReloadOperations.kt` | クラウド変更・キャンセル・エラー後のタブ再取得一元判定・429/401/403/通信障害抑止・`watchLater`/`cloudMylists` 未読込管理拡張 |
+| `LibraryCloudReloadOperations.kt` | 別画面の追加通知と一覧の更新要求を管理。排他中は要求を保持し、再取得時は429の待機期限と401・403・通信障害の抑止を判定する |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
 | `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |
