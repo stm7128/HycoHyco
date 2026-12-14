@@ -199,7 +199,7 @@ fun WatchLaterListView(
                                         id = "delete_watch_later",
                                         label = "「あとで見る」から削除",
                                         isDestructive = true,
-                                        onClick = { onDelete(itemKey ?: video.contentId) },
+                                        onClick = { onDelete(itemKey.orEmpty()) },
                                     ),
                                 )
                             }

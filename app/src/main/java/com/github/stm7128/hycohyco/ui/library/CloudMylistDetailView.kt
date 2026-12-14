@@ -189,8 +189,10 @@ fun CloudMylistDetailView(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             contextActions = buildList {
                                 if (itemKey != null) add(VideoCardContextAction("select_mylist_item", "選択して削除", onClick = { onEnterSelection(visibleKeys, itemKey) }))
-                                onDeleteVideo?.let { onDelete ->
-                                    add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey ?: video.contentId) }))
+                                if (isOwnedMylist) {
+                                    onDeleteVideo?.let { onDelete ->
+                                        add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey.orEmpty()) }))
+                                    }
                                 }
                             },
                             isSelectionMode = isSelectionActive,

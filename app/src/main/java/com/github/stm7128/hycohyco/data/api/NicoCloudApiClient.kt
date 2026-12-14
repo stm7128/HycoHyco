@@ -70,16 +70,11 @@ class NicoCloudApiClient(
 
     /** 動画を「あとで見る」から削除する */
     suspend fun deleteWatchLater(userSessionCookie: String, itemId: String): Result<Unit> = suspendRunCatching {
-        val resolvedItemId = if (itemId.toLongOrNull() != null) {
-            itemId
-        } else {
-            val latest = fetchWatchLater(userSessionCookie).getOrThrow()
-            latest.firstOrNull { it.contentId == itemId }?.cloudItemId?.toString()
-                ?: throw IllegalStateException("削除対象のアイテムIDが見つかりません: $itemId")
-        }
+        val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
+            ?: throw IllegalArgumentException("不正なアイテムIDです: $itemId")
         val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/watch-later") {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/my/watchlater")
-            parameter("itemIds", resolvedItemId)
+            parameter("itemIds", numericId.toString())
         }
         response.ensureSuccess("deleteWatchLater")
     }
@@ -199,16 +194,11 @@ class NicoCloudApiClient(
 
     /** 動画を公式マイリストから削除する */
     suspend fun deleteMylistItem(userSessionCookie: String, mylistId: Long, itemId: String): Result<Unit> = suspendRunCatching {
-        val resolvedItemId = if (itemId.toLongOrNull() != null) {
-            itemId
-        } else {
-            val latest = fetchMylistVideos(userSessionCookie, mylistId).getOrThrow()
-            latest.firstOrNull { it.contentId == itemId }?.cloudItemId?.toString()
-                ?: throw IllegalStateException("削除対象のアイテムIDが見つかりません: $itemId")
-        }
+        val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
+            ?: throw IllegalArgumentException("不正なアイテムIDです: $itemId")
         val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/mylists/$mylistId/items") {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/my/mylist/$mylistId")
-            parameter("itemIds", resolvedItemId)
+            parameter("itemIds", numericId.toString())
         }
         response.ensureSuccess("deleteMylistItem")
     }

@@ -123,6 +123,26 @@ class NicoMylistMutationTest {
         }
     }
 
+    @Test
+    fun `N-07_あとで見るとマイリスト削除は正の数値アイテムIDのみを受理し非数値や0は通信しない`() = runBlocking {
+        val transport = TestTransport(
+            StubResponse(200, """{"meta":{"status":200}}"""),
+            StubResponse(200, """{"meta":{"status":200}}"""),
+        )
+        transport.client.use { client ->
+            val api = NicoCloudApiClient(client)
+            listOf("", "0", "-1", "sm12345", "123a").forEach { badId ->
+                assertTrue(api.deleteWatchLater("test-session", badId).exceptionOrNull() is IllegalArgumentException)
+                assertTrue(api.deleteMylistItem("test-session", 42L, badId).exceptionOrNull() is IllegalArgumentException)
+            }
+            assertEquals(0, transport.requests.size)
+
+            api.deleteWatchLater("test-session", "101").getOrThrow()
+            api.deleteMylistItem("test-session", 42L, "202").getOrThrow()
+            assertEquals(listOf("101", "202"), transport.requests.map { it.url.queryParameter("itemIds") })
+        }
+    }
+
     private fun assertHeaders(request: Request) {
         assertEquals("6", request.header("X-Frontend-Id"))
         assertEquals("0", request.header("X-Frontend-Version"))

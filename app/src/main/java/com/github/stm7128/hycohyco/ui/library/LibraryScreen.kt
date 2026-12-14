@@ -114,6 +114,7 @@ fun LibraryScreen(
             )
         } else if (uiState.activeCloudMylist != null) {
             val active = uiState.activeCloudMylist!!
+            val isOwned = uiState.cloudMylists.any { it.id == active.id }
             CloudMylistDetailView(
                 mylist = active,
                 videos = uiState.activeCloudMylistVideos,
@@ -121,14 +122,14 @@ fun LibraryScreen(
                 onBackClick = { viewModel.closeCloudMylist() },
                 onVideoClick = onPlayVideo,
                 onVideoClickWithQueue = onPlayCollectionItem,
-                onDeleteVideo = { viewModel.deleteCloudMylistItem(active.id, it) },
+                onDeleteVideo = if (isOwned) ({ viewModel.deleteCloudMylistItem(active.id, it) }) else null,
                 onRefresh = { viewModel.openCloudMylist(active) },
                 onEditMylist = { name, description, isPublic -> viewModel.updateCloudMylist(active.id, name, description, isPublic) },
                 onDeleteMylist = { viewModel.deleteCloudMylist(active.id) },
                 onBatchDownload = { batchVideos = uiState.activeCloudMylistVideos },
                 errorMessage = uiState.cloudMylistDetailError,
                 bottomPadding = bottomPadding,
-                isOwnedMylist = uiState.cloudMylists.any { it.id == active.id },
+                isOwnedMylist = isOwned,
                 selectionState = uiState.selectionState,
                 onEnterSelection = { keys, initial ->
                     viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_MYLIST_DETAIL, keys, detailId = active.id.toString(), initialKey = initial)
