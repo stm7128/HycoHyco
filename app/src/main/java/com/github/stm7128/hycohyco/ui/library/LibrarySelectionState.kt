@@ -7,6 +7,7 @@ enum class LibrarySelectionScope {
     LOCAL_PLAYLISTS,
     LOCAL_PLAYLIST_DETAIL,
     WATCH_LATER,
+    CLOUD_MYLIST_LIST,
     CLOUD_MYLIST_DETAIL,
     CLOUD_WATCH_HISTORY,
     CLOUD_LIKE_HISTORY,
@@ -91,6 +92,7 @@ internal fun hasSelectionTargetsChanged(
 /** クラウド側の選択スコープ（アカウント切替時に強制解除すべき対象）か判定する。 */
 internal fun LibrarySelectionScope?.isCloudSelectionScope(): Boolean = when (this) {
     LibrarySelectionScope.WATCH_LATER,
+    LibrarySelectionScope.CLOUD_MYLIST_LIST,
     LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
     LibrarySelectionScope.CLOUD_WATCH_HISTORY,
     LibrarySelectionScope.CLOUD_LIKE_HISTORY,

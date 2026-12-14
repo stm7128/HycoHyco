@@ -15,6 +15,7 @@
 - `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos(videoId, userSessionCookie)` および `fetchHomeRecommendFeed()` を提供する。
 - `[NicoShortsApiClient.kt:NicoShortsApiClient]`: `fetchRecommendedShorts()`, `fetchShortsPlaylist()`, `searchShorts()` を提供する。
 - `[NicoCloudApiClient.kt:NicoCloudApiClient]`: マイリスト一覧取得およびあとで見る/マイリストアイテム追加・削除（`fetchMylists`, `addMylistItem`, `deleteWatchLater`, `deleteMylistItem`）・フォロー新着フィード (`fetchFollowFeed`) を提供する。`deleteWatchLater` と `deleteMylistItem` は正の数値 `itemId`（`Long > 0L`）のみを受理し、非数値・0 以下は曖昧な一覧再検索を行わず `IllegalArgumentException` を返す。
+- `[CloudRateLimitTracker.kt:CloudRateLimitTracker]`: セッション世代と API 系統（`CloudRateLimitGroup`）ごとに 429 待機期限を保持・判定し、画面再生成や別入口を跨いでも期限短縮せず送信前ブロックする。
 - `[NicoMylistMutationApiClient.kt:NicoMylistMutationApiClient]`: 公式マイリストの作成・更新・削除（既定順引き継ぎ・フォーム送信フォールバック対応）を提供する。
 - `[NicoCloudHistoryApiClient.kt:NicoCloudHistoryApiClient]`: クラウド視聴履歴・いいね履歴・ニコる送受信履歴の取得および削除を提供する。
 - `[NicoUserApiClient.kt:NicoUserApiClient]`: 投稿者動画 (`fetchUserVideos`, `UserVideoPage` 返却, `VideoSortOrder` 型指定, `selectContentType` 任意指定)・投稿者ショート (`fetchUserShorts`, `selectContentType="short"`, `UserVideoPage` 返却)・プロフィール (`followeeCount`/`followerCount` 取得)・シリーズ・公開マイリスト・フォロー/フォロワー一覧・ユーザー検索 (`searchUsers(keyword, offset, limit)` は `UserSearchPage` を返す) を提供する。

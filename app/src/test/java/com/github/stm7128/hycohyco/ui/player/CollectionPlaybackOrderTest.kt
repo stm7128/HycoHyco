@@ -113,6 +113,53 @@ class CollectionPlaybackOrderTest {
         assertEquals(1, plan.startIndex)
     }
 
+    @Test
+    fun `API順と投稿日時順が異なる101件以上の実データで並び順とキューと開始位置が一致する`() = runTest {
+        val loaded = com.github.stm7128.hycohyco.data.repository.CollectionPageLoader.loadPaged(
+            target = VideoCollectionTarget.Mylist(77L, CloudMylistAccessScope.PUBLIC),
+            requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            availableSortOrders = emptyList(),
+            deduplicateByItemId = true,
+        ) { page, pageSize ->
+            val start = (page - 1) * pageSize + 1
+            val end = minOf(start + pageSize - 1, 105)
+            val items = (start..end).map { idx ->
+                // API返却順(idx昇順)と投稿日時(startTime降順)を逆にする
+                val day = ((106 - idx) % 28) + 1
+                val v = VideoSummary(
+                    contentId = "sm$idx",
+                    title = "V$idx",
+                    viewCounter = idx,
+                    commentCounter = 0,
+                    likeCounter = 0,
+                    mylistCounter = 0,
+                    lengthSeconds = 60,
+                    thumbnailUrl = "",
+                    startTime = "2026-01-${day.toString().padStart(2, '0')}T00:00:00Z",
+                    cloudItemId = idx.toLong(),
+                )
+                com.github.stm7128.hycohyco.data.api.CollectionRawItem(v, cloudItemId = idx.toLong())
+            }
+            Result.success(
+                com.github.stm7128.hycohyco.data.api.CollectionRawPage(
+                    items = items,
+                    rawItemCount = items.size,
+                    totalCount = 105,
+                    hasNext = end < 105,
+                    hasInvisibleItems = false,
+                    metadata = CollectionMetadata.Mylist(CloudMylist(77L, "M", isPublic = true), isOwned = false, isPublicKnown = true),
+                )
+            )
+        }.getOrThrow()
+
+        val selected = loaded.videos[102]
+        val plan = buildPlaybackQueuePlan(loaded.videos, selected)!!
+        assertEquals(loaded.videos.map { it.contentId }, plan.queueIds)
+        assertEquals(102, plan.startIndex)
+        assertEquals("sm103", plan.startVideoId)
+    }
+
     private fun video(id: String, title: String = id, contentType: String = "official", cloudItemId: Long? = null) =
         VideoSummary(id, title, 0, 0, 0, 0, 60, "", "", contentType = contentType, cloudItemId = cloudItemId)
 }

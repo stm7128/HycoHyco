@@ -39,6 +39,7 @@ internal class CloudCollectionReader(
         expectedSession: SessionRequestGuard?,
     ): Result<LoadedVideoCollection> {
         val effectiveSort = sortOrder ?: VideoSortOrder.ADDED_AT_DESC
+        val gen = resolveSessionGeneration(expectedSession)
         return CollectionPageLoader.loadPaged(
             target = VideoCollectionTarget.WatchLater,
             requestedSortOrder = effectiveSort,
@@ -54,6 +55,7 @@ internal class CloudCollectionReader(
                     page = page,
                     pageSize = pageSize,
                     sortOrder = effectiveSort,
+                    sessionGeneration = gen,
                 ).getOrThrow()
             }
         }
@@ -78,6 +80,7 @@ internal class CloudCollectionReader(
         firstPageResult: Result<CollectionRawPage>? = null,
     ): Result<LoadedVideoCollection> = suspendRunCatching {
         val effectiveSort = sortOrder ?: VideoSortOrder.ADDED_AT_DESC
+        val gen = resolveSessionGeneration(expectedSession)
         val loaded = CollectionPageLoader.loadPaged(
             target = target,
             requestedSortOrder = effectiveSort,
@@ -95,6 +98,7 @@ internal class CloudCollectionReader(
                     page = page,
                     pageSize = pageSize,
                     sortOrder = sortOrder,
+                    sessionGeneration = gen,
                 ).getOrThrow()
             }
         }.getOrThrow()
@@ -118,6 +122,7 @@ internal class CloudCollectionReader(
         firstPageResult: Result<CollectionRawPage>? = null,
     ): Result<LoadedVideoCollection> = suspendRunCatching {
         val effectiveSort = sortOrder ?: VideoSortOrder.ADDED_AT_DESC
+        val gen = resolveSessionGeneration(expectedSession)
         val loaded = CollectionPageLoader.loadPaged(
             target = target,
             requestedSortOrder = effectiveSort,
@@ -135,6 +140,7 @@ internal class CloudCollectionReader(
                     page = page,
                     pageSize = pageSize,
                     sortOrder = sortOrder,
+                    sessionGeneration = gen,
                 ).getOrThrow()
             }
         }.getOrThrow()
@@ -145,6 +151,8 @@ internal class CloudCollectionReader(
                 requestedSortOrder = meta.defaultSortOrder,
                 appliedSortOrder = meta.defaultSortOrder,
             )
+        } else if (sortOrder == null) {
+            loaded.copy(isSortOrderUnspecified = true)
         } else {
             loaded
         }
@@ -160,12 +168,14 @@ internal class CloudCollectionReader(
             return@suspendRunCatching loadPublicMylist(target, sortOrder, expectedSession).getOrThrow()
         }
 
+        val gen = resolveSessionGeneration(expectedSession)
         val page1Result = pageApi.fetchOwnedMylistPage(
             userSessionCookie = initialCookie,
             mylistId = target.mylistId,
             page = 1,
             pageSize = CollectionPageLoader.DEFAULT_PAGE_SIZE,
             sortOrder = sortOrder,
+            sessionGeneration = gen,
         )
         if (page1Result.isSuccess) {
             return@suspendRunCatching loadOwnedMylist(
@@ -184,6 +194,7 @@ internal class CloudCollectionReader(
         val ownedList = fetchOwnedMylistsVerified(
             pageApi = pageApi,
             requireCompleteTotal = true,
+            sessionGeneration = gen,
             verifyCookie = { verifySession(expectedSession, requireLoggedIn = true) },
         ).getOrElse { verifyErr ->
             if (verifyErr is OwnedMylistListIncompleteException) throw error
@@ -199,6 +210,7 @@ internal class CloudCollectionReader(
             page = 1,
             pageSize = CollectionPageLoader.DEFAULT_PAGE_SIZE,
             sortOrder = sortOrder,
+            sessionGeneration = gen,
         )
         loadPublicMylist(
             target = target,
@@ -213,6 +225,7 @@ internal class CloudCollectionReader(
         sortOrder: VideoSortOrder?,
         expectedSession: SessionRequestGuard?,
     ): Result<LoadedVideoCollection> = suspendRunCatching {
+        val gen = resolveSessionGeneration(expectedSession)
         val requestedSort = sortOrder ?: VideoSortOrder.REGISTERED_AT_ASC
         val loaded = CollectionPageLoader.loadSeries(
             target = target,
@@ -222,13 +235,13 @@ internal class CloudCollectionReader(
             fetchUnpaged = {
                 suspendRunCatching {
                     if (expectedSession != null) verifySession(expectedSession, requireLoggedIn = false)
-                    pageApi.fetchSeriesPage(target.seriesId).getOrThrow()
+                    pageApi.fetchSeriesPage(target.seriesId, sessionGeneration = gen).getOrThrow()
                 }
             },
             fetchPaged = { page, pageSize ->
                 suspendRunCatching {
                     if (expectedSession != null) verifySession(expectedSession, requireLoggedIn = false)
-                    pageApi.fetchSeriesPage(target.seriesId, page = page, pageSize = pageSize).getOrThrow()
+                    pageApi.fetchSeriesPage(target.seriesId, page = page, pageSize = pageSize, sessionGeneration = gen).getOrThrow()
                 }
             },
         ).getOrThrow()
@@ -236,7 +249,7 @@ internal class CloudCollectionReader(
         if (sortOrder != null) {
             loaded.copy(videos = loaded.videos.applySort(sortOrder))
         } else {
-            loaded
+            loaded.copy(isSortOrderUnspecified = true)
         }
     }
 
@@ -250,6 +263,7 @@ internal class CloudCollectionReader(
         val result = fetchOwnedMylistsVerified(
             pageApi = pageApi,
             requireCompleteTotal = false,
+            sessionGeneration = resolveSessionGeneration(expectedSession),
             verifyCookie = { verifySession(expectedSession, requireLoggedIn = true) },
         )
         result.exceptionOrNull()?.let { err ->
@@ -266,6 +280,9 @@ internal class CloudCollectionReader(
             )
         )
     }
+
+    private fun resolveSessionGeneration(expectedSession: SessionRequestGuard?): Long =
+        expectedSession?.generation ?: sessionTracker?.state?.value?.generation ?: 0L
 
     private suspend fun verifySession(
         expectedSession: SessionRequestGuard?,

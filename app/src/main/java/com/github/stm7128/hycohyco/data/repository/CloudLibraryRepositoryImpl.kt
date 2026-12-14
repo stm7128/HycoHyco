@@ -72,7 +72,10 @@ class CloudLibraryRepositoryImpl(
         withCookie(expectedSession) { cloudApiClient.deleteWatchLater(it, itemId) }
 
     override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> =
-        withCookie(expectedSession) { cloudApiClient.fetchMylists(it) }
+        withCookie(expectedSession) {
+            val gen = expectedSession?.generation ?: sessionTracker?.state?.value?.generation ?: 0L
+            cloudApiClient.fetchMylists(it, sessionGeneration = gen)
+        }
 
     override suspend fun createMylist(
         name: String,

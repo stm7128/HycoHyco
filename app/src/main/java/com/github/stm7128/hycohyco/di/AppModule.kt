@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.github.stm7128.hycohyco.data.api.GitHubReleaseApiClient
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
+import com.github.stm7128.hycohyco.data.api.CloudRateLimitTracker
 import com.github.stm7128.hycohyco.data.api.NicoAuthApiClient
 import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
@@ -175,8 +176,9 @@ val appModule = module {
     single { NicoCommentApiClient(httpClient = get()) }
     single { NicoSearchApiClient(httpClient = get()) }
     single { NicoAuthApiClient(httpClient = get()) }
-    single { NicoCloudApiClient(httpClient = get()) }
-    single { NicoCollectionPageApi(httpClient = get()) }
+    single { CloudRateLimitTracker() }
+    single { NicoCloudApiClient(httpClient = get(), rateLimitTracker = get()) }
+    single { NicoCollectionPageApi(httpClient = get(), rateLimitTracker = get()) }
     single { NicoMylistMutationApiClient(httpClient = get()) }
     single { NicoCloudHistoryApiClient(httpClient = get()) }
     single { NicoUserApiClient(httpClient = get()) }

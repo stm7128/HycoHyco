@@ -35,6 +35,7 @@ internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
             cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
             cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null,
+            failedCloudMylistRequest = null,
             selectionState = nextSelection,
         )
     }
@@ -108,6 +109,8 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             watchLaterError = null,
             cloudMylistsError = null,
             cloudMylistDetailError = null,
+            failedWatchLaterRequest = null,
+            failedCloudMylistRequest = null,
             cloudWatchItems = emptyList(),
             cloudWatchNextCursor = null,
             cloudWatchHasLoaded = false,

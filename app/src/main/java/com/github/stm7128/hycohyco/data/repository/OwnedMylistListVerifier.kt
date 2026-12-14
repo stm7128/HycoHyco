@@ -15,6 +15,7 @@ internal class OwnedMylistListIncompleteException :
 internal suspend fun fetchOwnedMylistsVerified(
     pageApi: NicoCollectionPageApi,
     requireCompleteTotal: Boolean,
+    sessionGeneration: Long = 0L,
     verifyCookie: suspend () -> String,
 ): Result<List<CloudMylist>> = suspendRunCatching {
     val all = mutableListOf<CloudMylist>()
@@ -28,6 +29,7 @@ internal suspend fun fetchOwnedMylistsVerified(
             userSessionCookie = cookie,
             page = page,
             pageSize = NicoCollectionPageApi.OWNED_MYLIST_LIST_PAGE_SIZE,
+            sessionGeneration = sessionGeneration,
         ).getOrThrow()
 
         if (requireCompleteTotal) {

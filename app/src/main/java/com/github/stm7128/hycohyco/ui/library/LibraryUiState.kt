@@ -42,6 +42,15 @@ enum class MylistSubTab(val title: String) {
 }
 
 /**
+ * 失敗したコレクション取得要求の記録（「更新」と「再試行」を分離するために保持する）。
+ */
+data class FailedCloudCollectionRequest(
+    val detailId: Long? = null,
+    val sessionGeneration: Long,
+    val sortOrder: VideoSortOrder?,
+)
+
+/**
  * ライブラリ画面の UI 状態
  */
 data class LibraryUiState(
@@ -73,6 +82,8 @@ data class LibraryUiState(
     val watchLaterError: String? = null,
     val cloudMylistsError: String? = null,
     val cloudMylistDetailError: String? = null,
+    val failedWatchLaterRequest: FailedCloudCollectionRequest? = null,
+    val failedCloudMylistRequest: FailedCloudCollectionRequest? = null,
 
     // クラウド視聴履歴 (/v2/users/me/watch/history)
     val cloudWatchItems: List<CloudWatchHistoryItem> = emptyList(),

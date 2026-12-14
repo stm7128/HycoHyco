@@ -1,0 +1,178 @@
+package com.github.stm7128.hycohyco.ui.library
+
+import com.github.stm7128.hycohyco.data.api.NicoApiException
+import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
+import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
+import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
+import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
+import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryCloudSortF4Test {
+
+    @Test
+    fun `所有マイリスト詳細でA表示中にBが失敗したら再試行はBで通常更新はAを使い待機中も記録を失わない`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val requests = mutableListOf<VideoSortOrder?>()
+        val results = ArrayDeque<Result<LoadedVideoCollection>>()
+        val vm = createVm(scope, requests, results)
+        var nowMs = 1_000L
+        vm.cloudBatchCoordinator.clockMs = { nowMs }
+
+        val mylist = CloudMylist(10L, "M10", isPublic = true)
+        vm.selectSubTab(LibrarySubTab.MYLIST)
+        vm.selectMylistSubTab(MylistSubTab.CLOUD_MYLIST)
+        // 初回 null 失敗 -> 再試行は null を維持
+        results += Result.failure(RuntimeException("初回失敗"))
+        vm.openCloudMylist(mylist, sortOrder = null)
+        assertEquals(listOf<VideoSortOrder?>(null), requests)
+        assertEquals(null, vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+
+        // 再試行で A (ADDED_AT_DESC) 成功
+        results += Result.success(collection(mylist, VideoSortOrder.ADDED_AT_DESC, "smA"))
+        vm.retryCloudMylistDetail()
+        assertEquals(listOf<VideoSortOrder?>(null, null), requests)
+        assertNull(vm.uiState.value.failedCloudMylistRequest)
+
+        // B (VIEW_COUNT_DESC) へ並び替え失敗 (429, 10s) -> 表示は A のまま、失敗記録は B
+        results += Result.failure(NicoApiException(429, "rate", retryAfterSeconds = 10L))
+        vm.changeCloudMylistSort(VideoSortOrder.VIEW_COUNT_DESC)
+        assertEquals(VideoSortOrder.ADDED_AT_DESC, vm.uiState.value.cloudMylistDetailSort)
+        assertEquals(listOf("smA"), vm.uiState.value.activeCloudMylistVideos.map { it.contentId })
+        assertEquals(VideoSortOrder.VIEW_COUNT_DESC, vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+
+        // 429 待機中に再試行しても送信せず、失敗記録 B を失わない
+        nowMs = 5_000L
+        vm.retryCloudMylistDetail()
+        assertEquals(3, requests.size)
+        assertEquals(VideoSortOrder.VIEW_COUNT_DESC, vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+
+        // 期限後に再試行すると B で要求し成功する
+        nowMs = 12_000L
+        results += Result.success(collection(mylist, VideoSortOrder.VIEW_COUNT_DESC, "smB"))
+        vm.retryCloudMylistDetail()
+        assertEquals(VideoSortOrder.VIEW_COUNT_DESC, requests.last())
+        assertEquals(listOf("smB"), vm.uiState.value.activeCloudMylistVideos.map { it.contentId })
+        assertNull(vm.uiState.value.failedCloudMylistRequest)
+
+        // 再び別の順 TITLE_ASC が失敗した状態で「通常更新」すると現在の順 VIEW_COUNT_DESC を使う
+        results += Result.failure(RuntimeException("TITLE失敗"))
+        vm.changeCloudMylistSort(VideoSortOrder.TITLE_ASC)
+        assertEquals(VideoSortOrder.TITLE_ASC, vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+
+        results += Result.success(collection(mylist, VideoSortOrder.VIEW_COUNT_DESC, "smB2"))
+        vm.refreshCloudData()
+        assertEquals(VideoSortOrder.VIEW_COUNT_DESC, requests.last())
+        assertNull(vm.uiState.value.failedCloudMylistRequest)
+    }
+
+    @Test
+    fun `親一覧の429と401でも自動更新を抑止する`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        var mylistCalls = 0
+        val mylistReplies = ArrayDeque(
+            listOf(
+                Result.failure<List<CloudMylist>>(NicoApiException(429, "rate", retryAfterSeconds = 20L)),
+                Result.failure<List<CloudMylist>>(NicoApiException(401, "unauth")),
+            )
+        )
+        val repo = object : CloudLibraryRepository by f4UnusedProxy() {
+            override val cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>()
+            override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> {
+                mylistCalls++
+                return mylistReplies.removeFirst()
+            }
+        }
+        val vm = createVmWithRepo(scope, repo)
+        var nowMs = 1_000L
+        vm.cloudBatchCoordinator.clockMs = { nowMs }
+
+        vm.selectSubTab(LibrarySubTab.MYLIST)
+        vm.selectMylistSubTab(MylistSubTab.CLOUD_MYLIST)
+        assertEquals(1, mylistCalls)
+
+        // 429 待機中は手動更新でも送信しない
+        nowMs = 10_000L
+        vm.refreshCloudData()
+        assertEquals(1, mylistCalls)
+
+        // 期限後に 401 失敗 -> suppressedAutoReloadScopes に入りタブ復帰でも自動更新しない
+        nowMs = 25_000L
+        vm.refreshCloudData()
+        assertEquals(2, mylistCalls)
+        assertTrue(LibrarySelectionScope.CLOUD_MYLIST_LIST in vm.uiState.value.suppressedAutoReloadScopes)
+        vm.selectMylistSubTab(MylistSubTab.LOCAL)
+        vm.selectMylistSubTab(MylistSubTab.CLOUD_MYLIST)
+        assertEquals(2, mylistCalls)
+    }
+
+    private fun createVm(
+        scope: CoroutineScope,
+        requests: MutableList<VideoSortOrder?>,
+        results: ArrayDeque<Result<LoadedVideoCollection>>,
+    ): LibraryViewModel {
+        val repo = object : CloudLibraryRepository by f4UnusedProxy() {
+            override val cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>()
+            override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> = Result.success(emptyList())
+            override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?): Result<LoadedVideoCollection> {
+                requests += sortOrder
+                return results.removeFirst()
+            }
+        }
+        return createVmWithRepo(scope, repo)
+    }
+
+    private fun createVmWithRepo(scope: CoroutineScope, repo: CloudLibraryRepository): LibraryViewModel {
+        val libRepo = object : LibraryRepository by f4UnusedProxy() {
+            override fun getWatchHistory() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.WatchHistoryItem>>()
+            override fun getPlaylists() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.LocalPlaylist>>()
+        }
+        val sessionFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "user_session=A"))
+        val authRepo = object : AuthRepository by f4UnusedProxy() {
+            override val userSession = sessionFlow
+        }
+        return LibraryViewModel(
+            libraryRepository = libRepo,
+            offlineDownloadManager = null,
+            authRepository = authRepo,
+            cloudLibraryRepository = repo,
+            accountSessionTracker = AccountSessionTracker(authRepo, scope),
+            requestScope = scope,
+        )
+    }
+
+    private fun collection(mylist: CloudMylist, sort: VideoSortOrder, id: String) = LoadedVideoCollection(
+        target = VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.OWNED),
+        metadata = CollectionMetadata.Mylist(mylist, isOwned = true, isPublicKnown = true),
+        videos = listOf(VideoSummary(id, id, 1, 0, 0, 0, 60, "", "", cloudItemId = 1L)),
+        requestedSortOrder = sort,
+        appliedSortOrder = sort,
+        availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
+        totalCount = 1,
+    )
+}
+
+private inline fun <reified T> f4UnusedProxy(): T = T::class.java.let { t ->
+    t.cast(Proxy.newProxyInstance(t.classLoader, arrayOf(t)) { _, m, _ -> error("想定外: ${m.name}") })!!
+}

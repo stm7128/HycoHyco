@@ -231,6 +231,7 @@ internal fun MylistContainer(
                 onDeleteVideo = { id, gen -> viewModel.deleteWatchLaterItem(id, gen) },
                 onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },
+                onRetry = { viewModel.retryWatchLater() },
                 errorMessage = uiState.watchLaterError,
                 bottomPadding = bottomPadding,
                 selectionState = uiState.selectionState,

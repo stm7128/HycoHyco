@@ -20,7 +20,8 @@ import io.ktor.http.isSuccess
  * ニコニコ動画 公式クラウドライブラリ API クライアント (あとで見る・マイリスト・フォロー新着)
  */
 class NicoCloudApiClient(
-    private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient
+    private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient,
+    private val rateLimitTracker: CloudRateLimitTracker = CloudRateLimitTracker(),
 ) {
     /** 動画を「あとで見る」に追加する */
     suspend fun addWatchLater(userSessionCookie: String, videoId: String): Result<Unit> = suspendRunCatching {
@@ -44,11 +45,22 @@ class NicoCloudApiClient(
     }
 
     /** ログインユーザーのマイリスト一覧を取得する */
-    suspend fun fetchMylists(userSessionCookie: String): Result<List<CloudMylist>> = suspendRunCatching {
+    suspend fun fetchMylists(
+        userSessionCookie: String,
+        sessionGeneration: Long = 0L,
+    ): Result<List<CloudMylist>> = suspendRunCatching {
+        rateLimitTracker.checkAllowed(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST)
         val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/mylists") {
             applyNicoHeaders(userSessionCookie)
         }
-        response.ensureSuccess("fetchMylists")
+        try {
+            response.ensureSuccess("fetchMylists")
+        } catch (e: NicoApiException) {
+            if (e.statusCode == 429) {
+                rateLimitTracker.recordRateLimit(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST, e.retryAfterSeconds)
+            }
+            throw e
+        }
         val dto: MylistRootDto = decodeResponse(response.bodyAsText())
         dto.data?.mylists.orEmpty().map {
             CloudMylist(it.id, it.name, it.description, it.isPublic, it.itemsCount)

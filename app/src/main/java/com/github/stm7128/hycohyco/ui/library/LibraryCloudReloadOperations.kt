@@ -96,7 +96,11 @@ internal fun LibraryViewModel.loadMylistTabIfNeeded(tab: MylistSubTab) {
             }
         }
         MylistSubTab.CLOUD_MYLIST -> {
-            if ((!s.cloudMylistsHasLoaded || s.dirtyCloudMylists) && s.cloudMylistsError == null) {
+            val scope = LibrarySelectionScope.CLOUD_MYLIST_LIST
+            if ((!s.cloudMylistsHasLoaded || s.dirtyCloudMylists) &&
+                s.cloudMylistsError == null &&
+                isActiveCloudTabAutoLoadAllowed(s, scope)
+            ) {
                 loadCloudMylists()
             }
         }

@@ -10,7 +10,7 @@ Creator/user profile modal sheet package supporting user info display, clickable
 - `[UserVideoTabContent.kt:UserVideoTabContent]` - サーバー順そのままの動画一覧・常時表示 `VideoSortBar`・初回/並び替え/追加失敗の個別案内（表示0件時も追加失敗バナーを表示）・短尺および欠損行のみのページ対応末尾監視を提供する。
 - `[UserDetailOperations.kt:toggleFollow]`, `[UserDetailOperations.kt:dismissFollowFeedback]`, `[UserDetailOperations.kt:loadNextUserDetailPage]` - `SessionRequestGuard` 引き渡し対応のフォロー／解除トグル処理およびフォロー系タブの追加ページ読込拡張関数。
 - `[UserHeaderSection.kt:UserHeaderSection]` - アイコン・ニックネーム・ID（`registeredVersion` の `(...)` 表記および `isPremium` 取得後の「プレミアム会員／一般会員」表示付き）・フォロー中/フォロワー数・共通 `HycoFollowButton`・フォローエラー通知・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` 折りたたみ概要文・常駐 `HycoUrlShareSheet` を備えるプロフィールヘッダー。
-- `[UserItemDetailView.kt:UserItemDetailView]` / `[UserDetailDrillDown.kt:UserDetailDrillDownContent]` - `CollectionDetailState` 連携のシリーズ／公開マイリストドリルダウン一覧（`VideoSortBar`・エラー維持/再試行・複合行キー・`isPublic` 共有制限・`onVideoItemClick` 対応）。
+- `[UserItemDetailView.kt:UserItemDetailView]` / `[UserDetailDrillDown.kt:UserDetailDrillDownContent]` - `CollectionDetailState` 連携のシリーズ／公開マイリストドリルダウン一覧（API 返却順維持・並び替え操作なし・エラー維持/再試行・複合行キー・`isPublic` 共有制限・`onVideoItemClick` 対応）。
 - `[UserRelationshipTab.kt:UserFolloweesTab]`, `[UserRelationshipTab.kt:UserFollowersTab]`, `[UserRelationshipTab.kt:UserRelationshipUsersTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))` を用いる無限スクロールフォロー中／フォロワー一覧。
 - `[UserTabViews.kt:UserSeriesTab]`, `[UserTabViews.kt:UserMylistsTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))`・`HycoTheme.colors` によるシリーズ／公開マイリストタブ。
 

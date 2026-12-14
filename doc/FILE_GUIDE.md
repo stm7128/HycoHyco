@@ -67,6 +67,7 @@
 | `NicoTrustedUrls.kt` | 公式ドメイン（`nicovideo.jp`・`dmc.nico`・`nimg.jp`）の HTTPS 検証およびコメント API URL ビルダー |
 | `NicoAuthApiClient.kt` | ログイン中のアカウントプロフィール（`/v1/users/me`）取得・セッション検証クライアント |
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（マイリスト一覧・追加/削除・フォロー新着タイムライン）クライアント |
+| `CloudRateLimitTracker.kt` | セッション世代と API 系統ごとの 429 待機期限をプロセス内で共有・判定するトラッカー |
 | `NicoCollectionPageApi.kt` | あとで見る・マイリスト・所有マイリスト一覧・シリーズの単発 GET 読取と欠損保持デコードを行うクライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
@@ -395,6 +396,7 @@
 | `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド視聴/いいね履歴・要求世代照合・同期キャンセル解除・追加読込手動再試行拡張 |
 | `LibraryCloudNicoruHistoryOperations.kt` | `LibraryViewModel` のクラウド「ニコられた」「ニコった」履歴および投稿者フィルタ切替拡張 |
 | `LibraryCloudMylistOperations.kt` | `LibraryViewModel` の公式「あとで見る」「マイリスト」取得・詳細切替/キャンセル・一覧/詳細エラー状態管理拡張 |
+| `LibraryCloudMylistRetryOperations.kt` | `LibraryViewModel` の「通常更新」「失敗要求の再試行」「並び順変更」を分離して扱う拡張 |
 | `LibraryScreen.kt` | ライブラリ画面本体（サブタブ切替・プレイリスト作成ダイアログ） |
 | `LibraryTabContainers.kt` | 履歴統合コンテナおよびマイリスト統合コンテナ |
 | `WatchHistoryViews.kt` | 端末視聴履歴一覧（進捗率・経過時間表示・個別/全削除） |

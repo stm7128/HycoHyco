@@ -58,6 +58,7 @@ fun CloudMylistDetailView(
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onDeleteVideo: ((String, Long) -> Unit)? = null,
     onRefresh: () -> Unit = {},
+    onRetry: () -> Unit = onRefresh,
     onEditMylist: ((String, String, Boolean, Long) -> Unit)? = null,
     onDeleteMylist: ((Long) -> Unit)? = null,
     onBatchDownload: (() -> Unit)? = null,
@@ -156,7 +157,7 @@ fun CloudMylistDetailView(
             CloudEmptyErrorState(
                 errorMessage = errorMessage,
                 isRefreshing = isLoading,
-                onRetry = onRefresh,
+                onRetry = onRetry,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             )
         } else if (entries.isEmpty()) {
@@ -183,7 +184,7 @@ fun CloudMylistDetailView(
             val sortedVideos = videos
 
             if (errorMessage != null) {
-                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
+                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRetry)
             }
             if (excludedCount > 0) {
                 HycoText(
@@ -267,8 +268,7 @@ fun CloudMylistDetailView(
 
     if (onEditMylist != null) {
         MylistEditorDialog(editingGeneration != null, mylist, onDismiss = { editingGeneration = null }) { name, description, isPublic ->
-            val capturedGen = editingGeneration
-            editingGeneration = null
+            val capturedGen = editingGeneration; editingGeneration = null
             if (capturedGen != null) onEditMylist(name, description, isPublic, capturedGen)
         }
     }

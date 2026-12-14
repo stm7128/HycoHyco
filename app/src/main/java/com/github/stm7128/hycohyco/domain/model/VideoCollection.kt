@@ -91,6 +91,7 @@ data class LoadedVideoCollection(
     val totalCount: Int? = null,
     val excludedCount: Int = 0,
     val entries: List<CollectionVideoEntry> = videos.map { CollectionVideoEntry(it, it.cloudItemId) },
+    val isSortOrderUnspecified: Boolean = false,
 ) {
     val hasTotalCount: Boolean get() = totalCount != null
 }

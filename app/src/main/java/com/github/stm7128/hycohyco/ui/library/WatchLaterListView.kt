@@ -51,6 +51,7 @@ fun WatchLaterListView(
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onDeleteVideo: ((String, Long) -> Unit)? = null,
     onRefresh: () -> Unit = {},
+    onRetry: () -> Unit = onRefresh,
     onBatchDownload: (() -> Unit)? = null,
     errorMessage: String? = null,
     bottomPadding: Dp = 0.dp,
@@ -95,7 +96,7 @@ fun WatchLaterListView(
         CloudEmptyErrorState(
             errorMessage = errorMessage,
             isRefreshing = isLoading,
-            onRetry = onRefresh,
+            onRetry = onRetry,
             modifier = modifier
         )
     } else if (entries.isEmpty()) {
@@ -130,7 +131,7 @@ fun WatchLaterListView(
     } else {
         Column(modifier = modifier.fillMaxSize()) {
             if (errorMessage != null) {
-                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
+                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRetry)
             }
             if (isSelectionActive) {
                 LibrarySelectionBar(

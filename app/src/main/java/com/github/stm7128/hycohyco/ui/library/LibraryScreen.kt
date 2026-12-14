@@ -160,6 +160,7 @@ fun LibraryScreen(
                 onVideoClickWithQueue = onPlayCollectionItem,
                 onDeleteVideo = if (isOwned) ({ itemId, gen -> viewModel.deleteCloudMylistItem(active.id, itemId, gen) }) else null,
                 onRefresh = { viewModel.openCloudMylist(active) },
+                onRetry = { viewModel.retryCloudMylistDetail() },
                 onEditMylist = { name, description, isPublic, gen -> viewModel.updateCloudMylist(active.id, name, description, isPublic, gen) },
                 onDeleteMylist = { gen -> viewModel.deleteCloudMylist(active.id, gen) },
                 onBatchDownload = {

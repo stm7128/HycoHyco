@@ -80,6 +80,7 @@ class CollectionDetailState(
     private var activeJob: Job? = null
     private var requestId = 0
     private var lastRequestedSort: VideoSortOrder? = null
+    private var allowSortSelection = true
 
     fun open(
         newTarget: VideoCollectionTarget,
@@ -88,6 +89,7 @@ class CollectionDetailState(
         displayInitialSort: VideoSortOrder = initialSort ?: defaultSortOptions.firstOrNull() ?: VideoSortOrder.ADDED_AT_DESC,
     ) {
         reset(defaultSort = displayInitialSort, defaultSortOptions = defaultSortOptions)
+        allowSortSelection = defaultSortOptions.isNotEmpty()
         target = newTarget
         lastRequestedSort = initialSort
         launchLoad(requestTarget = newTarget, sortOrder = initialSort, isSortRequest = false)
@@ -159,7 +161,7 @@ class CollectionDetailState(
                         collection = loaded
                         videos = loaded.videos
                         selectedSort = loaded.appliedSortOrder
-                        availableSortOrders = loaded.availableSortOrders
+                        availableSortOrders = if (allowSortSelection) loaded.availableSortOrders else emptyList()
                         excludedCount = loaded.excludedCount
                         errorMessage = null
                         hasLoadedSuccessfully = true

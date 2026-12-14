@@ -236,8 +236,8 @@ class UserDetailState(
         if (series != null) {
             detailState.open(
                 newTarget = VideoCollectionTarget.Series(series.id),
-                initialSort = VideoSortOrder.REGISTERED_AT_ASC,
-                defaultSortOptions = VideoSortOrder.SERIES_SORT_ORDERS,
+                initialSort = null,
+                defaultSortOptions = emptyList(),
             )
         }
     }
@@ -249,7 +249,7 @@ class UserDetailState(
             detailState.open(
                 newTarget = VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.PUBLIC),
                 initialSort = null,
-                defaultSortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
+                defaultSortOptions = emptyList(),
             )
         }
     }
