@@ -10,6 +10,7 @@ import kotlin.math.max
 data class DanmakuLayoutScaleSpec(
     val textScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
     val speedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
+    val areaMode: DanmakuAreaMode = DanmakuAreaMode.ALL,
 )
 
 /**
@@ -57,7 +58,25 @@ object DanmakuScaleMetrics {
         DanmakuLayoutScaleSpec(
             textScale = normalizeTextScale(settings.scale),
             speedScale = normalizeSpeedScale(settings.speedScale),
+            areaMode = settings.areaMode,
         )
+
+    /** 画面向きと表示領域モードから単一の使用可能上下境界 `(usableTop, usableBottom)` を算出する。 */
+    fun resolveUsableBounds(isPortraitMode: Boolean, areaMode: DanmakuAreaMode): Pair<Float, Float> {
+        val virtualHeight = if (isPortraitMode) DanmakuConfig.PORTRAIT_VIRTUAL_HEIGHT else DanmakuConfig.VIRTUAL_HEIGHT
+        val baseTop = if (isPortraitMode) DanmakuConfig.PORTRAIT_SAFE_TOP_MARGIN else 0f
+        val baseBottom = if (isPortraitMode) virtualHeight * DanmakuConfig.PORTRAIT_SAFE_BOTTOM_RATIO else virtualHeight
+        val bottom = when (areaMode) {
+            DanmakuAreaMode.ALL -> baseBottom
+            DanmakuAreaMode.TOP_HALF -> baseTop + (baseBottom - baseTop) * 0.5f
+            DanmakuAreaMode.AVOID_SUBTITLE -> minOf(baseBottom, virtualHeight * 0.82f)
+        }
+        return baseTop to bottom.coerceAtLeast(baseTop + 1f)
+    }
+
+    /** 流れるコメントの先行出現時間（ミリ秒）を速度倍率に応じて算出する。 */
+    fun resolvePreAppearMs(speedScale: Float): Long =
+        (DanmakuConfig.FLOW_PRE_APPEAR_MS / normalizeSpeedScale(speedScale)).toLong()
 
     /**
      * 2つの表示設定の間でレイアウト再計算が必要な変更（scale / speedScale）があるかを判定する

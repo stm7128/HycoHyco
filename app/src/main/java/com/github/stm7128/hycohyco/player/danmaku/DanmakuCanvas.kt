@@ -65,6 +65,7 @@ fun DanmakuCanvas(
             color = 0xFFFFEE00.toInt() // 公式準拠のイエロー (#FFEE00)
         }
     }
+    val fontMetrics = remember { Paint.FontMetrics() }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val currentPositionMs = positionProvider()
@@ -100,8 +101,6 @@ fun DanmakuCanvas(
         drawContext.canvas.nativeCanvas.withSave {
             clipRect(0f, 0f, canvasWidth, canvasHeight)
 
-            val speedScale = DanmakuScaleMetrics.normalizeSpeedScale(settings.speedScale)
-
             // 二分探索で現在の再生位置に関連する範囲のみを高速走査 (I-04)
             val maxFlowDuration = (DanmakuConfig.FLOW_DURATION_MS / DanmakuScaleMetrics.MIN_SCALE).toLong() + 500L
             val minStartMs = currentPositionMs - maxFlowDuration
@@ -125,38 +124,16 @@ fun DanmakuCanvas(
                     break
                 }
 
-                // 流れるコメント (NAKA) の場合は計算済み速度と現在速度の差分のみを補正
-                val layoutSpeedScale = DanmakuScaleMetrics.normalizeSpeedScale(item.appliedSpeedScale)
-                val relativeSpeed = (speedScale / layoutSpeedScale).coerceAtLeast(0.1f)
-                val effectiveDuration = if (item.comment.position == CommentPosition.NAKA) {
-                    ((item.endMs - item.startMs) / relativeSpeed).toLong()
-                } else {
-                    item.endMs - item.startMs
-                }
-                val effectiveEndMs = item.startMs + effectiveDuration
-
-                // 現在時刻が表示期間内でないアイテムはスキップ
-                if (currentPositionMs > effectiveEndMs) {
+                // 半開区間 [startMs, endMs) で表示判定し、再レイアウト完了前は appliedSpeedScale で一貫描画する
+                if (currentPositionMs >= item.endMs) {
                     continue
                 }
 
-                // 表示領域制限 (areaMode) によるフィルタリング
-                when (settings.areaMode) {
-                    DanmakuAreaMode.ALL -> Unit
-                    DanmakuAreaMode.TOP_HALF -> {
-                        if (item.virtualY > virtualHeight * 0.5f) continue
-                    }
-                    DanmakuAreaMode.AVOID_SUBTITLE -> {
-                        if ((item.virtualY + item.totalHeight) > virtualHeight * 0.82f) continue
-                    }
-                }
-
-                // レイアウト時点でスケーリング済みのため、描画ではビューポート倍率 [scale] のみを適用（二重倍率防止）
                 val realTextWidth = item.textWidth * scale
                 val realX = if (item.comment.position != CommentPosition.NAKA) {
                     offsetX + ((virtualWidth * scale) - realTextWidth) / 2f
                 } else {
-                    val virtualX = item.calculateVirtualX(currentPositionMs, speedScale)
+                    val virtualX = item.calculateVirtualX(currentPositionMs, item.appliedSpeedScale)
                     offsetX + (virtualX * scale)
                 }
                 val baseRealY = offsetY + (item.virtualY * scale)
@@ -204,14 +181,13 @@ fun DanmakuCanvas(
                 fillPaint.color = commentColor
                 fillPaint.alpha = finalAlpha
 
-                // 複数行コメント (CA) の行ごとの描画
-                var currentLineY = baseRealY + (realFontSize * 0.9f)
-                for (line in item.lines) {
-                    // パス 1: 黒縁取り
+                // 複数行コメント (CA) の行ごとの描画（FontMetrics 垂直中央補正＋インデックスループ）
+                fillPaint.getFontMetrics(fontMetrics)
+                var currentLineY = baseRealY + (realLineHeight - (fontMetrics.ascent + fontMetrics.descent)) / 2f
+                for (lineIndex in 0 until item.lines.size) {
+                    val line = item.lines[lineIndex]
                     drawText(line, realX, currentLineY, strokePaint)
-                    // パス 2: 本体色塗りつぶし
                     drawText(line, realX, currentLineY, fillPaint)
-
                     currentLineY += realLineHeight
                 }
 

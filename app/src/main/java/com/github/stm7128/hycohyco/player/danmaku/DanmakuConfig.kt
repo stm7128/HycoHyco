@@ -24,14 +24,20 @@ object DanmakuConfig {
     /** 縦型ショート時の下部境界比率 (下部タイトル・本編バナー領域を回避) */
     const val PORTRAIT_SAFE_BOTTOM_RATIO = 0.72f
 
-    /** 流れるコメント (NAKA) の画面通過時間 (ミリ秒) */
-    const val FLOW_DURATION_MS = 4000L
+    /** 流れるコメント (NAKA) の基準時刻前の先行出現時間 (ミリ秒) */
+    const val FLOW_PRE_APPEAR_MS = 1000L
+
+    /** 流れるコメント (NAKA) の基準時刻後の表示継続時間 (ミリ秒) */
+    const val FLOW_POST_APPEAR_MS = 3000L
+
+    /** 流れるコメント (NAKA) の画面通過時間 (ミリ秒・公式互換を目指した描画タイミング) */
+    const val FLOW_DURATION_MS = FLOW_PRE_APPEAR_MS + FLOW_POST_APPEAR_MS
 
     /** 固定コメント (UE / SHITA) の表示時間 (ミリ秒) */
     const val FIXED_DURATION_MS = 3000L
 
-    /** デフォルトのレーン数 (標準サイズの行高 32px に基づく 360 / 32 ≒ 11レーン) */
-    const val DEFAULT_LANE_COUNT = 11
+    /** デフォルトのレーン数 (標準サイズの行高 30px に基づく 360 / 30 = 12レーン) */
+    const val DEFAULT_LANE_COUNT = 12
 
     /** 縦型ショート時のレーン数 */
     const val PORTRAIT_LANE_COUNT = 14
@@ -46,15 +52,15 @@ object DanmakuConfig {
     const val PORTRAIT_FONT_SIZE_MEDIUM = 21.0f
     const val PORTRAIT_FONT_SIZE_SMALL = 15.0f
 
-    /** 基準行高 (仮想キャンバス px) */
-    const val LINE_HEIGHT_BIG = 45.0f
-    const val LINE_HEIGHT_MEDIUM = 32.0f
-    const val LINE_HEIGHT_SMALL = 22.0f
+    /** 基準行高 (仮想キャンバス px・12% 縁取りを考慮しつつ不要余白を抑制) */
+    const val LINE_HEIGHT_BIG = 43.0f
+    const val LINE_HEIGHT_MEDIUM = 30.0f
+    const val LINE_HEIGHT_SMALL = 20.0f
 
     /** 縦型ショート時の基準行高 (360x640 基準) */
-    const val PORTRAIT_LINE_HEIGHT_BIG = 34.0f
-    const val PORTRAIT_LINE_HEIGHT_MEDIUM = 26.0f
-    const val PORTRAIT_LINE_HEIGHT_SMALL = 19.0f
+    const val PORTRAIT_LINE_HEIGHT_BIG = 31.0f
+    const val PORTRAIT_LINE_HEIGHT_MEDIUM = 24.0f
+    const val PORTRAIT_LINE_HEIGHT_SMALL = 17.0f
 
     /** コメントのアウトライン (黒縁取り) の太さ比率 */
     const val STROKE_WIDTH_RATIO = 0.12f

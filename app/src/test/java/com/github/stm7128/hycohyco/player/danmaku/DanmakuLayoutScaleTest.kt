@@ -95,7 +95,7 @@ class DanmakuLayoutScaleTest {
             val items = DanmakuLayoutEngine.buildRenderItems(listOf(naka, fixed), settings = DanmakuDisplaySettings(speedScale = speed))
             assertEquals(expectedDuration, items[0].endMs - items[0].startMs)
             assertEquals(DanmakuConfig.FIXED_DURATION_MS, items[1].endMs - items[1].startMs)
-            val halfTime = 1000L + expectedDuration / 2L
+            val halfTime = items[0].startMs + expectedDuration / 2L
             val defaultX = items[0].calculateVirtualX(halfTime)
             val explicitX = items[0].calculateVirtualX(halfTime, speed)
             assertEquals(defaultX, explicitX, 0.01f)
