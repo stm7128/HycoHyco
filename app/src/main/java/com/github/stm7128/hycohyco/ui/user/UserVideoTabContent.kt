@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -46,15 +47,18 @@ fun UserVideoTabContent(
     pagingState: UserVideoPagingState,
     isActiveTab: Boolean,
     emptyMessage: String = "投稿動画がありません",
+    listState: LazyListState = rememberLazyListState(),
+    manageScrollToTop: Boolean = true,
     onVideoItemClick: (VideoSummary, List<VideoSummary>) -> Unit,
 ) {
     val colors = HycoTheme.colors
     val videos = pagingState.videos
-    val listState = rememberLazyListState()
 
-    LaunchedEffect(pagingState.scrollToTopTrigger) {
-        if (pagingState.scrollToTopTrigger > 0) {
-            listState.scrollToItem(0)
+    if (manageScrollToTop) {
+        LaunchedEffect(pagingState.scrollToTopTrigger) {
+            if (pagingState.scrollToTopTrigger > 0) {
+                listState.scrollToItem(0)
+            }
         }
     }
 
@@ -147,7 +151,7 @@ fun UserVideoTabContent(
                 }
             }
 
-            videos.isEmpty() && !pagingState.hasMore -> {
+            videos.isEmpty() && !pagingState.hasMore && pagingState.loadMoreErrorMessage == null && !pagingState.isLoadingMore -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     HycoText(emptyMessage, color = colors.onSurfaceVariant)
                 }
@@ -182,6 +186,7 @@ fun UserVideoTabContent(
                         item(key = "load_more_error_footer") {
                             InlineRetryBanner(
                                 message = pagingState.loadMoreErrorMessage.orEmpty(),
+                                retryLabel = if (pagingState.loadMoreRetryKind == LoadMoreRetryKind.RELOAD_FROM_START) "先頭から再取得" else "再試行",
                                 onRetry = { pagingState.retryLoadMore() },
                             )
                         }
@@ -195,6 +200,7 @@ fun UserVideoTabContent(
 @Composable
 private fun InlineRetryBanner(
     message: String,
+    retryLabel: String = "再試行",
     onRetry: () -> Unit,
 ) {
     val colors = HycoTheme.colors
@@ -217,7 +223,7 @@ private fun InlineRetryBanner(
                 color = colors.error,
                 modifier = Modifier.weight(1f),
             )
-            HycoTextButton(text = "再試行", onClick = onRetry)
+            HycoTextButton(text = retryLabel, onClick = onRetry)
         }
     }
 }

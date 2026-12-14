@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -79,6 +80,11 @@ fun UserDetailSheet(
     )
     SideEffect { state.onFollowChanged = onFollowChanged }
     var selectedTab by remember(currentUserId, sessionGeneration.generation) { mutableIntStateOf(0) }
+    val listKey = if (visible) "${currentUserId}_${sessionGeneration.generation}" else "closed"
+    val videoListState = remember(listKey) { LazyListState() }
+    val shortListState = remember(listKey) { LazyListState() }
+    var consumedVideoScrollTrigger by remember(listKey) { mutableIntStateOf(0) }
+    var consumedShortScrollTrigger by remember(listKey) { mutableIntStateOf(0) }
     var showMylistShareSheet by remember { mutableStateOf(false) }
     var showSeriesShareSheet by remember { mutableStateOf(false) }
 
@@ -204,8 +210,20 @@ fun UserDetailSheet(
                 )
             }
 
+            val activeTab = UserDetailTab.entries.getOrNull(selectedTab)
+            LaunchedEffect(visible, activeTab, state.videoPaging.scrollToTopTrigger) {
+                if (visible && activeTab == UserDetailTab.VIDEOS && state.videoPaging.scrollToTopTrigger > consumedVideoScrollTrigger) {
+                    consumedVideoScrollTrigger = state.videoPaging.scrollToTopTrigger
+                    videoListState.scrollToItem(0)
+                }
+            }
+            LaunchedEffect(visible, activeTab, state.shortPaging.scrollToTopTrigger) {
+                if (visible && activeTab == UserDetailTab.SHORTS && state.shortPaging.scrollToTopTrigger > consumedShortScrollTrigger) {
+                    consumedShortScrollTrigger = state.shortPaging.scrollToTopTrigger
+                    shortListState.scrollToItem(0)
+                }
+            }
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-                val activeTab = UserDetailTab.entries.getOrNull(selectedTab)
                 if (hasDrillDown) {
                     UserDetailDrillDownContent(
                         state = state,
@@ -218,12 +236,16 @@ fun UserDetailSheet(
                         UserDetailTab.VIDEOS -> UserVideoTabContent(
                             pagingState = state.videoPaging,
                             isActiveTab = visible && activeTab == UserDetailTab.VIDEOS,
+                            listState = videoListState,
+                            manageScrollToTop = false,
                             onVideoItemClick = openSelectedItem,
                         )
                         UserDetailTab.SHORTS -> UserVideoTabContent(
                             pagingState = state.shortPaging,
                             isActiveTab = visible && activeTab == UserDetailTab.SHORTS,
                             emptyMessage = "ショート動画がありません",
+                            listState = shortListState,
+                            manageScrollToTop = false,
                             onVideoItemClick = openSelectedItem,
                         )
                         UserDetailTab.SERIES -> if (state.isLoading) {

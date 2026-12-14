@@ -167,18 +167,25 @@ class UserVideoPagingStateTest {
     fun `T03_T06_重複ページ停止と並び替えおよび追加失敗時の完成一覧維持と手動再試行`() = runTest {
         var shouldFailSort = true
         var shouldFailMore = true
+        var shouldFixDuplicate = false
+        val requestedPages = mutableListOf<Pair<Int, VideoSortOrder>>()
         val paging = UserVideoPagingState(pageSize = 2, scope = this) { page, sort ->
+            requestedPages += page to sort
             when {
                 sort == VideoSortOrder.LIKE_COUNT_DESC && shouldFailSort ->
                     Result.failure(RuntimeException("並び替え失敗"))
                 sort == VideoSortOrder.LIKE_COUNT_DESC ->
                     Result.success(UserVideoPage(listOf(video("smLiked1")), totalCount = 1, rawItemCount = 1))
-                page == 1 ->
+                page == 1 && !shouldFixDuplicate ->
                     Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+                page == 1 ->
+                    Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 3, rawItemCount = 2))
                 page == 2 && shouldFailMore ->
                     Result.failure(RuntimeException("追加失敗"))
-                page == 2 ->
+                page == 2 && !shouldFixDuplicate ->
                     Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+                page == 2 ->
+                    Result.success(UserVideoPage(listOf(video("sm3")), totalCount = 3, rawItemCount = 1))
                 else -> UserVideoPage().let { Result.success(it) }
             }
         }
@@ -186,7 +193,7 @@ class UserVideoPagingStateTest {
         paging.loadInitial()
         advanceUntilIdle()
 
-        // 並び替え失敗時は元の完成一覧・並び名を維持し、再試行で成功する
+        // 並び替え失敗時は元の完成一覧・並び名を維持し、失敗した条件で再試行できる
         paging.selectSort(VideoSortOrder.LIKE_COUNT_DESC)
         advanceUntilIdle()
         assertEquals(VideoSortOrder.REGISTERED_AT_DESC, paging.appliedSort)
@@ -194,19 +201,32 @@ class UserVideoPagingStateTest {
         assertNotNull(paging.sortErrorMessage)
         assertEquals(VideoSortOrder.LIKE_COUNT_DESC, paging.failedSortRetry)
 
-        // 追加失敗時は既存一覧とページ番号を維持し、自動停止→手動再試行で再開する
+        // 追加通信失敗時は確定したページ番号・消費数・hasMoreを維持し、手動で同じ2ページ目を1回だけ要求
         paging.loadMore(auto = true)
         advanceUntilIdle()
         assertEquals(1, paging.currentPage)
-        assertNotNull(paging.loadMoreErrorMessage)
+        assertEquals(2, paging.consumedRawCount)
+        assertTrue(paging.hasMore)
+        assertEquals(LoadMoreRetryKind.RETRY_PAGE, paging.loadMoreRetryKind)
         assertFalse(paging.canAutoLoadMore)
 
         shouldFailMore = false
-        paging.retryLoadMore() // page 2 は重複のみのため異常停止
+        paging.retryLoadMore() // page 2 は重複のみのため確定せず異常停止（RELOAD_FROM_START）
         advanceUntilIdle()
-        assertFalse(paging.hasMore)
+        assertEquals(1, paging.currentPage)
+        assertEquals(2, paging.consumedRawCount)
         assertTrue(paging.isAutoLoadStoppedByAnomaly)
+        assertEquals(LoadMoreRetryKind.RELOAD_FROM_START, paging.loadMoreRetryKind)
         assertNotNull(paging.loadMoreErrorMessage)
+        assertEquals(listOf(1, 1, 2, 2), requestedPages.map { it.first })
+
+        // 異常停止後の再試行は「先頭から再取得」で同じ適用順の1ページ目を要求
+        shouldFixDuplicate = true
+        paging.retryLoadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(1, 1, 2, 2, 1), requestedPages.map { it.first })
+        assertEquals(VideoSortOrder.REGISTERED_AT_DESC, requestedPages.last().second)
+        assertEquals(LoadMoreRetryKind.NONE, paging.loadMoreRetryKind)
 
         shouldFailSort = false
         paging.selectSort(VideoSortOrder.LIKE_COUNT_DESC)

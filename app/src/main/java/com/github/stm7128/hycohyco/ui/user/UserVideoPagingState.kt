@@ -12,9 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/**
- * 投稿者詳細の動画・ショートタブ共通のサーバー並び替え・ページング状態管理。
- */
+/** 追加取得失敗時の手動復旧方法。 */
+enum class LoadMoreRetryKind { NONE, RETRY_PAGE, RELOAD_FROM_START }
+
+/** 投稿者詳細の動画・ショートタブ共通のサーバー並び替え・ページング状態管理。 */
 class UserVideoPagingState(
     private val pageSize: Int = 25,
     private val scope: CoroutineScope,
@@ -46,19 +47,17 @@ class UserVideoPagingState(
         private set
     var loadMoreErrorMessage by mutableStateOf<String?>(null)
         private set
+    var loadMoreRetryKind by mutableStateOf(LoadMoreRetryKind.NONE)
+        private set
     var isAutoLoadStoppedByAnomaly by mutableStateOf(false)
         private set
     var scrollToTopTrigger by mutableIntStateOf(0)
         private set
 
     val canAutoLoadMore: Boolean
-        get() = hasMore &&
-            currentPage >= 1 &&
-            !isLoadingInitial &&
-            !isLoadingMore &&
-            pendingSort == null &&
-            loadMoreErrorMessage == null &&
-            !isAutoLoadStoppedByAnomaly
+        get() = hasMore && currentPage >= 1 && !isLoadingInitial && !isLoadingMore &&
+            pendingSort == null && loadMoreErrorMessage == null &&
+            loadMoreRetryKind == LoadMoreRetryKind.NONE && !isAutoLoadStoppedByAnomaly
 
     private var requestGeneration = 0L
     private var activeJob: Job? = null
@@ -74,10 +73,7 @@ class UserVideoPagingState(
         failedSortRetry = null
         isLoadingInitial = false
         isLoadingMore = false
-        initialErrorMessage = null
-        sortErrorMessage = null
-        loadMoreErrorMessage = null
-        isAutoLoadStoppedByAnomaly = false
+        clearErrorsAndAnomaly()
         if (clearList) {
             videos = emptyList()
             appliedSort = VideoSortOrder.REGISTERED_AT_DESC
@@ -139,6 +135,7 @@ class UserVideoPagingState(
         inFlightPage = targetPage
         isLoadingMore = true
         loadMoreErrorMessage = null
+        loadMoreRetryKind = LoadMoreRetryKind.NONE
         isAutoLoadStoppedByAnomaly = false
         activeJob?.cancel()
         activeJob = scope.launch {
@@ -150,8 +147,8 @@ class UserVideoPagingState(
                     },
                     onFailure = { error ->
                         if (gen != requestGeneration) return@fold
-                        loadMoreErrorMessage = error.localizedMessage?.takeIf { it.isNotBlank() }
-                            ?: "追加の読み込みに失敗しました"
+                        loadMoreErrorMessage = error.localizedMessage?.takeIf { it.isNotBlank() } ?: "追加の読み込みに失敗しました"
+                        loadMoreRetryKind = LoadMoreRetryKind.RETRY_PAGE
                         isAutoLoadStoppedByAnomaly = true
                     }
                 )
@@ -168,7 +165,13 @@ class UserVideoPagingState(
 
     /** 追加取得失敗時の手動再試行を実行する。 */
     fun retryLoadMore() {
-        loadMore(auto = false)
+        when (loadMoreRetryKind) {
+            LoadMoreRetryKind.RELOAD_FROM_START -> {
+                if (isLoadingInitial || isLoadingMore || pendingSort != null) return
+                startPageOneRequest(targetSort = appliedSort, keepCompletedOnFailure = videos.isNotEmpty())
+            }
+            LoadMoreRetryKind.RETRY_PAGE, LoadMoreRetryKind.NONE -> loadMore(auto = false)
+        }
     }
 
     private fun startPageOneRequest(
@@ -182,10 +185,7 @@ class UserVideoPagingState(
         isLoadingInitial = true
         pendingSort = targetSort
         failedSortRetry = null
-        initialErrorMessage = null
-        sortErrorMessage = null
-        loadMoreErrorMessage = null
-        isAutoLoadStoppedByAnomaly = false
+        clearErrorsAndAnomaly()
         if (!keepCompletedOnFailure) {
             videos = emptyList()
             totalCount = null
@@ -220,19 +220,27 @@ class UserVideoPagingState(
     private fun applyFirstPageSuccess(targetSort: VideoSortOrder, page: UserVideoPage) {
         val incomingTotal = page.totalCount
         val raw = page.rawItemCount.coerceAtLeast(page.videos.size)
-        val hasAnomaly = raw == 0 && incomingTotal != null && incomingTotal > 0
+        if (raw == 0 && incomingTotal != null && incomingTotal > 0) {
+            applyFirstPageFailure(targetSort, videos.isNotEmpty(), IllegalStateException("動画一覧を取得できませんでした（総数との不整合）"))
+            return
+        }
         videos = page.videos
         appliedSort = targetSort
         totalCount = incomingTotal
         consumedRawCount = raw
         currentPage = 1
         failedSortRetry = null
-        initialErrorMessage = if (hasAnomaly) "動画一覧を取得できませんでした（総数との不整合）" else null
+        clearErrorsAndAnomaly()
+        hasMore = computeHasMore(raw, incomingTotal)
+        scrollToTopTrigger++
+    }
+
+    private fun clearErrorsAndAnomaly() {
+        initialErrorMessage = null
         sortErrorMessage = null
         loadMoreErrorMessage = null
-        isAutoLoadStoppedByAnomaly = hasAnomaly
-        hasMore = if (hasAnomaly) false else computeHasMore(raw, incomingTotal)
-        scrollToTopTrigger++
+        loadMoreRetryKind = LoadMoreRetryKind.NONE
+        isAutoLoadStoppedByAnomaly = false
     }
 
     private fun applyFirstPageFailure(
@@ -255,41 +263,34 @@ class UserVideoPagingState(
         val incomingTotal = page.totalCount
         val raw = page.rawItemCount.coerceAtLeast(page.videos.size)
         val newConsumed = consumedRawCount + raw
-        totalCount = incomingTotal
-
         if (raw == 0) {
-            consumedRawCount = newConsumed
-            hasMore = false
             if (incomingTotal != null && newConsumed < incomingTotal) {
                 isAutoLoadStoppedByAnomaly = true
-                loadMoreErrorMessage = "続きの動画を取得できませんでした（総数との不整合）"
+                loadMoreRetryKind = LoadMoreRetryKind.RELOAD_FROM_START
+                loadMoreErrorMessage = "続きの動画を取得できませんでした（総数との不整合）。先頭から再取得してください"
+                return
             }
+            totalCount = incomingTotal
+            consumedRawCount = newConsumed
+            hasMore = false
             return
         }
-
         val existingIds = videos.mapTo(HashSet(videos.size)) { it.contentId }
         val appended = page.videos.filterNot { it.contentId in existingIds }
         if (page.videos.isNotEmpty() && appended.isEmpty()) {
-            consumedRawCount = newConsumed
-            hasMore = false
             isAutoLoadStoppedByAnomaly = true
-            loadMoreErrorMessage = "重複ページを検出したため追加取得を停止しました。再取得してください"
+            loadMoreRetryKind = LoadMoreRetryKind.RELOAD_FROM_START
+            loadMoreErrorMessage = "重複ページを検出したため追加取得を停止しました。先頭から再取得してください"
             return
         }
-
         videos = videos + appended
+        totalCount = incomingTotal
         currentPage = targetPage
         consumedRawCount = newConsumed
+        loadMoreRetryKind = LoadMoreRetryKind.NONE
         hasMore = computeHasMore(newConsumed, incomingTotal, lastRawCount = raw)
     }
 
-    private fun computeHasMore(
-        consumedRaw: Int,
-        incomingTotal: Int?,
-        lastRawCount: Int = consumedRaw,
-    ): Boolean = if (incomingTotal != null) {
-        consumedRaw < incomingTotal
-    } else {
-        lastRawCount >= pageSize
-    }
+    private fun computeHasMore(consumedRaw: Int, incomingTotal: Int?, lastRawCount: Int = consumedRaw): Boolean =
+        if (incomingTotal != null) consumedRaw < incomingTotal else lastRawCount >= pageSize
 }
