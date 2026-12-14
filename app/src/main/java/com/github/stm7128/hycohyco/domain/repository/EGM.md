@@ -1,7 +1,7 @@
 # domain.repository
 
 ## Overview
-Repository interface contracts decoupling the domain and UI layers from concrete Ktor network clients, Room/SQLite persistence, DataStore preferences, and local file storage in `data/`.
+Repository 契約を定義し、ドメイン層と画面から、データ層の Ktor、SQLite、DataStore、ファイル保存の実装を分離する。
 
 ## Interface
 - `[AuthRepository.kt:AuthRepository]` - Observes `userSession` `Flow` and provides `importSessionCookie`, `refreshProfile`, and `logout`.
