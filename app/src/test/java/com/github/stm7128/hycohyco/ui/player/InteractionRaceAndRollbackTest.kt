@@ -135,6 +135,7 @@ class InteractionRaceAndRollbackTest {
         assertEquals(0L, vm.uiState.value.likeCount)
         assertNull(vm.uiState.value.likeThanksMessage)
         assertFalse(vm.uiState.value.isOwnerFollowed)
+        awaitState(vm.uiState) { !it.isCommentLoading }
         assertEquals(listOf("b1"), vm.uiState.value.comments.map { it.id })
         assertNull(vm.uiState.value.userFeedbackMessage)
 

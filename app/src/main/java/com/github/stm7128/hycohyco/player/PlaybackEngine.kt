@@ -6,6 +6,15 @@ import com.github.stm7128.hycohyco.player.model.PlaybackState
 import kotlinx.coroutines.flow.StateFlow
 
 /**
+ * 外部 STOP 受信時にメディア消去・状態初期化より前で同期採取する停止前スナップショット。
+ */
+data class ExternalStopSnapshot(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val wasTransitioning: Boolean = false,
+)
+
+/**
  * ViewModel・UI ヘルパーが動画再生エンジンを操作するための最小インターフェース。
  *
  * JVM 単体テストでは [ExoPlayer] や Android [android.content.Context] に依存しないテストダブルを注入できる。
@@ -22,7 +31,7 @@ interface PlaybackEngine {
 
     fun ensurePlaybackServiceStarted(): Boolean
     fun setAudioCoexistence(enabled: Boolean)
-    fun attachExternalStopHandler(owner: Any, onExternalStop: () -> Unit) {}
+    fun attachExternalStopHandler(owner: Any, onExternalStop: (ExternalStopSnapshot) -> Unit) {}
     fun detachExternalStopHandler(owner: Any) {}
     fun beginTransition(
         transitionToken: Long,

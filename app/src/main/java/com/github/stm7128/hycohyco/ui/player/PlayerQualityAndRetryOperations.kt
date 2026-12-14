@@ -177,7 +177,12 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                     playWhenReady = shouldPlay,
                     transitionToken = if (wasInitialPreparation) ticket.playbackGeneration else null,
                 )
-                if (!prepared) return@onSuccess
+                if (!prepared) {
+                    if (wasInitialPreparation && requestCoordinator.isQualityCurrent(ticket)) {
+                        playbackManager.abortTransition(ticket.playbackGeneration)
+                    }
+                    return@onSuccess
+                }
                 requestCoordinator.markPreparedByQualityChange(ticket)
                 val appliedQualityId = session.selectedVideoQualityId.ifBlank { qualityId }
                 updatePlayerUiState {

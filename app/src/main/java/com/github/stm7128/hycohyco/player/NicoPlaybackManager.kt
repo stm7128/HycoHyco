@@ -98,7 +98,7 @@ class NicoPlaybackManager(
         if (transitionGuard.abortTransition(transitionToken)) stop()
     }
 
-    override fun attachExternalStopHandler(owner: Any, onExternalStop: () -> Unit) =
+    override fun attachExternalStopHandler(owner: Any, onExternalStop: (ExternalStopSnapshot) -> Unit) =
         transitionGuard.attachExternalStopHandler(owner, onExternalStop)
 
     override fun detachExternalStopHandler(owner: Any) =
@@ -229,13 +229,27 @@ class NicoPlaybackManager(
     override fun stop() = stopInternal(notifyExternal = false)
 
     private fun stopInternal(notifyExternal: Boolean) {
+        // 停止・メディア消去より前に停止直前の再生位置・動画長を同期採取して進捗欠落を防ぐ
+        val preStopSnapshot = if (notifyExternal) capturePreStopSnapshot() else ExternalStopSnapshot()
         transitionGuard.clear()
         stopPositionPolling()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         _playbackState.value = PlaybackState.Idle
         snapshotStore?.updateFromPlayer(exoPlayer)
-        if (notifyExternal) transitionGuard.notifyExternalStopHandlers()
+        if (notifyExternal) transitionGuard.notifyExternalStopHandlers(preStopSnapshot)
+    }
+
+    private fun capturePreStopSnapshot(): ExternalStopSnapshot {
+        val transitioning = transitionGuard.isTransitioning
+        if (transitioning) return ExternalStopSnapshot(wasTransitioning = true)
+        val resolvedDur = getResolvedDuration().coerceAtLeast(0L)
+        val pos = if (_playbackState.value is PlaybackState.Ended && resolvedDur > 0L) {
+            resolvedDur
+        } else {
+            exoPlayer.currentPosition.coerceAtLeast(0L)
+        }
+        return ExternalStopSnapshot(positionMs = pos, durationMs = resolvedDur, wasTransitioning = false)
     }
 
     fun release() {

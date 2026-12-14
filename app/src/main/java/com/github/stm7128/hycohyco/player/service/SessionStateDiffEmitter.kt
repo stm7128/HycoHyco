@@ -5,14 +5,50 @@ import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.github.stm7128.hycohyco.player.NicoPlaybackTransitionGuard
 import java.util.IdentityHashMap
 
-/** メタデータ差分比較用の純粋 Kotlin キー。 */
+/**
+ * メタデータ差分比較用の純粋 Kotlin キー。
+ *
+ * 保証対象範囲: `title`, `artist`, `displayTitle`, `artworkUri`, `artworkData`（配列内容）,
+ * `mediaType`, `videoId`, `extrasVideoId`（その他の任意 `extras` キーは比較対象外）。
+ */
 internal data class SessionMetadataKey(
     val title: String?,
     val artist: String?,
+    val displayTitle: String?,
+    val artworkUri: String?,
+    val artworkData: ByteArray?,
+    val mediaType: Int?,
     val videoId: String?,
-)
+    val extrasVideoId: String?,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SessionMetadataKey) return false
+        return title == other.title &&
+            artist == other.artist &&
+            displayTitle == other.displayTitle &&
+            artworkUri == other.artworkUri &&
+            artworkData.contentEquals(other.artworkData) &&
+            mediaType == other.mediaType &&
+            videoId == other.videoId &&
+            extrasVideoId == other.extrasVideoId
+    }
+
+    override fun hashCode(): Int {
+        var result = title?.hashCode() ?: 0
+        result = 31 * result + (artist?.hashCode() ?: 0)
+        result = 31 * result + (displayTitle?.hashCode() ?: 0)
+        result = 31 * result + (artworkUri?.hashCode() ?: 0)
+        result = 31 * result + (artworkData?.contentHashCode() ?: 0)
+        result = 31 * result + (mediaType ?: 0)
+        result = 31 * result + (videoId?.hashCode() ?: 0)
+        result = 31 * result + (extrasVideoId?.hashCode() ?: 0)
+        return result
+    }
+}
 
 /** 各リスナーへ最後に通知済みの公開仮想状態。 */
 internal data class SessionVirtualSnapshot(
@@ -128,7 +164,12 @@ internal fun MediaMetadata.toSessionMetadataKey(videoId: String?): SessionMetada
     SessionMetadataKey(
         title = title?.toString(),
         artist = artist?.toString(),
+        displayTitle = displayTitle?.toString(),
+        artworkUri = artworkUri?.toString(),
+        artworkData = artworkData,
+        mediaType = mediaType,
         videoId = videoId,
+        extrasVideoId = extras?.getString(NicoPlaybackTransitionGuard.EXTRA_SESSION_VIDEO_ID),
     )
 
 /**

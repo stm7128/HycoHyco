@@ -248,6 +248,38 @@ class QueueAwareSessionPlayerVirtualDiffTest {
         assertEquals(180_000L, sessionPlayer.duration)
     }
 
+    @Test
+    fun `F-R04_artworkData配列内容やdisplayTitle変更でもメタデータ差分が通知される`() {
+        val playerState = FakeBridgePlayerState().apply {
+            metadata = MediaMetadata.Builder().setTitle("同一").setArtist("投稿者").setDisplayTitle("初期")
+                .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO).setArtworkData(byteArrayOf(1, 2, 3), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+        }
+        val sink = RecordingNotificationBridge()
+        val sessionPlayer = QueueAwareSessionPlayer(fakePlayer(playerState), PlaybackQueueBridge(), FakeControlDelegate(), sink)
+        val received = mutableListOf<MediaMetadata>()
+        sessionPlayer.addListener(object : Player.Listener {
+            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { received += mediaMetadata }
+        })
+        sessionPlayer.refreshSessionState()
+        received.clear(); sink.dispatchedEvents.clear()
+
+        // title・artist・videoId 同一のまま artworkData（同一長・別バイト）のみ更新 -> 通知される
+        playerState.metadata = playerState.metadata.buildUpon().setArtworkData(byteArrayOf(1, 2, 9), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+        sessionPlayer.refreshSessionState()
+        assertEquals(1, received.size)
+        assertTrue(sink.dispatchedEvents.single().second.contains(Player.EVENT_MEDIA_METADATA_CHANGED))
+
+        // 同内容配列の再設定では重複通知せず、displayTitle/mediaType 変化時は再通知される
+        received.clear(); sink.dispatchedEvents.clear()
+        playerState.metadata = playerState.metadata.buildUpon().setArtworkData(byteArrayOf(1, 2, 9), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+        sessionPlayer.refreshSessionState()
+        assertTrue(received.isEmpty())
+
+        playerState.metadata = playerState.metadata.buildUpon().setDisplayTitle("更新後").setMediaType(MediaMetadata.MEDIA_TYPE_MIXED).build()
+        sessionPlayer.refreshSessionState()
+        assertEquals(1, received.size)
+    }
+
     private fun createUnsafeOrDummyEvents(): Player.Events? = runCatching {
         val unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
         unsafeField.isAccessible = true

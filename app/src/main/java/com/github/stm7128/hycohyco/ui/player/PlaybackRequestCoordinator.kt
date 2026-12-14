@@ -31,6 +31,7 @@ internal class PlaybackRequestCoordinator {
         private set
     var qualityGeneration: Long = 0L
         private set
+    private var initialQualityGeneration: Long = 0L
     var activeVideoId: String? = null
         private set
     var lastPlayRequest: PlaybackStartRequest? = null
@@ -47,6 +48,7 @@ internal class PlaybackRequestCoordinator {
     fun beginPlayback(request: PlaybackStartRequest): PlaybackRequestTicket {
         playbackGeneration++
         qualityGeneration++
+        initialQualityGeneration = qualityGeneration
         activeVideoId = request.videoId
         lastPlayRequest = request
         hasPreparedCurrentVideo = false
@@ -106,12 +108,19 @@ internal class PlaybackRequestCoordinator {
     fun closePlayback() {
         playbackGeneration++
         qualityGeneration++
+        initialQualityGeneration = qualityGeneration
         activeVideoId = null
         lastPlayRequest = null
         hasPreparedCurrentVideo = false
         hasReachedReadyForCurrentVideo = false
         preparedVideoId = null
     }
+
+    /** 初回 `playJob` が現在も有効な画質世代の遷移所有権を保持しているかを返す。 */
+    fun hasActiveInitialPlayTicket(): Boolean =
+        !hasPreparedCurrentVideo &&
+            activeVideoId != null &&
+            initialQualityGeneration == qualityGeneration
 
     fun isPlaybackCurrent(ticket: PlaybackRequestTicket): Boolean =
         activeVideoId == ticket.videoId && playbackGeneration == ticket.playbackGeneration

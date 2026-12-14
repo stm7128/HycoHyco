@@ -171,52 +171,37 @@ internal fun PlayerViewModel.handlePlaybackStateUpdate(state: PlaybackState) {
     }
 }
 
-/** OS 等の外部経路から停止要求を受けた際に進行中の再生・画質変更要求を同期無効化する。 */
-internal fun PlayerViewModel.registerExternalStopHandler() {
-    playbackManager.attachExternalStopHandler(this) { handleExternalStop() }
-}
-
-internal fun PlayerViewModel.handleExternalStop() {
-    val hasActiveRequest = requestCoordinator.activeVideoId != null ||
-        playJob?.isActive == true ||
-        qualityChangeJob?.isActive == true ||
-        uiState.value.activeVideoId != null ||
-        uiState.value.isLoading
-    if (!hasActiveRequest) return
-    seriesCountdownJob?.cancel(); seriesCountdownJob = null
-    cancelPlaybackScopedJobs()
-    queueMetadataJob?.cancel(); queueMetadataGeneration++
-    requestCoordinator.closePlayback()
-    sleepTimerManager?.clearPendingVideoEndStop()
-    updatePlayerUiState {
-        it.copy(
-            isLoading = false,
-            activeVideoId = null,
-            nextVideoCountdownSeconds = null,
-        )
-    }
-}
-
-/** ライブ再生位置・動画長を同期採取し、指定スコープで進捗を保存する。 */
+/** ライブ再生位置・動画長を同期採取し、READY 到達済み動画のみ指定スコープで進捗を保存する。 */
 internal fun PlayerViewModel.saveProgressWithSnapshot(
     targetScope: CoroutineScope,
     logPrefix: String,
 ) {
     val detail = uiState.value.videoDetail ?: return
-    if (requestCoordinator.preparedVideoId != detail.id || playbackManager.isTransitioning) return
+    if (requestCoordinator.preparedVideoId != detail.id ||
+        !requestCoordinator.hasReachedReadyForCurrentVideo ||
+        playbackManager.isTransitioning
+    ) return
     val snapshot = PlayerResumeHelper.captureProgressSnapshot(
         detail = detail,
         playbackState = uiState.value.playbackState,
         livePositionMs = playbackManager.currentPositionMs,
         liveDurationMs = playbackManager.durationMs,
     )
+    launchSaveProgressSnapshot(targetScope, logPrefix, snapshot)
+}
+
+internal fun PlayerViewModel.launchSaveProgressSnapshot(
+    targetScope: CoroutineScope,
+    logPrefix: String,
+    snapshot: ProgressSnapshot,
+) {
     targetScope.launch {
         try {
             PlayerResumeHelper.saveProgressSnapshot(libraryRepository, snapshot)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            safeLogW("PlayerViewModel", "$logPrefix: videoId=${detail.id}", e)
+            safeLogW("PlayerViewModel", "$logPrefix: videoId=${snapshot.detail.id}", e)
         }
     }
 }

@@ -153,6 +153,11 @@ class PlayerTransitionEdgeCasesTest {
 
         vm.playVideo("smA")
         advanceUntilIdle()
+        // READY 到達時の自動保存を消化してログをクリアした上で再生位置を進め、動画切替時の順序を厳密検証
+        engine.playbackState.value = PlaybackState.Ready(true, 1_000L, 120_000L, 1_000L)
+        advanceUntilIdle()
+        eventLog.clear()
+        engine.livePositionMs = 25_000L
         vm.playVideo("smB")
         advanceUntilIdle()
 

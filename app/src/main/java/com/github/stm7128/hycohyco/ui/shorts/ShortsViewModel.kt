@@ -102,7 +102,7 @@ class ShortsViewModel(
     init {
         observeAccountSession()
         observeShortsPreferencesAndLibrary()
-        playbackManager.attachExternalStopHandler(this) { handleExternalStop() }
+        playbackManager.attachExternalStopHandler(this) { _ -> handleExternalStop() }
     }
 
     internal fun updateUiState(transform: (ShortsUiState) -> ShortsUiState) {

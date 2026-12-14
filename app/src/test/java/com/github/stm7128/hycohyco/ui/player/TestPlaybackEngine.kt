@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
+import com.github.stm7128.hycohyco.player.ExternalStopSnapshot
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import java.util.IdentityHashMap
@@ -27,11 +28,11 @@ internal open class TestPlaybackEngine(
     var lastAbortedToken: Long? = null
     var lastPreparedVideoId: String? = null
     var prepareInvocationCount: Int = 0
-    private val externalStopHandlers = IdentityHashMap<Any, () -> Unit>()
+    private val externalStopHandlers = IdentityHashMap<Any, (ExternalStopSnapshot) -> Unit>()
 
     override fun ensurePlaybackServiceStarted(): Boolean = true
     override fun setAudioCoexistence(enabled: Boolean) = Unit
-    override fun attachExternalStopHandler(owner: Any, onExternalStop: () -> Unit) {
+    override fun attachExternalStopHandler(owner: Any, onExternalStop: (ExternalStopSnapshot) -> Unit) {
         externalStopHandlers[owner] = onExternalStop
     }
     override fun detachExternalStopHandler(owner: Any) {
@@ -114,11 +115,25 @@ internal open class TestPlaybackEngine(
     override fun stop() {
         isTransitioning = false
         lastTransitionToken = null
+        livePositionMs = 0L
+        liveDurationMs = 0L
         playbackState.value = PlaybackState.Idle
     }
 
     fun stopFromSession() {
+        val transitioning = isTransitioning
+        val snapshot = ExternalStopSnapshot(
+            positionMs = if (transitioning) {
+                0L
+            } else if (playbackState.value is PlaybackState.Ended) {
+                liveDurationMs.coerceAtLeast(0L)
+            } else {
+                livePositionMs.coerceAtLeast(0L)
+            },
+            durationMs = if (transitioning) 0L else liveDurationMs.coerceAtLeast(0L),
+            wasTransitioning = transitioning,
+        )
         stop()
-        externalStopHandlers.values.toList().forEach { it.invoke() }
+        externalStopHandlers.values.toList().forEach { it.invoke(snapshot) }
     }
 }

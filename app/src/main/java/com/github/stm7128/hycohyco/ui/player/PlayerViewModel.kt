@@ -204,28 +204,9 @@ class PlayerViewModel(
 
     fun closePlayer() {
         saveCurrentProgress()
-        requestCoordinator.closePlayback()
-        seriesCountdownJob?.cancel(); seriesCountdownJob = null
-        cancelPlaybackScopedJobs()
-        queueMetadataJob?.cancel(); queueMetadataGeneration++
-        sleepTimerManager?.clearPendingVideoEndStop()
+        resetPlaybackRequestsAndTimers()
         playbackManager.stop()
-        _uiState.update {
-            it.copy(
-                displayMode = PlayerDisplayMode.HIDDEN, activeVideoId = null, videoDetail = null, selectedQualityId = null,
-                comments = emptyList(), danmakuRenderItems = emptyList(),
-                recommendVideos = emptyList(), isRecommendLoading = false,
-                errorMessage = null, isLoading = false, isOfflineMode = false,
-                isLiked = false, likeCount = 0L, isLikeSubmitting = false, likeThanksMessage = null,
-                isOwnerFollowed = false, isSelfOwner = false, isFollowSubmitting = false,
-                isCommentSubmitting = false, isCommentInputSheetVisible = false,
-                activeCommentDraft = CommentDraft(), playlistMessage = null,
-                tagEditState = VideoTagEditState(),
-                playbackQueue = emptyList(), queueOrigin = PlaybackQueueOrigin.NONE,
-                queueVideoSummaries = emptyMap(), nextVideoCountdownSeconds = null,
-                isQueueSheetVisible = false, isQueueMetadataLoading = false,
-            )
-        }
+        _uiState.update(::buildClosedPlayerUiState)
     }
 
     internal fun cancelPlaybackScopedJobs() {

@@ -92,11 +92,15 @@ private fun PlayerViewModel.resetSessionBoundState(
     tagMutationJob?.cancel(); tagMutationJob = null
     sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
 
+    val hasActiveInitialOwner =
+        playJob?.isActive == true && requestCoordinator.hasActiveInitialPlayTicket()
     val shouldAbortOrphanedInitialTransition =
         !requestCoordinator.hasPreparedCurrentVideo &&
             playbackManager.isTransitioning &&
-            playJob?.isActive != true
+            !hasActiveInitialOwner
     if (shouldAbortOrphanedInitialTransition) {
+        playJob?.cancel()
+        playJob = null
         playbackManager.abortTransition(requestCoordinator.currentPlaybackGeneration)
     }
 

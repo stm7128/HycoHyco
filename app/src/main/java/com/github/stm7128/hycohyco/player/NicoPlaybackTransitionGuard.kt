@@ -33,7 +33,7 @@ internal class NicoPlaybackTransitionGuard(
 ) {
     private var state: PlaybackTransitionState? = null
     private val externalStopLock = Any()
-    private val externalStopHandlers = IdentityHashMap<Any, () -> Unit>()
+    private val externalStopHandlers = IdentityHashMap<Any, (ExternalStopSnapshot) -> Unit>()
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version.asStateFlow()
 
@@ -43,7 +43,7 @@ internal class NicoPlaybackTransitionGuard(
     val current: PlaybackTransitionState?
         get() = state
 
-    fun attachExternalStopHandler(owner: Any, handler: () -> Unit) {
+    fun attachExternalStopHandler(owner: Any, handler: (ExternalStopSnapshot) -> Unit) {
         synchronized(externalStopLock) {
             externalStopHandlers[owner] = handler
         }
@@ -55,11 +55,11 @@ internal class NicoPlaybackTransitionGuard(
         }
     }
 
-    fun notifyExternalStopHandlers() {
-        val snapshot = synchronized(externalStopLock) {
+    fun notifyExternalStopHandlers(snapshot: ExternalStopSnapshot = ExternalStopSnapshot()) {
+        val snapshotHandlers = synchronized(externalStopLock) {
             externalStopHandlers.values.toList()
         }
-        snapshot.forEach { it.invoke() }
+        snapshotHandlers.forEach { it.invoke(snapshot) }
     }
 
     fun beginTransition(

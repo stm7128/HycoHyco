@@ -186,8 +186,11 @@ class PlayerTransitionStopAndProgressTest {
         advanceUntilIdle()
         assertEquals(120_000L, libraryRepo.saved.last { it.first == "smLive" }.second)
 
-        // Ended 状態での閉鎖時も durationMs=0L ではなく 180s で保存される
+        // Ready 到達後に Ended 状態での閉鎖時も durationMs=0L ではなく 180s で保存される
+        engine.livePositionMs = 10_000L
         engine.liveDurationMs = 180_000L
+        engine.playbackState.value = PlaybackState.Ready(true, 10_000L, 180_000L, 10_000L)
+        advanceUntilIdle()
         engine.playbackState.value = PlaybackState.Ended
         advanceUntilIdle()
         vm.closePlayer()
