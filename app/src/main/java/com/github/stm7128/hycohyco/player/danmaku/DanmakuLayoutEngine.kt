@@ -9,10 +9,10 @@ import kotlin.math.max
  */
 object DanmakuLayoutEngine {
 
-    private data class FixedOccupancy(
-        val topY: Float,
-        val bottomY: Float,
-        val endMs: Long,
+    private class FixedOccupancy(
+        var topY: Float,
+        var bottomY: Float,
+        var endMs: Long,
     )
 
     /**
@@ -108,6 +108,7 @@ object DanmakuLayoutEngine {
                     virtualCanvasWidth = virtualWidth,
                     appliedScale = scaleSpec.textScale,
                     appliedSpeedScale = scaleSpec.speedScale,
+                    effectiveTextScale = metrics.effectiveTextScale,
                 ),
             )
         }
@@ -185,9 +186,9 @@ object DanmakuLayoutEngine {
 
     /**
      * 上固定 (`UE`) / 下固定 (`SHITA`) の連続 Y 区間衝突判定。
-     * - 期限切れ条件は半開区間 `occ.endMs <= startMs`（即再利用可）。
-     * - `UE` 同士・`SHITA` 同士は空きがある限り非重複を保証し、`UE`–`SHITA` 相互重複は許容する。
-     * - 満杯時は最速終了区間を選び、必ず `[usableTop, maxAllowedY]` へクランプする。
+     * - 占有リストは常に整列順（`UE`: `topY` 昇順 / `SHITA`: `bottomY` 降順）を維持し、毎回のソートを行わない。
+     * - 期限切れ区間（`occ.endMs <= startMs`）はインプレース圧縮除去する。
+     * - 満杯時は最速終了区間へ占有統合し、区間数 $K$ が無限膨張しない（$O(N \cdot K_{\max})$）。
      */
     private fun assignContinuousFixedY(
         startMs: Long,
@@ -198,57 +199,95 @@ object DanmakuLayoutEngine {
         usableTop: Float,
         usableBottom: Float,
     ): Float {
-        occupancies.removeAll { it.endMs <= startMs }
+        removeExpiredInPlace(occupancies, startMs)
         val maxAllowedY = (usableBottom - totalHeight).coerceAtLeast(usableTop)
         var candidateY: Float? = null
+        var insertIndex = occupancies.size
 
         if (!isBottomUp) {
-            val sorted = occupancies.sortedBy { it.topY }
             var cursor = usableTop
-            for (occ in sorted) {
+            for (i in 0 until occupancies.size) {
+                val occ = occupancies[i]
                 if (cursor + totalHeight <= occ.topY) {
                     candidateY = cursor
+                    insertIndex = i
                     break
                 }
                 if (occ.bottomY > cursor) cursor = occ.bottomY
             }
             if (candidateY == null && cursor + totalHeight <= usableBottom) {
                 candidateY = cursor
+                insertIndex = occupancies.size
             }
         } else {
-            val sorted = occupancies.sortedByDescending { it.bottomY }
             var cursorBottom = usableBottom
-            for (occ in sorted) {
+            for (i in 0 until occupancies.size) {
+                val occ = occupancies[i]
                 val topCandidate = cursorBottom - totalHeight
                 if (topCandidate >= occ.bottomY) {
                     candidateY = topCandidate
+                    insertIndex = i
                     break
                 }
                 if (occ.topY < cursorBottom) cursorBottom = occ.topY
             }
             if (candidateY == null && cursorBottom - totalHeight >= usableTop) {
                 candidateY = cursorBottom - totalHeight
+                insertIndex = occupancies.size
             }
         }
 
-        val resolvedY = if (candidateY != null) {
-            candidateY.coerceIn(usableTop, maxAllowedY)
-        } else {
-            val fallbackOcc = if (!isBottomUp) {
-                occupancies.minWithOrNull(compareBy<FixedOccupancy> { it.endMs }.thenBy { it.topY })
-            } else {
-                occupancies.minWithOrNull(compareBy<FixedOccupancy> { it.endMs }.thenByDescending { it.bottomY })
-            }
-            val rawY = when {
-                fallbackOcc != null && !isBottomUp -> fallbackOcc.topY
-                fallbackOcc != null && isBottomUp -> fallbackOcc.bottomY - totalHeight
-                isBottomUp -> maxAllowedY
-                else -> usableTop
-            }
-            rawY.coerceIn(usableTop, maxAllowedY)
+        if (candidateY != null) {
+            val resolvedY = candidateY.coerceIn(usableTop, maxAllowedY)
+            val safeIndex = insertIndex.coerceIn(0, occupancies.size)
+            occupancies.add(safeIndex, FixedOccupancy(topY = resolvedY, bottomY = resolvedY + totalHeight, endMs = endMs))
+            fixOrderAround(occupancies, safeIndex, isBottomUp)
+            return resolvedY
         }
 
-        occupancies.add(FixedOccupancy(topY = resolvedY, bottomY = resolvedY + totalHeight, endMs = endMs))
+        val fallbackIdx = findEarliestEndingIndex(occupancies)
+        if (fallbackIdx < 0) {
+            val resolvedY = (if (isBottomUp) maxAllowedY else usableTop).coerceIn(usableTop, maxAllowedY)
+            occupancies.add(FixedOccupancy(topY = resolvedY, bottomY = resolvedY + totalHeight, endMs = endMs))
+            return resolvedY
+        }
+
+        val fallbackOcc = occupancies[fallbackIdx]
+        val rawY = if (!isBottomUp) fallbackOcc.topY else fallbackOcc.bottomY - totalHeight
+        val resolvedY = rawY.coerceIn(usableTop, maxAllowedY)
+        fallbackOcc.topY = minOf(fallbackOcc.topY, resolvedY)
+        fallbackOcc.bottomY = maxOf(fallbackOcc.bottomY, resolvedY + totalHeight)
+        fallbackOcc.endMs = maxOf(fallbackOcc.endMs, endMs)
+        fixOrderAround(occupancies, fallbackIdx, isBottomUp)
         return resolvedY
+    }
+
+    private fun removeExpiredInPlace(occupancies: MutableList<FixedOccupancy>, startMs: Long) {
+        var writeIdx = 0
+        for (readIdx in 0 until occupancies.size) {
+            val occ = occupancies[readIdx]
+            if (occ.endMs > startMs) { if (writeIdx != readIdx) occupancies[writeIdx] = occ; writeIdx++ }
+        }
+        while (occupancies.size > writeIdx) occupancies.removeAt(occupancies.lastIndex)
+    }
+
+    private fun findEarliestEndingIndex(occupancies: List<FixedOccupancy>): Int {
+        var bestIdx = -1; var bestEndMs = Long.MAX_VALUE
+        for (i in 0 until occupancies.size) {
+            val endMs = occupancies[i].endMs
+            if (endMs < bestEndMs) { bestEndMs = endMs; bestIdx = i }
+        }
+        return bestIdx
+    }
+
+    private fun fixOrderAround(occupancies: MutableList<FixedOccupancy>, startIndex: Int, isBottomUp: Boolean) {
+        var idx = startIndex
+        fun precedes(a: FixedOccupancy, b: FixedOccupancy) = if (!isBottomUp) a.topY < b.topY else a.bottomY > b.bottomY
+        while (idx > 0 && precedes(occupancies[idx], occupancies[idx - 1])) {
+            val tmp = occupancies[idx - 1]; occupancies[idx - 1] = occupancies[idx]; occupancies[idx] = tmp; idx--
+        }
+        while (idx < occupancies.lastIndex && precedes(occupancies[idx + 1], occupancies[idx])) {
+            val tmp = occupancies[idx + 1]; occupancies[idx + 1] = occupancies[idx]; occupancies[idx] = tmp; idx++
+        }
     }
 }

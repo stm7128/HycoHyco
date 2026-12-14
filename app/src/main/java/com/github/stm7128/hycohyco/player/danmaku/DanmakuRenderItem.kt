@@ -14,8 +14,9 @@ import com.github.stm7128.hycohyco.domain.model.CommentPosition
  * @property lineHeight 仮想座標系での行高 (px)
  * @property textWidth 仮想座標系での最大行幅 (px)
  * @property totalHeight 仮想座標系での全行合計高さ (px)
- * @property appliedScale レイアウト計算時に適用済みの文字サイズ倍率
+ * @property appliedScale レイアウト計算時に適用済みのユーザー設定文字倍率
  * @property appliedSpeedScale レイアウト計算時に適用済みの流れる速度倍率
+ * @property effectiveTextScale 自動縮小を含めた実効文字倍率（自コメント枠線等に使用）
  */
 data class DanmakuRenderItem(
     val comment: CommentItem,
@@ -30,6 +31,7 @@ data class DanmakuRenderItem(
     val virtualCanvasWidth: Float = DanmakuConfig.VIRTUAL_WIDTH,
     val appliedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
     val appliedSpeedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
+    val effectiveTextScale: Float = appliedScale,
 ) {
     /**
      * 指定された再生時刻 [currentMs] と速度倍率 [speedScale] における仮想 X 座標を算出する

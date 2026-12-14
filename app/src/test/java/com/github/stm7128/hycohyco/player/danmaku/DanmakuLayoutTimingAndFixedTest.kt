@@ -89,4 +89,62 @@ class DanmakuLayoutTimingAndFixedTest {
         val item = items.single()
         assertTrue(item.virtualY + item.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT * 0.5f + 0.01f)
     }
+
+    @Test
+    fun `FR-24_同時1000件のUEとSHITA固定コメントが安全領域内で高速に配置される`() {
+        val comments = buildList(1000) {
+            for (i in 0 until 500) {
+                val size = CommentSize.entries[i % CommentSize.entries.size]
+                add(comment("ue_$i", 1_000L, body = "上$i", position = CommentPosition.UE, size = size))
+                add(comment("sh_$i", 1_000L, body = "下$i", position = CommentPosition.SHITA, size = size))
+            }
+        }
+        val settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.AVOID_SUBTITLE)
+        val (_, usableBottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode = false, settings.areaMode)
+        val startNs = System.nanoTime()
+        val rendered = DanmakuLayoutEngine.buildRenderItems(comments, isPortraitMode = false, settings = settings)
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+
+        assertEquals(1000, rendered.size)
+        assertTrue("1000件配置に時間がかかりすぎています: ${elapsedMs}ms", elapsedMs < 200L)
+        for (item in rendered) {
+            assertTrue(item.virtualY >= 0f)
+            assertTrue(item.virtualY + item.totalHeight <= usableBottom + 0.01f)
+        }
+        // 非満杯（先頭数件）は重ならないこと
+        val firstUe = rendered.filter { it.comment.position == CommentPosition.UE }.take(3)
+        for (idx in 0 until firstUe.lastIndex) {
+            assertTrue(firstUe[idx].virtualY + firstUe[idx].totalHeight <= firstUe[idx + 1].virtualY + 0.01f)
+        }
+    }
+
+    @Test
+    fun `FR-25_自動縮小された自コメントでeffectiveTextScaleが実縮小率と一致し0_5fで頭打ちにならない`() {
+        // 15 行超・横長 CA の自コメント（16:9 仮想高さ 1080 / 行高 約64 * 15行 -> heightScale < 1, かつ幅縮小）
+        val multiLineBody = (1..25).joinToString("\n") { "テストコメントアート行$it" }
+        val longWideBody = "あ".repeat(60)
+        val myMulti = CommentItem("m1", 1L, 1_000L, multiLineBody, CommentPosition.UE, CommentSize.BIG, isMyComment = true)
+        val myWide = CommentItem("m2", 2L, 5_000L, longWideBody, CommentPosition.UE, CommentSize.BIG, isMyComment = true)
+        val rendered = DanmakuLayoutEngine.buildRenderItems(
+            listOf(myMulti, myWide),
+            settings = DanmakuDisplaySettings(scale = 1.0f),
+        )
+        val multiMetrics = DanmakuScaleMetrics.computeTextMetrics(
+            lines = multiLineBody.split("\n"),
+            size = CommentSize.BIG,
+            position = CommentPosition.UE,
+            isPortraitMode = false,
+            textScale = 1.0f,
+            virtualWidth = DanmakuConfig.VIRTUAL_WIDTH,
+            usableHeight = DanmakuConfig.VIRTUAL_HEIGHT,
+        )
+        assertTrue("実効倍率が0.5f未満まで縮小されること: ${multiMetrics.effectiveTextScale}", multiMetrics.effectiveTextScale < 0.5f)
+        val rMulti = rendered.first { it.comment.id == "m1" }
+        val rWide = rendered.first { it.comment.id == "m2" }
+        assertEquals(multiMetrics.effectiveTextScale, rMulti.effectiveTextScale, 0.001f)
+        assertTrue(rWide.effectiveTextScale < 0.5f)
+        // Canvas 枠線計算も 0.5f ではなく実効倍率に連動し、極端時のみ 0.15f で下限保証
+        assertEquals(0.4f, DanmakuScaleMetrics.resolveMyCommentBorderScale(1.0f, 0.4f), 0.001f)
+        assertEquals(0.15f, DanmakuScaleMetrics.resolveMyCommentBorderScale(1.0f, 0.05f), 0.001f)
+    }
 }

@@ -191,9 +191,9 @@ fun DanmakuCanvas(
                     currentLineY += realLineHeight
                 }
 
-                // パス 3: 自分が投稿したコメントの場合は黄色い枠線を描画（公式完全再現）
+                // パス 3: 自分が投稿したコメントの場合は黄色い枠線を描画（自動縮小を含む実効倍率に連動）
                 if (item.comment.isMyComment) {
-                    val myPadScale = scale * DanmakuScaleMetrics.normalizeTextScale(item.appliedScale)
+                    val myPadScale = DanmakuScaleMetrics.resolveMyCommentBorderScale(scale, item.effectiveTextScale)
                     val padX = 4f * myPadScale
                     val padY = 2f * myPadScale
                     val boxLeft = realX - padX

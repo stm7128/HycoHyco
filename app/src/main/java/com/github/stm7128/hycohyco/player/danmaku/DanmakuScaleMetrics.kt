@@ -21,6 +21,7 @@ data class ScaledTextMetrics(
     val lineHeight: Float,
     val textWidth: Float,
     val totalHeight: Float,
+    val effectiveTextScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
 )
 
 /**
@@ -30,14 +31,23 @@ object DanmakuScaleMetrics {
     const val MIN_SCALE = 0.5f
     const val MAX_SCALE = 2.0f
     const val DEFAULT_SCALE = 1.0f
+    const val MIN_EFFECTIVE_BORDER_SCALE = 0.15f
     const val MIN_VALID_SPEED_THRESHOLD = 0.1f
     const val MAX_MULTI_LINE_HEIGHT_RATIO = 0.95f
     const val MAX_FIXED_WIDTH_RATIO = 0.94f
     const val MAX_LANE_COUNT = 32
 
-    /**
-     * 文字サイズ倍率を安全な範囲（0.5f〜2.0f）へ正規化する
-     */
+    /** 文字倍率・設定安全下限（0.15f）を考慮した自コメント枠線の実描画倍率を算出する。 */
+    fun resolveMyCommentBorderScale(canvasScale: Float, effectiveTextScale: Float): Float {
+        val safeEffective = if (effectiveTextScale.isFinite()) {
+            effectiveTextScale.coerceAtLeast(MIN_EFFECTIVE_BORDER_SCALE)
+        } else {
+            DEFAULT_SCALE
+        }
+        return canvasScale * safeEffective
+    }
+
+    /** 文字サイズ倍率を安全な範囲（0.5f〜2.0f）へ正規化する */
     fun normalizeTextScale(scale: Float): Float =
         if (scale.isFinite()) scale.coerceIn(MIN_SCALE, MAX_SCALE) else DEFAULT_SCALE
 
@@ -152,6 +162,7 @@ object DanmakuScaleMetrics {
             lineHeight = lineHeight,
             textWidth = textWidth,
             totalHeight = totalHeight,
+            effectiveTextScale = safeTextScale * finalScale,
         )
     }
 
