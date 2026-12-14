@@ -430,7 +430,7 @@ sequenceDiagram
 
 ### 5.6 「あとで見る」項目削除 (DELETE)
 - **URL**: `DELETE https://nvapi.nicovideo.jp/v1/users/me/watch-later?itemIds={itemId}`
-- **クエリパラメータ**: `itemIds`（**数値の `WatchLaterItemDto.itemId` が必須**。動画ID `smXXXX` を渡すと削除できないため、`VideoSummary.cloudItemId` を保持して渡すこと。`NicoCloudApiClient` では非数値指定時に一覧再取得で `cloudItemId` へ自動解決するフォールバックも実装）
+- **クエリパラメータ**: `itemIds`（**正の数値 `WatchLaterItemDto.itemId` (`cloudItemId > 0L`) が必須**。動画ID `smXXXX` 等を渡すと削除できない。`NicoCloudApiClient.deleteWatchLater` は `itemId.toLongOrNull()?.takeIf { it > 0L }` のみを受理し、非数値・0 以下を指定した場合は旧仕様の全件一覧再取得フォールバックを行わず即座に `IllegalArgumentException` で失敗させる）
 - **必須ヘッダー**:
   - `Accept: application/json;charset=utf-8`
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
@@ -442,7 +442,7 @@ sequenceDiagram
 
 ### 5.7 マイリスト項目削除 (DELETE)
 - **URL**: `DELETE https://nvapi.nicovideo.jp/v1/users/me/mylists/{mylistId}/items?itemIds={itemId}`
-- **クエリパラメータ**: `itemIds`（**数値の `WatchLaterItemDto.itemId` (`cloudItemId`) が必須**。動画ID `smXXXX` 不可。非数値指定時は一覧再取得による自動解決フォールバックを実施）
+- **クエリパラメータ**: `itemIds`（**正の数値 `cloudItemId > 0L` が必須**。動画ID `smXXXX` 不可。`NicoCloudApiClient.deleteMylistItem` も同じく厳密パースのみを受理し、不正 ID 時は一覧再取得フォールバックなしで `IllegalArgumentException` を返す）
 - **必須ヘッダー**:
   - `Accept: application/json;charset=utf-8`
   - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`
@@ -821,6 +821,7 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
   - ※ `selectContentType=long|short` を任意指定可能。レスポンスは `data.nextCursor`（カーソルページング）と `data.items[]` (`itemId`, `viewedAt`, `video` 内に `playbackPosition` 秒)。
 - **削除**: `DELETE https://nvapi.nicovideo.jp/v2/users/me/watch/history?target={target}`
   - ※ `X-Request-With: https://www.nicovideo.jp` 必須。個別削除は `target={videoId}`、全削除は `target=all` (ショートは `target=shortAll`)。
+  - ⚠️ **M68-3b/F3 個別削除安全ガード**: 一括選択削除経路（`CloudLibraryRepositoryImpl.deleteCloudWatchHistoryVideo`）では、空文字・空白または大文字小文字を問わない `"all"` を受信した場合に意図しない全履歴消去を防ぐため、HTTP 送信前に `IllegalArgumentException` で即時拒否する。
 
 ### 10.2 いいね！履歴
 - **取得**: `GET https://nvapi.nicovideo.jp/v1/users/me/likes?page={page}&pageSize={pageSize}`
@@ -836,6 +837,12 @@ Watch API の `data.owner.viewer.isFollowing` は **常に `false` を返す未�
   - ページネーションキーは `nextCursor` ではなく **`data.next`**。その値を次回リクエストの `cursor={cursor}` にそのまま渡す。
   - コメント本文は **`commentBody`**、再生位置 **`commentVpos` は 10ms 単位**（ミリ秒換算は `commentVpos * 10L`）。
   - ニコる件数は「ニコられた」が **`count`**、「ニコった」が **`totalCount`**。
+  - **削除用 ID の分離 (`deletableNicoruId`)**: 「ニコった履歴」レスポンスに `id` が含まれない（空文字の）場合、`NicoruHistoryItemDto.toDomain()` はリスト key 用の合成 `id` と削除 API 用の `deletableNicoruId = null` を分離し、`DELETE .../nicoru/send/{nicoruId}` への合成 ID 誤送信を防止する。
+
+### 10.4 クラウド一括削除・解除エラーハンドリング知見 (M68-3b / M68-F3)
+- **HTTP 404 の扱い**: 一括削除中の `404 Not Found` は他端末等で既に削除済みの可能性があるが、クライアント独断で「成功確定」とせず `unknown`（未確定）に分類し、一括処理完了後のサーバー再取得で最新状態を確定する。
+- **HTTP 429 レート制限**: `NicoApiCommon` で応答ヘッダの `Retry-After`（数値秒）を抽出して `NicoApiException` に保持し、一括削除中に 429 を受けた場合は後続送信を中止するとともに該当スコープへ `cloudRateLimitUntilMs` クールダウンを設定して自動追加ページングを抑止する（時間経過または手動リフレッシュで解除）。
+- **中断保護**: `401 Unauthorized`・`403 Forbidden` は即座に中断、一過性 `5xx`・通信例外は連続エラー上限で打ち切り、`CancellationException` は握りつぶさず再送出する。
 
 ---
 

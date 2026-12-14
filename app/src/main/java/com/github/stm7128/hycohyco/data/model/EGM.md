@@ -21,7 +21,7 @@
 - `[GitHubReleaseDto.kt]`: `GitHubReleaseAssetDto`, `GitHubReleaseDto` — GitHub Releases API (`releases/latest`) レスポンス DTO。
 
 ## Invariants
-- `[CloudHistoryDto.kt:toDomain]`: `video == null` または `video.id.isBlank()` の場合は `null` を返す。`NicoruHistoryItemDto.toDomain()` は 10ms 単位の `commentVpos` を `(commentVpos * 10L).coerceAtLeast(0L)` でミリ秒へ換算し、`count > 0` なら `count`・それ以外は `totalCount` を採用する。
+- `[CloudHistoryDto.kt:toDomain]`: `video == null` または `video.id.isBlank()` の場合は `null` を返す。`NicoruHistoryItemDto.toDomain()` は 10ms 単位の `commentVpos` を `(commentVpos * 10L).coerceAtLeast(0L)` でミリ秒へ換算し、`count > 0` なら `count`・それ以外は `totalCount` を採用する。また削除 API に送信可能な `deletableNicoruId` には API 由来の非空 `id` のみを設定し、`id` 欠落時は UI 表示用の合成 `id` と分離して `deletableNicoruId = null` とする。
 - `[RecommendDto.kt:toHomeRecommendVideoOrNull]`: `contentType == "video"` かつ `content != null` かつ `summary.contentId.isNotBlank()` の場合のみ `HomeRecommendVideo` を返す。
 - `[SnapshotSearchDto.kt:toDomain]`: `http://` で始まるサムネイル URL を `https://` へ正規化する。
 - `[TagDtos.kt:toDomainOrNull]`: `name.trim()` が空の場合は `null` を返して空白タグを除外する。

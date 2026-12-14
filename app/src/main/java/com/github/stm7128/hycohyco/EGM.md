@@ -1,23 +1,23 @@
 # hycohyco
 
 ## Overview
-Root Kotlin application package (`com.github.stm7128.hycohyco`) housing the Android `Application` bootstrapper (`HycoHycoApp`) and rolling up all Clean Architecture layers: DI (`di`), data (`data`), pure domain (`domain`), media/danmaku/gesture engine (`player`), Jetpack Compose presentation (`ui`), and platform helpers (`util`).
+Android アプリケーション `HycoHyco`（パッケージルート `com.github.stm7128.hycohyco`）のエントリーポイント `[HycoHycoApp.kt:HycoHycoApp]` を配置し、Clean Architecture 全レイヤー（`di`, `data`, `domain`, `player`, `ui`, `util`）を統括するパッケージ。
 
 ## Interface
-- `HycoHycoApp.kt:HycoHycoApp` — `Application` subclass initializing Koin dependency injection in `onCreate()` with `appModule` and `viewModelModule` and starting `HycoWidgetUpdater.startObserving(...)`.
-- `./data/EGM.md` — Niconico API clients, `@Serializable` DTOs, DataStore & SQLite persistence, SAF JSON backup, HLS offline downloader, and repository implementations.
-- `./di/EGM.md` — Koin singleton (`appModule`) and ViewModel (`viewModelModule`) wiring definitions.
-- `./domain/EGM.md` — Pure Kotlin domain models, NG filter, comment command parser, repository contracts, offline playback use case, and URL/date utilities.
-- `./player/EGM.md` — Media3 ExoPlayer playback manager, sleep timer, 120fps danmaku layout/canvas engine, touch gesture HUD/container, and foreground `MediaSessionService`.
-- `./ui/EGM.md` — `MainActivity`, `MainViewModel`, dual HyperOS/Material You design system, navigation shell, and all feature screens/players/widgets.
-- `./util/EGM.md` — Android connectivity helper (`NetworkHelper`).
+- `[HycoHycoApp.kt:HycoHycoApp]`: `Application` サブクラス。`onCreate()` で `SafeLogConfig` を初期化し、`appModule`, `playbackModule`, `viewModelModule` を用いて Koin を起動した上で、`HycoWidgetUpdater.startObserving(...)` および `OfflineDownloadManager.recoverInterruptedDownloadsAsync()` を開始する。
+- `./di/EGM.md`: Koin シングルトン（`appModule`, `playbackModule`）および ViewModel（`viewModelModule`）定義。
+- `./data/EGM.md`: ニコニコ API クライアント、`@Serializable` DTO、DataStore・SQLite 永続化、SAF バックアップ、オフライン DL、Repository 実装群。
+- `./domain/EGM.md`: 純粋 Kotlin ドメインモデル、NG フィルタ、コマンドパーサー、Repository 契約、セッションガード、オフライン解決 UseCase、URL・日時ユーティリティ。
+- `./player/EGM.md`: Media3 ExoPlayer 再生管理、動画切替 `Transitioning` ガード、キュー連携、スリープタイマー、弾幕エンジン、ジェスチャー HUD、Foreground `MediaSessionService`。
+- `./ui/EGM.md`: `MainActivity`、`MainViewModel`、デュアルデザインシステム（HyperOS / Material You）、メインナビゲーション、各画面／プレイヤー／ショート／設定／Glance ウィジェット。
+- `./util/EGM.md`: ネットワーク判定、安全ログ出力、WebView Cookie 消去ヘルパー。
 
 ## Invariants
-- `HycoHycoApp.kt:HycoHycoApp.onCreate` starts Koin once at process startup using `Level.ERROR` logging and both `appModule` and `viewModelModule`.
-- Architecture dependencies center on `domain`: `data` implements `domain/repository` without depending on `ui/Compose` and `di` assembles concrete implementations, while `player` depends on `domain` (with `HycoPlaybackService` referencing `ui.MainActivity` as its `sessionActivity`) and `ui` coordinates `domain`, `player`, and select `data` helpers (`PlayerPreferencesDataSource`, `NgPreferencesDataSource`, `OfflineDownloadManager`, `BackupManager`, `HycoHttpClientProvider`).
+- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: プロセス起動時に 1 回だけ `Level.ERROR` ロガー付きで Koin（`appModule`, `playbackModule`, `viewModelModule`）を起動する。
+- レイヤー境界は `domain` を中心とし、`data` は `ui/Compose` に依存せず `domain/repository` を実装する。`di` が具象を結合し、`player` は `domain` に依存（`HycoPlaybackService` は通知遷移先としてのみ `MainActivity` を参照）、`ui` が `domain`・`player`・必要な `data` ヘルパー（設定 DataStore / `OfflineDownloadManager` / `BackupManager`）を調停する。
 
 ## Side Effects
-- `HycoHycoApp.kt:HycoHycoApp.onCreate` initializes the global Koin DI registry bound to `HycoHycoApp` application context and starts single-collector Glance widget state synchronization.
+- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: グローバル Koin DI コンテナ初期化、単一ワーカー Glance ウィジェット同期開始、および起動時オフラインダウンロード復旧を実行する。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

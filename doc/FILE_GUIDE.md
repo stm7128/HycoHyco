@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（313 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（415 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -40,7 +40,7 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
+| `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `playbackModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/PlaybackModule.kt` | 再生キュー・MediaSession 連携用 Koin DI モジュール（`PlaybackQueueBridge`） |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |

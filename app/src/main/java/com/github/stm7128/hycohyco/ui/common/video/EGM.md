@@ -4,7 +4,7 @@
 複数画面（ホーム・検索・ライブラリ・ユーザー・シリーズ・プレイヤー・ショート）で共有するドメイン結合済み動画 UI コンポーネント群（動画カード・ソート選択・タグチップ／タグ操作ダイアログ）を提供するパッケージ。Stage 1B で `ui/designsystem/` から分離された。
 
 ## Interface
-- `[VideoItemCard.kt:VideoItemCard]` - 16:9 サムネイル・再生時間バッジ・視聴進捗バー・投稿者名・4大指標・右上ケバブボタン（`⋮`）・長押しメニュー起動（`contextActions`, `hideWatchLaterAction`, `showActionMenu`）を備えた統一動画一覧カード。
+- `[VideoItemCard.kt:VideoItemCard]` - 16:9 サムネイル・再生時間バッジ・視聴進捗バー・投稿者名・4大指標・右上ケバブボタン（`⋮`）・長押しメニュー起動（`contextActions`, `hideWatchLaterAction`, `showActionMenu`）および一括選択モード（`isSelectionMode`, `isSelected`, `onToggleSelect`）を備えた統一動画一覧カード。
 - `[VideoItemActionContract.kt:VideoItemStandardAction]`, `[VideoItemActionContract.kt:VideoCardContextAction]`, `[VideoItemActionContract.kt:VideoItemActionRequest]`, `[VideoItemActionContract.kt:VideoItemActionDispatcher]`, `[VideoItemActionContract.kt:LocalVideoItemActionDispatcher]`, `[VideoItemActionContract.kt:resolveStandardVideoActions]` - 動画カード共通アクションシートの契約と表示判定純粋関数（ショート動画は `ADD_TO_PLAYLIST`・`PLAY_NEXT`・`ADD_TO_QUEUE`・`DOWNLOAD_OFFLINE` を除外）。
 - `[VideoItemActionSheet.kt:VideoItemActionSheet]` - 動画ミニプレビューヘッダー・標準アクション一覧・画面固有破壊的アクションを描画する `HycoModalBottomSheet` ベース共通アクションシート。
 - `[VideoSortSelector.kt:VideoSortBar]`, `[VideoSortSelector.kt:VideoSortBottomSheet]` - `VideoSortOrder` 配列を切り替えるソートバーおよび常駐 `HycoModalBottomSheet` ソート選択シート。
@@ -15,7 +15,7 @@
 
 ## Invariants
 - このパッケージの動画カード・ソート・タグ UI は `Hyco*` ラッパーと `HycoTheme.colors` を使用し、Stage 4 隔離を維持する。
-- `[VideoItemCard.kt:VideoItemCard]` は `showActionMenu && LocalVideoItemActionDispatcher.current != null` のとき自動的に右上 `⋮` ボタンと長押し（Haptic 付き）を有効化する。
+- `[VideoItemCard.kt:VideoItemCard]` は `!isSelectionMode && showActionMenu && LocalVideoItemActionDispatcher.current != null` のとき自動的に右上 `⋮` ボタンと長押し（Haptic 付き）を有効化し、`isSelectionMode == true` 中はチェックボックス選択トグルへ切り替えてアクションメニュー起動を抑止する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は大百科ボタン／タグ長押し時に共通の `[ExternalWebLink.kt:openExternalWebLink]` で URL を検証して外部ブラウザを起動する。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` は `tags.isEmpty() && !isEditable` の場合何も描画せず、`[VideoTagDialogs.kt:VideoTagActionDialog]` は `isEditable && !tag.isLocked` 時のみ削除を許可する。
 - 編集シートは改行でタグを区切り、空行を除外してタグ名内の空白を保持する。途中失敗時は入力欄に未処理の行を残す。一括削除ではロック中タグを除外した対象件数を確認ダイアログで確認してから実行し、全ロック時は操作を無効化する（個別削除の 1 タップ導線は維持）。送信中は選択と送信操作を無効化し、確定済みのタグとスキップ件数を表示する。

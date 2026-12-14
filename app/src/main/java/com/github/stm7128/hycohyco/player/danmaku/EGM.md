@@ -1,27 +1,27 @@
 # danmaku
 
 ## Overview
-Virtual-canvas danmaku layout engine and zero-allocation Compose `Canvas` renderer supporting 16:9 standard playback and 9:16 portrait short playback, collision-avoidance lane assignment, multi-line comment art (CA) scaling, and self-comment highlighting.
+16:9 通常再生および 9:16 縦型ショート再生に対応した仮想キャンバス弾幕レイアウトエンジンと、ゼロアロケーション Compose `Canvas` レンダラーを提供するパッケージ。衝突回避レーン割り当て、複数行コメントアート (CA) 自動縮小、表示領域モード (`areaMode`)、および自コメント枠線強調を備える。
 
 ## Interface
-- `[DanmakuAreaMode.kt:DanmakuAreaMode]` - Typealias to `com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode`.
-- `[DanmakuConfig.kt:DanmakuConfig]` - Virtual canvas dimensions (`VIRTUAL_WIDTH`, `VIRTUAL_HEIGHT`, `PORTRAIT_VIRTUAL_WIDTH`, `PORTRAIT_VIRTUAL_HEIGHT`), portrait safe-area constants (`PORTRAIT_SAFE_TOP_MARGIN`, `PORTRAIT_SAFE_BOTTOM_RATIO`), timing constants (`FLOW_DURATION_MS`, `FIXED_DURATION_MS`), lane counts (`DEFAULT_LANE_COUNT`, `PORTRAIT_LANE_COUNT`), font/line-height constants, `STROKE_WIDTH_RATIO`, and helpers `getFontSize(size, isPortraitMode)` and `getLineHeight(size, isPortraitMode)`.
-- `[DanmakuConfig.kt:DanmakuDisplaySettings]` - Typealias to `com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings`.
-- `[DanmakuRenderItem.kt:DanmakuRenderItem]` - Pre-computed render item data class storing split lines, display window (`startMs`..`endMs`), virtual typography metrics, `virtualY`, `virtualCanvasWidth`, `appliedScale`, `appliedSpeedScale`, `effectiveTextScale`（自動縮小込み実効文字倍率）, and `calculateVirtualX(currentMs, speedScale)`.
-- `[DanmakuScaleMetrics.kt:DanmakuScaleMetrics]`, `[DanmakuScaleMetrics.kt:DanmakuLayoutScaleSpec]` - 文字倍率（`0.5f..2.0f`）・速度倍率（`0.5f..2.0f`）の正規化、`resolveMyCommentBorderScale(canvasScale, effectiveTextScale)`（下限 `MIN_EFFECTIVE_BORDER_SCALE = 0.15f`）、基準レーン高さ／重複なしレーン数、95%高さ／固定94%幅上限の計算ヘルパー。
-- `[DanmakuLayoutEngine.kt:DanmakuLayoutEngine]` - `buildRenderItems(comments, isPortraitMode, settings)` で CA スケーリング・固定幅制限・速度反映済み `endMs` と `NAKA`/`UE`/`SHITA` 割り当て（固定コメントは整列済み占有リスト＋インプレース期限除去＋満杯時占有統合により $O(N \cdot K_{\max})$ で配置）を行う。
-- `[DanmakuRenderPipeline.kt:DanmakuRenderPipeline]`, `[DanmakuRenderPipeline.kt:DanmakuRecomputeTarget]` - 通常・ショート全生成経路の共通パイプラインと非同期再計算用 `(generation, videoId, ngConfig, scale/speedScale)` 照合ヘルパー。
-- `[DanmakuCanvas.kt:DanmakuCanvas]` は `positionProvider: () -> Long` の位置を `Canvas` の描画フェーズで各描画につき一度だけ読み、レイアウト計算済みの `DanmakuRenderItem` に対してビューポート倍率 `scale` のみを乗じて描画する（`settings.scale` の二重乗算なし）。
+- `[DanmakuAreaMode.kt:DanmakuAreaMode]`: `com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode` への型エイリアス。
+- `[DanmakuConfig.kt:DanmakuConfig]`: 仮想キャンバス寸法（`VIRTUAL_WIDTH = 640f`, `VIRTUAL_HEIGHT = 360f`, `PORTRAIT_VIRTUAL_WIDTH = 360f`, `PORTRAIT_VIRTUAL_HEIGHT = 640f`）、縦型安全領域定数（`PORTRAIT_SAFE_TOP_MARGIN = 52f`, `PORTRAIT_SAFE_BOTTOM_RATIO = 0.72f`）、表示時間定数（`FLOW_PRE_APPEAR_MS = 1000L`, `FLOW_POST_APPEAR_MS = 3000L`, `FLOW_DURATION_MS = 4000L`, `FIXED_DURATION_MS = 3000L`）、基準フォント・行高（横 `LINE_HEIGHT_BIG = 43f`, `LINE_HEIGHT_MEDIUM = 30f`, `LINE_HEIGHT_SMALL = 20f` / 縦 `31f`, `24f`, `17f`）、縁取り比率（`STROKE_WIDTH_RATIO = 0.12f`）および `getFontSize` / `getLineHeight` を定義する。
+- `[DanmakuConfig.kt:DanmakuDisplaySettings]`: ドメイン層 `DanmakuDisplaySettings` への型エイリアス。
+- `[DanmakuRenderItem.kt:DanmakuRenderItem]`: 改行済み行配列・表示区間 `[startMs, endMs)`・仮想寸法・`virtualY`・`virtualCanvasWidth`・`appliedScale`・`appliedSpeedScale`・`effectiveTextScale`（自動縮小込み実効文字倍率）を保持し、`calculateVirtualX(currentMs, speedScale)` を提供する事前計算済み描画モデル。
+- `[DanmakuScaleMetrics.kt:DanmakuScaleMetrics]`, `[DanmakuScaleMetrics.kt:DanmakuLayoutScaleSpec]`: 文字倍率（`0.5f..2.0f`）・速度倍率（`0.5f..2.0f`）の正規化、`resolveUsableBounds(isPortraitMode, areaMode)`、`resolvePreAppearMs(speedScale)`、`resolveDurationMs(position, speedScale)`、`resolveMyCommentBorderScale(canvasScale, effectiveTextScale)`（下限 `MIN_EFFECTIVE_BORDER_SCALE = 0.15f`）、基準レーン高さ、95%高さ／固定94%幅上限の計算ヘルパー。
+- `[DanmakuLayoutEngine.kt:DanmakuLayoutEngine]`: `buildRenderItems(comments, isPortraitMode, settings)` により `startMs` 昇順整列・CA 縮小・速度反映 `endMs`・`NAKA`/`UE`/`SHITA` 割り当て（固定コメントは整列済み占有リスト＋インプレース期限除去＋満杯時占有統合による $O(N \cdot K_{\max})$ アルゴリズム）を実行する。
+- `[DanmakuRenderPipeline.kt:DanmakuRenderPipeline]`, `[DanmakuRenderPipeline.kt:DanmakuRecomputeTarget]`: 全生成経路共通の NG フィルタ＋レイアウト構築および非同期再計算用 `(generation, videoId, ngConfig, scale/speedScale/areaMode)` 照合ヘルパー。
+- `[DanmakuCanvas.kt:DanmakuCanvas]`: 描画フェーズで `positionProvider: () -> Long` を各フレーム 1 回だけ読み、半開区間 `[startMs, endMs)` で二分探索描画し、事前計算寸法へビューポート倍率 `scale` のみを乗じて描画する（`settings.scale` の二重乗算なし）。
 
 ## Invariants
-- `[DanmakuLayoutEngine.kt:buildRenderItems]` requires input `comments` sorted in ascending `vposMs` order; `[DanmakuCanvas.kt:DanmakuCanvas]` binary-searches `renderItems` by `startMs` and breaks when `item.startMs > currentPositionMs`, requiring `renderItems` to remain ordered by non-decreasing `startMs`.
-- `[DanmakuScaleMetrics.kt:computeTextMetrics]` は `settings.scale` 反映後の寸法に対して複数行合計高さを `usableHeight * 0.95f`、固定コメント（`UE`/`SHITA`）幅を `virtualWidth * 0.94f` に制限する。
-- `[DanmakuLayoutEngine.kt:assignNakaLane]` and `[DanmakuLayoutEngine.kt:assignFixedLane]` は `baseLaneHeight` と動的 `laneCount` に基づき `spanLanes` を計算し、`NAKA` の `selfHeadLeaveScreenMs` 判定および縦グリッド占有によりスケール別レーン重複を防止する。
-- `[DanmakuRenderItem.kt:calculateVirtualX]` と `[DanmakuCanvas.kt:DanmakuCanvas]` は `appliedSpeedScale` を基準に相対速度のみを補正するため、レイアウト計算済みの `endMs` に対して速度倍率を二重適用しない。
-- `[DanmakuCanvas.kt:DanmakuCanvas]` caches `Typeface` and `Paint` instances via `remember` outside `Canvas` `onDraw` so no `Paint`/`Typeface` allocations occur inside the draw loop.
+- `[DanmakuLayoutEngine.kt:buildRenderItems]`: `NAKA` は互換前 1 秒時間窓 (`FLOW_PRE_APPEAR_MS / speedScale`) に基づく負 `startMs` を許容して `startMs` 昇順へ整列し、`[DanmakuCanvas.kt:DanmakuCanvas]` は `startMs` 二分探索で `item.startMs > currentPositionMs` 到達時に走査を打ち切る。
+- `[DanmakuScaleMetrics.kt:computeTextMetrics]`: `usableHeight` は `resolveUsableBounds` の範囲に従い、複数行合計高さを `usableHeight * 0.95f`、固定コメント（`UE`/`SHITA`）幅を `virtualWidth * 0.94f` 以内に自動縮小する。
+- `[DanmakuLayoutEngine.kt:assignNakaLane]` / `assignContinuousFixedY`: `NAKA` は `selfHeadLeaveScreenMs` と `tailEnterMsArray` により追い越し非衝突を保証し、固定 `UE`/`SHITA` は連続 Y 占有リストを昇順/降順維持で走査して不要な余白や無限膨張を防ぎつつ満杯時は `[usableTop, usableBottom]` にクランプする。`UE` と `SHITA` の相互重複は許容する。
+- `[DanmakuRenderItem.kt:calculateVirtualX]` / `[DanmakuCanvas.kt:DanmakuCanvas]`: `appliedSpeedScale` 基準の相対補正のみを行い、レイアウト計算済み `endMs` への速度倍率二重適用を防ぐ。
+- `[DanmakuCanvas.kt:DanmakuCanvas]`: `Typeface`・`Paint` インスタンスと背景枠スタイルを `remember` キャッシュし、`onDraw` 内でのオブジェクト生成を行わない。自コメント枠線は `resolveMyCommentBorderScale(canvasScale, item.effectiveTextScale)` に連動する。
 
 ## Side Effects
-- `[DanmakuCanvas.kt:DanmakuCanvas]` mutates remembered `Paint` instances (`typeface`, `color`, `textSize`, `strokeWidth`, `alpha`) and invokes `save()`, `clipRect()`, `drawText()`, `drawRect()`, and `restore()` on `drawContext.canvas.nativeCanvas`.
+- `[DanmakuCanvas.kt:DanmakuCanvas]`: キャッシュ済み `Paint` の属性（`typeface`, `color`, `textSize`, `strokeWidth`, `alpha`）を書き換え、`drawContext.canvas.nativeCanvas` に対して `save()`, `clipRect()`, `drawText()`, `drawRect()`, `restore()` を呼び出す。
 
 ## Verification
-- Run: `./gradlew :app:assembleDebug`
+- Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`

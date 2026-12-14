@@ -25,7 +25,7 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 
 ## Invariants
 - `[ShortPageContent.kt:ShortPageContent]` - `isCurrentSettled && uiState.errorMessage == null` 時のみ `AndroidView`（`PlayerView`）と `DanmakuCanvas` を接続し、`onRelease` で `pv.keepScreenOn = false; pv.player = null` を設定して隣接ページ間の `TextureView` 暗転・競合を防ぐ。
-- `[ShortsViewModel.kt:ShortsViewModel.onPageSettled]` / `[ShortsViewModel.kt:ShortsViewModel.stopShortsPlayback]` - アクティブな `(index, contentId)` の重複確定を無視し、セッション開始時に `prevRepeatOne` / `prevSpeed` を退避して単曲リピート（`setRepeatOne(true)`）を有効化し、停止時に元へ戻す。
+- `[ShortsViewModel.kt:ShortsViewModel.onPageSettled]` / `[ShortsViewModel.kt:ShortsViewModel.stopShortsPlayback]` - アクティブな `(index, contentId)` の重複確定を無視し、セッション開始時に `prevRepeatOne` / `prevSpeed` を退避して単曲リピート（`setRepeatOne(true)`）を有効化し、停止時に元へ戻す。また `[ShortsViewModel.kt:loadPage]` は `playbackQueueBridge?.clearAvailabilityForExternalPlayback()` を呼び出し、通常プレイヤー側の残留前後スキップ操作を即座に無効化する。
 - `[ShortsViewModel.kt:ShortsViewModel.retryPage]` は読込または再生に失敗した確定ページだけを受け付け、その動画の先読みキャッシュを外して再生セッションを取得し直す。
 - `[ShortsViewModel.kt:ShortsViewModel.getPageCache]` / `putPageCache` - 300,000 ms TTL 失効と最大 20 件上限（最古 `cachedAt` 削除）を強制し、`[ShortsQueueOperations.kt:prefetchNextShort]` は `prefetchingIds` で同時先読みを重複抑止する。
 - `[ShortsQueueOperations.kt:extendQueueFromSeed]` - `extendJob?.isActive == true` で延長処理を直列化し、`contentId` で重複排除する。
