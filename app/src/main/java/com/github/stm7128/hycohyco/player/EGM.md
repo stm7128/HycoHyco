@@ -1,37 +1,37 @@
 # player
 
-## Overview
-Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS streaming and local HLS/progressive playback, playback state polling, sleep timer scheduling, danmaku layout/rendering, player touch gestures, and background `MediaSessionService` integration.
+## 概要
+Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS ストリーミングおよびローカル HLS/MP4 再生、再生位置ポーリング、スリープタイマー制御、弾幕レイアウト・描画、タッチジェスチャー、フォアグラウンド `MediaSessionService` 連携を担当する。
 
-## Interface
+## インターフェース
 - `[NicoPlaybackTransitionGuard.kt:NicoPlaybackTransitionGuard]` - 単一 `ExoPlayer` 上での動画切替 `Transitioning` 状態機械（`transitionToken` 厳密一致・再生意図予約・外部停止ハンドラ登録・`Player.Listener` 委譲生成・切替先スナップショット生成）。
 - `[NicoPlaybackSourceBuilder.kt:NicoPlaybackSourceBuilder]` - Domand HLS 再生用の `HlsMediaSource` ビルダー。
-- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`, `durationMs`, `attachExternalStopHandler`, `detachExternalStopHandler`, `beginTransition`, `abortTransition`, `resolvePipControlState`, `prepareAndPlay(..., transitionToken): Boolean` 等）。
-- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`, `sleepTimerManager: SleepTimerManager?`, `release()` 等）。
+- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`、`durationMs`、`attachExternalStopHandler`、`detachExternalStopHandler`、`beginTransition`、`abortTransition`、`resolvePipControlState`、`prepareAndPlay(..., transitionToken): Boolean` 等）。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`、`sleepTimerManager: SleepTimerManager?`、`release()` 等）。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
 - `[PlaybackQueueBridge.kt:PlaybackQueueBridge]` - `player/` と `ui/player/` を疎結合につなぐキュー前後スキップ仲介ブリッジ（`QueueSkipAvailability` 配信）。
 - `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` - 再生サービスの安全起動集約と、`Dispatchers.Main.immediate` ＋ `MediaController` 優先によるウィジェット操作（再生/一時停止・シーク・実状態同期）を担うディスパッチャ。
-- `[PlaybackCommandPolicies.kt:executeWidgetActionWithSession]` - `WidgetCommandResult`・`resolveWidgetCommandOutcome`・`resolvePlaybackToggleAction`・`resolveSeekTargetMs`・`startHycoPlaybackServiceSafely` および `Transitioning` 中（`mediaItemCount == 0` 含む）ウィジェット操作判定を集約したポリシーモジュール。
+- `[PlaybackCommandPolicies.kt:executeWidgetActionWithSession]` - `WidgetCommandResult`、`resolveWidgetCommandOutcome`、`resolvePlaybackToggleAction`、`resolveSeekTargetMs`、`startHycoPlaybackServiceSafely`、および `Transitioning` 中（`mediaItemCount == 0` 含む）ウィジェット操作判定を集約したポリシーモジュール。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから、存在・非空検証のうえ `mediaId` 付き `MediaSource` を構築する内部ヘルパー。
-- `[SleepTimerManager.kt:SleepTimerMode]` - Enum defining timer modes `OFF`, `MIN_15`, `MIN_30`, `MIN_60`, and `END_OF_VIDEO`.
-- `[SleepTimerManager.kt:SleepTimerManager]` - Sleep timer controller exposing `currentMode: StateFlow<SleepTimerMode>`, `remainingSeconds: StateFlow<Int?>`, `setTimer(mode)`, `onVideoEnded()`, `onRepeatCycleEnded()`, `consumePendingVideoEndStop()`, `clearPendingVideoEndStop()`, and `cancelTimer()`.
-- [danmaku](./danmaku/EGM.md) - Virtual-canvas danmaku layout engine and zero-allocation Compose `Canvas` renderer.
-- [gesture](./gesture/EGM.md) - Touch gesture overlay container (`PlayerGestureBox`) and HUD feedback (`PlayerGestureHud`).
-- [model](./model/EGM.md) - `PlaybackState` sealed interface and state accessor extensions.
-- [service](./service/EGM.md) - Foreground `HycoPlaybackService` and `HycoMediaNotificationProvider`.
+- `[SleepTimerManager.kt:SleepTimerMode]` - タイマー種別列挙型（`OFF`, `MIN_15`, `MIN_30`, `MIN_60`, `END_OF_VIDEO`）。
+- `[SleepTimerManager.kt:SleepTimerManager]` - `currentMode: StateFlow<SleepTimerMode>`、`remainingSeconds: StateFlow<Int?>`、`setTimer(mode)`、`onVideoEnded()`、`onRepeatCycleEnded()`、`consumePendingVideoEndStop()`、`clearPendingVideoEndStop()`、`cancelTimer()` を公開するスリープタイマー管理クラス。
+- [danmaku](./danmaku/EGM.md) - 仮想キャンバス弾幕レイアウトエンジンとゼロアロケーション Compose `Canvas` 描画器。
+- [gesture](./gesture/EGM.md) - タッチジェスチャー重ね合わせコンテナ（`PlayerGestureBox`）と HUD フィードバック（`PlayerGestureHud`）。
+- [model](./model/EGM.md) - `PlaybackState` シールドインターフェースと状態参照拡張。
+- [service](./service/EGM.md) - フォアグラウンド `HycoPlaybackService` と `HycoMediaNotificationProvider`。
 
-## Invariants
-- `[NicoPlaybackManager.kt:NicoPlaybackManager]` clamps playback speed to `[0.25f, 4.0f]` (`setPlaybackSpeed`), seek targets to `>= 0L` (`seekTo`) or `[0L, totalDur]` when `getResolvedDuration() > 0L` (`seekBy`), and reported `currentPositionMs`/`bufferedPositionMs` to `>= 0L`.
-- `[NicoPlaybackManager.kt:NicoPlaybackManager.play]` seeks to `0L` when `exoPlayer.playbackState == Player.STATE_ENDED` or `exoPlayer.currentPosition >= duration` (for `duration > 0L`), and calls `exoPlayer.prepare()` if `exoPlayer.playbackState == Player.STATE_IDLE && exoPlayer.mediaItemCount > 0`.
-- `[NicoPlaybackManager.kt:NicoPlaybackManager.updateState]` preserves an active `PlaybackState.Error` when `exoPlayer.playbackState == Player.STATE_IDLE`.
-- `[NicoPlaybackManager.kt:NicoPlaybackManager.prepareAndPlayLocal]` validates that specified `masterPlaylistPath` or `videoFilePath`/`audioFilePath` files exist and are non-empty via `LocalMediaSourceFactory`, returning `false` before starting playback if missing or invalid.
-- `[NicoPlaybackManager.kt:NicoPlaybackManager.handleSessionStop]` stops `ExoPlayer` after synchronously capturing `ExternalStopSnapshot(positionMs, durationMs, wasTransitioning)`, clears `transitionGuard` and media items, resets snapshots, and notifies all attached `externalStopHandlers` synchronously on Main.
-- `[SleepTimerManager.kt:SleepTimerManager.setTimer]` cancels any existing `timerJob` and sets `currentMode` to `mode`; when `mode.minutes == null` (`OFF` or `END_OF_VIDEO`), it clears `remainingSeconds` to `null` and returns without starting a countdown (`currentMode` resets to `SleepTimerMode.OFF` when `mode == SleepTimerMode.OFF`, when a timed countdown finishes, or when `onVideoEnded()` / `onRepeatCycleEnded()` fires under `SleepTimerMode.END_OF_VIDEO`).
+## 不変条件
+- `[NicoPlaybackManager.kt:NicoPlaybackManager]` は再生速度を `[0.25f, 4.0f]`（`setPlaybackSpeed`）、シーク先を `>= 0L`（`seekTo`）または `getResolvedDuration() > 0L` 時の `[0L, totalDur]`（`seekBy`）、報告する `currentPositionMs` / `bufferedPositionMs` を `>= 0L` にクランプする。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager.play]` は `exoPlayer.playbackState == Player.STATE_ENDED` または `exoPlayer.currentPosition >= duration`（`duration > 0L`）時に `0L` へシークしてから再生し、`STATE_IDLE && mediaItemCount > 0` 時は `exoPlayer.prepare()` を実行する。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager.updateState]` は `exoPlayer.playbackState == Player.STATE_IDLE` 中も既存の `PlaybackState.Error` を保持する。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager.prepareAndPlayLocal]` は指定された `masterPlaylistPath` または `videoFilePath`/`audioFilePath` の存在と非空を `LocalMediaSourceFactory` で検証し、不正時は再生開始せず `false` を返す。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager.handleSessionStop]` は `ExternalStopSnapshot(positionMs, durationMs, wasTransitioning)` を Main スレッド上で同期採取した後に `ExoPlayer` を停止・メディア消去・スナップショット初期化し、全登録 `externalStopHandlers` へ同期通知する。
+- `[SleepTimerManager.kt:SleepTimerManager.setTimer]` は既存の `timerJob` をキャンセルして `currentMode` を更新し、`mode.minutes == null`（`OFF` または `END_OF_VIDEO`）では `remainingSeconds` を `null` にしてカウントダウンを開始しない（`OFF` 指定、時間満了、または `END_OF_VIDEO` 中の `onVideoEnded()` / `onRepeatCycleEnded()` 発火で `SleepTimerMode.OFF` へ戻る）。
 
-## Side Effects
-- `[NicoPlaybackManager.kt:NicoPlaybackManager]` owns and mutates an `ExoPlayer` instance, configures `AudioAttributes` and audio focus handling (`setAudioCoexistence`), ensures `HycoPlaybackService` startup via `startHycoPlaybackServiceSafely` (logging failures without swallowing silently), delegates local `MediaSource` creation to `LocalMediaSourceFactory`, updates `PlaybackSnapshotStore` on snapshot-affecting `Player.Events` (`onEvents`) / `stop()` / `release()`, issues network HLS requests with `USER_AGENT` and optional `Cookie` (`domandBidCookie`), runs a `200L` ms polling coroutine on `Dispatchers.Main` (`startPositionPolling`), notifies `sleepTimerManager?.onVideoEnded()` on `Player.STATE_ENDED`, and notifies `sleepTimerManager?.onRepeatCycleEnded()` on `Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT`.
-- `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` runs widget playback commands on `Dispatchers.Main.immediate`, binds `HycoPlaybackService` via `MediaController` first (falling back to local `ExoPlayer` only when `mediaItemCount > 0` and `ensurePlaybackServiceStarted()` succeeds), and leaves confirmed state synchronization to `Player.Listener.onEvents` while returning `WidgetCommandResult` (`executed`, `shouldOpenApp`, `shouldResetWidget`).
-- `[SleepTimerManager.kt:SleepTimerManager]` runs a `1000L` ms countdown coroutine on `Dispatchers.Main`, mutates `currentMode`/`remainingSeconds` `StateFlow`s, and calls the pause action on timer expiration or `onVideoEnded()` / `onRepeatCycleEnded()` under `SleepTimerMode.END_OF_VIDEO`.
+## 副作用
+- `[NicoPlaybackManager.kt:NicoPlaybackManager]` は `ExoPlayer` インスタンスを所有・更新し、`AudioAttributes` と音声フォーカス（`setAudioCoexistence`）を構成する。`startHycoPlaybackServiceSafely` でサービス起動を集約して失敗ログを記録し、`LocalMediaSourceFactory` へローカル `MediaSource` 生成を委譲し、`Player.Events` (`onEvents`) / `stop()` / `release()` ごとに `PlaybackSnapshotStore` を更新する。HLS 通信には `USER_AGENT` と任意 `Cookie`（`domandBidCookie`）を付与し、`Dispatchers.Main` 上の `200L` ms ポーリング（`startPositionPolling`）と `STATE_ENDED` / `MEDIA_ITEM_TRANSITION_REASON_REPEAT` 時の `SleepTimerManager` 通知を実行する。
+- `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` は `Dispatchers.Main.immediate` 上でウィジェット再生操作を実行し、`MediaController` 経由の `HycoPlaybackService` 操作を優先する（`mediaItemCount > 0` かつサービス起動成功時のみローカル `ExoPlayer` にフォールバック）。確認済み状態同期は `Player.Listener.onEvents` へ委ね、`WidgetCommandResult`（`executed`, `shouldOpenApp`, `shouldResetWidget`）を返す。
+- `[SleepTimerManager.kt:SleepTimerManager]` は `Dispatchers.Main` 上で `1000L` ms 間隔のカウントダウンコルーチンを動作させ、`currentMode` / `remainingSeconds` の `StateFlow` 更新と満了時／動画終了時の一時停止コールバック呼び出しを行う。
 
-## Verification
-- Run: `./gradlew :app:assembleDebug`
+## 検証
+- 実行コマンド: `.\gradlew.bat :app:assembleDebug`

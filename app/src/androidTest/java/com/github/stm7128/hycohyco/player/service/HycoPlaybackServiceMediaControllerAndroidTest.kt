@@ -2,8 +2,7 @@ package com.github.stm7128.hycohyco.player.service
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
+import android.app.Instrumentation
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -57,7 +56,6 @@ class HycoPlaybackServiceMediaControllerAndroidTest {
         val token = SessionToken(context, ComponentName(context, HycoPlaybackService::class.java))
         val future: ListenableFuture<MediaController> = MediaController.Builder(context, token).buildAsync()
         var controller: MediaController? = null
-        val mainHandler = Handler(Looper.getMainLooper())
         try {
             controller = future.get(10, TimeUnit.SECONDS)
             val activeController = requireNotNull(controller)
@@ -80,57 +78,76 @@ class HycoPlaybackServiceMediaControllerAndroidTest {
 
             // 2. 実 MediaController 経由での先頭・中間・末尾・単一マトリクス待機検証 + 非同期 skip 実行検証
             for ((availability, expected) in QUEUE_EXPECTATIONS) {
-                val matchedLatch = CountDownLatch(1)
-                val observedRef = AtomicReference<List<Boolean>>(emptyList())
-                val listener = object : Player.Listener {
-                    override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
-                        val actual = SKIP_COMMANDS.map { availableCommands.contains(it) }
-                        if (actual == expected) {
-                            observedRef.set(actual)
-                            matchedLatch.countDown()
-                        }
-                    }
-                }
-                instrumentation.runOnMainSync {
-                    activeController.addListener(listener)
-                    bridge.updateAvailability(owner, availability)
-                    val immediate = SKIP_COMMANDS.map { activeController.availableCommands.contains(it) }
-                    if (immediate == expected) {
-                        observedRef.set(immediate)
-                        matchedLatch.countDown()
-                    }
-                }
-                try {
-                    assertTrue("期待コマンド $expected へ収束すること (${observedRef.get()})", matchedLatch.await(5, TimeUnit.SECONDS))
-                    instrumentation.runOnMainSync {
-                        val cmds = activeController.availableCommands
-                        for ((idx, cmd) in SKIP_COMMANDS.withIndex()) {
-                            assertEquals(expected[idx], cmds.contains(cmd))
-                            assertEquals(cmds.contains(cmd), activeController.isCommandAvailable(cmd))
-                        }
-                    }
-                } finally {
-                    instrumentation.runOnMainSync { activeController.removeListener(listener) }
-                }
+                awaitExpectedSkipCommands(
+                    instrumentation = instrumentation,
+                    activeController = activeController,
+                    bridge = bridge,
+                    owner = owner,
+                    availability = availability,
+                    expected = expected,
+                )
             }
 
-            // 先頭状態へ戻して seekToNext() を要求し、Session 側 onSkipNext 完了専用 Latch を待機
-            val actionDispatchLatch = CountDownLatch(1)
-            mainHandler.post {
-                bridge.updateAvailability(owner, QueueSkipAvailability(isQueueActive = true, canSkipPrevious = false, canSkipNext = true))
-                activeController.seekToNext()
-                actionDispatchLatch.countDown()
-            }
-            assertTrue(actionDispatchLatch.await(5, TimeUnit.SECONDS))
+            // 3. 先頭状態へ戻して COMMAND_SEEK_TO_NEXT 有効化を待機してから seekToNext() を要求する
+            awaitExpectedSkipCommands(
+                instrumentation = instrumentation,
+                activeController = activeController,
+                bridge = bridge,
+                owner = owner,
+                availability = QueueSkipAvailability(isQueueActive = true, canSkipPrevious = false, canSkipNext = true),
+                expected = listOf(false, false, true, true),
+            )
+            instrumentation.runOnMainSync { activeController.seekToNext() }
             assertTrue(skipInvokedLatch.await(5, TimeUnit.SECONDS))
             assertEquals(1, nextInvokedCount.get())
         } finally {
             instrumentation.runOnMainSync {
-                controller?.release()
+                MediaController.releaseFuture(future)
                 bridge.detachNavigator(owner)
                 playbackManager.stop()
             }
-            MediaController.releaseFuture(future)
+        }
+    }
+
+    private fun awaitExpectedSkipCommands(
+        instrumentation: Instrumentation,
+        activeController: MediaController,
+        bridge: PlaybackQueueBridge,
+        owner: Any,
+        availability: QueueSkipAvailability,
+        expected: List<Boolean>,
+    ) {
+        val matchedLatch = CountDownLatch(1)
+        val observedRef = AtomicReference<List<Boolean>>(emptyList())
+        val listener = object : Player.Listener {
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                val actual = SKIP_COMMANDS.map { availableCommands.contains(it) }
+                if (actual == expected) {
+                    observedRef.set(actual)
+                    matchedLatch.countDown()
+                }
+            }
+        }
+        instrumentation.runOnMainSync {
+            activeController.addListener(listener)
+            bridge.updateAvailability(owner, availability)
+            val immediate = SKIP_COMMANDS.map { activeController.availableCommands.contains(it) }
+            if (immediate == expected) {
+                observedRef.set(immediate)
+                matchedLatch.countDown()
+            }
+        }
+        try {
+            assertTrue("期待コマンド $expected へ収束すること (${observedRef.get()})", matchedLatch.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val cmds = activeController.availableCommands
+                for ((idx, cmd) in SKIP_COMMANDS.withIndex()) {
+                    assertEquals(expected[idx], cmds.contains(cmd))
+                    assertEquals(cmds.contains(cmd), activeController.isCommandAvailable(cmd))
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync { activeController.removeListener(listener) }
         }
     }
 

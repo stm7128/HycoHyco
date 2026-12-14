@@ -117,7 +117,6 @@ internal fun MainShellVideoActionHost(
         session.isLoggedIn,
         authSession.userId,
         authSession.isLoggedIn,
-        authSession.userSessionCookie,
     )
     var lastSessionKey by remember { mutableStateOf(sessionKey) }
     LaunchedEffect(sessionKey) {
