@@ -36,7 +36,7 @@ internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
     }
     if (cloudBatchCoordinator.isMutationRunning) return
     if (tab == LibrarySubTab.MYLIST && uiState.value.isUserLoggedIn) {
-        refreshCloudData()
+        loadMylistTabIfNeeded(uiState.value.selectedMylistSubTab)
     } else if (tab == LibrarySubTab.HISTORY && uiState.value.isUserLoggedIn) {
         loadHistoryTabIfNeeded(uiState.value.selectedHistorySubTab)
     }
@@ -58,10 +58,10 @@ internal fun LibraryViewModel.observeAccountSession() {
             }
 
             if (isLoggedIn && (sessionChanged || !wasLoggedIn || uiState.value.selectedSubTab == LibrarySubTab.MYLIST)) {
-                refreshCloudData()
+                loadMylistTabIfNeeded(uiState.value.selectedMylistSubTab)
             }
             if (isLoggedIn && (sessionChanged || !wasLoggedIn)) {
-                refreshSelectedHistoryIfCloud()
+                loadHistoryTabIfNeeded(uiState.value.selectedHistorySubTab)
             }
         }
         .launchIn(scope)
@@ -89,7 +89,9 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             isUserLoggedIn = isLoggedIn,
             sessionGeneration = sessionGeneration,
             watchLaterVideos = emptyList(),
+            watchLaterHasLoaded = false,
             cloudMylists = emptyList(),
+            cloudMylistsHasLoaded = false,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
             isCloudLoading = false,
@@ -127,7 +129,9 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             nicoruActiveError = null,
             nicoruActiveLoadMoreError = null,
             cloudRateLimitUntilMs = emptyMap(),
+            suppressedAutoReloadScopes = emptySet(),
             dirtyCloudScopes = emptySet(),
+            dirtyCloudMylists = false,
             selectionState = if (it.selectionState.scope.isCloudSelectionScope() || !it.selectionState.isBusy) {
                 LibrarySelectionState()
             } else {

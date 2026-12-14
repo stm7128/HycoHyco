@@ -23,10 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
@@ -46,16 +48,17 @@ fun CloudMylistListView(
     onMylistClick: (CloudMylist) -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
-    onCreateMylist: ((String, String, Boolean) -> Unit)? = null,
+    onCreateMylist: ((String, String, Boolean, Long) -> Unit)? = null,
     errorMessage: String? = null,
-    bottomPadding: Dp = 0.dp
+    bottomPadding: Dp = 0.dp,
+    sessionGeneration: Long = 0L,
 ) {
-    var isCreating by remember { mutableStateOf(false) }
+    var createGeneration by remember(sessionGeneration) { mutableStateOf<Long?>(null) }
     Column(modifier.fillMaxSize()) {
         if (onCreateMylist != null) {
             HycoButton(
                 text = "＋ 新しいマイリストを作成",
-                onClick = { isCreating = true },
+                onClick = { createGeneration = sessionGeneration },
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -63,9 +66,10 @@ fun CloudMylistListView(
         CloudMylistItems(mylists, isLoading, errorMessage, onMylistClick, onRefresh, bottomPadding, Modifier.weight(1f))
     }
     if (onCreateMylist != null) {
-        MylistEditorDialog(isCreating, null, onDismiss = { isCreating = false }) { name, description, isPublic ->
-            isCreating = false
-            onCreateMylist(name, description, isPublic)
+        MylistEditorDialog(createGeneration != null, null, onDismiss = { createGeneration = null }) { name, description, isPublic ->
+            val capturedGen = createGeneration
+            createGeneration = null
+            if (capturedGen != null) onCreateMylist(name, description, isPublic, capturedGen)
         }
     }
 }
@@ -194,6 +198,30 @@ private fun CloudMylistItems(
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LoginPromptBox(
+    message: String,
+    onLoginClick: (() -> Unit)? = LocalLoginLauncher.current,
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HycoText(
+                text = message,
+                color = HycoTheme.colors.onBackgroundVariant,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            if (onLoginClick != null) {
+                HycoButton(text = "ログインする", onClick = onLoginClick)
             }
         }
     }

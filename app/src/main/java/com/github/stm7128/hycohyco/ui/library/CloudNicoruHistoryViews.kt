@@ -58,7 +58,7 @@ fun CloudNicoruHistoryView(
     totalReceiveCount: Int? = null,
     byVideoOwner: Boolean = false,
     onToggleByVideoOwner: (Boolean) -> Unit = {},
-    onDeleteNicoruSend: (String) -> Unit = {},
+    onDeleteNicoruSend: (String, Long) -> Unit = { _, _ -> },
     bottomPadding: Dp = 0.dp,
     selectionState: LibrarySelectionState = LibrarySelectionState(),
     onEnterSelection: (Set<String>, String?) -> Unit = { _, _ -> },
@@ -73,12 +73,13 @@ fun CloudNicoruHistoryView(
     autoPagingEnabled: Boolean = true,
     sessionGeneration: Long = 0L,
 ) {
-    var deleteTarget by remember { mutableStateOf<NicoruHistoryItem?>(null) }
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
-    val visibleKeys = remember(items, isPassive) {
-        if (isPassive) emptySet() else items.mapNotNull { it.deletableNicoruId }.toSet()
+    var deleteTarget by remember(sessionGeneration) { mutableStateOf<Pair<NicoruHistoryItem, Long>?>(null) }
+    var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    val canStartSelection = canStartCloudSelection(LibrarySelectionScope.CLOUD_NICORU_ACTIVE, isPassiveNicoru = isPassive)
+    val visibleKeys = remember(items, canStartSelection) {
+        if (!canStartSelection) emptySet() else items.mapNotNull { it.deletableNicoruId }.toSet()
     }
-    val isSelectionActive = !isPassive && selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_NICORU_ACTIVE
+    val isSelectionActive = canStartSelection && selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_NICORU_ACTIVE
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
         selectionState.selectedKeys.intersect(visibleKeys)
     }
@@ -194,7 +195,7 @@ fun CloudNicoruHistoryView(
                             onPlayAtCommentTime = {
                                 onPlayVideoAtPosition(item.video.contentId, item.commentVposMs.coerceAtLeast(1L))
                             },
-                            onDeleteClick = if (!isPassive && deletableId != null) ({ deleteTarget = item }) else null,
+                            onDeleteClick = if (!isPassive && deletableId != null) ({ deleteTarget = item to sessionGeneration }) else null,
                             isSelectionMode = isSelectionActive,
                             isSelected = deletableId != null && deletableId in effectiveSelected,
                             onToggleSelect = if (deletableId != null) ({ onToggleSelect(deletableId, visibleKeys) }) else null,
@@ -228,7 +229,8 @@ fun CloudNicoruHistoryView(
         onExecute = { ids, token -> if (token != null) onBatchDeleteNicoru(token, ids) },
     )
 
-    HycoAnimatedOverlaySlot(targetState = deleteTarget) { visible, target, onDismissFinished ->
+    HycoAnimatedOverlaySlot(targetState = deleteTarget) { visible, targetPair, onDismissFinished ->
+        val (target, capturedGen) = targetPair
         HycoAlertDialog(
             visible = visible,
             onDismissRequest = { deleteTarget = null },
@@ -239,7 +241,7 @@ fun CloudNicoruHistoryView(
                 val id = target.deletableNicoruId
                 deleteTarget = null
                 if (!id.isNullOrBlank()) {
-                    onDeleteNicoruSend(id)
+                    onDeleteNicoruSend(id, capturedGen)
                 }
             },
             dismissText = "キャンセル",

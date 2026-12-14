@@ -16,9 +16,23 @@ fun LibraryViewModel.enterSelectionMode(
     visibleKeys: Set<String>,
     detailId: String? = null,
     initialKey: String? = null,
+    isOwnedCloudMylist: Boolean = true,
+    isPassiveNicoru: Boolean = false,
 ) {
     updateUiState { state ->
         if (state.selectionState.isBusy) return@updateUiState state
+        val resolvedOwned = isOwnedCloudMylist && (
+            scope != LibrarySelectionScope.CLOUD_MYLIST_DETAIL ||
+                state.cloudMylists.any { it.id == detailId?.toLongOrNull() }
+            )
+        val resolvedPassive = isPassiveNicoru || (
+            scope == LibrarySelectionScope.CLOUD_NICORU_ACTIVE &&
+                state.selectedSubTab == LibrarySubTab.HISTORY &&
+                state.selectedHistorySubTab == HistorySubTab.CLOUD_NICORU_PASSIVE
+            )
+        if (!canStartCloudSelection(scope, isOwnedCloudMylist = resolvedOwned, isPassiveNicoru = resolvedPassive)) {
+            return@updateUiState state
+        }
         state.copy(
             selectionState = state.selectionState.enter(
                 scope = scope,

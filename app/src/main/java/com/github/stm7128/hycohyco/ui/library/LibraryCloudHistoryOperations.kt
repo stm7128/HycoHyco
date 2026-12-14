@@ -92,12 +92,41 @@ fun LibraryViewModel.refreshSelectedHistoryIfCloud() {
 
 fun LibraryViewModel.loadHistoryTabIfNeeded(subTab: HistorySubTab) {
     val s = uiState.value
+    if (!s.isUserLoggedIn || cloudBatchCoordinator.isMutationRunning) return
     when (subTab) {
         HistorySubTab.LOCAL -> Unit
-        HistorySubTab.CLOUD_WATCH -> if (!s.cloudWatchHasLoaded || s.cloudWatchError != null || LibrarySelectionScope.CLOUD_WATCH_HISTORY in s.dirtyCloudScopes) loadCloudWatchHistory(reset = true)
-        HistorySubTab.CLOUD_LIKE -> if (!s.cloudLikeHasLoaded || s.cloudLikeError != null || LibrarySelectionScope.CLOUD_LIKE_HISTORY in s.dirtyCloudScopes) loadCloudLikeHistory(reset = true)
-        HistorySubTab.CLOUD_NICORU_PASSIVE -> if (!s.nicoruPassiveHasLoaded || s.nicoruPassiveError != null) loadNicoruPassiveHistory(reset = true)
-        HistorySubTab.CLOUD_NICORU_ACTIVE -> if (!s.nicoruActiveHasLoaded || s.nicoruActiveError != null || LibrarySelectionScope.CLOUD_NICORU_ACTIVE in s.dirtyCloudScopes) loadNicoruActiveHistory(reset = true)
+        HistorySubTab.CLOUD_WATCH -> {
+            val scope = LibrarySelectionScope.CLOUD_WATCH_HISTORY
+            if ((!s.cloudWatchHasLoaded || scope in s.dirtyCloudScopes) &&
+                s.cloudWatchError == null &&
+                isActiveCloudTabAutoLoadAllowed(s, scope)
+            ) {
+                loadCloudWatchHistory(reset = true)
+            }
+        }
+        HistorySubTab.CLOUD_LIKE -> {
+            val scope = LibrarySelectionScope.CLOUD_LIKE_HISTORY
+            if ((!s.cloudLikeHasLoaded || scope in s.dirtyCloudScopes) &&
+                s.cloudLikeError == null &&
+                isActiveCloudTabAutoLoadAllowed(s, scope)
+            ) {
+                loadCloudLikeHistory(reset = true)
+            }
+        }
+        HistorySubTab.CLOUD_NICORU_PASSIVE -> {
+            if (!s.nicoruPassiveHasLoaded && s.nicoruPassiveError == null) {
+                loadNicoruPassiveHistory(reset = true)
+            }
+        }
+        HistorySubTab.CLOUD_NICORU_ACTIVE -> {
+            val scope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE
+            if ((!s.nicoruActiveHasLoaded || scope in s.dirtyCloudScopes) &&
+                s.nicoruActiveError == null &&
+                isActiveCloudTabAutoLoadAllowed(s, scope)
+            ) {
+                loadNicoruActiveHistory(reset = true)
+            }
+        }
     }
 }
 
@@ -120,6 +149,7 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
                     cloudWatchLoadMoreError = null,
                     dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
                     cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                    suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
                 )
             } else {
                 it.copy(isCloudWatchLoadingMore = true, cloudWatchLoadMoreError = null)
@@ -137,6 +167,7 @@ fun LibraryViewModel.loadCloudWatchHistory(reset: Boolean = true) {
                 cloudWatchError = null,
                 cloudWatchLoadMoreError = null,
                 cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_WATCH_HISTORY,
             )
         },
         errorLabel = "loadCloudWatchHistory失敗",
@@ -171,6 +202,7 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
                     cloudLikeLoadMoreError = null,
                     dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
                     cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                    suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
                 )
             } else {
                 it.copy(isCloudLikeLoadingMore = true, cloudLikeLoadMoreError = null)
@@ -189,6 +221,7 @@ fun LibraryViewModel.loadCloudLikeHistory(reset: Boolean = true) {
                 cloudLikeError = null,
                 cloudLikeLoadMoreError = null,
                 cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_LIKE_HISTORY,
             )
         },
         errorLabel = "loadCloudLikeHistory失敗",

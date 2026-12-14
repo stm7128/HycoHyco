@@ -123,7 +123,7 @@ class LibraryCloudBatchCoverageTest {
                 activeCloudMylist = CloudMylist(999L, "公開マイリスト"),
             )
         }
-        vm.deleteNicoruSendHistory("   ")
+        vm.deleteNicoruSendHistory("   ", vm.uiState.value.sessionGeneration)
         vm.deleteSelectedCloudMylistItems(vm.issueCloudBatchConfirmToken(), 999L, listOf(10L))
         assertTrue(repo.nicoruDeleted.isEmpty())
         assertTrue(repo.mylistItemDeleted.isEmpty())

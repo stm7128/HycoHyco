@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
@@ -57,6 +58,7 @@ internal fun ProvideVideoItemActionHost(
     onOpenUser: (Long) -> Unit,
     context: Context,
     authRepository: AuthRepository = koinInject(),
+    accountSessionTracker: AccountSessionTracker = koinInject(),
     content: @Composable () -> Unit,
 ) {
     var activeRequest by remember { mutableStateOf<VideoItemActionRequest?>(null) }
@@ -78,6 +80,7 @@ internal fun ProvideVideoItemActionHost(
             onOpenUser = onOpenUser,
             context = context,
             authRepository = authRepository,
+            accountSessionTracker = accountSessionTracker,
         )
     }
 }
@@ -98,12 +101,33 @@ internal fun MainShellVideoActionHost(
     onOpenUser: (Long) -> Unit,
     context: Context,
     authRepository: AuthRepository = koinInject(),
+    accountSessionTracker: AccountSessionTracker = koinInject(),
 ) {
-    val session by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
+    val sessionState by accountSessionTracker.state.collectAsStateWithLifecycle()
+    val authSession by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
+    val session = if (sessionState.generation > 0L || sessionState.session.isLoggedIn) sessionState.session else authSession
     val scope = rememberCoroutineScope()
     val requestNotificationPermission = rememberNotificationPermissionAction()
     var playlistTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
     var shareTargetVideo by remember { mutableStateOf<VideoSummary?>(null) }
+
+    val sessionKey = listOf(
+        sessionState.generation,
+        session.userId,
+        session.isLoggedIn,
+        authSession.userId,
+        authSession.isLoggedIn,
+        authSession.userSessionCookie,
+    )
+    var lastSessionKey by remember { mutableStateOf(sessionKey) }
+    LaunchedEffect(sessionKey) {
+        if (lastSessionKey != sessionKey) {
+            lastSessionKey = sessionKey
+            onDismissRequest()
+            playlistTargetVideo = null
+            shareTargetVideo = null
+        }
+    }
 
     LaunchedEffect(isInPip) {
         if (isInPip) {

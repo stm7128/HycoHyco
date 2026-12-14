@@ -12,28 +12,32 @@ import kotlinx.coroutines.launch
 
 /**
  * クラウド単体削除（あとで見る・マイリスト内動画・視聴履歴・いいね・ニコる）および
- * 公式マイリスト CRUD の統一排他実行アクション群。
- *
- * すべてのクラウド変更操作は [CloudBatchCoordinator.mutationMutex] + [CoroutineStart.UNDISPATCHED]
- * + [SessionRequestGuard] で保護され、進行中の一括削除との同時競合や開始前キャンセルによる
- * Mutex 永久ロックを防止する。
+ * 公式マイリスト CRUD の統一排他・セッション世代必須化アクション群。
  */
 internal fun <R> LibraryViewModel.launchCloudSingleMutation(
+    expectedSessionGeneration: Long,
     errorTag: String,
     actionErrorMessage: String,
     failureLogLabel: String,
+    targetScope: LibrarySelectionScope? = null,
+    targetDetailId: String? = null,
+    isMylistListMutation: Boolean = false,
     cancelMylistLoads: Boolean = false,
     cancelHistoryLoads: Boolean = false,
     setCloudLoading: Boolean = false,
     optimisticUpdate: (LibraryUiState) -> LibraryUiState = { it },
+    rollbackOptimistic: (current: LibraryUiState, before: LibraryUiState) -> LibraryUiState = { cur, _ -> cur },
     mutate: suspend CloudLibraryRepository.(SessionRequestGuard) -> Result<R>,
     onSuccessUpdate: (LibraryUiState, R) -> LibraryUiState,
     onFailureUpdate: ((LibraryUiState, Throwable) -> LibraryUiState)? = null,
-    postUnlockAction: (LibraryViewModel.(Boolean, SessionRequestGuard) -> Unit)? = null,
+    reloadNonSuppressedScope: (LibraryViewModel.() -> Unit)? = null,
 ) {
     val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
-    if (!guard.isLoggedIn) return
+    if (!guard.isLoggedIn || guard.generation != expectedSessionGeneration) {
+        updateUiState { it.copy(actionMessage = "セッションが変更されたため操作を中止しました") }
+        return
+    }
     val opId = cloudBatchCoordinator.nextOperationId()
 
     val launched = scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -41,17 +45,22 @@ internal fun <R> LibraryViewModel.launchCloudSingleMutation(
             updateUiState { it.copy(actionMessage = "他のクラウド操作を実行中です") }
             return@launch
         }
+        var beforeState: LibraryUiState? = null
+        var completedNormally = false
         var succeeded = false
-        var failedSameSession = false
+        var suppressedFailure = false
+        var nonSuppressedFailure = false
         try {
             cloudBatchCoordinator.markOperationStarted(opId)
             if (cancelMylistLoads) cancelCloudMylistRequests()
             if (cancelHistoryLoads) cancelCloudHistoryRequests()
             updateUiState { state ->
+                beforeState = state
                 val base = if (setCloudLoading) state.copy(isCloudLoading = true) else state
                 optimisticUpdate(base)
             }
             val result = suspendRunCatching { repository.mutate(guard).getOrThrow() }
+            completedNormally = true
             if (!isSessionCurrent(guard)) return@launch
             result.onSuccess { value ->
                 succeeded = true
@@ -60,88 +69,112 @@ internal fun <R> LibraryViewModel.launchCloudSingleMutation(
                 }
             }.onFailure { error ->
                 if (!isSessionCurrent(guard)) return@onFailure
-                failedSameSession = true
                 safeLogE(errorTag, failureLogLabel, error)
+                suppressedFailure = error.isAutoReloadSuppressedCloudError()
+                nonSuppressedFailure = !suppressedFailure
                 updateUiState { state ->
-                    onFailureUpdate?.invoke(state, error) ?: state.copy(actionMessage = actionErrorMessage)
+                    val capturedBefore = beforeState
+                    val rolledBack = if (suppressedFailure && capturedBefore != null) {
+                        rollbackOptimistic(state, capturedBefore)
+                    } else {
+                        state
+                    }
+                    val withSuppression = if (targetScope != null) {
+                        rolledBack.withCloudFailureSuppression(targetScope, error, cloudBatchCoordinator.currentTimeMs())
+                    } else {
+                        rolledBack
+                    }
+                    onFailureUpdate?.invoke(withSuppression, error)
+                        ?: withSuppression.copy(actionMessage = actionErrorMessage)
                 }
             }
         } catch (ce: CancellationException) {
             throw ce
         } finally {
             cloudBatchCoordinator.releaseOperation(opId)
-            if (setCloudLoading && isSessionCurrent(guard)) {
-                updateUiState { it.copy(isCloudLoading = false) }
+            val sameSession = isSessionCurrent(guard)
+            if (setCloudLoading && sameSession) updateUiState { it.copy(isCloudLoading = false) }
+            if (!completedNormally && sameSession) {
+                updateUiState { s ->
+                    s.copy(
+                        dirtyCloudScopes = if (targetScope != null) s.dirtyCloudScopes + targetScope else s.dirtyCloudScopes,
+                        dirtyCloudMylists = s.dirtyCloudMylists || isMylistListMutation,
+                    )
+                }
             }
         }
-        if ((succeeded || failedSameSession) && isSessionCurrent(guard)) {
-            postUnlockAction?.invoke(this@launchCloudSingleMutation, succeeded, guard)
+        if (!isSessionCurrent(guard)) return@launch
+        var reloadedScope: LibrarySelectionScope? = null
+        var reloadedMylists = false
+        if (isMylistListMutation && (succeeded || nonSuppressedFailure)) {
+            val onMylistListTab = uiState.value.selectedSubTab == LibrarySubTab.MYLIST &&
+                uiState.value.selectedMylistSubTab == MylistSubTab.CLOUD_MYLIST &&
+                uiState.value.activeCloudMylist == null
+            if (onMylistListTab && uiState.value.cloudMylistsError == null) {
+                loadCloudMylists()
+                reloadedMylists = true
+            } else if (!suppressedFailure) {
+                updateUiState { it.copy(dirtyCloudMylists = true) }
+            }
+        } else if (nonSuppressedFailure && targetScope != null && reloadNonSuppressedScope != null) {
+            if (isViewingCloudScope(uiState.value, targetScope, targetDetailId) &&
+                isActiveCloudTabAutoLoadAllowed(uiState.value, targetScope)
+            ) {
+                reloadNonSuppressedScope()
+                reloadedScope = targetScope
+            } else {
+                updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
+            }
         }
+        reconcileCloudReloadAfterMutation(guard, alreadyReloadedScope = reloadedScope, alreadyReloadedMylistList = reloadedMylists)
     }
-    if (launched.isActive) {
-        cloudMutationJob = launched
+    if (launched.isActive) cloudMutationJob = launched
+}
+
+fun LibraryViewModel.createCloudMylist(name: String, description: String, isPublic: Boolean, expectedSessionGeneration: Long) {
+    mutateCloudMylist(expectedSessionGeneration, "マイリストを作成しました", { guard -> createMylist(name, description, isPublic, expectedSession = guard) }) { state, created ->
+        state.copy(cloudMylists = listOf(created) + state.cloudMylists.filterNot { it.id == created.id })
     }
 }
 
-/** 公式マイリストを新規作成する。 */
-fun LibraryViewModel.createCloudMylist(name: String, description: String, isPublic: Boolean) {
-    mutateCloudMylist(
-        successMessage = "マイリストを作成しました",
-        mutate = { guard -> createMylist(name, description, isPublic, expectedSession = guard) },
-        onSuccess = { state, created ->
-            state.copy(cloudMylists = listOf(created) + state.cloudMylists.filterNot { it.id == created.id })
-        },
-    )
+fun LibraryViewModel.updateCloudMylist(mylistId: Long, name: String, description: String, isPublic: Boolean, expectedSessionGeneration: Long) {
+    mutateCloudMylist(expectedSessionGeneration, "マイリストを更新しました", { guard -> updateMylist(mylistId, name, description, isPublic, expectedSession = guard) }) { state, _ ->
+        fun applyEdit(m: CloudMylist) = if (m.id == mylistId) m.copy(name = name, description = description, isPublic = isPublic) else m
+        state.copy(cloudMylists = state.cloudMylists.map(::applyEdit), activeCloudMylist = state.activeCloudMylist?.let(::applyEdit))
+    }
 }
 
-/** 公式マイリストのタイトル・説明・公開設定を更新する。 */
-fun LibraryViewModel.updateCloudMylist(mylistId: Long, name: String, description: String, isPublic: Boolean) {
-    mutateCloudMylist(
-        successMessage = "マイリストを更新しました",
-        mutate = { guard -> updateMylist(mylistId, name, description, isPublic, expectedSession = guard) },
-        onSuccess = { state, _ ->
-            fun applyEdit(mylist: CloudMylist): CloudMylist =
-                if (mylist.id == mylistId) mylist.copy(name = name, description = description, isPublic = isPublic) else mylist
-            state.copy(cloudMylists = state.cloudMylists.map(::applyEdit), activeCloudMylist = state.activeCloudMylist?.let(::applyEdit))
-        },
-    )
-}
-
-/** 公式マイリストを削除する。 */
-fun LibraryViewModel.deleteCloudMylist(mylistId: Long) {
-    mutateCloudMylist(
-        successMessage = "マイリストを削除しました",
-        mutate = { guard -> deleteMylist(mylistId, expectedSession = guard) },
-        onSuccess = { state, _ ->
-            val deletedActive = state.activeCloudMylist?.id == mylistId
-            state.copy(
-                cloudMylists = state.cloudMylists.filterNot { it.id == mylistId },
-                activeCloudMylist = state.activeCloudMylist.takeUnless { deletedActive },
-                activeCloudMylistVideos = if (deletedActive) emptyList() else state.activeCloudMylistVideos,
-            )
-        },
-    )
+fun LibraryViewModel.deleteCloudMylist(mylistId: Long, expectedSessionGeneration: Long) {
+    mutateCloudMylist(expectedSessionGeneration, "マイリストを削除しました", { guard -> deleteMylist(mylistId, expectedSession = guard) }) { state, _ ->
+        val deletedActive = state.activeCloudMylist?.id == mylistId
+        state.copy(
+            cloudMylists = state.cloudMylists.filterNot { it.id == mylistId },
+            activeCloudMylist = state.activeCloudMylist.takeUnless { deletedActive },
+            activeCloudMylistVideos = if (deletedActive) emptyList() else state.activeCloudMylistVideos,
+        )
+    }
 }
 
 private fun <T> LibraryViewModel.mutateCloudMylist(
+    expectedSessionGeneration: Long,
     successMessage: String,
     mutate: suspend CloudLibraryRepository.(SessionRequestGuard) -> Result<T>,
     onSuccess: (LibraryUiState, T) -> LibraryUiState,
 ) {
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryViewModel",
         actionErrorMessage = "マイリストを変更できませんでした",
         failureLogLabel = "マイリスト変更失敗",
+        isMylistListMutation = true,
         cancelMylistLoads = true,
         setCloudLoading = true,
         mutate = mutate,
         onSuccessUpdate = { state, changed -> onSuccess(state, changed).copy(actionMessage = successMessage) },
-        postUnlockAction = { succeeded, _ -> if (succeeded && uiState.value.isUserLoggedIn) loadCloudMylists() },
     )
 }
 
-/** 公式「あとで見る」から正のアイテム ID を指定して単体削除する。 */
-fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
+fun LibraryViewModel.deleteWatchLaterItem(itemId: String, expectedSessionGeneration: Long) {
     val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
     if (numericId == null || uiState.value.watchLaterVideos.any { it.contentId == itemId && it.cloudItemId != numericId }) {
         updateUiState { it.copy(actionMessage = "アイテム ID 未取得のため一覧を更新してください") }
@@ -149,24 +182,22 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String) {
     }
     val validId = numericId.toString()
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryViewModel",
         actionErrorMessage = "削除に失敗しました",
         failureLogLabel = "あとで見る削除失敗",
+        targetScope = LibrarySelectionScope.WATCH_LATER,
         cancelMylistLoads = true,
-        optimisticUpdate = { state ->
-            state.copy(watchLaterVideos = state.watchLaterVideos.filterNot { it.cloudItemId == numericId })
-        },
+        optimisticUpdate = { it.copy(watchLaterVideos = it.watchLaterVideos.filterNot { v -> v.cloudItemId == numericId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(watchLaterVideos = before.watchLaterVideos) },
         mutate = { guard -> deleteWatchLaterItem(validId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state.copy(actionMessage = "あとで見るから削除しました") },
-        onFailureUpdate = { state, error ->
-            state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
-        },
-        postUnlockAction = { succeeded, _ -> if (!succeeded) refreshCloudData() },
+        onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },
+        reloadNonSuppressedScope = { loadWatchLater() },
     )
 }
 
-/** 公式マイリストから正のアイテム ID を指定して単体削除する。 */
-fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
+fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String, expectedSessionGeneration: Long) {
     val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
     if (numericId == null || uiState.value.activeCloudMylistVideos.any { it.contentId == itemId && it.cloudItemId != numericId }) {
         updateUiState { it.copy(actionMessage = "アイテム ID 未取得のため一覧を更新してください") }
@@ -174,87 +205,85 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String) {
     }
     val validId = numericId.toString()
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryViewModel",
         actionErrorMessage = "削除に失敗しました",
         failureLogLabel = "マイリスト内動画削除失敗",
+        targetScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+        targetDetailId = mylistId.toString(),
         cancelMylistLoads = true,
-        optimisticUpdate = { state ->
-            state.copy(activeCloudMylistVideos = state.activeCloudMylistVideos.filterNot { it.cloudItemId == numericId })
-        },
+        optimisticUpdate = { it.copy(activeCloudMylistVideos = it.activeCloudMylistVideos.filterNot { v -> v.cloudItemId == numericId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos) },
         mutate = { guard -> deleteMylistItem(mylistId, validId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state.copy(actionMessage = "マイリストから削除しました") },
-        onFailureUpdate = { state, error ->
-            state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}")
-        },
-        postUnlockAction = { succeeded, _ ->
-            if (!succeeded) {
-                uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) }
-            }
-        },
+        onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },
+        reloadNonSuppressedScope = { uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) } },
     )
 }
 
-/** クラウド視聴履歴から指定動画を単体削除する。 */
-fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String) {
+fun LibraryViewModel.deleteCloudWatchHistoryItem(videoId: String, expectedSessionGeneration: Long) {
     if (videoId.isBlank() || videoId.equals("all", ignoreCase = true)) return
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryCloudHistory",
         actionErrorMessage = "視聴履歴の削除に失敗しました",
         failureLogLabel = "クラウド視聴履歴削除失敗",
+        targetScope = LibrarySelectionScope.CLOUD_WATCH_HISTORY,
         cancelHistoryLoads = true,
-        optimisticUpdate = { state ->
-            state.copy(cloudWatchItems = state.cloudWatchItems.filterNot { it.video.contentId == videoId })
-        },
+        optimisticUpdate = { it.copy(cloudWatchItems = it.cloudWatchItems.filterNot { item -> item.video.contentId == videoId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(cloudWatchItems = before.cloudWatchItems) },
         mutate = { guard -> deleteCloudWatchHistory(videoId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state },
-        postUnlockAction = { succeeded, _ -> if (!succeeded) loadCloudWatchHistory(reset = true) },
+        reloadNonSuppressedScope = { loadCloudWatchHistory(reset = true) },
     )
 }
 
-/** クラウド視聴履歴を全件削除する。 */
-fun LibraryViewModel.clearAllCloudWatchHistory() {
+fun LibraryViewModel.clearAllCloudWatchHistory(expectedSessionGeneration: Long) {
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryCloudHistory",
         actionErrorMessage = "視聴履歴の全消去に失敗しました",
         failureLogLabel = "クラウド視聴履歴全消去失敗",
+        targetScope = LibrarySelectionScope.CLOUD_WATCH_HISTORY,
         cancelHistoryLoads = true,
-        optimisticUpdate = { state -> state.copy(cloudWatchItems = emptyList(), cloudWatchNextCursor = null) },
+        optimisticUpdate = { it.copy(cloudWatchItems = emptyList(), cloudWatchNextCursor = null) },
+        rollbackOptimistic = { cur, before -> cur.copy(cloudWatchItems = before.cloudWatchItems, cloudWatchNextCursor = before.cloudWatchNextCursor) },
         mutate = { guard -> deleteCloudWatchHistory(null, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state },
-        postUnlockAction = { succeeded, _ -> if (!succeeded) loadCloudWatchHistory(reset = true) },
+        reloadNonSuppressedScope = { loadCloudWatchHistory(reset = true) },
     )
 }
 
-/** いいね！履歴から指定動画のいいねを単体解除する。 */
-fun LibraryViewModel.unlikeHistoryVideo(videoId: String) {
+fun LibraryViewModel.unlikeHistoryVideo(videoId: String, expectedSessionGeneration: Long) {
     if (videoId.isBlank()) return
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryCloudHistory",
         actionErrorMessage = "いいね！の解除に失敗しました",
         failureLogLabel = "いいね！解除失敗",
+        targetScope = LibrarySelectionScope.CLOUD_LIKE_HISTORY,
         cancelHistoryLoads = true,
-        optimisticUpdate = { state ->
-            state.copy(cloudLikeItems = state.cloudLikeItems.filterNot { it.video.contentId == videoId })
-        },
+        optimisticUpdate = { it.copy(cloudLikeItems = it.cloudLikeItems.filterNot { item -> item.video.contentId == videoId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(cloudLikeItems = before.cloudLikeItems) },
         mutate = { guard -> unlikeCloudVideo(videoId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state },
-        postUnlockAction = { succeeded, _ -> if (!succeeded) loadCloudLikeHistory(reset = true) },
+        reloadNonSuppressedScope = { loadCloudLikeHistory(reset = true) },
     )
 }
 
-/** ニコった履歴から API 由来の `deletableNicoruId` を指定して単体解除する。 */
-fun LibraryViewModel.deleteNicoruSendHistory(nicoruId: String) {
+fun LibraryViewModel.deleteNicoruSendHistory(nicoruId: String, expectedSessionGeneration: Long) {
     if (nicoruId.isBlank()) return
     launchCloudSingleMutation(
+        expectedSessionGeneration = expectedSessionGeneration,
         errorTag = "LibraryCloudHistory",
         actionErrorMessage = "ニコるの解除に失敗しました",
         failureLogLabel = "ニコる解除失敗",
+        targetScope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
         cancelHistoryLoads = true,
-        optimisticUpdate = { state ->
-            state.copy(nicoruActiveItems = state.nicoruActiveItems.filterNot { it.deletableNicoruId == nicoruId })
-        },
+        optimisticUpdate = { it.copy(nicoruActiveItems = it.nicoruActiveItems.filterNot { item -> item.deletableNicoruId == nicoruId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(nicoruActiveItems = before.nicoruActiveItems) },
         mutate = { guard -> deleteNicoruSendItem(nicoruId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state },
-        postUnlockAction = { succeeded, _ -> if (!succeeded) loadNicoruActiveHistory(reset = true) },
+        reloadNonSuppressedScope = { loadNicoruActiveHistory(reset = true) },
     )
 }

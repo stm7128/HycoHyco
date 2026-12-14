@@ -193,10 +193,11 @@ class LibraryCloudBatchViewModelTest {
         vm.deleteSelectedWatchLaterItems(token, listOf(101L, 102L))
 
         // 進行中に単体削除・マイリスト作成を試行しても横取りせず拒否される
-        vm.deleteWatchLaterItem("999")
-        vm.createCloudMylist("Test", "", false)
-        vm.unlikeHistoryVideo("sm1")
-        vm.deleteNicoruSendHistory("nic1")
+        val gen = vm.uiState.value.sessionGeneration
+        vm.deleteWatchLaterItem("999", gen)
+        vm.createCloudMylist("Test", "", false, gen)
+        vm.unlikeHistoryVideo("sm1", gen)
+        vm.deleteNicoruSendHistory("nic1", gen)
         assertEquals(listOf("101"), repo.deletedWatchLaterIds)
         assertEquals(0, repo.mylistCreateCalls)
         assertEquals("他のクラウド操作を実行中です", vm.uiState.value.actionMessage)
@@ -210,10 +211,10 @@ class LibraryCloudBatchViewModelTest {
         vm.updateUiState {
             it.copy(watchLaterVideos = listOf(VideoSummary("12345", "数値動画ID", 0, 0, 0, 0, 10, "", "", cloudItemId = null)))
         }
-        vm.deleteWatchLaterItem("12345")
-        vm.deleteWatchLaterItem("0")
-        vm.deleteWatchLaterItem("sm12345")
-        vm.deleteCloudMylistItem(1L, "0")
+        vm.deleteWatchLaterItem("12345", gen)
+        vm.deleteWatchLaterItem("0", gen)
+        vm.deleteWatchLaterItem("sm12345", gen)
+        vm.deleteCloudMylistItem(1L, "0", gen)
         assertEquals(countBeforeInvalid, repo.deletedWatchLaterIds.size)
         assertEquals(0, repo.deletedMylistItemIds.size)
         assertEquals("アイテム ID 未取得のため一覧を更新してください", vm.uiState.value.actionMessage)

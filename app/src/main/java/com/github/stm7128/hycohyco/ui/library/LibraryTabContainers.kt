@@ -1,23 +1,14 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
 /**
  * 履歴統合コンテナ (端末履歴 / クラウド視聴 / いいね！ / ニコられた / ニコった)
@@ -81,8 +72,8 @@ internal fun HistoryContainer(
                 onRefresh = { viewModel.loadCloudWatchHistory(reset = true) },
                 onLoadMore = { viewModel.loadCloudWatchHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
-                onDeleteItem = { viewModel.deleteCloudWatchHistoryItem(it) },
-                onClearAll = { viewModel.clearAllCloudWatchHistory() },
+                onDeleteItem = { id, gen -> viewModel.deleteCloudWatchHistoryItem(id, gen) },
+                onClearAll = { gen -> viewModel.clearAllCloudWatchHistory(gen) },
                 bottomPadding = bottomPadding,
                 selectionState = uiState.selectionState,
                 onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_WATCH_HISTORY, keys, initialKey = initial) },
@@ -111,7 +102,7 @@ internal fun HistoryContainer(
                 onRefresh = { viewModel.loadCloudLikeHistory(reset = true) },
                 onLoadMore = { viewModel.loadCloudLikeHistory(reset = false) },
                 onPlayVideo = onPlayVideoAtPosition,
-                onUnlikeVideo = { viewModel.unlikeHistoryVideo(it) },
+                onUnlikeVideo = { id, gen -> viewModel.unlikeHistoryVideo(id, gen) },
                 bottomPadding = bottomPadding,
                 selectionState = uiState.selectionState,
                 onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_LIKE_HISTORY, keys, initialKey = initial) },
@@ -157,7 +148,7 @@ internal fun HistoryContainer(
                 onRefresh = { viewModel.loadNicoruActiveHistory(reset = true) },
                 onLoadMore = { viewModel.loadNicoruActiveHistory(reset = false) },
                 onPlayVideoAtPosition = onPlayVideoAtPosition,
-                onDeleteNicoruSend = { viewModel.deleteNicoruSendHistory(it) },
+                onDeleteNicoruSend = { id, gen -> viewModel.deleteNicoruSendHistory(id, gen) },
                 bottomPadding = bottomPadding,
                 selectionState = uiState.selectionState,
                 onEnterSelection = { keys, initial -> viewModel.enterSelectionMode(LibrarySelectionScope.CLOUD_NICORU_ACTIVE, keys, initialKey = initial) },
@@ -237,7 +228,7 @@ internal fun MylistContainer(
                 isLoading = uiState.isCloudLoading,
                 onVideoClick = onVideoClick,
                 onVideoClickWithQueue = onVideoClickWithQueue,
-                onDeleteVideo = { viewModel.deleteWatchLaterItem(it) },
+                onDeleteVideo = { id, gen -> viewModel.deleteWatchLaterItem(id, gen) },
                 onBatchDownload = onBatchDownloadWatchLater,
                 onRefresh = { viewModel.refreshCloudData() },
                 errorMessage = uiState.watchLaterError,
@@ -258,35 +249,14 @@ internal fun MylistContainer(
                 mylists = uiState.cloudMylists,
                 isLoading = uiState.isCloudLoading,
                 onMylistClick = { viewModel.openCloudMylist(it) },
-                onCreateMylist = viewModel::createCloudMylist,
+                onCreateMylist = { name, desc, isPublic, gen ->
+                    viewModel.createCloudMylist(name, desc, isPublic, gen)
+                },
                 onRefresh = { viewModel.refreshCloudData() },
                 errorMessage = uiState.cloudMylistsError,
-                bottomPadding = bottomPadding
+                bottomPadding = bottomPadding,
+                sessionGeneration = uiState.sessionGeneration,
             )
-        }
-    }
-}
-
-@Composable
-private fun LoginPromptBox(
-    message: String,
-    onLoginClick: (() -> Unit)? = LocalLoginLauncher.current,
-) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            HycoText(
-                text = message,
-                color = HycoTheme.colors.onBackgroundVariant,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-            )
-            if (onLoginClick != null) {
-                HycoButton(text = "ログインする", onClick = onLoginClick)
-            }
         }
     }
 }

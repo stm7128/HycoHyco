@@ -17,35 +17,6 @@ fun LibraryViewModel.cancelCloudBatchConfirmation() {
     cloudBatchCoordinator.invalidate()
 }
 
-private fun isViewingCloudScope(
-    state: LibraryUiState,
-    scope: LibrarySelectionScope,
-    detailId: String? = null,
-): Boolean = when (scope) {
-    LibrarySelectionScope.WATCH_LATER ->
-        state.selectedSubTab == LibrarySubTab.MYLIST &&
-            state.selectedMylistSubTab == MylistSubTab.WATCH_LATER &&
-            state.activeCloudMylist == null &&
-            state.activePlaylist == null
-    LibrarySelectionScope.CLOUD_MYLIST_DETAIL -> state.activeCloudMylist?.id?.toString() == detailId
-    LibrarySelectionScope.CLOUD_WATCH_HISTORY ->
-        state.selectedSubTab == LibrarySubTab.HISTORY &&
-            state.selectedHistorySubTab == HistorySubTab.CLOUD_WATCH &&
-            state.activeCloudMylist == null &&
-            state.activePlaylist == null
-    LibrarySelectionScope.CLOUD_LIKE_HISTORY ->
-        state.selectedSubTab == LibrarySubTab.HISTORY &&
-            state.selectedHistorySubTab == HistorySubTab.CLOUD_LIKE &&
-            state.activeCloudMylist == null &&
-            state.activePlaylist == null
-    LibrarySelectionScope.CLOUD_NICORU_ACTIVE ->
-        state.selectedSubTab == LibrarySubTab.HISTORY &&
-            state.selectedHistorySubTab == HistorySubTab.CLOUD_NICORU_ACTIVE &&
-            state.activeCloudMylist == null &&
-            state.activePlaylist == null
-    else -> false
-}
-
 private fun <T> LibraryViewModel.launchCloudBatchMutation(
     confirmationToken: Long,
     targetScope: LibrarySelectionScope,
@@ -71,6 +42,7 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
         var completedNormally = false
         var shouldReload = false
         var reloadGuard: SessionRequestGuard? = null
+        var partialCancelledResult: CloudBatchDeleteResult<T>? = null
         try {
             cloudBatchCoordinator.markOperationStarted(opId)
             val guard = cloudBatchCoordinator.consumeConfirmation(confirmationToken)
@@ -98,6 +70,7 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                 validateId = validateId,
                 isSessionCurrent = { isSessionCurrent(guard) },
                 sendDelete = { target -> sendDelete(target, guard) },
+                onCancelledResult = { partialCancelledResult = it },
             )
             shouldReload = result.shouldReload
             completedNormally = true
@@ -114,35 +87,61 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                     } else {
                         optimistic.cloudRateLimitUntilMs
                     }
+                    val suppressAutoReload = result.stopReason in setOf(
+                        CloudBatchStopReason.UNAUTHORIZED_401,
+                        CloudBatchStopReason.FORBIDDEN_403,
+                        CloudBatchStopReason.RATE_LIMITED_429,
+                        CloudBatchStopReason.NETWORK_ERROR,
+                    )
                     optimistic.copy(
                         cloudRateLimitUntilMs = updatedRateLimits,
+                        suppressedAutoReloadScopes = if (suppressAutoReload) {
+                            optimistic.suppressedAutoReloadScopes + targetScope
+                        } else {
+                            optimistic.suppressedAutoReloadScopes - targetScope
+                        },
                         selectionState = LibrarySelectionState(),
                         actionMessage = buildCloudBatchDeleteSummaryMessage(actionLabel, result),
                     )
                 }
             }
         } catch (ce: CancellationException) {
+            val guard = reloadGuard
+            val cancelled = partialCancelledResult
+            if (guard != null && isSessionCurrent(guard) && cancelled != null && cancelled.succeededKeys.isNotEmpty()) {
+                updateUiState { applySucceededOptimistically(it, cancelled.succeededKeys) }
+            }
             throw ce
         } finally {
             cloudBatchCoordinator.releaseOperation(opId)
             if (!completedNormally) {
+                val sameSession = reloadGuard?.let(::isSessionCurrent) == true
                 updateUiState { state ->
-                    if (state.selectionState.scope == targetScope || state.selectionState.scope == null) {
-                        state.copy(selectionState = LibrarySelectionState())
+                    val clearedSelection = if (state.selectionState.scope == targetScope || state.selectionState.scope == null) {
+                        LibrarySelectionState()
                     } else {
-                        state
+                        state.selectionState
                     }
+                    state.copy(
+                        selectionState = clearedSelection,
+                        dirtyCloudScopes = if (sameSession) state.dirtyCloudScopes + targetScope else state.dirtyCloudScopes,
+                    )
                 }
             }
         }
-        // デッドロック防止のため Mutex 解放後に再読込または別タブ戻りの再読込予約を行う
-        if (shouldReload && isSessionCurrent(reloadGuard)) {
+        // デッドロック防止のため Mutex 解放後に再読込・移動先未読込タブ自動取得を一元判定する
+        val guard = reloadGuard
+        if (!isSessionCurrent(guard)) return@launch
+        var reloadedScope: LibrarySelectionScope? = null
+        if (shouldReload) {
             if (isViewingCloudScope(uiState.value, targetScope, targetDetailId)) {
                 reloadAfterCompletion()
+                reloadedScope = targetScope
             } else {
                 updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
             }
         }
+        reconcileCloudReloadAfterMutation(guard = guard, alreadyReloadedScope = reloadedScope)
     }
     if (launched.isActive) {
         cloudMutationJob = launched

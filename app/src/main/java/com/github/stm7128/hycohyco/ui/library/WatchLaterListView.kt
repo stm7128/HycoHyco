@@ -49,7 +49,7 @@ fun WatchLaterListView(
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
-    onDeleteVideo: ((String) -> Unit)? = null,
+    onDeleteVideo: ((String, Long) -> Unit)? = null,
     onRefresh: () -> Unit = {},
     onBatchDownload: (() -> Unit)? = null,
     errorMessage: String? = null,
@@ -67,7 +67,7 @@ fun WatchLaterListView(
     sessionGeneration: Long = 0L,
 ) {
     val colors = HycoTheme.colors
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
+    var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
     val visibleKeys = remember(videos) {
         videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
     }
@@ -198,13 +198,14 @@ fun WatchLaterListView(
                                         ),
                                     )
                                 }
+                                val capturedGeneration = sessionGeneration
                                 onDeleteVideo?.let { onDelete ->
                                     add(
                                         VideoCardContextAction(
                                             id = "delete_watch_later",
                                             label = "「あとで見る」から削除",
                                             isDestructive = true,
-                                            onClick = { onDelete(itemKey.orEmpty()) },
+                                            onClick = { onDelete(itemKey.orEmpty(), capturedGeneration) },
                                         ),
                                     )
                                 }

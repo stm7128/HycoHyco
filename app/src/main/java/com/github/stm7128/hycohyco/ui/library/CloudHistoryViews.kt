@@ -63,8 +63,8 @@ fun CloudWatchHistoryView(
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onPlayVideo: (String, Long?) -> Unit,
-    onDeleteItem: (String) -> Unit,
-    onClearAll: () -> Unit,
+    onDeleteItem: (String, Long) -> Unit,
+    onClearAll: (Long) -> Unit,
     modifier: Modifier = Modifier,
     loadMoreError: String? = null,
     bottomPadding: Dp = 0.dp,
@@ -81,8 +81,8 @@ fun CloudWatchHistoryView(
     autoPagingEnabled: Boolean = true,
     sessionGeneration: Long = 0L,
 ) {
-    var showClearDialog by remember { mutableStateOf(false) }
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    var clearDialogGeneration by remember(sessionGeneration) { mutableStateOf<Long?>(null) }
+    var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(items) {
         items.map { it.video.contentId }.filter { it.isNotBlank() && !it.equals("all", ignoreCase = true) }.toSet()
     }
@@ -91,7 +91,9 @@ fun CloudWatchHistoryView(
         selectionState.selectedKeys.intersect(visibleKeys)
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
-    LaunchedEffect(showClearDialog, pendingBatch != null) { onDialogVisibilityChanged(showClearDialog || pendingBatch != null) }
+    LaunchedEffect(clearDialogGeneration != null, pendingBatch != null) {
+        onDialogVisibilityChanged(clearDialogGeneration != null || pendingBatch != null)
+    }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     CloudHistoryStateScaffold(
@@ -151,7 +153,7 @@ fun CloudWatchHistoryView(
                         HycoIconButton(onClick = onRefresh) {
                             HycoIcon(HycoIcons.Refresh, contentDescription = "更新", tint = HycoTheme.colors.onBackgroundVariant, modifier = Modifier.size(18.dp))
                         }
-                        HycoIconButton(onClick = { showClearDialog = true }) {
+                        HycoIconButton(onClick = { clearDialogGeneration = sessionGeneration }) {
                             HycoIcon(HycoIcons.DeleteOutline, contentDescription = "全消去", tint = HycoTheme.colors.error, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -182,6 +184,7 @@ fun CloudWatchHistoryView(
                         } else null
 
                         val canSelectItem = item.video.contentId in visibleKeys
+                        val capturedGeneration = sessionGeneration
                         VideoItemCard(
                             video = item.video.copy(startTime = item.viewedAt.ifBlank { item.video.startTime }),
                             onClick = { onPlayVideo(item.video.contentId, posMs) },
@@ -197,7 +200,7 @@ fun CloudWatchHistoryView(
                                     id = "delete_cloud_history",
                                     label = "クラウド視聴履歴から削除",
                                     isDestructive = true,
-                                    onClick = { onDeleteItem(item.video.contentId) }
+                                    onClick = { onDeleteItem(item.video.contentId, capturedGeneration) }
                                 )
                             ),
                             isSelectionMode = isSelectionActive,
@@ -229,14 +232,15 @@ fun CloudWatchHistoryView(
     )
 
     HycoAlertDialog(
-        visible = showClearDialog,
-        onDismissRequest = { showClearDialog = false },
+        visible = clearDialogGeneration != null,
+        onDismissRequest = { clearDialogGeneration = null },
         title = "アカウント視聴履歴を全削除",
         message = "ニコニコアカウント上の視聴履歴をすべて削除しますか？この操作は元に戻せません。",
         confirmText = "すべて削除",
         onConfirm = {
-            showClearDialog = false
-            onClearAll()
+            val capturedGen = clearDialogGeneration
+            clearDialogGeneration = null
+            if (capturedGen != null) onClearAll(capturedGen)
         },
         dismissText = "キャンセル",
         isDestructive = true

@@ -55,7 +55,7 @@ fun CloudLikeHistoryView(
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onPlayVideo: (String, Long?) -> Unit,
-    onUnlikeVideo: (String) -> Unit,
+    onUnlikeVideo: (String, Long) -> Unit,
     modifier: Modifier = Modifier,
     loadMoreError: String? = null,
     bottomPadding: Dp = 0.dp,
@@ -72,8 +72,8 @@ fun CloudLikeHistoryView(
     autoPagingEnabled: Boolean = true,
     sessionGeneration: Long = 0L,
 ) {
-    var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    var unlikeTarget by remember(sessionGeneration) { mutableStateOf<Pair<CloudLikeHistoryItem, Long>?>(null) }
+    var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(items) { items.map { it.video.contentId }.filter { it.isNotBlank() }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_LIKE_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -170,7 +170,7 @@ fun CloudLikeHistoryView(
                                         id = "unlike_video",
                                         label = "いいね！を解除",
                                         isDestructive = true,
-                                        onClick = { unlikeTarget = item },
+                                        onClick = { unlikeTarget = item to sessionGeneration },
                                     ),
                                 ),
                                 isSelectionMode = isSelectionActive,
@@ -222,7 +222,8 @@ fun CloudLikeHistoryView(
         onExecute = { ids, token -> if (token != null) onBatchUnlike(token, ids) },
     )
 
-    HycoAnimatedOverlaySlot(targetState = unlikeTarget) { visible, target, onDismissFinished ->
+    HycoAnimatedOverlaySlot(targetState = unlikeTarget) { visible, targetPair, onDismissFinished ->
+        val (target, capturedGen) = targetPair
         HycoAlertDialog(
             visible = visible,
             onDismissRequest = { unlikeTarget = null },
@@ -232,7 +233,7 @@ fun CloudLikeHistoryView(
             onConfirm = {
                 val vid = target.video.contentId
                 unlikeTarget = null
-                onUnlikeVideo(vid)
+                onUnlikeVideo(vid, capturedGen)
             },
             dismissText = "キャンセル",
             isDestructive = true,

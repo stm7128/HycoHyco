@@ -81,6 +81,7 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
                     nicoruActiveLoadMoreError = null,
                     dirtyCloudScopes = it.dirtyCloudScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
                     cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                    suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
                 )
             } else {
                 it.copy(isNicoruActiveLoadingMore = true, nicoruActiveLoadMoreError = null)
@@ -98,6 +99,7 @@ fun LibraryViewModel.loadNicoruActiveHistory(reset: Boolean = true) {
                 nicoruActiveError = null,
                 nicoruActiveLoadMoreError = null,
                 cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
             )
         },
         errorLabel = "loadNicoruActiveHistory失敗",

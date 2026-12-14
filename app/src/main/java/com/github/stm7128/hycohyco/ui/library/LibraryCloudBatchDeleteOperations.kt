@@ -196,7 +196,8 @@ internal suspend fun <T> executeCloudBatchDelete(
                 unknown++
                 stopReason = if (isSessionCurrent()) CloudBatchStopReason.CANCELLED else CloudBatchStopReason.SESSION_CHANGED
                 unprocessed = targets.size - index - 1
-                break
+                onCancelledResult?.invoke(snapshotResult())
+                throw error
             }
             error is NicoApiException && error.statusCode == 401 -> {
                 failed++

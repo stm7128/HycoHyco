@@ -56,10 +56,10 @@ fun CloudMylistDetailView(
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
-    onDeleteVideo: ((String) -> Unit)? = null,
+    onDeleteVideo: ((String, Long) -> Unit)? = null,
     onRefresh: () -> Unit = {},
-    onEditMylist: ((String, String, Boolean) -> Unit)? = null,
-    onDeleteMylist: (() -> Unit)? = null,
+    onEditMylist: ((String, String, Boolean, Long) -> Unit)? = null,
+    onDeleteMylist: ((Long) -> Unit)? = null,
     onBatchDownload: (() -> Unit)? = null,
     errorMessage: String? = null,
     bottomPadding: Dp = 0.dp,
@@ -78,13 +78,14 @@ fun CloudMylistDetailView(
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
-    var isEditing by remember(mylist.id) { mutableStateOf(false) }
-    var isConfirmingDelete by remember(mylist.id) { mutableStateOf(false) }
-    var pendingBatch by remember(mylist.id) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
-    val visibleKeys = remember(videos, isOwnedMylist) {
-        if (!isOwnedMylist) emptySet() else videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
+    var editingGeneration by remember(mylist.id, sessionGeneration) { mutableStateOf<Long?>(null) }
+    var confirmDeleteGeneration by remember(mylist.id, sessionGeneration) { mutableStateOf<Long?>(null) }
+    var pendingBatch by remember(mylist.id, sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
+    val canStartSelection = canStartCloudSelection(LibrarySelectionScope.CLOUD_MYLIST_DETAIL, isOwnedCloudMylist = isOwnedMylist)
+    val visibleKeys = remember(videos, canStartSelection) {
+        if (!canStartSelection) emptySet() else videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
     }
-    val isSelectionActive = isOwnedMylist && selectionState.isActive &&
+    val isSelectionActive = canStartSelection && selectionState.isActive &&
         selectionState.scope == LibrarySelectionScope.CLOUD_MYLIST_DETAIL &&
         selectionState.detailId == mylist.id.toString()
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -94,8 +95,8 @@ fun CloudMylistDetailView(
         effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
-    LaunchedEffect(isEditing, isConfirmingDelete, pendingBatch != null) {
-        onDialogVisibilityChanged(isEditing || isConfirmingDelete || pendingBatch != null)
+    LaunchedEffect(editingGeneration != null, confirmDeleteGeneration != null, pendingBatch != null) {
+        onDialogVisibilityChanged(editingGeneration != null || confirmDeleteGeneration != null || pendingBatch != null)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
@@ -130,8 +131,8 @@ fun CloudMylistDetailView(
                 HycoIconButton(onClick = onBackClick) { HycoIcon(HycoIcons.ArrowBack, contentDescription = "戻る") }
                 HycoText(mylist.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
-                if (onEditMylist != null) HycoIconButton(onClick = { isEditing = true }, enabled = !isLoading) { HycoIcon(HycoIcons.Edit, contentDescription = "マイリストを編集") }
-                if (onDeleteMylist != null) HycoIconButton(onClick = { isConfirmingDelete = true }, enabled = !isLoading) { HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error) }
+                if (onEditMylist != null) HycoIconButton(onClick = { editingGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.Edit, contentDescription = "マイリストを編集") }
+                if (onDeleteMylist != null) HycoIconButton(onClick = { confirmDeleteGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error) }
                 if (onBatchDownload != null && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
                 HycoIconButton(onClick = { showShareSheet = true }) { HycoIcon(HycoIcons.Share, contentDescription = "共有", tint = colors.onSurfaceVariant) }
             }
@@ -205,8 +206,9 @@ fun CloudMylistDetailView(
                             contextActions = buildList {
                                 if (itemKey != null) add(VideoCardContextAction("select_mylist_item", "選択して削除", onClick = { onEnterSelection(visibleKeys, itemKey) }))
                                 if (isOwnedMylist) {
+                                    val capturedGeneration = sessionGeneration
                                     onDeleteVideo?.let { onDelete ->
-                                        add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey.orEmpty()) }))
+                                        add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey.orEmpty(), capturedGeneration) }))
                                     }
                                 }
                             },
@@ -238,23 +240,25 @@ fun CloudMylistDetailView(
     )
 
     if (onEditMylist != null) {
-        MylistEditorDialog(isEditing, mylist, onDismiss = { isEditing = false }) { name, description, isPublic ->
-            isEditing = false
-            onEditMylist(name, description, isPublic)
+        MylistEditorDialog(editingGeneration != null, mylist, onDismiss = { editingGeneration = null }) { name, description, isPublic ->
+            val capturedGen = editingGeneration
+            editingGeneration = null
+            if (capturedGen != null) onEditMylist(name, description, isPublic, capturedGen)
         }
     }
     if (onDeleteMylist != null) {
         HycoAlertDialog(
-            visible = isConfirmingDelete,
+            visible = confirmDeleteGeneration != null,
             title = "マイリストを削除",
             message = "「${mylist.name}」を削除しますか？",
             confirmText = "削除",
             dismissText = "キャンセル",
             isDestructive = true,
-            onDismissRequest = { isConfirmingDelete = false },
+            onDismissRequest = { confirmDeleteGeneration = null },
             onConfirm = {
-                isConfirmingDelete = false
-                onDeleteMylist()
+                val capturedGen = confirmDeleteGeneration
+                confirmDeleteGeneration = null
+                if (capturedGen != null) onDeleteMylist(capturedGen)
             }
         )
     }
