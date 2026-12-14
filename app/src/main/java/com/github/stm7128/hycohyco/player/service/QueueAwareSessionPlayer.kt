@@ -1,12 +1,12 @@
 package com.github.stm7128.hycohyco.player.service
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
-import com.github.stm7128.hycohyco.player.QueueSkipAvailability
 
 /**
  * 共有 [Player]（`ExoPlayer`）の非所有セッションラッパー。
@@ -15,27 +15,45 @@ import com.github.stm7128.hycohyco.player.QueueSkipAvailability
  *   [release] は [dispose] のみを呼び、共有 `ExoPlayer` を破棄しない。
  * - `ForwardingPlayer.isCommandAvailable(int)` は [getAvailableCommands] を経由しないため、
  *   両メソッドをオーバーライドして公開コマンドと実行可否を一致させる。
+ * - [ForwardingPlayerListener] により `onTimelineChanged` 等すべての標準コールバックを欠落なく転送しつつ、
+ *   [SessionStateRegistry] で仮想再生状態の差分・イベントフラグ整合を管理する。
  */
 @OptIn(UnstableApi::class)
-class QueueAwareSessionPlayer(
+class QueueAwareSessionPlayer internal constructor(
     player: Player,
     private val queueBridge: PlaybackQueueBridge,
     private val controlDelegate: PlaybackSessionControlDelegate = object : PlaybackSessionControlDelegate {},
+    private val notificationBridge: SessionNotificationBridge = Media3SessionNotificationBridge,
 ) : ForwardingPlayer(player) {
 
-    private val registry = SessionListenerRegistry<Player.Listener, Player.Listener>(
+    constructor(
+        player: Player,
+        queueBridge: PlaybackQueueBridge,
+        controlDelegate: PlaybackSessionControlDelegate = object : PlaybackSessionControlDelegate {},
+    ) : this(
+        player = player,
+        queueBridge = queueBridge,
+        controlDelegate = controlDelegate,
+        notificationBridge = Media3SessionNotificationBridge,
+    )
+
+    private val registry = SessionStateRegistry<Player.Listener, Player.Listener>(
         onDetachProxy = { proxy -> wrappedPlayer.removeListener(proxy) },
     )
 
+    private fun computeMergedCommandCodes(
+        baseCodes: Set<Int> = notificationBridge.readCommandCodes(wrappedPlayer),
+    ): Set<Int> = mergeQueueCommandCodes(
+        baseCommands = baseCodes,
+        availability = queueBridge.availability.value,
+        isTransitioning = controlDelegate.isTransitioning,
+    )
+
     override fun getAvailableCommands(): Player.Commands =
-        mergeQueueCommands(
-            base = wrappedPlayer.availableCommands,
-            availability = queueBridge.availability.value,
-            isTransitioning = controlDelegate.isTransitioning,
-        )
+        notificationBridge.buildCommands(computeMergedCommandCodes())
 
     override fun isCommandAvailable(command: Int): Boolean =
-        availableCommands.contains(command)
+        computeMergedCommandCodes().contains(command)
 
     override fun seekToPrevious() {
         val snapshot = queueBridge.availability.value
@@ -140,6 +158,21 @@ class QueueAwareSessionPlayer(
     override fun getMediaMetadata(): MediaMetadata =
         controlDelegate.resolveSessionMediaMetadata(super.getMediaMetadata())
 
+    override fun getCurrentPosition(): Long =
+        if (controlDelegate.isTransitioning) 0L else super.getCurrentPosition()
+
+    override fun getContentPosition(): Long =
+        if (controlDelegate.isTransitioning) 0L else super.getContentPosition()
+
+    override fun getBufferedPosition(): Long =
+        if (controlDelegate.isTransitioning) 0L else super.getBufferedPosition()
+
+    override fun getDuration(): Long =
+        if (controlDelegate.isTransitioning) C.TIME_UNSET else super.getDuration()
+
+    override fun getContentDuration(): Long =
+        if (controlDelegate.isTransitioning) C.TIME_UNSET else super.getContentDuration()
+
     override fun addListener(listener: Player.Listener) {
         if (registry.contains(listener)) return
         val proxy = createProxyListener(listener)
@@ -153,19 +186,27 @@ class QueueAwareSessionPlayer(
         wrappedPlayer.removeListener(proxy)
     }
 
-    /** 登録済みリスナーごとに差分がある場合のみ最新コマンドとイベントを通知する。 */
+    /** 登録済みリスナーごとに差分のある仮想状態・コマンドと対応イベントを通知する。 */
     fun refreshSessionState() {
-        val merged = availableCommands
-        val mergedCodes = merged.toCodeSet()
-        val flags = androidx.media3.common.FlagSet.Builder()
-            .add(Player.EVENT_AVAILABLE_COMMANDS_CHANGED)
-            .build()
-        val events = Player.Events(flags)
-        registry.notifyAllIfChanged(mergedCodes) { delegate ->
-            delegate.onAvailableCommandsChanged(merged)
-            if (registry.contains(delegate)) {
-                delegate.onEvents(this, events)
-            }
+        val resolvedMetadata = mediaMetadata
+        val resolvedVideoId = controlDelegate.resolveSessionVideoId(super.getCurrentMediaItem()?.mediaId)
+        val currentState = SessionVirtualState(
+            commandCodes = computeMergedCommandCodes(),
+            playbackState = playbackState,
+            playWhenReady = playWhenReady,
+            isPlaying = isPlaying,
+            metadataKey = resolvedMetadata.toSessionMetadataKey(resolvedVideoId),
+        )
+        registry.notifyAllVirtualDiffs(currentState) { delegate, diff ->
+            dispatchVirtualStateDiff(
+                registry = registry,
+                sessionPlayer = this,
+                delegate = delegate,
+                currentState = currentState,
+                resolvedMetadata = resolvedMetadata,
+                diff = diff,
+                notificationBridge = notificationBridge,
+            )
         }
     }
 
@@ -184,73 +225,70 @@ class QueueAwareSessionPlayer(
         dispose()
     }
 
-    private fun Player.Commands.toCodeSet(): Set<Int> {
-        val codes = LinkedHashSet<Int>(size())
-        for (i in 0 until size()) codes.add(get(i))
-        return codes
-    }
-
     private fun createProxyListener(delegate: Player.Listener): Player.Listener {
-        return object : Player.Listener {
+        val suppressedVirtualizedEvents = LinkedHashSet<Int>()
+        return object : ForwardingPlayerListener(delegate) {
             override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
-                val merged = mergeQueueCommands(
-                    base = availableCommands,
-                    availability = queueBridge.availability.value,
-                    isTransitioning = controlDelegate.isTransitioning,
+                val mergedCodes = computeMergedCommandCodes(
+                    baseCodes = notificationBridge.extractCommandCodes(availableCommands),
                 )
-                registry.notifyIfChanged(delegate, merged.toCodeSet()) {
-                    it.onAvailableCommandsChanged(merged)
+                val emitted = registry.notifyCommandsIfChanged(delegate, mergedCodes) { codes ->
+                    notificationBridge.dispatchCommandsChanged(delegate, codes)
                 }
-            }
-
-            override fun onEvents(player: Player, events: Player.Events) {
-                if (registry.contains(delegate)) {
-                    delegate.onEvents(this@QueueAwareSessionPlayer, events)
-                }
+                if (!emitted) suppressedVirtualizedEvents.add(Player.EVENT_AVAILABLE_COMMANDS_CHANGED)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                delegate.onPlaybackStateChanged(controlDelegate.resolveSessionPlaybackState(playbackState))
+                val resolved = controlDelegate.resolveSessionPlaybackState(playbackState)
+                val emitted = registry.notifyPlaybackStateIfChanged(delegate, resolved) {
+                    delegate.onPlaybackStateChanged(it)
+                }
+                if (!emitted) suppressedVirtualizedEvents.add(Player.EVENT_PLAYBACK_STATE_CHANGED)
+            }
+
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onPlayerStateChanged(playWhenReady: Boolean, playbackState: Int) {
+                delegate.onPlayerStateChanged(
+                    controlDelegate.resolveSessionPlayWhenReady(playWhenReady),
+                    controlDelegate.resolveSessionPlaybackState(playbackState),
+                )
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                delegate.onPlayWhenReadyChanged(controlDelegate.resolveSessionPlayWhenReady(playWhenReady), reason)
+                val resolved = controlDelegate.resolveSessionPlayWhenReady(playWhenReady)
+                val emitted = registry.notifyPlayWhenReadyIfChanged(delegate, resolved) {
+                    delegate.onPlayWhenReadyChanged(it, reason)
+                }
+                if (!emitted) suppressedVirtualizedEvents.add(Player.EVENT_PLAY_WHEN_READY_CHANGED)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                delegate.onIsPlayingChanged(controlDelegate.resolveSessionIsPlaying(isPlaying))
+                val resolved = controlDelegate.resolveSessionIsPlaying(isPlaying)
+                val emitted = registry.notifyIsPlayingIfChanged(delegate, resolved) {
+                    delegate.onIsPlayingChanged(it)
+                }
+                if (!emitted) suppressedVirtualizedEvents.add(Player.EVENT_IS_PLAYING_CHANGED)
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-                delegate.onMediaMetadataChanged(controlDelegate.resolveSessionMediaMetadata(mediaMetadata))
+                val resolved = controlDelegate.resolveSessionMediaMetadata(mediaMetadata)
+                val resolvedVideoId = controlDelegate.resolveSessionVideoId(super@QueueAwareSessionPlayer.getCurrentMediaItem()?.mediaId)
+                val key = resolved.toSessionMetadataKey(resolvedVideoId)
+                val emitted = registry.notifyMetadataIfChanged(delegate, key) {
+                    delegate.onMediaMetadataChanged(resolved)
+                }
+                if (!emitted) suppressedVirtualizedEvents.add(Player.EVENT_MEDIA_METADATA_CHANGED)
             }
 
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                delegate.onPlayerError(error)
-            }
-
-            override fun onPlayerErrorChanged(error: androidx.media3.common.PlaybackException?) {
-                delegate.onPlayerErrorChanged(error)
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                delegate.onPositionDiscontinuity(oldPosition, newPosition, reason)
-            }
-
-            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-                delegate.onMediaItemTransition(mediaItem, reason)
-            }
-
-            override fun onRepeatModeChanged(repeatMode: Int) {
-                delegate.onRepeatModeChanged(repeatMode)
-            }
-
-            override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
-                delegate.onPlaybackParametersChanged(playbackParameters)
+            override fun onEvents(player: Player, events: Player.Events) {
+                val suppressed = if (suppressedVirtualizedEvents.isEmpty()) emptySet() else suppressedVirtualizedEvents.toSet()
+                suppressedVirtualizedEvents.clear()
+                if (!registry.contains(delegate)) return
+                val eventCodes = notificationBridge.extractEventCodes(events)
+                val remaining = if (suppressed.isEmpty()) eventCodes else eventCodes.filterNot { it in suppressed }
+                if (remaining.isNotEmpty()) {
+                    notificationBridge.dispatchEvents(delegate, this@QueueAwareSessionPlayer, remaining)
+                }
             }
         }
     }
