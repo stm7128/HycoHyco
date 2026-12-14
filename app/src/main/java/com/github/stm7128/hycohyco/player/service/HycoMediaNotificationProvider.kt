@@ -6,14 +6,85 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import com.github.stm7128.hycohyco.R
+import com.github.stm7128.hycohyco.player.NicoPlaybackTransitionGuard
 import com.google.common.collect.ImmutableList
-import org.json.JSONObject
+
+/** HyperOS スーパー島用共有メタデータ。 */
+internal data class HyperOsSuperIslandMetadata(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+)
+
+/**
+ * [Player.getMediaMetadata]（切替中の仮想状態含む）を優先し、通常時のみ `currentMediaItem` を補完して
+ * HyperOS スーパー島用のメタデータを解決する。切替中は旧動画のタイトル・投稿者・ID を参照しない。
+ */
+internal fun resolveHyperOsSuperIslandMetadata(
+    sessionMetadata: MediaMetadata,
+    sessionVideoIdOverride: String? = null,
+    currentItemMediaId: String? = null,
+    currentItemTitle: String? = null,
+    currentItemArtist: String? = null,
+): HyperOsSuperIslandMetadata? {
+    val overrideId = sessionVideoIdOverride?.takeIf { it.isNotBlank() }
+        ?: sessionMetadata.extras
+            ?.getString(NicoPlaybackTransitionGuard.EXTRA_SESSION_VIDEO_ID)
+            ?.takeIf { it.isNotBlank() }
+    val sessionTitle = sessionMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+    val sessionArtist = sessionMetadata.artist?.toString().orEmpty()
+    if (overrideId != null) {
+        return HyperOsSuperIslandMetadata(
+            videoId = overrideId,
+            title = sessionTitle ?: overrideId,
+            artist = sessionArtist,
+        )
+    }
+    val itemId = currentItemMediaId?.takeIf { it.isNotBlank() } ?: return null
+    val resolvedTitle = sessionTitle
+        ?: currentItemTitle?.takeIf { it.isNotBlank() }
+        ?: itemId
+    val resolvedArtist = sessionArtist.ifBlank { currentItemArtist.orEmpty() }
+    return HyperOsSuperIslandMetadata(
+        videoId = itemId,
+        title = resolvedTitle,
+        artist = resolvedArtist,
+    )
+}
+
+/** HyperOS スーパー島 (`miui.focus.param.media`) JSON 文字列を構築する。 */
+internal fun buildHyperOsSuperIslandJson(metadata: HyperOsSuperIslandMetadata): String {
+    val shareUrl = "https://www.nicovideo.jp/watch/${metadata.videoId}"
+    val content = metadata.artist.ifBlank { "ニコニコ動画" }
+    return buildString {
+        append("{\"param_v2\":{\"param_island\":{\"shareData\":{")
+        append("\"title\":\"").append(escapeJsonString(metadata.title)).append("\",")
+        append("\"content\":\"").append(escapeJsonString(content)).append("\",")
+        append("\"shareContent\":\"").append(escapeJsonString(shareUrl)).append("\"")
+        append("}}}}")
+    }
+}
+
+private fun escapeJsonString(value: String): String = buildString(value.length + 8) {
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> if (ch.code < 0x20) append("\\u%04x".format(ch.code)) else append(ch)
+        }
+    }
+}
 
 /**
  * HycoHyco 用カスタムメディア通知プロバイダー
@@ -96,35 +167,25 @@ class HycoMediaNotificationProvider(
     }
 
     /**
-     * Xiaomi HyperOS 3 の「スーパー島（焦点通知）」および島上ドラッグ共有に対応する拡張 JSON を付与する
+     * Xiaomi HyperOS 3/4 の「スーパー島（焦点通知）」および島上ドラッグ共有に対応する拡張 JSON を付与する
      */
     private fun attachHyperOsSuperIslandExtras(
         notification: Notification,
         mediaSession: MediaSession
     ) {
-        val currentItem = mediaSession.player.currentMediaItem ?: return
-        val videoId = currentItem.mediaId.takeIf { it.isNotBlank() } ?: return
-        val title = currentItem.mediaMetadata.title?.toString().orEmpty().ifBlank { videoId }
-        val artist = currentItem.mediaMetadata.artist?.toString().orEmpty()
+        val player = mediaSession.player
+        val currentItem = player.currentMediaItem
+        val resolved = resolveHyperOsSuperIslandMetadata(
+            sessionMetadata = player.mediaMetadata,
+            currentItemMediaId = currentItem?.mediaId,
+            currentItemTitle = currentItem?.mediaMetadata?.title?.toString(),
+            currentItemArtist = currentItem?.mediaMetadata?.artist?.toString(),
+        ) ?: return
 
         try {
-            val shareData = JSONObject().apply {
-                put("title", title)
-                put("content", artist.ifBlank { "ニコニコ動画" })
-                put("shareContent", "https://www.nicovideo.jp/watch/$videoId")
-            }
-            val paramIsland = JSONObject().apply {
-                put("shareData", shareData)
-            }
-            val paramV2 = JSONObject().apply {
-                put("param_island", paramIsland)
-            }
-            val root = JSONObject().apply {
-                put("param_v2", paramV2)
-            }
-            notification.extras.putString(EXTRA_MIUI_FOCUS_MEDIA, root.toString())
+            notification.extras.putString(EXTRA_MIUI_FOCUS_MEDIA, buildHyperOsSuperIslandJson(resolved))
         } catch (_: Exception) {
-            // JSON 構築失敗時は標準の MediaStyle 通知として継続
+            // 通知 extras 設定失敗時は標準の MediaStyle 通知として継続
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player
 
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -25,7 +26,11 @@ internal data class PlaybackTransitionState(
  * - `transitionToken`（`playbackGeneration`）で旧要求と新要求を厳密に区別する。
  * - `prepare` 成功直後に [completeTransition] で無条件に遷移状態を消費・解除する。
  */
-internal class NicoPlaybackTransitionGuard {
+internal class NicoPlaybackTransitionGuard(
+    private val sessionExtrasFactory: (String) -> Bundle? = { videoId ->
+        Bundle().apply { putString(EXTRA_SESSION_VIDEO_ID, videoId) }
+    },
+) {
     private var state: PlaybackTransitionState? = null
     private val externalStopLock = Any()
     private val externalStopHandlers = IdentityHashMap<Any, () -> Unit>()
@@ -185,6 +190,7 @@ internal class NicoPlaybackTransitionGuard {
             .setDisplayTitle(displayTitle)
             .setArtist(currentState.targetArtist)
             .setIsPlayable(true)
+            .apply { sessionExtrasFactory(currentState.targetVideoId)?.let(::setExtras) }
             .build()
     }
 
@@ -203,5 +209,6 @@ internal class NicoPlaybackTransitionGuard {
 
     companion object {
         const val LOADING_TITLE = "読み込み中..."
+        const val EXTRA_SESSION_VIDEO_ID = "com.github.stm7128.hycohyco.extra.SESSION_VIDEO_ID"
     }
 }

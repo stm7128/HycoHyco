@@ -248,7 +248,9 @@
 | `PlaybackQueueBridge.kt` | 再生キューの前後スキップ操作と有効状態を MediaSession 側へ仲介するブリッジ |
 | `service/PlaybackSessionControlDelegate.kt` | MediaSession 経由操作・公開状態を動画切替中に調停するための委譲インターフェース |
 | `service/QueueCommandMerger.kt` | OS/MediaSession コマンド合成（純粋 Kotlin）およびリスナー差分通知レジストリ |
-| `service/QueueAwareSessionPlayer.kt` | 共有 `ExoPlayer` の非所有 `ForwardingPlayer` ラッパー（前後コマンド公開・安全 Listener 中継） |
+| `service/ForwardingPlayerListener.kt` | Media3 `Player.Listener` の全 Java default メソッドを欠落なく委譲する基底プロキシ |
+| `service/QueueAwareSessionPlayer.kt` | 共有 `ExoPlayer` の非所有 `ForwardingPlayer` ラッパー（全面 Listener 委譲・仮想状態差分通知・前後コマンド公開・位置/尺保護） |
+| `service/SessionStateDiffEmitter.kt` | `QueueAwareSessionPlayer` 向けの仮想再生状態差分比較・リスナー別重複抑止レジストリ・通知ブリッジ |
 | `service/HycoPlaybackService.kt` | Media3 `MediaSessionService`。バックグラウンド再生・メディア通知を提供する Foreground Service（`ui.widget` への逆依存なし） |
 | `service/HycoMediaNotificationProvider.kt` | カスタムメディア通知および Xiaomi HyperOS 3 スーパー島（`miui.focus.param.media`）連携プロバイダー |
 
