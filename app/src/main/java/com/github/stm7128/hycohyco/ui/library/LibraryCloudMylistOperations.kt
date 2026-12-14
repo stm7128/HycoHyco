@@ -2,6 +2,9 @@ package com.github.stm7128.hycohyco.ui.library
 
 import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import kotlinx.coroutines.launch
 
 /**
@@ -60,8 +63,13 @@ internal fun LibraryViewModel.loadWatchLater() {
     }
     cloudMylistJob = scope.launch {
         try {
-            repository.getWatchLaterVideos(expectedSession = guard).onSuccess { videos ->
+            repository.getVideoCollection(
+                target = VideoCollectionTarget.WatchLater,
+                sortOrder = VideoSortOrder.ADDED_AT_DESC,
+                expectedSession = guard,
+            ).onSuccess { loaded ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
+                val videos = loaded.videos
                 val scope = LibrarySelectionScope.WATCH_LATER
                 updateUiState {
                     it.copy(
@@ -160,10 +168,15 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
     }
     cloudMylistJob = scope.launch {
         try {
-            repository.getMylistVideos(mylist.id, expectedSession = guard).onSuccess { videos ->
+            repository.getVideoCollection(
+                target = VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.OWNED),
+                sortOrder = VideoSortOrder.ADDED_AT_DESC,
+                expectedSession = guard,
+            ).onSuccess { loaded ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
                     return@onSuccess
                 }
+                val videos = loaded.videos
                 val detailScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL
                 updateUiState {
                     it.copy(

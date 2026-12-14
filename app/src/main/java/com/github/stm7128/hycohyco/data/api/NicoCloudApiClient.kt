@@ -1,10 +1,7 @@
 package com.github.stm7128.hycohyco.data.api
 
 import com.github.stm7128.hycohyco.data.model.FollowActivitiesRootDto
-import com.github.stm7128.hycohyco.data.model.MylistDetailRootDto
 import com.github.stm7128.hycohyco.data.model.MylistRootDto
-import com.github.stm7128.hycohyco.data.model.WatchLaterRootDto
-import com.github.stm7128.hycohyco.data.model.toVideoSummary
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -25,39 +22,6 @@ import io.ktor.http.isSuccess
 class NicoCloudApiClient(
     private val httpClient: HttpClient = HycoHttpClientProvider.sharedKtorClient
 ) {
-    /** 公式「あとで見る」の動画一覧を取得する (最大1000件自動全件取得) */
-    suspend fun fetchWatchLater(
-        userSessionCookie: String,
-        page: Int = 1,
-        pageSize: Int = 100
-    ): Result<List<VideoSummary>> = suspendRunCatching {
-        val allVideos = mutableListOf<VideoSummary>()
-        var curPage = page
-        var hasNext = true
-        while (hasNext && curPage <= 10) {
-            val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/watch-later") {
-                applyNicoHeaders(userSessionCookie)
-                parameter("pageSize", pageSize)
-                parameter("page", curPage)
-            }
-            if (!response.status.isSuccess()) {
-                if (curPage == page) response.ensureSuccess("fetchWatchLater")
-                break
-            }
-            val dto: WatchLaterRootDto = decodeResponse(response.bodyAsText())
-            allVideos.addAll(
-                dto.data?.watchLater?.items.orEmpty().mapNotNull { item ->
-                    item.video?.toVideoSummary()?.copy(
-                        cloudItemId = item.itemId.takeIf { it > 0L }
-                    )
-                }
-            )
-            hasNext = dto.data?.watchLater?.hasNext ?: false
-            curPage++
-        }
-        allVideos
-    }
-
     /** 動画を「あとで見る」に追加する */
     suspend fun addWatchLater(userSessionCookie: String, videoId: String): Result<Unit> = suspendRunCatching {
         val response = httpClient.post("https://nvapi.nicovideo.jp/v1/users/me/watch-later") {
@@ -89,97 +53,6 @@ class NicoCloudApiClient(
         dto.data?.mylists.orEmpty().map {
             CloudMylist(it.id, it.name, it.description, it.isPublic, it.itemsCount)
         }
-    }
-
-    /** 指定されたマイリスト内の動画一覧を取得する */
-    suspend fun fetchMylistVideos(
-        userSessionCookie: String = "",
-        mylistId: Long,
-        page: Int = 1,
-        pageSize: Int = 100
-    ): Result<List<VideoSummary>> = suspendRunCatching {
-        val allVideos = mutableListOf<VideoSummary>()
-        var curPage = page
-        var hasNext = true
-        val isMe = userSessionCookie.isNotBlank()
-
-        while (hasNext && curPage <= 10) {
-            val baseUrl = if (isMe) "https://nvapi.nicovideo.jp/v1/users/me/mylists/$mylistId"
-                          else "https://nvapi.nicovideo.jp/v2/mylists/$mylistId"
-            val res = httpClient.get(baseUrl) {
-                applyNicoHeaders(userSessionCookie)
-                parameter("pageSize", pageSize)
-                parameter("page", curPage)
-            }
-            val targetRes = if (!res.status.isSuccess() && isMe && curPage == 1) {
-                httpClient.get("https://nvapi.nicovideo.jp/v2/mylists/$mylistId") {
-                    applyNicoHeaders(userSessionCookie)
-                    parameter("pageSize", pageSize)
-                    parameter("page", curPage)
-                }
-            } else res
-
-            if (!targetRes.status.isSuccess()) {
-                if (curPage == page) targetRes.ensureSuccess("fetchMylistVideos")
-                break
-            }
-            val dto: MylistDetailRootDto = decodeResponse(targetRes.bodyAsText())
-            allVideos.addAll(
-                dto.data?.mylist?.items.orEmpty().mapNotNull { item ->
-                    item.video?.toVideoSummary()?.copy(
-                        cloudItemId = item.itemId.takeIf { it > 0L }
-                    )
-                }
-            )
-            hasNext = dto.data?.mylist?.hasNext ?: false
-            curPage++
-        }
-        allVideos
-    }
-
-    /** 指定されたマイリストのメタ情報および登録動画一覧を取得する（自分・他人公開両対応） */
-    suspend fun fetchMylistDetail(
-        userSessionCookie: String = "",
-        mylistId: Long
-    ): Result<Pair<CloudMylist, List<VideoSummary>>> = suspendRunCatching {
-        val isMe = userSessionCookie.isNotBlank()
-        val baseUrl = if (isMe) "https://nvapi.nicovideo.jp/v1/users/me/mylists/$mylistId"
-                      else "https://nvapi.nicovideo.jp/v2/mylists/$mylistId"
-        val res = httpClient.get(baseUrl) {
-            applyNicoHeaders(userSessionCookie)
-            parameter("pageSize", 100)
-            parameter("page", 1)
-        }
-        val targetRes = if (!res.status.isSuccess() && isMe) {
-            httpClient.get("https://nvapi.nicovideo.jp/v2/mylists/$mylistId") {
-                applyNicoHeaders(userSessionCookie)
-                parameter("pageSize", 100)
-                parameter("page", 1)
-            }
-        } else res
-
-        targetRes.ensureSuccess("fetchMylistDetail")
-        val dto: MylistDetailRootDto = decodeResponse(targetRes.bodyAsText())
-        val payload = dto.data?.mylist ?: throw IllegalStateException("マイリスト情報が見つかりません")
-        val isOwnedMylist = isMe && targetRes === res
-        val listedVisibility = if (payload.isPublic == null && isOwnedMylist) {
-            fetchMylists(userSessionCookie).getOrNull()?.firstOrNull { it.id == mylistId }?.isPublic
-        } else {
-            null
-        }
-        val cloudMylist = CloudMylist(
-            id = payload.id.takeIf { it > 0L } ?: mylistId,
-            name = payload.name.ifBlank { "マイリスト #$mylistId" },
-            description = payload.description,
-            isPublic = payload.isPublic ?: listedVisibility ?: !isOwnedMylist,
-            itemsCount = payload.totalItemCount ?: payload.totalCount
-        )
-        val videos = payload.items.mapNotNull { item ->
-            item.video?.toVideoSummary()?.copy(
-                cloudItemId = item.itemId.takeIf { it > 0L }
-            )
-        }
-        Pair(cloudMylist, videos)
     }
 
     /** 動画を公式マイリストに追加する */

@@ -6,6 +6,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -258,8 +260,7 @@ class LibraryCloudBatchViewModelTest {
         var watchFetchCalls = 0
         var mylistCreateCalls = 0
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) =
-            Result.success(emptyList<VideoSummary>())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = Result.success(testWatchLaterCollection())
         override suspend fun getMylists(expectedSession: SessionRequestGuard?) = Result.success(emptyList<CloudMylist>())
         override suspend fun createMylist(name: String, description: String, isPublic: Boolean, expectedSession: SessionRequestGuard?): Result<CloudMylist> {
             mylistCreateCalls++

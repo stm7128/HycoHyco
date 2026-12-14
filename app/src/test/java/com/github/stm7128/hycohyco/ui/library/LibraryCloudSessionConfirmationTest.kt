@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.ui.library
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -160,7 +162,7 @@ class LibraryCloudSessionConfirmationTest {
             if (guard != null) invokedGuards += guard
             return Result.success(Unit)
         }
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) = Result.success(emptyList<VideoSummary>())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = Result.success(testWatchLaterCollection())
         override suspend fun getMylists(expectedSession: SessionRequestGuard?) = Result.success(emptyList<CloudMylist>())
         override suspend fun getNicoruSendHistory(cursor: String?, expectedSession: SessionRequestGuard?) =
             Result.success(com.github.stm7128.hycohyco.domain.model.CloudHistoryPage<com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem>(emptyList()))

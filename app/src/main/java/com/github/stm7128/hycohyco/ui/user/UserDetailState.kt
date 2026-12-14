@@ -11,8 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSeries
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
@@ -250,8 +252,8 @@ class UserDetailState(
         if (mylist != null) {
             detailJob = coroutineScope.launch {
                 isDetailLoading = true
-                repo.getMylistVideos(mylist.id).fold(
-                    onSuccess = { detailVideos = it },
+                repo.getVideoCollection(VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.PUBLIC)).fold(
+                    onSuccess = { detailVideos = it.videos },
                     onFailure = { detailVideos = emptyList() }
                 )
                 isDetailLoading = false

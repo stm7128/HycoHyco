@@ -18,6 +18,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -276,16 +278,14 @@ class LibraryCloudReloadEdgeTest {
         var watchGate: CompletableDeferred<Result<CloudHistoryPage<CloudWatchHistoryItem>>>? = null
         var mylistsGate: CompletableDeferred<Result<List<CloudMylist>>>? = null
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) =
-            run { watchLaterFetchCalls++; watchLaterResults.removeFirstOrNull() ?: Result.success(emptyList()) }
-        override suspend fun getMylists(expectedSession: SessionRequestGuard?) =
-            run { mylistsFetchCalls++; mylistsGate?.await() ?: mylistsResults.removeFirstOrNull() ?: Result.success(emptyList()) }
-        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?) =
-            run { mylistDetailFetchCalls++; mylistDetailResults.removeFirstOrNull() ?: Result.success(emptyList()) }
-        override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?) =
-            watchGate?.await() ?: watchResults.removeFirstOrNull() ?: Result.success(CloudHistoryPage(emptyList()))
-        override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?) =
-            likeResults.removeFirstOrNull() ?: Result.success(CloudHistoryPage(emptyList()))
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = when (target) {
+            VideoCollectionTarget.WatchLater -> run { watchLaterFetchCalls++; (watchLaterResults.removeFirstOrNull() ?: Result.success(emptyList())).map { testWatchLaterCollection(it) } }
+            is VideoCollectionTarget.Mylist -> run { mylistDetailFetchCalls++; (mylistDetailResults.removeFirstOrNull() ?: Result.success(emptyList())).map { testMylistCollection(target.mylistId, it) } }
+            is VideoCollectionTarget.Series -> Result.success(testSeriesCollection(target.seriesId))
+        }
+        override suspend fun getMylists(expectedSession: SessionRequestGuard?) = run { mylistsFetchCalls++; mylistsGate?.await() ?: mylistsResults.removeFirstOrNull() ?: Result.success(emptyList()) }
+        override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?) = watchGate?.await() ?: watchResults.removeFirstOrNull() ?: Result.success(CloudHistoryPage(emptyList()))
+        override suspend fun getCloudLikeHistory(page: Int, expectedSession: SessionRequestGuard?) = likeResults.removeFirstOrNull() ?: Result.success(CloudHistoryPage(emptyList()))
     }
 
     private fun summary(id: String) = VideoSummary(id, id, 0, 0, 0, 0, 60, "", "")

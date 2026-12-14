@@ -66,7 +66,7 @@
 | `BoundedResponseBody.kt` | HTTP 応答の申告長と実ストリーム読み取り量を上限バイト数以内に制限する読み取りヘルパー |
 | `NicoTrustedUrls.kt` | 公式ドメイン（`nicovideo.jp`・`dmc.nico`・`nimg.jp`）の HTTPS 検証およびコメント API URL ビルダー |
 | `NicoAuthApiClient.kt` | ログイン中のアカウントプロフィール（`/v1/users/me`）取得・セッション検証クライアント |
-| `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（あとで見る・マイリスト一覧/詳細・フォロー新着タイムライン）取得・追加・削除クライアント |
+| `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（マイリスト一覧・追加/削除・フォロー新着タイムライン）クライアント |
 | `NicoCollectionPageApi.kt` | あとで見る・マイリスト・所有マイリスト一覧・シリーズの単発 GET 読取と欠損保持デコードを行うクライアント |
 | `NicoCloudHistoryApiClient.kt` | クラウド各種履歴（視聴履歴・いいね履歴・ニコられた/ニコった履歴）取得・削除クライアント |
 | `NicoCommentApiClient.kt` | `nvcomment` API（`/v1/threads`）から最新コメントおよび日時指定の過去ログコメントを取得 |
@@ -160,6 +160,7 @@
 | `AppUpdateRepositoryImpl.kt` | `GitHubReleaseApiClient` 結果の許可ドメイン検証・`.apk` 解決・[AppReleaseInfo] 変換実装 |
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証、あとで見る・マイリストへの追加成功時の変更通知） |
+| `CloudCollectionReader.kt` | あとで見る・マイリスト（所有/公開/所有者不明）・シリーズの認証境界・経路固定・公開補完を統合する全件取得リーダー |
 | `CollectionPageLoader.kt` | コレクション（あとで見る・マイリスト・シリーズ）の直列全件取得・重複排除・終端整合性検証・安全上限判定を行う共通ローダー |
 | `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |

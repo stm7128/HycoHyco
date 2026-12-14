@@ -4,11 +4,13 @@ import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
@@ -38,9 +40,13 @@ interface CloudLibraryRepository {
         get() = emptyFlow()
 
     /**
-     * 公式「あとで見る」の動画一覧を取得する
+     * 指定された動画コレクション（あとで見る・マイリスト・シリーズ）を最後まで全件取得する。
      */
-    suspend fun getWatchLaterVideos(page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
+    suspend fun getVideoCollection(
+        target: VideoCollectionTarget,
+        sortOrder: VideoSortOrder? = null,
+        expectedSession: SessionRequestGuard? = null,
+    ): Result<LoadedVideoCollection>
 
     /**
      * 動画を公式「あとで見る」に追加する
@@ -70,16 +76,6 @@ interface CloudLibraryRepository {
      * 動画を公式マイリストから削除する
      */
     suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard? = null): Result<Unit>
-
-    /**
-     * 指定された公式マイリストの動画一覧を取得する
-     */
-    suspend fun getMylistVideos(mylistId: Long, page: Int = 1, expectedSession: SessionRequestGuard? = null): Result<List<VideoSummary>>
-
-    /**
-     * 指定された公式マイリストのメタ情報（タイトル等）および動画一覧を取得する
-     */
-    suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard? = null): Result<Pair<CloudMylist, List<VideoSummary>>>
 
     /**
      * フォロー中投稿者の新着動画タイムラインを取得する

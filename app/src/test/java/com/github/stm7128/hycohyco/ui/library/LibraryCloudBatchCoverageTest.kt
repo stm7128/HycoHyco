@@ -21,6 +21,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -228,10 +230,13 @@ class LibraryCloudBatchCoverageTest {
         val historyDeleteResults = mutableMapOf<String, Result<Unit>>()
         var failReloadWatchHistory = false
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) = Result.success(emptyList<VideoSummary>())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) =
+            Result.success(when (target) {
+                VideoCollectionTarget.WatchLater -> testWatchLaterCollection()
+                is VideoCollectionTarget.Mylist -> testMylistCollection(target.mylistId)
+                is VideoCollectionTarget.Series -> testSeriesCollection(target.seriesId)
+            })
         override suspend fun getMylists(expectedSession: SessionRequestGuard?) = Result.success(emptyList<CloudMylist>())
-        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?) =
-            Result.success(emptyList<VideoSummary>())
         override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?) =
             if (failReloadWatchHistory) Result.failure(NicoApiException(503, "down"))
             else Result.success(CloudHistoryPage(emptyList<CloudWatchHistoryItem>()))

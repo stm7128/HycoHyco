@@ -8,10 +8,12 @@ import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.LikeResult
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -211,7 +213,7 @@ class UserDetailOperationsTest {
     }
 
     private class FakeCloudLibraryRepository : CloudLibraryRepository {
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?): Result<LoadedVideoCollection> = Result.failure(UnsupportedOperationException())
         override suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
         override suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
         override suspend fun getMylists(expectedSession: SessionRequestGuard?): Result<List<CloudMylist>> = Result.success(emptyList())
@@ -223,8 +225,7 @@ class UserDetailOperationsTest {
             Result.failure(UnsupportedOperationException("公式マイリストの削除は検証対象外です"))
         override suspend fun addMylistItem(mylistId: Long, videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
         override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.success(Unit)
-        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
-        override suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Pair<CloudMylist, List<VideoSummary>>> = Result.failure(UnsupportedOperationException())
+
         override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> = Result.success(emptyList())
         override suspend fun getOwnerVideos(userId: Long, page: Int, sortOrder: VideoSortOrder): Result<UserVideoPage> = Result.success(UserVideoPage())
         override suspend fun getOwnerShorts(userId: Long, page: Int, sortOrder: VideoSortOrder): Result<UserVideoPage> = Result.success(UserVideoPage())

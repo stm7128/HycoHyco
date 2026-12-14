@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,10 +30,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
@@ -39,6 +45,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -58,57 +65,77 @@ fun MylistDetailSheet(
     modifier: Modifier = Modifier,
     onVideoClickWithQueue: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     onDismissFinished: () -> Unit = {},
-    repo: CloudLibraryRepository = koinInject()
+    repo: CloudLibraryRepository = koinInject(),
+    accountSessionTracker: AccountSessionTracker = koinInject(),
 ) {
     val colors = HycoTheme.colors
     val coroutineScope = rememberCoroutineScope()
+    val sessionState by accountSessionTracker.state.collectAsState()
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var mylist by remember { mutableStateOf<CloudMylist?>(null) }
+    var isShareAllowed by remember { mutableStateOf(false) }
     var rawVideos by remember { mutableStateOf<List<VideoSummary>>(emptyList()) }
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
     var showShareSheet by remember { mutableStateOf(false) }
+    var loadJob by remember { mutableStateOf<Job?>(null) }
+    var requestId by remember { mutableIntStateOf(0) }
 
-    fun loadMylist() {
-        coroutineScope.launch {
+    fun loadMylist(sortOrder: VideoSortOrder? = selectedSort) {
+        val guard = accountSessionTracker.currentGuard()
+        val currentRequestId = ++requestId
+        loadJob?.cancel()
+        loadJob = coroutineScope.launch {
             isLoading = true
             errorMessage = null
-            repo.getMylistDetail(mylistId).fold(
-                onSuccess = { (loadedMylist, loadedVideos) ->
-                    mylist = loadedMylist
-                    rawVideos = loadedVideos
+            repo.getVideoCollection(
+                target = VideoCollectionTarget.Mylist(mylistId, CloudMylistAccessScope.UNKNOWN_OWNER),
+                sortOrder = sortOrder,
+                expectedSession = guard,
+            ).fold(
+                onSuccess = { loaded ->
+                    if (currentRequestId != requestId) return@fold
+                    val meta = loaded.metadata as? CollectionMetadata.Mylist
+                    mylist = meta?.mylist
+                    isShareAllowed = meta?.let { it.isPublicKnown && it.mylist.isPublic } == true
+                    rawVideos = loaded.videos
+                    selectedSort = loaded.appliedSortOrder
                     isLoading = false
                 },
                 onFailure = { err ->
-                    // 詳細取得失敗時は動画単体取得でフォールバック
-                    repo.getMylistVideos(mylistId).fold(
-                        onSuccess = { fallbackVideos ->
-                            mylist = CloudMylist(
-                                id = mylistId,
-                                name = "マイリスト #$mylistId",
-                                itemsCount = fallbackVideos.size
-                            )
-                            rawVideos = fallbackVideos
-                            isLoading = false
-                        },
-                        onFailure = { fallbackErr ->
-                            errorMessage = fallbackErr.localizedMessage ?: err.localizedMessage ?: "マイリストの取得に失敗しました"
-                            isLoading = false
-                        }
-                    )
+                    if (currentRequestId != requestId) return@fold
+                    errorMessage = err.localizedMessage ?: "マイリストの取得に失敗しました"
+                    isLoading = false
                 }
             )
         }
     }
 
-    LaunchedEffect(mylistId, visible) {
-        if (visible) loadMylist()
+    LaunchedEffect(mylistId, visible, sessionState.generation) {
+        loadJob?.cancel()
+        requestId++
+        showShareSheet = false
+        mylist = null
+        isShareAllowed = false
+        rawVideos = emptyList()
+        errorMessage = null
+        selectedSort = VideoSortOrder.ADDED_AT_DESC
+        if (visible) {
+            loadMylist(sortOrder = null)
+        } else {
+            isLoading = false
+        }
     }
 
-    val displayVideos = remember(rawVideos, selectedSort) {
-        rawVideos.applySort(selectedSort)
+    DisposableEffect(Unit) {
+        onDispose {
+            loadJob?.cancel()
+            requestId++
+        }
     }
+
+    val displayVideos = rawVideos
 
     HycoModalBottomSheet(
         visible = visible,
@@ -145,12 +172,14 @@ fun MylistDetailSheet(
                     )
                 }
 
-                HycoIconButton(onClick = { showShareSheet = true }) {
-                    HycoIcon(
-                        imageVector = HycoIcons.Share,
-                        contentDescription = "共有",
-                        tint = colors.onSurfaceVariant
-                    )
+                if (isShareAllowed) {
+                    HycoIconButton(onClick = { showShareSheet = true }) {
+                        HycoIcon(
+                            imageVector = HycoIcons.Share,
+                            contentDescription = "共有",
+                            tint = colors.onSurfaceVariant
+                        )
+                    }
                 }
 
                 HycoIconButton(onClick = onDismissRequest) {
@@ -178,7 +207,12 @@ fun MylistDetailSheet(
             if (rawVideos.isNotEmpty()) {
                 VideoSortBar(
                     selectedSort = selectedSort,
-                    onSortSelected = { selectedSort = it },
+                    onSortSelected = { sort ->
+                        if (sort != selectedSort && !isLoading) {
+                            selectedSort = sort
+                            loadMylist(sortOrder = sort)
+                        }
+                    },
                     sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
                     totalCount = rawVideos.size,
                     isWatchLater = false,
@@ -189,32 +223,15 @@ fun MylistDetailSheet(
             // コンテンツエリア
             when {
                 isLoading && rawVideos.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         HycoProgressIndicator(modifier = Modifier.size(36.dp))
                     }
                 }
 
                 errorMessage != null && rawVideos.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HycoText(
-                                text = errorMessage ?: "読み込みに失敗しました",
-                                color = colors.error,
-                                fontSize = 14.sp
-                            )
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HycoText(text = errorMessage ?: "読み込みに失敗しました", color = colors.error, fontSize = 14.sp)
                             HycoButton(onClick = { loadMylist() }) {
                                 HycoIcon(HycoIcons.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -225,17 +242,8 @@ fun MylistDetailSheet(
                 }
 
                 displayVideos.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        HycoText(
-                            text = "マイリストに動画が登録されていません",
-                            color = colors.onSurfaceVariant,
-                            fontSize = 14.sp
-                        )
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        HycoText(text = "マイリストに動画が登録されていません", color = colors.onSurfaceVariant, fontSize = 14.sp)
                     }
                 }
 

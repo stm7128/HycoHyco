@@ -5,7 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
+import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.HomeRecommendFeed
@@ -70,11 +74,31 @@ internal class SessionCloudStub : CloudLibraryRepository by sessionUnusedProxy()
         return mylistsByCookie[expectedSession?.sessionCookie] ?: Result.success(emptyList())
     }
 
-    override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?) =
-        Result.success(listOf(sessionTestSummary("smInMylist_$mylistId")))
-
-    override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) =
-        Result.success(emptyList<VideoSummary>())
+    override suspend fun getVideoCollection(
+        target: VideoCollectionTarget,
+        sortOrder: com.github.stm7128.hycohyco.domain.model.VideoSortOrder?,
+        expectedSession: SessionRequestGuard?,
+    ): Result<LoadedVideoCollection> = Result.success(
+        when (target) {
+            VideoCollectionTarget.WatchLater -> LoadedVideoCollection(
+                target = target,
+                metadata = CollectionMetadata.WatchLater,
+                videos = emptyList(),
+                requestedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+                appliedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+                availableSortOrders = emptyList(),
+            )
+            is VideoCollectionTarget.Mylist -> LoadedVideoCollection(
+                target = target,
+                metadata = CollectionMetadata.Mylist(CloudMylist(target.mylistId, "M", isPublic = true), isOwned = false, isPublicKnown = true),
+                videos = listOf(sessionTestSummary("smInMylist_${target.mylistId}")),
+                requestedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+                appliedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+                availableSortOrders = emptyList(),
+            )
+            is VideoCollectionTarget.Series -> error("unused")
+        }
+    )
 
     override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?) =
         Result.success(emptyList<VideoSummary>())

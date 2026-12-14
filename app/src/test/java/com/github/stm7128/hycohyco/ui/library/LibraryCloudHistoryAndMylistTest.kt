@@ -7,6 +7,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -252,12 +254,13 @@ class LibraryCloudHistoryAndMylistTest {
         val mylistsQueue = ArrayDeque<CompletableDeferred<Result<List<CloudMylist>>>>()
         val mylistVideosQueue = ArrayDeque<CompletableDeferred<Result<List<VideoSummary>>>>()
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) =
-            watchLaterQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = when (target) {
+            VideoCollectionTarget.WatchLater -> (watchLaterQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())).map { testWatchLaterCollection(it) }
+            is VideoCollectionTarget.Mylist -> (mylistVideosQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())).map { testMylistCollection(target.mylistId, it) }
+            is VideoCollectionTarget.Series -> Result.success(testSeriesCollection(target.seriesId))
+        }
         override suspend fun getMylists(expectedSession: SessionRequestGuard?) =
             mylistsQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())
-        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?) =
-            mylistVideosQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())
         override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudWatchHistoryItem>> {
             watchCalls += cursor
             return watchQueue.removeFirstOrNull()?.await() ?: Result.success(CloudHistoryPage(emptyList()))

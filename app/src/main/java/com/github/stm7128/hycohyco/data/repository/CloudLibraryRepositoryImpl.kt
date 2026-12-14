@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
+import com.github.stm7128.hycohyco.data.api.NicoCollectionPageApi
 import com.github.stm7128.hycohyco.data.api.NicoMylistMutationApiClient
 import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
@@ -9,11 +10,13 @@ import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryMutationEvent
@@ -36,13 +39,27 @@ class CloudLibraryRepositoryImpl(
     private val cloudHistoryApiClient: NicoCloudHistoryApiClient = NicoCloudHistoryApiClient(),
     private val mylistMutationApiClient: NicoMylistMutationApiClient,
     private val sessionTracker: AccountSessionTracker? = null,
+    collectionPageApi: NicoCollectionPageApi = NicoCollectionPageApi(),
 ) : CloudLibraryRepository {
+
+    private val collectionReader = CloudCollectionReader(
+        pageApi = collectionPageApi,
+        authPreferencesDataSource = authPreferencesDataSource,
+        sessionTracker = sessionTracker,
+    )
 
     private val _cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>(extraBufferCapacity = 32)
     override val cloudMutations: Flow<CloudLibraryMutationEvent> = _cloudMutations.asSharedFlow()
 
-    override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
-        withCookie(expectedSession) { cloudApiClient.fetchWatchLater(it, page = page) }
+    override suspend fun getVideoCollection(
+        target: VideoCollectionTarget,
+        sortOrder: VideoSortOrder?,
+        expectedSession: SessionRequestGuard?,
+    ): Result<LoadedVideoCollection> = collectionReader.load(
+        target = target,
+        sortOrder = sortOrder,
+        expectedSession = expectedSession,
+    )
 
     override suspend fun addWatchLater(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
         withCookie(expectedSession) { cloudApiClient.addWatchLater(it, videoId) }.also { result ->
@@ -88,12 +105,6 @@ class CloudLibraryRepositoryImpl(
 
     override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
         withCookie(expectedSession) { cloudApiClient.deleteMylistItem(it, mylistId = mylistId, itemId = itemId) }
-
-    override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
-        withCookie(expectedSession, requireLoggedIn = false) { cloudApiClient.fetchMylistVideos(it, mylistId = mylistId, page = page) }
-
-    override suspend fun getMylistDetail(mylistId: Long, expectedSession: SessionRequestGuard?): Result<Pair<CloudMylist, List<VideoSummary>>> =
-        withCookie(expectedSession, requireLoggedIn = false) { cloudApiClient.fetchMylistDetail(it, mylistId = mylistId) }
 
     override suspend fun getFollowFeed(expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> =
         withCookie(expectedSession) { cloudApiClient.fetchFollowFeed(it) }

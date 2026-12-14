@@ -106,7 +106,7 @@ class NicoCollectionRequestTest {
         val client = mockJsonClient(requests, WATCH_LATER_RESPONSE)
 
         client.use { httpClient ->
-            val videos = NicoCloudApiClient(httpClient).fetchWatchLater(
+            val page = NicoCollectionPageApi(httpClient).fetchWatchLaterPage(
                 userSessionCookie = "sample_token",
             ).getOrThrow()
             val req = requests.single()
@@ -117,62 +117,48 @@ class NicoCollectionRequestTest {
             assertEquals("1", req.params["page"])
             assertEquals("100", req.params["pageSize"])
             assertCommonHeaders(req, expectedCookie = "user_session=sample_token")
-            assertEquals(listOf("sm400"), videos.map { it.contentId })
+            assertEquals(listOf("sm400"), page.items.mapNotNull { it.video?.contentId })
         }
     }
 
     @Test
     fun `公開マイリストは未ログイン時v2経路をCookieなしで呼び出す`() = runBlocking {
         val requests = mutableListOf<RecordedRequest>()
-        val client = mockJsonClient(requests, MYLIST_DETAIL_RESPONSE, MYLIST_DETAIL_RESPONSE)
+        val client = mockJsonClient(requests, MYLIST_DETAIL_RESPONSE)
 
         client.use { httpClient ->
-            val api = NicoCloudApiClient(httpClient)
-            val (mylist, detailVideos) = api.fetchMylistDetail(
-                userSessionCookie = "",
+            val page = NicoCollectionPageApi(httpClient).fetchPublicMylistPage(
                 mylistId = 24972054L,
             ).getOrThrow()
-            val listVideos = api.fetchMylistVideos(
-                userSessionCookie = "",
-                mylistId = 24972054L,
-            ).getOrThrow()
+            val req = requests.single()
 
-            assertEquals(2, requests.size)
-            requests.forEach { req ->
-                assertEquals(HttpMethod.Get, req.method)
-                assertEquals("nvapi.nicovideo.jp", req.host)
-                assertEquals("/v2/mylists/24972054", req.path)
-                assertEquals("1", req.params["page"])
-                assertEquals("100", req.params["pageSize"])
-                assertCommonHeaders(req, expectedCookie = null)
-            }
-            assertEquals(24972054L, mylist.id)
-            assertTrue(mylist.isPublic)
-            assertEquals(listOf("sm500"), detailVideos.map { it.contentId })
-            assertEquals(listOf("sm500"), listVideos.map { it.contentId })
+            assertEquals(HttpMethod.Get, req.method)
+            assertEquals("nvapi.nicovideo.jp", req.host)
+            assertEquals("/v2/mylists/24972054", req.path)
+            assertEquals("1", req.params["page"])
+            assertEquals("100", req.params["pageSize"])
+            assertCommonHeaders(req, expectedCookie = null)
+            assertEquals(listOf("sm500"), page.items.mapNotNull { it.video?.contentId })
         }
     }
 
     @Test
     fun `ログイン中のマイリスト取得はまず自分用v1経路へCookie付きで送信する`() = runBlocking {
         val requests = mutableListOf<RecordedRequest>()
-        val client = mockJsonClient(requests, MYLIST_DETAIL_RESPONSE, MYLIST_DETAIL_RESPONSE)
+        val client = mockJsonClient(requests, MYLIST_DETAIL_RESPONSE)
 
         client.use { httpClient ->
-            val api = NicoCloudApiClient(httpClient)
-            val (mylist, detailVideos) = api.fetchMylistDetail(userSessionCookie = "user_session=abc", mylistId = 42L).getOrThrow()
-            val listVideos = api.fetchMylistVideos(userSessionCookie = "abc", mylistId = 42L).getOrThrow()
+            val page = NicoCollectionPageApi(httpClient).fetchOwnedMylistPage(
+                userSessionCookie = "user_session=abc",
+                mylistId = 42L,
+            ).getOrThrow()
+            val req = requests.single()
 
-            assertEquals(2, requests.size)
-            requests.forEach { req ->
-                assertEquals("/v1/users/me/mylists/42", req.path)
-                assertEquals("1", req.params["page"])
-                assertEquals("100", req.params["pageSize"])
-                assertCommonHeaders(req, expectedCookie = "user_session=abc")
-            }
-            assertEquals(24972054L, mylist.id)
-            assertEquals(listOf("sm500"), detailVideos.map { it.contentId })
-            assertEquals(listOf("sm500"), listVideos.map { it.contentId })
+            assertEquals("/v1/users/me/mylists/42", req.path)
+            assertEquals("1", req.params["page"])
+            assertEquals("100", req.params["pageSize"])
+            assertCommonHeaders(req, expectedCookie = "user_session=abc")
+            assertEquals(listOf("sm500"), page.items.mapNotNull { it.video?.contentId })
         }
     }
 

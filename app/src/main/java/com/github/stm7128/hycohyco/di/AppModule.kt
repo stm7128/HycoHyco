@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.data.api.NicoAuthApiClient
 import com.github.stm7128.hycohyco.data.backup.BackupManager
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
+import com.github.stm7128.hycohyco.data.api.NicoCollectionPageApi
 import com.github.stm7128.hycohyco.data.api.NicoCommentApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCommonsApiClient
 import com.github.stm7128.hycohyco.data.api.NicoDicApiClient
@@ -175,6 +176,7 @@ val appModule = module {
     single { NicoSearchApiClient(httpClient = get()) }
     single { NicoAuthApiClient(httpClient = get()) }
     single { NicoCloudApiClient(httpClient = get()) }
+    single { NicoCollectionPageApi(httpClient = get()) }
     single { NicoMylistMutationApiClient(httpClient = get()) }
     single { NicoCloudHistoryApiClient(httpClient = get()) }
     single { NicoUserApiClient(httpClient = get()) }
@@ -226,6 +228,7 @@ val appModule = module {
             cloudHistoryApiClient = get(),
             mylistMutationApiClient = get(),
             sessionTracker = get(),
+            collectionPageApi = get(),
         )
     }
 

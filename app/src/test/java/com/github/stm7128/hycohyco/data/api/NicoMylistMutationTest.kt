@@ -1,8 +1,21 @@
 package com.github.stm7128.hycohyco.data.api
 
+import com.github.stm7128.hycohyco.data.repository.CloudCollectionReader
+import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
+import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.repository.AuthRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import java.lang.reflect.Proxy
 import java.net.URLDecoder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -110,16 +123,31 @@ class NicoMylistMutationTest {
     @Test
     fun `自分の詳細から公開設定が欠けていれば一覧から補完する`() = runBlocking {
         val transport = TestTransport(
-            StubResponse(200, """{"data":{"mylist":{"id":42,"name":"名前"}}}"""),
-            StubResponse(200, """{"data":{"mylists":[{"id":42,"name":"名前","isPublic":true}]}}""")
+            StubResponse(200, """{"meta":{"status":200},"data":{"mylist":{"id":42,"name":"名前","items":[],"totalItemCount":0,"hasNext":false}}}"""),
+            StubResponse(200, """{"meta":{"status":200},"data":{"mylists":[{"id":42,"name":"名前","isPublic":true}]}}""")
         )
-        transport.client.use { client ->
-            val (mylist, _) = NicoCloudApiClient(client).fetchMylistDetail("test-session", 42).getOrThrow()
-            assertTrue(mylist.isPublic)
-            assertEquals(
-                listOf("/v1/users/me/mylists/42", "/v1/users/me/mylists"),
-                transport.requests.map { it.url.encodedPath }
-            )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val auth = AuthRepository::class.java.let { cls ->
+            cls.cast(Proxy.newProxyInstance(cls.classLoader, arrayOf(cls)) { _, m, _ ->
+                if (m.name == "getUserSession") MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "test-session")) else error(m.name)
+            })!!
+        }
+        val tracker = AccountSessionTracker(auth, scope)
+        try {
+            transport.client.use { client ->
+                val loaded = CloudCollectionReader(NicoCollectionPageApi(client), null, tracker)
+                    .load(VideoCollectionTarget.Mylist(42L, CloudMylistAccessScope.OWNED))
+                    .getOrThrow()
+                val meta = loaded.metadata as CollectionMetadata.Mylist
+                assertTrue(meta.isPublicKnown)
+                assertTrue(meta.mylist.isPublic)
+                assertEquals(
+                    listOf("/v1/users/me/mylists/42", "/v1/users/me/mylists"),
+                    transport.requests.map { it.url.encodedPath }
+                )
+            }
+        } finally {
+            scope.cancel()
         }
     }
 

@@ -21,7 +21,7 @@ Creator/user profile modal sheet package supporting user info display, clickable
 - `[UserRelationshipTab.kt:UserRelationshipUsersTab]` は末尾から 3 件以内、 `[UserVideoTabContent.kt:UserVideoTabContent]` は表示中タブ・現在ページ・末尾位置・空一覧時の `hasMore` を監視して `onLoadMore()` / `loadMore()` を発火する。
 
 ## Side Effects
-- `[UserDetailState.kt:UserDetailState]`・`[UserDetailOperations.kt]` は `CloudLibraryRepository`（`getOwnerProfile`, `getOwnerVideos`, `getOwnerShorts`, `getOwnerSeries`, `getOwnerPublicMylists`, `getFollowingUsers`, `getFollowers`, `getSeriesVideos`, `getMylistVideos`）および `InteractionRepository`（`isUserFollowed`, `followUser`, `unfollowUser`）経由で非同期通信を実行する。
+- `[UserDetailState.kt:UserDetailState]`・`[UserDetailOperations.kt]` は `CloudLibraryRepository`（`getOwnerProfile`, `getOwnerVideos`, `getOwnerShorts`, `getOwnerSeries`, `getOwnerPublicMylists`, `getFollowingUsers`, `getFollowers`, `getSeriesVideos`, `getVideoCollection`）および `InteractionRepository`（`isUserFollowed`, `followUser`, `unfollowUser`）経由で非同期通信を実行する。
 - `[UserDetailSheet.kt:UserDetailSheet]` and `[UserHeaderSection.kt:UserHeaderSection]` open external links via `LocalUriHandler.openUri` and launch `HycoUrlShareSheet` for sharing/clipboard actions.
 
 ## Verification

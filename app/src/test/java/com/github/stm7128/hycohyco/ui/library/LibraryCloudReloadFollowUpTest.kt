@@ -6,6 +6,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -172,12 +174,13 @@ class LibraryCloudReloadFollowUpTest {
         val watchDeleteGates = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()
         val watchDeleteResults = mutableMapOf<String, Result<Unit>>()
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?) =
-            run { watchLaterFetchCalls++; watchLaterResults.removeFirstOrNull() ?: Result.success(emptyList()) }
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = when (target) {
+            VideoCollectionTarget.WatchLater -> run { watchLaterFetchCalls++; (watchLaterResults.removeFirstOrNull() ?: Result.success(emptyList())).map { testWatchLaterCollection(it) } }
+            is VideoCollectionTarget.Mylist -> (mylistDetailResults.removeFirstOrNull() ?: Result.success(emptyList())).map { testMylistCollection(target.mylistId, it) }
+            is VideoCollectionTarget.Series -> Result.success(testSeriesCollection(target.seriesId))
+        }
         override suspend fun getMylists(expectedSession: SessionRequestGuard?) =
             run { mylistsFetchCalls++; mylistsResults.removeFirstOrNull() ?: Result.success(emptyList()) }
-        override suspend fun getMylistVideos(mylistId: Long, page: Int, expectedSession: SessionRequestGuard?) =
-            mylistDetailResults.removeFirstOrNull() ?: Result.success(emptyList())
         override suspend fun deleteMylistItem(mylistId: Long, itemId: String, expectedSession: SessionRequestGuard?) = Result.success(Unit)
         override suspend fun getCloudWatchHistory(cursor: String?, expectedSession: SessionRequestGuard?): Result<CloudHistoryPage<CloudWatchHistoryItem>> {
             watchFetchCalls++

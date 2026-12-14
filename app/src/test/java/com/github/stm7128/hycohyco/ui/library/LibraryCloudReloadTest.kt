@@ -6,6 +6,8 @@ import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -190,9 +192,13 @@ class LibraryCloudReloadTest {
         val watchLaterDeleteGates = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()
         var nextWatchLaterDeleteResult: Result<Unit> = Result.success(Unit)
 
-        override suspend fun getWatchLaterVideos(page: Int, expectedSession: SessionRequestGuard?): Result<List<VideoSummary>> {
-            watchLaterFetchCalls++
-            return watchLaterQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())
+        override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) = when (target) {
+            VideoCollectionTarget.WatchLater -> run {
+                watchLaterFetchCalls++
+                (watchLaterQueue.removeFirstOrNull()?.await() ?: Result.success(emptyList())).map { testWatchLaterCollection(it) }
+            }
+            is VideoCollectionTarget.Mylist -> Result.success(testMylistCollection(target.mylistId))
+            is VideoCollectionTarget.Series -> Result.success(testSeriesCollection(target.seriesId))
         }
         override suspend fun deleteWatchLaterItem(itemId: String, expectedSession: SessionRequestGuard?): Result<Unit> =
             watchLaterDeleteGates[itemId]?.await() ?: nextWatchLaterDeleteResult
