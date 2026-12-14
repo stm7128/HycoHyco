@@ -1,11 +1,14 @@
 package com.github.stm7128.hycohyco.player.service
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.player.QueueSkipAvailability
 import java.lang.reflect.Proxy
@@ -145,6 +148,7 @@ class QueueAwareSessionPlayerVirtualDiffTest {
     }
 
     @Test
+    @OptIn(UnstableApi::class)
     fun `FR-09_onTimelineChanged等の中継漏れがなく仮想不変イベントはonEventsから除外される`() {
         val playerState = FakeBridgePlayerState()
         val bridge = PlaybackQueueBridge()
@@ -184,15 +188,11 @@ class QueueAwareSessionPlayerVirtualDiffTest {
         assertTrue(forwardedMethods.containsAll(expectedMethods))
 
         // Transitioning 中に基底から isPlaying=false の変化なしイベントと Timeline 変更が同時に届いた場合
-        val dummyEvents = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player.Listener::class.java)) { _, _, _ -> null }
-        assertTrue(dummyEvents != null)
         proxy.onIsPlayingChanged(false)
         sink.pendingIncomingEvents = listOf(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED)
-        val rawEvents = createUnsafeOrDummyEvents()
-        if (rawEvents != null) {
-            proxy.onEvents(fakePlayer(playerState), rawEvents)
-            assertEquals(listOf(listener to listOf(Player.EVENT_TIMELINE_CHANGED)), sink.dispatchedEvents)
-        }
+        // JVM では SparseBooleanArray に書き込めないため、イベントコードは上のテスト用ブリッジから渡す。
+        proxy.onEvents(fakePlayer(playerState), Player.Events(FlagSet.Builder().build()))
+        assertEquals(listOf(listener to listOf(Player.EVENT_TIMELINE_CHANGED)), sink.dispatchedEvents)
     }
 
     @Test
@@ -279,12 +279,4 @@ class QueueAwareSessionPlayerVirtualDiffTest {
         sessionPlayer.refreshSessionState()
         assertEquals(1, received.size)
     }
-
-    private fun createUnsafeOrDummyEvents(): Player.Events? = runCatching {
-        val unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
-        unsafeField.isAccessible = true
-        val unsafe = unsafeField.get(null)
-        val allocate = unsafe.javaClass.getMethod("allocateInstance", Class::class.java)
-        allocate.invoke(unsafe, Player.Events::class.java) as Player.Events
-    }.getOrNull()
 }
