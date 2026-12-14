@@ -1,6 +1,6 @@
 # HycoHyco 全ソースファイル解説リファレンス
 
-本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（415 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
+本ドキュメントは、`app/src/main/java/com/github/stm7128/hycohyco/` 配下の全 Kotlin ソースファイル（417 ファイル）および主要なプロジェクト設定ファイルの役割をレイヤー・パッケージ別に整理したコードガイドです。
 
 ---
 
@@ -396,8 +396,9 @@
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き・選択一括削除対応）ビュー |
 | `CloudLikeHistoryView.kt` | いいね履歴（お礼メッセージ確認・解除・選択一括解除対応）ビュー |
 | `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・429 自動取得抑止・`CloudBatchCoordinator`（Cookie 非露出・操作 ID 所有権） |
-| `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張（`UNDISPATCHED`・別タブ遅延再取得） |
-| `LibraryCloudSingleActions.kt` | `LibraryViewModel` 向けのクラウド単体削除 6 操作・マイリスト CRUD 統一排他アクション拡張 |
+| `LibraryCloudBatchActions.kt` | `LibraryViewModel` 向けの 5 画面クラウド一括削除・解除アクション拡張（`UNDISPATCHED`・キャンセル部分反映・再取得一元連携） |
+| `LibraryCloudSingleActions.kt` | `LibraryViewModel` 向けのセッション世代必須付きクラウド単体削除 6 操作・マイリスト CRUD 統一排他アクション拡張 |
+| `LibraryCloudReloadOperations.kt` | クラウド変更・キャンセル・エラー後のタブ再取得一元判定・429/401/403/通信障害抑止・`watchLater`/`cloudMylists` 未読込管理拡張 |
 | `CloudNicoruHistoryViews.kt` | ニコられた履歴・ニコった履歴の統合一覧ビュー |
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
 | `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |
@@ -419,7 +420,8 @@
 | `PlayerQueueControls.kt` | 再生キュー操作（シート開閉・プラン付き置換起動・前後/任意スキップ・上下並び替え・削除・クリア・`queueVideo`・世代保護付きメタデータ補完）拡張関数群 |
 | `PlaybackQueueOperations.kt` | `PlayerUiState.playbackQueue` 向けの挿入・追加・並び替え・削除・前後ナビゲーション算出・サマリ合成純粋関数および `PlayerQueueActions` |
 | `PlaybackQueueBuilder.kt` | 表示済み一覧からショート・空ID・重複を除外して初期サマリー付きキュープランを生成する純粋ビルダー |
-| `PlayerPlaybackTransitions.kt` | キュー所有権別の開始時保持/解除・動画終了時優先順位・メタデータ世代ガードを担う遷移純粋関数群 |
+| `PlayerPlaybackTransitions.kt` | キュー所有権別の開始時保持/解除・動画終了時優先順位・READY 到達後進捗保存・メタデータ世代ガード拡張 |
+| `PlayerExternalStopOperations.kt` | OS STOP (`ExternalStopSnapshot`) の停止前位置同期保存および `closePlayer()` 共通のプレイヤー閉鎖状態初期化拡張 |
 | `PlayerInteractionOperations.kt` | いいね送信/解除・お礼メッセージ・フォロー状態同期操作拡張（世代＋動画 ID ガード付き） |
 | `PlayerCommentOperations.kt` | コメント投稿（0ms 仮反映）・削除失敗時の非破壊的復元操作拡張（世代＋動画 ID ガード付き） |
 | `PlayerNicoruOperations.kt` | コメントへのニコる送信/解除操作拡張 |

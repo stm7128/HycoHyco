@@ -9,7 +9,7 @@ Media3 foreground `MediaSessionService` and custom `MediaNotification.Provider` 
 - `[PlaybackSessionControlDelegate.kt:PlaybackSessionControlDelegate]` - 動画切替中（`Transitioning`）および OS STOP の操作調停・状態補正・`resolveSessionVideoId` 用委譲インターフェース。
 - `[QueueAwareSessionPlayer.kt:QueueAwareSessionPlayer]` - 共有 `ExoPlayer` の非所有 `ForwardingPlayer` ラッパー。`getAvailableCommands()` と `isCommandAvailable()` の双方で前後 4 コマンドおよび切替中シーク除外を合成し、`ForwardingPlayerListener` 全面委譲と `SessionStateRegistry` 仮想状態差分通知、切替中位置/尺オーバーライド、`dispose()`/`release()` 非破棄契約を担う。
 - `[ForwardingPlayerListener.kt:ForwardingPlayerListener]` - Media3 `1.11.1` `Player.Listener` の全 37 コールバック（Java default メソッド）を欠落なく委譲する基底プロキシクラス。
-- `[SessionStateDiffEmitter.kt:SessionStateRegistry]` - `SessionVirtualState` / `SessionVirtualStateDiff` のリスナー単位差分検出・重複抑止・`dispatchVirtualStateDiff` および `SessionNotificationBridge` を提供する仮想状態通知モジュール。
+- `[SessionStateDiffEmitter.kt:SessionStateRegistry]` - `SessionVirtualState` / `SessionVirtualStateDiff` / `SessionMetadataKey`（`title`, `artist`, `displayTitle`, `artworkUri`, `artworkData` 配列内容, `mediaType`, `videoId`, `extrasVideoId`）のリスナー単位差分検出・重複抑止・`dispatchVirtualStateDiff` および `SessionNotificationBridge` を提供する仮想状態通知モジュール。
 
 ## Invariants
 - `[HycoPlaybackService.kt:HycoPlaybackService.onCreate]` sets `HycoMediaNotificationProvider` via `setMediaNotificationProvider(...)` prior to building and registering the `MediaSession` via `addSession(session)`.

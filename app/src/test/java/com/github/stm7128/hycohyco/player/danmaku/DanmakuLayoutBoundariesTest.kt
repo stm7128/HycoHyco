@@ -131,13 +131,27 @@ class DanmakuLayoutBoundariesTest {
         assertEquals(pair[0].endMs, pair[1].endMs)
         assertEquals(pair[0].calculateVirtualX(6_000L), pair[1].calculateVirtualX(6_000L), 0.01f)
 
-        // F14: 中央交差時に UE と SHITA の相互重複は許容され、縁取り比率 12% が維持される
+        // F14: 中央交差時に UE と SHITA の相互重複は許容され、現行行高定数(30px)と 12% 縁取り計算根拠が整合する
         val crossing = buildList {
-            for (i in 0 until 12) add(comment("ue_$i", 1_000L, "上$i", CommentPosition.UE, CommentSize.BIG))
-            for (i in 0 until 12) add(comment("sh_$i", 1_000L, "下$i", CommentPosition.SHITA, CommentSize.BIG))
+            for (i in 0 until 8) add(comment("ue_$i", 1_000L, "上$i", CommentPosition.UE, CommentSize.BIG))
+            for (i in 0 until 8) add(comment("sh_$i", 1_000L, "下$i", CommentPosition.SHITA, CommentSize.BIG))
         }
         val renderedCross = DanmakuLayoutEngine.buildRenderItems(crossing)
-        assertEquals(24, renderedCross.size)
-        assertEquals(0.12f, DanmakuConfig.STROKE_WIDTH_RATIO, 0.0001f)
+        assertEquals(16, renderedCross.size)
+        val ueItems = renderedCross.filter { it.comment.position == CommentPosition.UE }
+        val shitaItems = renderedCross.filter { it.comment.position == CommentPosition.SHITA }
+        val hasIntervalOverlap = ueItems.any { ue ->
+            shitaItems.any { sh ->
+                ue.virtualY < sh.virtualY + sh.totalHeight && sh.virtualY < ue.virtualY + ue.totalHeight
+            }
+        }
+        assertTrue("UE と SHITA の両区間交差が実際に発生し許容されること", hasIntervalOverlap)
+        for (item in renderedCross) {
+            assertTrue(item.virtualY >= 0f && item.virtualY + item.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)
+        }
+        assertEquals(27.0f, DanmakuConfig.FONT_SIZE_MEDIUM, 0.001f)
+        assertEquals(30.0f, DanmakuConfig.LINE_HEIGHT_MEDIUM, 0.001f)
+        assertEquals(DanmakuConfig.VIRTUAL_HEIGHT, DanmakuConfig.LINE_HEIGHT_MEDIUM * DanmakuConfig.DEFAULT_LANE_COUNT, 0.01f)
+        assertEquals(27.0f * 0.12f, DanmakuConfig.FONT_SIZE_MEDIUM * DanmakuConfig.STROKE_WIDTH_RATIO, 0.001f)
     }
 }

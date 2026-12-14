@@ -22,7 +22,7 @@
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は `!isFullscreen && !isInPip && playerUiState.displayMode == PlayerDisplayMode.EXPANDED` 時のみ `PlayerPredictiveBackHandler` を有効化し、PiP 中は `FloatingMiniPlayer` を即非表示とする。
 - `[MainShellPlayerOverlays.kt:MainShellPlayerOverlays]` は展開からミニへ移る際に展開側をフェードアウトさせる。PiP 中の退出は即時とし、ミニプレイヤーには `imePadding()` 適用後のホスト制約を渡す。
 - `[MainShellScreen.kt:MainShellScreen]` は `[MainShellVideoActionHost.kt:ProvideVideoItemActionHost]` を必ず `HycoOverlayHost` の**内側**に配置し、`MiuixPopupHost()` 描画と `LocalOverlayCount`（`hasActiveOverlay` による戻る操作抑止）を有効化した状態で全動画カードからアクションシートを起動できるようにする。
-- `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` は動画カードの単体オフライン保存をコルーチンで予約し、成否が返ってからトーストを表示する。
+- `[MainShellVideoActionHost.kt:MainShellVideoActionHost]` は `AccountSessionTracker.state` と `AuthRepository.userSession` の変化（`generation`・`userId`・`isLoggedIn`・Cookie）を監視し、セッション変更や再認証時に開いている共通アクションシート・プレイリスト追加シート・共有シートを即座に閉じて旧セッション由来アクションの誤送信を防ぐ。動画カードの単体オフライン保存はコルーチンで予約し、成否が返ってからトーストを表示する。
 - `[AppUpdateSheet.kt:AppUpdateSheet]` はダウンロード・適用中の閉じ要求から進捗を保護する。シートが通知前に隠れるテーマでは、同じ進捗とスクロール位置で再表示する。
 
 ## Side Effects

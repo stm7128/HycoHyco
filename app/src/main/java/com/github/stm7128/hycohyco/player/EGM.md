@@ -6,7 +6,7 @@ Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS stream
 ## Interface
 - `[NicoPlaybackTransitionGuard.kt:NicoPlaybackTransitionGuard]` - 単一 `ExoPlayer` 上での動画切替 `Transitioning` 状態機械（`transitionToken` 厳密一致・再生意図予約・外部停止ハンドラ登録・`Player.Listener` 委譲生成・切替先スナップショット生成）。
 - `[NicoPlaybackSourceBuilder.kt:NicoPlaybackSourceBuilder]` - Domand HLS 再生用の `HlsMediaSource` ビルダー。
-- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`isTransitioning`, `durationMs`, `attachExternalStopHandler`, `detachExternalStopHandler`, `beginTransition`, `abortTransition`, `resolvePipControlState`, `prepareAndPlay(..., transitionToken): Boolean` 等）。
+- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`, `durationMs`, `attachExternalStopHandler`, `detachExternalStopHandler`, `beginTransition`, `abortTransition`, `resolvePipControlState`, `prepareAndPlay(..., transitionToken): Boolean` 等）。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`, `sleepTimerManager: SleepTimerManager?`, `release()` 等）。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
 - `[PlaybackQueueBridge.kt:PlaybackQueueBridge]` - `player/` と `ui/player/` を疎結合につなぐキュー前後スキップ仲介ブリッジ（`QueueSkipAvailability` 配信）。
@@ -25,7 +25,7 @@ Media playback subsystem built on Media3 `ExoPlayer`, managing Domand HLS stream
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.play]` seeks to `0L` when `exoPlayer.playbackState == Player.STATE_ENDED` or `exoPlayer.currentPosition >= duration` (for `duration > 0L`), and calls `exoPlayer.prepare()` if `exoPlayer.playbackState == Player.STATE_IDLE && exoPlayer.mediaItemCount > 0`.
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.updateState]` preserves an active `PlaybackState.Error` when `exoPlayer.playbackState == Player.STATE_IDLE`.
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.prepareAndPlayLocal]` validates that specified `masterPlaylistPath` or `videoFilePath`/`audioFilePath` files exist and are non-empty via `LocalMediaSourceFactory`, returning `false` before starting playback if missing or invalid.
-- `[NicoPlaybackManager.kt:NicoPlaybackManager.handleSessionStop]` stops `ExoPlayer`, clears `transitionGuard` and media items, resets snapshots, and notifies all attached `externalStopHandlers` synchronously on Main.
+- `[NicoPlaybackManager.kt:NicoPlaybackManager.handleSessionStop]` stops `ExoPlayer` after synchronously capturing `ExternalStopSnapshot(positionMs, durationMs, wasTransitioning)`, clears `transitionGuard` and media items, resets snapshots, and notifies all attached `externalStopHandlers` synchronously on Main.
 - `[SleepTimerManager.kt:SleepTimerManager.setTimer]` cancels any existing `timerJob` and sets `currentMode` to `mode`; when `mode.minutes == null` (`OFF` or `END_OF_VIDEO`), it clears `remainingSeconds` to `null` and returns without starting a countdown (`currentMode` resets to `SleepTimerMode.OFF` when `mode == SleepTimerMode.OFF`, when a timed countdown finishes, or when `onVideoEnded()` / `onRepeatCycleEnded()` fires under `SleepTimerMode.END_OF_VIDEO`).
 
 ## Side Effects

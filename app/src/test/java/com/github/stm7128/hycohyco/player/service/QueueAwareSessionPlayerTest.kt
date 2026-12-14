@@ -200,6 +200,25 @@ class QueueAwareSessionPlayerTest {
         assertFalse(wrapper.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
         assertTrue(wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
         assertEquals(expectedTrans.contains(Player.COMMAND_SEEK_BACK), wrapper.isCommandAvailable(Player.COMMAND_SEEK_BACK))
+
+        // F7-R02: 先頭・中間・末尾・単一の全4キュー位置で4コマンド期待値と isCommandAvailable が一致する
+        transitioning = false
+        val matrix = listOf(
+            QueueSkipAvailability(true, canSkipPrevious = false, canSkipNext = true) to listOf(false, false, true, true),
+            QueueSkipAvailability(true, canSkipPrevious = true, canSkipNext = true) to listOf(true, true, true, true),
+            QueueSkipAvailability(true, canSkipPrevious = true, canSkipNext = false) to listOf(true, true, false, false),
+            QueueSkipAvailability(true, canSkipPrevious = false, canSkipNext = false) to listOf(false, false, false, false),
+        )
+        val skipCmds = listOf(
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        )
+        for ((avail, expected) in matrix) {
+            bridge.updateAvailability(owner, avail)
+            assertEquals(expected, skipCmds.map { wrapper.isCommandAvailable(it) })
+        }
     }
 
     @Test

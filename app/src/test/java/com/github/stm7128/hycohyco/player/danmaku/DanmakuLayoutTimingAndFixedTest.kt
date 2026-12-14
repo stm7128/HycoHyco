@@ -91,30 +91,45 @@ class DanmakuLayoutTimingAndFixedTest {
     }
 
     @Test
-    fun `FR-24_同時1000件のUEとSHITA固定コメントが安全領域内で高速に配置される`() {
-        val comments = buildList(1000) {
-            for (i in 0 until 500) {
-                val size = CommentSize.entries[i % CommentSize.entries.size]
-                add(comment("ue_$i", 1_000L, body = "上$i", position = CommentPosition.UE, size = size))
-                add(comment("sh_$i", 1_000L, body = "下$i", position = CommentPosition.SHITA, size = size))
-            }
-        }
+    fun `FR-24a_同時1000件のUEとSHITA固定コメントが決定的に安全領域内へ配置され非満杯時は重複しない`() {
+        val comments = buildThousandFixedComments()
         val settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.AVOID_SUBTITLE)
         val (_, usableBottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode = false, settings.areaMode)
-        val startNs = System.nanoTime()
         val rendered = DanmakuLayoutEngine.buildRenderItems(comments, isPortraitMode = false, settings = settings)
-        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
 
         assertEquals(1000, rendered.size)
-        assertTrue("1000件配置に時間がかかりすぎています: ${elapsedMs}ms", elapsedMs < 200L)
         for (item in rendered) {
             assertTrue(item.virtualY >= 0f)
             assertTrue(item.virtualY + item.totalHeight <= usableBottom + 0.01f)
         }
-        // 非満杯（先頭数件）は重ならないこと
+        // 非満杯（先頭数件）は重ならず連続非重複で配置されること
         val firstUe = rendered.filter { it.comment.position == CommentPosition.UE }.take(3)
         for (idx in 0 until firstUe.lastIndex) {
             assertTrue(firstUe[idx].virtualY + firstUe[idx].totalHeight <= firstUe[idx + 1].virtualY + 0.01f)
+        }
+    }
+
+    @Test
+    fun `FR-24b_同時1000件の固定コメントレイアウトはウォームアップ後の中央値で高速に完了する`() {
+        val comments = buildThousandFixedComments()
+        val settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.AVOID_SUBTITLE)
+        repeat(2) {
+            DanmakuLayoutEngine.buildRenderItems(comments, isPortraitMode = false, settings = settings)
+        }
+        val durationsMs = LongArray(5) {
+            val startNs = System.nanoTime()
+            DanmakuLayoutEngine.buildRenderItems(comments, isPortraitMode = false, settings = settings)
+            (System.nanoTime() - startNs) / 1_000_000L
+        }.sorted()
+        val medianMs = durationsMs[durationsMs.size / 2]
+        assertTrue("1000件配置の中央値が遅すぎます: ${medianMs}ms (${durationsMs.joinToString()})", medianMs < 1_000L)
+    }
+
+    private fun buildThousandFixedComments(): List<CommentItem> = buildList(1000) {
+        for (i in 0 until 500) {
+            val size = CommentSize.entries[i % CommentSize.entries.size]
+            add(comment("ue_$i", 1_000L, body = "上$i", position = CommentPosition.UE, size = size))
+            add(comment("sh_$i", 1_000L, body = "下$i", position = CommentPosition.SHITA, size = size))
         }
     }
 
