@@ -168,9 +168,11 @@ internal fun LibraryViewModel.observeCloudMutations() {
 
 internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutationEvent) {
     val current = uiState.value
-    if (!current.isUserLoggedIn || cloudBatchCoordinator.isMutationRunning) return
+    if (!current.isUserLoggedIn) return
     val currentGeneration = current.sessionGeneration
     if (event.sessionGeneration != null && event.sessionGeneration != currentGeneration) return
+    // クラウド排他操作中でも同一セッションの変更要求は記録し、即時通信だけを抑止して解放後再調整へ委ねる
+    val canReloadNow = !cloudBatchCoordinator.isMutationRunning
 
     when (event.target) {
         CloudLibraryMutationTarget.WATCH_LATER -> {
@@ -178,7 +180,8 @@ internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutati
                 state.copy(dirtyCloudScopes = state.dirtyCloudScopes + LibrarySelectionScope.WATCH_LATER)
             }
             val latest = uiState.value
-            if (isViewingCloudScope(latest, LibrarySelectionScope.WATCH_LATER) &&
+            if (canReloadNow &&
+                isViewingCloudScope(latest, LibrarySelectionScope.WATCH_LATER) &&
                 latest.watchLaterError == null &&
                 isActiveCloudTabAutoLoadAllowed(latest, LibrarySelectionScope.WATCH_LATER)
             ) {
@@ -198,6 +201,7 @@ internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutati
                     },
                 )
             }
+            if (!canReloadNow) return
             val latest = uiState.value
             val latestMylist = latest.activeCloudMylist
             if (latestMylist != null &&

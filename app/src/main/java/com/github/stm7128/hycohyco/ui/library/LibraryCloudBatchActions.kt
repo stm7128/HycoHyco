@@ -60,10 +60,7 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
             cancelCloudHistoryRequests()
             cancelCloudMylistRequests()
             updateUiState {
-                it.copy(
-                    selectionState = it.selectionState.copy(isBusy = true),
-                    dirtyCloudScopes = it.dirtyCloudScopes - targetScope,
-                )
+                it.copy(selectionState = it.selectionState.copy(isBusy = true))
             }
             val result = executeCloudBatchDelete(
                 targets = targets,
@@ -133,11 +130,10 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
         if (!isSessionCurrent(guard)) return@launch
         var reloadedScope: LibrarySelectionScope? = null
         if (shouldReload) {
+            updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
             if (isViewingCloudScope(uiState.value, targetScope, targetDetailId)) {
                 reloadAfterCompletion()
                 reloadedScope = targetScope
-            } else {
-                updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
             }
         }
         reconcileCloudReloadAfterMutation(guard = guard, alreadyReloadedScope = reloadedScope)

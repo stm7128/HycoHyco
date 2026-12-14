@@ -212,10 +212,15 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String, expec
         targetScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
         targetDetailId = mylistId.toString(),
         cancelMylistLoads = true,
-        optimisticUpdate = { it.copy(activeCloudMylistVideos = it.activeCloudMylistVideos.filterNot { v -> v.cloudItemId == numericId }) },
-        rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos) },
+        optimisticUpdate = { state ->
+            state.copy(
+                activeCloudMylistVideos = state.activeCloudMylistVideos.filterNot { it.cloudItemId == numericId },
+                cloudMylists = state.cloudMylists.map { if (it.id == mylistId) it.copy(itemsCount = (it.itemsCount - 1).coerceAtLeast(0)) else it },
+            )
+        },
+        rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos, cloudMylists = before.cloudMylists) },
         mutate = { guard -> deleteMylistItem(mylistId, validId, expectedSession = guard) },
-        onSuccessUpdate = { state, _ -> state.copy(actionMessage = "マイリストから削除しました") },
+        onSuccessUpdate = { state, _ -> state.copy(dirtyCloudMylists = true, actionMessage = "マイリストから削除しました") },
         onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },
         reloadNonSuppressedScope = { uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) } },
     )
