@@ -30,3 +30,4 @@ Android 向けニコニコ動画クライアント。まず依頼の種類を確
 | ビルド・検証・Android 仕様 | [環境と検証手順](doc/development/verification.md)。利用できる環境では Android CLI と `android-cli` スキルを併用する |
 | ファイル・API 調査 | [ソース索引](doc/FILE_GUIDE.md)・[通信仕様](doc/NICO_API_REFERENCE.md) の該当節 |
 | 計画・レビュー・引き継ぎ | [作業テンプレート](doc/AGENT_HANDOFF_TEMPLATE.md) の該当部分 |
+| リリース準備・リリースノート作成 | [掲載基準と公開前チェック](doc/releases/README.md) と [テンプレート](doc/releases/TEMPLATE.md) |
