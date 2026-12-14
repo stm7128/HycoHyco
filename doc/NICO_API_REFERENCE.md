@@ -399,7 +399,8 @@ sequenceDiagram
 
 ### 5.2 マイリスト一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/mylists`（公式 Web は `?sampleItemCount=3&page=1&pageSize=50` 付きで取得）
-- **レスポンス構造（2026-12-14 観測）**: `data.totalCount` と `data.mylists[]`（`id`, `isPublic`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `itemsCount`, `owner`, `sampleItems`）。
+  - ⚠️ **ページサイズ上限（2026-12-15 認証実測）**: `pageSize=100` を指定すると **`500 INTERNAL_SERVER_ERROR`** となる。`pageSize=50`・`sampleItemCount` あり/なし・無指定はいずれも **`200 OK`** を返すため、`fetchOwnedMylistsPage` は `pageSize` 上限を `50` に制限する。
+- **レスポンス構造（2026-12-14〜15 観測）**: `data` キーは `totalCount`, `mylists[]`, `hasNext`（パラメータなし時も同じ 3 キーを返却）。`mylists[]` 要素（13 キー）は `id`, `isPublic`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `itemsCount`, `owner`, `sampleItems`, `followerCount`, `createdAt`, `isFollowing`。
 - **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`
 
 ### 5.3 マイリスト詳細・動画一覧
@@ -414,7 +415,8 @@ sequenceDiagram
   - 存在しないマイリスト ID は `404 NOT_FOUND`。
 - **自分用マイリスト (`v1/users/me/mylists/{id}`) の認証実測仕様（2026-12-14〜15）**:
   - `data.mylist` の 14 キーおよび `items[]` の 7 キーは `v2/mylists/{id}` と同一（`isPublic`, `totalItemCount`, `hasNext`, `defaultSortKey`, `defaultSortOrder`, `items[].description`, `items[].status` を含む）。
-  - 公式 UI の並び替え選択肢 20 種（`addedAt`, `title`, `mylistComment`, `registeredAt`, `viewCount`, `lastCommentTime`, `commentCount`, `likeCount`, `mylistCount`, `duration`）は全 10 軸 × asc/desc で HTTP `200` かつ先頭項目の変化を確認済み。
+  - 公式 UI の並び替え選択肢 20 種（`addedAt`, `title`, `mylistComment`, `registeredAt`, `viewCount`, `lastCommentTime`, `commentCount`, `likeCount`, `mylistCount`, `duration`）は全 10 軸 × asc/desc で HTTP `200` かつ先頭項目の変化を確認済み（100 件標本 `mylistId=73189810`、`pageSize=100` で 200）。
+  - **補足（あとで見る・自分用マイリスト実測範囲）**: 2026-12-15 コンソール直接実行にて「あとで見る」（25 件）全 20 軸 200・15 パターン先頭変化、および「自分用マイリスト」（100 件）全 20 軸 200・12 パターン先頭変化を確認済み（ログイン状態で 101 件超を跨ぐ `page=2` の実応答のみ未実測）。
   - **他人の公開マイリスト vs 存在しない ID の判別**: ログイン中に他人の公開マイリスト（`24972054`）へ `v1/users/me/mylists/{id}` を直接送信すると HTTP **`404 NOT_FOUND`** が返り、存在しない ID（`999999999999`）の **`404 NOT_FOUND`** と応答上区別できない（Cookie なし時は `401 UNAUTHORIZED`）。そのため所有者不明のマイリストで公開側へ切り替えるには、同一セッション世代の `v1/users/me/mylists` 所有一覧を網羅的に確認し、非所有が確定した場合のみ `v2/mylists/{id}` へ移る必要がある。
 - **サムネイル解決フォールバック (`CloudVideoItemDto.toVideoSummary`)**:
   - `thumbnail` の一部フィールドは `null` ではなく空文字 `""` が返ることがあるため、単純な `?:` ではなく `isNotBlank()` 判定で `largeUrl -> middleUrl -> url -> shortUrl -> short` の順に解決する。また `contentType` 欠損時は動画 ID の `ss` プレフィックスで `"short"` / `"long"` を補完する。

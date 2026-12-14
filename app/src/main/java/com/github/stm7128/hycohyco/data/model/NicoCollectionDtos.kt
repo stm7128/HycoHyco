@@ -63,6 +63,7 @@ data class CollectionMylistListRootDto(
 data class CollectionMylistListDataDto(
     val totalCount: Int? = null,
     val mylists: List<CollectionMylistSummaryDto>? = null,
+    val hasNext: Boolean? = null,
 )
 
 @Serializable

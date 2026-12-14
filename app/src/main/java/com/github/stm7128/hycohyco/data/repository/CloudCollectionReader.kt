@@ -262,13 +262,13 @@ internal class CloudCollectionReader(
             val result = pageApi.fetchOwnedMylistsPage(
                 userSessionCookie = cookie,
                 page = page,
-                pageSize = CollectionPageLoader.DEFAULT_PAGE_SIZE,
+                pageSize = NicoCollectionPageApi.OWNED_MYLIST_LIST_PAGE_SIZE,
             ).getOrNull() ?: return null
             all.addAll(result.mylists)
             consumed += result.rawItemCount
             val total = result.totalCount
             if (total == null) return if (requireCompleteTotal) null else all
-            if (consumed >= total) return all
+            if (result.hasNext == false || consumed >= total) return all
             if (result.rawItemCount == 0) return null
             page++
         }

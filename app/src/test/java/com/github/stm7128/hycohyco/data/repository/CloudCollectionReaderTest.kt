@@ -53,13 +53,27 @@ class CloudCollectionReaderTest {
     @Test
     fun `T04_UNKNOWN_OWNERで404かつ所有リスト完全一致で非所有確定時のみv2へ切り替える`() = runTest {
         val paths = mutableListOf<Pair<String, String?>>()
-        val client = mockHttp(paths, listOf(404 to "{}", 200 to OWNED_LIST_COMPLETE_42, 200 to PUBLIC_MYLIST_24_JSON))
+        val ownedPageSizes = mutableListOf<String?>()
+        val client = HttpClient(MockEngine) {
+            engine {
+                val queue = ArrayDeque(listOf(404 to "{}", 200 to OWNED_LIST_COMPLETE_42, 200 to PUBLIC_MYLIST_24_JSON))
+                addHandler { request ->
+                    paths += request.url.encodedPath to request.headers["Cookie"]
+                    if (request.url.encodedPath == "/v1/users/me/mylists") {
+                        ownedPageSizes += request.url.parameters["pageSize"]
+                    }
+                    val (code, body) = queue.removeFirst()
+                    respond(body, HttpStatusCode.fromValue(code), headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            }
+        }
         val sessionFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "user_session=A"))
         val tracker = tracker(sessionFlow, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         val reader = CloudCollectionReader(NicoCollectionPageApi(client), null, tracker)
 
         val res = reader.load(VideoCollectionTarget.Mylist(24L, CloudMylistAccessScope.UNKNOWN_OWNER), VideoSortOrder.ADDED_AT_DESC).getOrThrow()
         assertEquals(listOf("sm2"), res.videos.map { it.contentId })
+        assertEquals(listOf("50"), ownedPageSizes)
         assertEquals(
             listOf("/v1/users/me/mylists/24" to "user_session=A", "/v1/users/me/mylists" to "user_session=A", "/v2/mylists/24" to null),
             paths,

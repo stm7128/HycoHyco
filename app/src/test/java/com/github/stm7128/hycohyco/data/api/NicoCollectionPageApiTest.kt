@@ -101,7 +101,8 @@ class NicoCollectionPageApiTest {
             assertNull(series.hasNext)
             assertEquals(107, series.totalCount)
 
-            val mylists = api.fetchOwnedMylistsPage("tok", page = 1, pageSize = 50).getOrThrow()
+            val mylists = api.fetchOwnedMylistsPage("tok", page = 1, pageSize = 100).getOrThrow()
+            assertTrue(requests[1].first.contains("pageSize=50"))
             assertEquals(2, mylists.totalCount)
             assertEquals(1, mylists.mylists.single().id)
             assertFalse(mylists.mylists.single().isPublic)

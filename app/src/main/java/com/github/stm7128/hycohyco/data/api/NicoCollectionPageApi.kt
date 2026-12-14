@@ -36,6 +36,7 @@ internal data class OwnedMylistListPage(
     val mylists: List<CloudMylist>,
     val rawItemCount: Int,
     val totalCount: Int?,
+    val hasNext: Boolean? = null,
 )
 
 /**
@@ -123,11 +124,13 @@ class NicoCollectionPageApi(
     internal suspend fun fetchOwnedMylistsPage(
         userSessionCookie: String,
         page: Int = 1,
-        pageSize: Int = DEFAULT_COLLECTION_PAGE_SIZE,
+        pageSize: Int = OWNED_MYLIST_LIST_PAGE_SIZE,
     ): Result<OwnedMylistListPage> = suspendRunCatching {
+        // /v1/users/me/mylists は pageSize=100 で 500 INTERNAL_SERVER_ERROR を返すため上限 50 に制限する
+        val safePageSize = pageSize.coerceIn(1, OWNED_MYLIST_LIST_PAGE_SIZE)
         val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/mylists") {
             applyNicoHeaders(userSessionCookie)
-            parameter("pageSize", pageSize)
+            parameter("pageSize", safePageSize)
             parameter("page", page)
         }
         response.ensureSuccess("fetchOwnedMylistsPage")
@@ -148,6 +151,7 @@ class NicoCollectionPageApi(
             },
             rawItemCount = list.size,
             totalCount = data.totalCount?.takeIf { it >= 0 },
+            hasNext = data.hasNext,
         )
     }
 
@@ -270,5 +274,6 @@ class NicoCollectionPageApi(
 
     companion object {
         internal const val DEFAULT_COLLECTION_PAGE_SIZE = 100
+        internal const val OWNED_MYLIST_LIST_PAGE_SIZE = 50
     }
 }
