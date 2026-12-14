@@ -20,6 +20,7 @@
 
 ## 確認
 
+- [CollectionPlaybackOrderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/CollectionPlaybackOrderTest.kt) および [PlaybackQueueBuilderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackQueueBuilderTest.kt) で、サーバー並び替え後のコレクション表示順（ショート・空 ID・重複除外後）そのままのキュー構築と投稿者ショート一覧の棲み分けを確認する。
 - [PlayerFinalStabilizationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerFinalStabilizationTest.kt) で READY 前の誤保存、外部停止直前の位置、初回画質変更中のアカウント切替を確認する。
 - [QueueAwareSessionPlayerVirtualDiffTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/service/QueueAwareSessionPlayerVirtualDiffTest.kt) と [HycoWidgetUpdaterTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/widget/HycoWidgetUpdaterTest.kt) で通知の差分とウィジェット同期を確認する。
 - [HycoPlaybackServiceMediaControllerAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) は端末用。NEXT が有効になってから要求し、実際のコールバックを待つ。通知、ロック画面、PiP、Bluetooth、HyperOS の表示と連続操作は別途実機で確認する。
