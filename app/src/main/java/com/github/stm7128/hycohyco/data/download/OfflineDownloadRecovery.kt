@@ -105,13 +105,22 @@ internal suspend fun applyStartupRecoveryFailActions(
                 safeLogW("OfflineDownloadManager", "中断ファイルの削除に失敗しました: ${action.videoId}", e)
             }
             try {
-                downloadRepository.updateStatusIfCurrent(
-                    videoId = action.videoId,
-                    expectedStatus = action.expectedStatus,
-                    newStatus = DownloadStatus.FAILED,
-                    errorMessage = action.errorMessage,
-                    expectedReservationId = action.reservationId.takeIf { it.isNotBlank() },
-                )
+                if (action.reservationId.isEmpty()) {
+                    downloadRepository.updateStatusIfLegacyEmptyReservation(
+                        videoId = action.videoId,
+                        expectedStatus = action.expectedStatus,
+                        newStatus = DownloadStatus.FAILED,
+                        errorMessage = action.errorMessage,
+                    )
+                } else {
+                    downloadRepository.updateStatusIfCurrent(
+                        videoId = action.videoId,
+                        expectedStatus = action.expectedStatus,
+                        newStatus = DownloadStatus.FAILED,
+                        errorMessage = action.errorMessage,
+                        expectedReservationId = action.reservationId,
+                    )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {

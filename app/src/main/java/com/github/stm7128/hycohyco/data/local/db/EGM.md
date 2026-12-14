@@ -4,7 +4,7 @@
 ローカル SQLite データベース（`hycohyco_library.db`）のスキーマ定義、バージョンマイグレーション、CRUD 操作、バックアップ復元用一括インポート、およびオフラインダウンロード管理 DAO を提供するパッケージ。
 
 ## Interface
-- `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `reserve(): DownloadEnqueueResult`, `updateProgress()`, `updateProgressIfCurrent()`, `updateStatus()`, `updateStatusIfCurrent()`, `assignReservationIdIfEmpty()`, `markCompleted()`, `markCompletedIfCurrent()`, `getDownload()`, `getAllDownloads()`, `delete()`, `deleteIfCurrent()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
+- `[DownloadDao.kt:DownloadDao]`: オフラインダウンロードテーブル (`downloaded_videos`) の DAO。`observeChanges()`, `reserve(): DownloadEnqueueResult`, `updateProgress()`, `updateProgressIfCurrent()`, `updateStatus()`, `updateStatusIfCurrent()`, `updateStatusIfLegacyEmptyReservation()`, `assignReservationIdIfEmpty()`, `markCompleted()`, `markCompletedIfCurrent()`, `getDownload()`, `getAllDownloads()`, `delete()`, `deleteIfCurrent()`, `getTotalSizeBytes()` および `Companion.createTable()` を提供する。
 - `[DownloadDaoSchema.kt:createDownloadTable]`, `[DownloadDaoSchema.kt:buildReserveDownloadValues]`, `[DownloadDaoSchema.kt:toDownloadedVideoItem]`: `downloaded_videos` のスキーマ SQL・`ContentValues`・`Cursor` マッパーを提供する。
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`: `SQLiteOpenHelper` 継承クラス（テスト隔離用任意 `databaseName` 指定可）。視聴履歴 CRUD（`insertOrUpdateWatchProgress`, `getLastPosition`, `getAllWatchHistory`, `deleteWatchHistory`, `clearWatchHistory`）、ローカルプレイリスト CRUD（`insertPlaylist`, `getAllPlaylists`, `deletePlaylist`, `insertPlaylistItem`, `deletePlaylistItem`, `getPlaylistVideos`）、検索履歴 CRUD（`insertOrUpdateSearch`, `togglePinSearch`, `setSearchPinned`, `getAllSearchHistory`, `deleteSearch`, `clearSearchHistory`）を提供する。
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
@@ -22,7 +22,7 @@
 - `[HycoDatabaseHelper.kt:clearSearchHistory]`: `is_pinned = 0` のレコードのみを削除し、ピン留め済み検索履歴を保持する。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` は `videoId` や `keyword` が空白の項目を除外し、一つの SQLite トランザクションで書き込む。ID 省略の旧プレイリストには `"legacy-pl-"` 接頭辞付きのタイトル・`createdAt`・全動画 ID 列 SHA-256 決定 ID（重複時は `-2` 等サフィックス）を割り当て、マージ時はバックアップ側順序の末尾へ既存ローカル固有動画を相対順のまま結合して `order_index` を `0..N-1` に正規化し 2 回復元時のべき等性を保つ。途中で失敗するとこの呼び出しの SQLite 変更をすべて取り消す。
 - `[DownloadDao.kt:getTotalSizeBytes]`: `status = DownloadStatus.COMPLETED.name` のレコードのみを対象に `media_size_bytes + comments_size_bytes` を合算する。
-- `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。`[DownloadDao.kt:updateStatusIfCurrent]`, `updateProgressIfCurrent()`, `markCompletedIfCurrent()` は `video_id`・状態・非空 `reservation_id` 一致時のみ原子的に更新し、空 ID や別予約への上書きを防ぐ。`[DownloadDao.kt:assignReservationIdIfEmpty]` は空 `reservation_id` の待機行へ一度だけ新規 UUID を設定する。
+- `[DownloadDao.kt:reserve]`: 行が未作成、または `FAILED` の場合のみ、同じ書き込みデータベースのトランザクションで予約する。変更通知は予約の確定後に発行する。`[DownloadDao.kt:updateStatusIfCurrent]`, `updateProgressIfCurrent()`, `markCompletedIfCurrent()` は `video_id`・状態・非空 `reservation_id` 一致時のみ原子的に更新し、空 ID や別予約への上書きを防ぐ。`[DownloadDao.kt:updateStatusIfLegacyEmptyReservation]` は `reservation_id = ''` の旧移行行のみを厳密一致で更新する。`[DownloadDao.kt:assignReservationIdIfEmpty]` は空 `reservation_id` の待機行へ一度だけ新規 UUID を設定する。
 
 ## Side Effects
 - `[HycoDatabaseHelper.kt:HycoDatabaseHelper]`, `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: ローカル SQLite DB ファイル `hycohyco_library.db` へのテーブル作成・スキーマ変更・レコードの読み書き・削除を行う。

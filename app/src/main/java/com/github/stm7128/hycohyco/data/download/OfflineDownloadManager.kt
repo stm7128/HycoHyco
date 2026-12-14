@@ -248,11 +248,9 @@ class OfflineDownloadManager internal constructor(
         }
     }
 
-    fun deleteDownload(videoId: String) {
+    fun deleteDownload(target: DownloadDeleteTarget) {
         scope.launch(Dispatchers.Main.immediate) {
-            val current = withContext(Dispatchers.IO) { downloadRepository.getDownload(videoId) }
-                ?: return@launch
-            deleteDownloadTarget(DownloadDeleteTarget(videoId = videoId, reservationId = current.reservationId))
+            deleteDownloadTarget(target)
         }
     }
 

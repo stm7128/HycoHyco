@@ -119,6 +119,29 @@ class DownloadDao(private val dbHelper: HycoDatabaseHelper) {
         return updatedRows > 0
     }
 
+    /** 旧移行で `reservation_id = ''` のまま残った行のみを指定状態へ遷移させる。 */
+    fun updateStatusIfLegacyEmptyReservation(
+        videoId: String,
+        expectedStatus: DownloadStatus,
+        newStatus: DownloadStatus,
+        progressPercent: Int = 0,
+        errorMessage: String? = null,
+    ): Boolean {
+        val values = ContentValues().apply {
+            put(COL_STATUS, newStatus.name)
+            put(COL_PROGRESS_PERCENT, progressPercent)
+            put(COL_ERROR_MESSAGE, errorMessage)
+        }
+        val updatedRows = dbHelper.writableDatabase.update(
+            TABLE_NAME,
+            values,
+            "$COL_VIDEO_ID = ? AND $COL_STATUS = ? AND $COL_RESERVATION_ID = ''",
+            arrayOf(videoId, expectedStatus.name),
+        )
+        if (updatedRows > 0) notifyChanged()
+        return updatedRows > 0
+    }
+
     /** 旧仕様移行で空文字のまま残った `QUEUED` 行へ新規予約識別子を一度だけ採番する。 */
     fun assignReservationIdIfEmpty(videoId: String, newReservationId: String): Boolean {
         if (newReservationId.isBlank()) return false

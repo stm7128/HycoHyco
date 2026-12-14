@@ -84,6 +84,20 @@ class DownloadRepositoryImpl(
         expectedReservationId = expectedReservationId,
     )
 
+    override fun updateStatusIfLegacyEmptyReservation(
+        videoId: String,
+        expectedStatus: DownloadStatus,
+        newStatus: DownloadStatus,
+        progressPercent: Int,
+        errorMessage: String?,
+    ): Boolean = downloadDao.updateStatusIfLegacyEmptyReservation(
+        videoId = videoId,
+        expectedStatus = expectedStatus,
+        newStatus = newStatus,
+        progressPercent = progressPercent,
+        errorMessage = errorMessage,
+    )
+
     override fun markCompleted(
         videoId: String,
         mediaPath: String,

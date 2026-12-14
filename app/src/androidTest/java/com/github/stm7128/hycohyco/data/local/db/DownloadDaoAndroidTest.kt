@@ -143,5 +143,31 @@ class DownloadDaoAndroidTest {
         assertEquals(0, dao.deleteIfCurrent("sm_legacy", "uuid-wrong"))
         assertEquals(1, dao.deleteIfCurrent("sm_legacy", "uuid-1"))
         assertEquals(null, dao.getDownload("sm_legacy"))
+
+        // FR-23: 空予約 ID 専用更新は通常 UUID 予約行を上書きしない
+        val modernQueued = item.copy(videoId = "sm_modern_q", reservationId = "res-new")
+        assertTrue(dao.reserve(modernQueued) is DownloadEnqueueResult.Enqueued)
+        assertFalse(
+            dao.updateStatusIfLegacyEmptyReservation(
+                videoId = "sm_modern_q",
+                expectedStatus = DownloadStatus.QUEUED,
+                newStatus = DownloadStatus.FAILED,
+                errorMessage = "誤上書き",
+            ),
+        )
+        assertEquals(DownloadStatus.QUEUED, dao.getDownload("sm_modern_q")?.status)
+        assertEquals("res-new", dao.getDownload("sm_modern_q")?.reservationId)
+
+        val legacyQueued = item.copy(videoId = "sm_legacy_q", reservationId = "")
+        assertTrue(dao.reserve(legacyQueued) is DownloadEnqueueResult.Enqueued)
+        assertTrue(
+            dao.updateStatusIfLegacyEmptyReservation(
+                videoId = "sm_legacy_q",
+                expectedStatus = DownloadStatus.QUEUED,
+                newStatus = DownloadStatus.FAILED,
+                errorMessage = "旧移行失敗",
+            ),
+        )
+        assertEquals(DownloadStatus.FAILED, dao.getDownload("sm_legacy_q")?.status)
     }
 }

@@ -64,6 +64,15 @@ interface DownloadRepository {
         expectedReservationId: String? = null,
     ): Boolean
 
+    /** 旧移行で空予約 ID (`reservation_id = ''`) の行のみを指定状態へ遷移させる。 */
+    fun updateStatusIfLegacyEmptyReservation(
+        videoId: String,
+        expectedStatus: DownloadStatus,
+        newStatus: DownloadStatus,
+        progressPercent: Int = 0,
+        errorMessage: String? = null,
+    ): Boolean
+
     /**
      * ダウンロード完了時のパス・ファイル容量を更新
      */
