@@ -230,6 +230,7 @@
 | `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
 | `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |
+| `PlaybackCommandPolicies.kt` | ウィジェット後処理結果判定・トグル/シーク目標位置計算・`Transitioning` 中操作判定を集約するポリシーヘルパー |
 | `LocalMediaSourceFactory.kt` | ローカル保存 HLS / 動画・音声ファイルから `mediaId` 付き `MediaSource` を構築するヘルパー |
 | `SleepTimerManager.kt` | スリープタイマー（15/30/60 分・動画終了時停止）制御マネージャー |
 | `model/PlaybackState.kt` | 再生状態を表す `PlaybackState` シールドインターフェース（`Idle`, `Buffering`, `Ready`, `Ended`, `Error`） |
