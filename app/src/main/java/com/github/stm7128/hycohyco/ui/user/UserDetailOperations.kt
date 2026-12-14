@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.user
 
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -7,9 +8,13 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
- * ユーザー詳細の初期データ（本人判定・プロフィール・動画・ショート・シリーズ・マイリスト）を並列ロードする。
+ * ユーザー詳細の初期データ（本人判定・プロフィール・シリーズ・マイリスト・フォロー状態）を並列ロードする。
+ *
+ * 動画・ショートの一覧取得は各自の [UserVideoPagingState] へ分離して並列実行する。
  */
-internal suspend fun UserDetailState.executeInitialUserDetailLoad() = coroutineScope {
+internal suspend fun UserDetailState.executeInitialUserDetailLoad(
+    expectedSession: SessionRequestGuard? = null,
+) = coroutineScope {
     val myUserIdDeferred = async {
         try {
             authRepository?.userSession?.firstOrNull()?.userId ?: 0L
@@ -20,34 +25,20 @@ internal suspend fun UserDetailState.executeInitialUserDetailLoad() = coroutineS
         }
     }
     val profileDeferred = async { repo.getOwnerProfile(userId) }
-    val videosDeferred = async { repo.getOwnerVideos(userId, page = 1) }
-    val shortsDeferred = async { repo.getOwnerShorts(userId, page = 1) }
     val seriesDeferred = async { repo.getOwnerSeries(userId) }
     val mylistsDeferred = async { repo.getOwnerPublicMylists(userId) }
-    val followDeferred = async { interactionRepository?.isUserFollowed(userId) }
+    val followDeferred = async { interactionRepository?.isUserFollowed(userId, expectedSession = expectedSession) }
 
     val myUserId = myUserIdDeferred.await()
     isSelfUser = myUserId > 0L && myUserId == userId
     if (!isSelfUser) {
-        followDeferred.await()?.onSuccess { isFollowed = it }
+        followDeferred.await()?.onSuccess { followed ->
+            if (expectedSession == null || accountSessionTracker?.matches(expectedSession) != false) {
+                isFollowed = followed
+            }
+        }
     }
     profileDeferred.await().onSuccess { profile = it }
-    videosDeferred.await().fold(
-        onSuccess = { page ->
-            videos = page.videos
-            videosTotalCount = page.totalCount
-            hasMoreVideos = hasMoreFromInitialVideoPage(page.videos.size, page.totalCount)
-        },
-        onFailure = { hasMoreVideos = false }
-    )
-    shortsDeferred.await().fold(
-        onSuccess = { page ->
-            shorts = page.videos
-            shortsTotalCount = page.totalCount
-            hasMoreShorts = hasMoreFromInitialVideoPage(page.videos.size, page.totalCount)
-        },
-        onFailure = { hasMoreShorts = false }
-    )
     seriesDeferred.await().onSuccess { seriesList = it }
     mylistsDeferred.await().onSuccess { mylists = it }
 }
@@ -55,8 +46,8 @@ internal suspend fun UserDetailState.executeInitialUserDetailLoad() = coroutineS
 /**
  * ユーザー詳細画面のフォロー状態トグルを実行する。
  *
- * 二重送信を防止し、成功時は `isFollowed` と `profile.followerCount`（±1）を即時更新する。
- * 失敗時（未ログイン・ネットワークエラー等）は `followFeedbackMessage` へ通知文を設定する。
+ * 二重送信を防止し、開始時の [SessionRequestGuard] を引き渡して成功時は `isFollowed` と
+ * `profile.followerCount`（±1）を即時更新する。失敗時は `followFeedbackMessage` へ通知文を設定する。
  */
 internal fun UserDetailState.toggleFollow() {
     if (userId <= 0L || isLoading || isSelfUser || isFollowSubmitting) return
@@ -64,13 +55,19 @@ internal fun UserDetailState.toggleFollow() {
         followFeedbackMessage = "フォロー機能が利用できません"
         return
     }
+    val guard = accountSessionTracker?.currentGuard()
     val wasFollowed = isFollowed
     isFollowSubmitting = true
     followFeedbackMessage = null
 
     coroutineScope.launch {
         try {
-            val result = if (wasFollowed) repo.unfollowUser(userId) else repo.followUser(userId)
+            val result = if (wasFollowed) {
+                repo.unfollowUser(userId, expectedSession = guard)
+            } else {
+                repo.followUser(userId, expectedSession = guard)
+            }
+            if (guard != null && !accountSessionTracker.matches(guard)) return@launch
             if (result.isSuccess) {
                 val nextFollowed = !wasFollowed
                 isFollowed = nextFollowed
@@ -95,23 +92,8 @@ internal fun UserDetailState.dismissFollowFeedback() {
     followFeedbackMessage = null
 }
 
-/** `totalCount` 欠損・更新時の安全なマージ */
-internal fun mergeUserVideoTotalCount(current: Int?, incoming: Int?): Int? = when {
-    incoming != null && current != null -> maxOf(current, incoming)
-    incoming != null -> incoming
-    else -> current
-}
-
-/** 初回ロード結果から次ページ有無を判定する（`totalCount` 欠損時は動画があれば続行許可） */
-internal fun hasMoreFromInitialVideoPage(videosCount: Int, totalCount: Int?): Boolean =
-    videosCount > 0 && (totalCount == null || videosCount < totalCount)
-
-/** 既知の総数に対してまだ未取得件数が残っているか判定する */
-internal fun hasRemainingByTotalCount(loadedCount: Int, totalCount: Int?): Boolean =
-    totalCount != null && loadedCount < totalCount
-
 /**
- * ユーザー詳細タブ（動画・ショート・フォロー中・フォロワー）共通の次ページ追加読み込みを実行する。
+ * ユーザー詳細タブ（フォロー中・フォロワー等）共通の次ページ追加読み込みを実行する。
  */
 internal fun <T, K> UserDetailState.loadNextUserDetailPage(
     currentItems: List<T>,

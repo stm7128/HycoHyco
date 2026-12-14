@@ -17,6 +17,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,6 +136,36 @@ class UserDetailOperationsTest {
         assertEquals(3, mergedCount)
     }
 
+    @Test
+    fun `アカウントセッション交代時は旧フォロー結果の適用を抑止しguardを引き渡す`() = runBlocking {
+        val tracker = AccountSessionTracker()
+        val deferred = kotlinx.coroutines.CompletableDeferred<Result<Unit>>()
+        val interaction = FakeInteractionRepository().apply {
+            pendingFollow = deferred
+        }
+        val state = UserDetailState(
+            userId = 42L,
+            repo = FakeCloudLibraryRepository(),
+            coroutineScope = this,
+            interactionRepository = interaction,
+            accountSessionTracker = tracker,
+        ).apply {
+            isLoading = false
+            isFollowed = false
+        }
+
+        val expectedGen = tracker.currentGuard().generation
+        state.toggleFollow()
+        kotlinx.coroutines.yield()
+        assertEquals(expectedGen, interaction.lastCapturedGuard?.generation)
+
+        tracker.markExplicitSessionTransition()
+        deferred.complete(Result.success(Unit))
+        kotlinx.coroutines.yield()
+        assertFalse(state.isFollowed)
+        assertFalse(state.isFollowSubmitting)
+    }
+
     private fun dummyVideo(id: String) = VideoSummary(
         contentId = id,
         title = "タイトル $id",
@@ -150,11 +181,15 @@ class UserDetailOperationsTest {
     private class FakeInteractionRepository : InteractionRepository {
         var followCalls = 0
         var shouldFail = false
+        var lastCapturedGuard: SessionRequestGuard? = null
+        var pendingFollow: kotlinx.coroutines.CompletableDeferred<Result<Unit>>? = null
 
         override suspend fun likeVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<LikeResult> = Result.failure(UnsupportedOperationException())
         override suspend fun unlikeVideo(videoId: String, expectedSession: SessionRequestGuard?): Result<Unit> = Result.failure(UnsupportedOperationException())
         override suspend fun followUser(userId: Long, expectedSession: SessionRequestGuard?): Result<Unit> {
             followCalls++
+            lastCapturedGuard = expectedSession
+            pendingFollow?.let { return it.await() }
             return if (shouldFail) Result.failure(RuntimeException("ネットワークエラー")) else Result.success(Unit)
         }
         override suspend fun unfollowUser(userId: Long, expectedSession: SessionRequestGuard?): Result<Unit> {

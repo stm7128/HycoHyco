@@ -537,7 +537,9 @@
 | `ui/user/UserDetailOperations.kt` | ユーザー詳細シートのフォロー操作・エラー通知消去・タブ共通ページング補助関数 |
 | `ui/user/UserDetailSheet.kt` | ユーザー詳細ボトムシート（投稿動画/シリーズ/マイリスト/フォロー中/フォロワー） |
 | `ui/user/UserHeaderSection.kt` | ユーザーアイコン・ニックネーム・説明・フォロー・URL 共有ヘッダー |
-| `ui/user/UserTabViews.kt` | ユーザー投稿動画（ソート対応）・公開マイリスト・シリーズ一覧タブ |
+| `ui/user/UserTabViews.kt` | ユーザー公開マイリスト・シリーズ一覧タブ |
+| `ui/user/UserVideoPagingState.kt` | ユーザー投稿動画・ショートタブ共通のサーバー並び替え・独立ページング状態管理 |
+| `ui/user/UserVideoTabContent.kt` | ユーザー投稿動画・ショートタブ共通の並び替えバー・失敗別表示・末尾自動追加読み込み UI |
 | `ui/user/UserRelationshipTab.kt` | フォロー中・フォロワー一覧タブ（無限スクロール対応） |
 | `ui/user/UserItemDetailView.kt` | ユーザー詳細内の個別シリーズ／マイリスト動画ドリルダウンビュー |
 | `ui/series/SeriesDetailSheet.kt` | Deep Link・検索・概要欄から単体シリーズを直接展開するボトムシート（キュー付き再生対応） |

@@ -1,7 +1,9 @@
 package com.github.stm7128.hycohyco.ui.user
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +17,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -30,13 +33,25 @@ class UserDetailState(
     internal val repo: CloudLibraryRepository,
     internal val coroutineScope: CoroutineScope,
     internal val interactionRepository: InteractionRepository? = null,
-    internal val authRepository: AuthRepository? = null
+    internal val authRepository: AuthRepository? = null,
+    internal val accountSessionTracker: AccountSessionTracker? = null,
 ) {
+    val videoPaging = UserVideoPagingState(
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        scope = coroutineScope,
+        fetchPage = { page, sortOrder -> repo.getOwnerVideos(userId, page = page, sortOrder = sortOrder) },
+    )
+    val shortPaging = UserVideoPagingState(
+        pageSize = USER_VIDEO_PAGE_SIZE,
+        scope = coroutineScope,
+        fetchPage = { page, sortOrder -> repo.getOwnerShorts(userId, page = page, sortOrder = sortOrder) },
+    )
+
     var profile by mutableStateOf<OwnerProfile?>(null)
-    var videos by mutableStateOf<List<VideoSummary>>(emptyList())
-    var shorts by mutableStateOf<List<VideoSummary>>(emptyList())
-    var videosTotalCount by mutableStateOf<Int?>(null)
-    var shortsTotalCount by mutableStateOf<Int?>(null)
+    val videos: List<VideoSummary> get() = videoPaging.videos
+    val shorts: List<VideoSummary> get() = shortPaging.videos
+    val videosTotalCount: Int? get() = videoPaging.totalCount
+    val shortsTotalCount: Int? get() = shortPaging.totalCount
     var onFollowChanged: ((Long, Boolean) -> Unit)? = null
     var isFollowed by mutableStateOf(false)
     var isFollowSubmitting by mutableStateOf(false)
@@ -54,14 +69,11 @@ class UserDetailState(
     var detailVideos by mutableStateOf<List<VideoSummary>>(emptyList())
     var isDetailLoading by mutableStateOf(false)
 
-    // ページネーション状態
-    var videosPage by mutableIntStateOf(1)
-    var hasMoreVideos by mutableStateOf(true)
-    var isLoadingMoreVideos by mutableStateOf(false)
-
-    var shortsPage by mutableIntStateOf(1)
-    var hasMoreShorts by mutableStateOf(true)
-    var isLoadingMoreShorts by mutableStateOf(false)
+    // ページネーション状態（動画・ショートは各 PagingState へ委譲）
+    val hasMoreVideos: Boolean get() = videoPaging.hasMore
+    val isLoadingMoreVideos: Boolean get() = videoPaging.isLoadingMore
+    val hasMoreShorts: Boolean get() = shortPaging.hasMore
+    val isLoadingMoreShorts: Boolean get() = shortPaging.isLoadingMore
 
     var followeesPage by mutableIntStateOf(1)
     var hasMoreFollowees by mutableStateOf(true)
@@ -70,34 +82,78 @@ class UserDetailState(
     var followersPage by mutableIntStateOf(1)
     var hasMoreFollowers by mutableStateOf(true)
     var isLoadingMoreFollowers by mutableStateOf(false)
+
     private var detailJob: Job? = null
     private var initialLoadJob: Job? = null
+    private var followeesJob: Job? = null
+    private var followersJob: Job? = null
     private var isFolloweesLoaded = false
     private var isFollowersLoaded = false
 
     fun loadInitial() {
         if (userId <= 0L) return
         initialLoadJob?.cancel()
+        followeesJob?.cancel()
+        followersJob?.cancel()
+        clearDrillDown()
+        followees = emptyList()
+        followers = emptyList()
+        followeesPage = 1
+        followersPage = 1
+        hasMoreFollowees = true
+        hasMoreFollowers = true
+        isFolloweesLoaded = false
+        isFollowersLoaded = false
+        videoPaging.reset()
+        shortPaging.reset()
+
+        videoPaging.loadInitial()
+        shortPaging.loadInitial()
+
+        val guard = accountSessionTracker?.currentGuard()
         initialLoadJob = coroutineScope.launch {
             isLoading = true
-            videosPage = 1
-            shortsPage = 1
-            followeesPage = 1
-            followersPage = 1
-            videosTotalCount = null
-            shortsTotalCount = null
             isFollowed = false
             followFeedbackMessage = null
-            hasMoreVideos = true
-            hasMoreShorts = true
-            isFolloweesLoaded = false
-            isFollowersLoaded = false
             try {
-                executeInitialUserDetailLoad()
+                executeInitialUserDetailLoad(expectedSession = guard)
             } finally {
                 isLoading = false
             }
         }
+    }
+
+    /** ドリルダウン中の通信を止め、選択状態と詳細一覧を初期化する。 */
+    fun clearDrillDown() {
+        detailJob?.cancel()
+        detailJob = null
+        selectedSeries = null
+        selectedMylist = null
+        detailVideos = emptyList()
+        isDetailLoading = false
+    }
+
+    /** シート終了・ユーザー切替・セッション交代時に進行中通信と状態を破棄する。 */
+    fun dispose() {
+        initialLoadJob?.cancel()
+        initialLoadJob = null
+        followeesJob?.cancel()
+        followeesJob = null
+        followersJob?.cancel()
+        followersJob = null
+        clearDrillDown()
+        videoPaging.reset()
+        shortPaging.reset()
+        profile = null
+        seriesList = emptyList()
+        mylists = emptyList()
+        followees = emptyList()
+        followers = emptyList()
+        isFollowed = false
+        isFollowSubmitting = false
+        isSelfUser = false
+        followFeedbackMessage = null
+        isLoading = false
     }
 
     /** フォロー中タブ選択時の遅延ロード */
@@ -105,7 +161,8 @@ class UserDetailState(
         if (isFolloweesLoaded || isLoadingMoreFollowees) return
         isFolloweesLoaded = true
         isLoadingMoreFollowees = true
-        coroutineScope.launch {
+        followeesJob?.cancel()
+        followeesJob = coroutineScope.launch {
             try {
                 repo.getFollowingUsers(userId, page = 1).fold(
                     onSuccess = {
@@ -125,7 +182,8 @@ class UserDetailState(
         if (isFollowersLoaded || isLoadingMoreFollowers) return
         isFollowersLoaded = true
         isLoadingMoreFollowers = true
-        coroutineScope.launch {
+        followersJob?.cancel()
+        followersJob = coroutineScope.launch {
             try {
                 repo.getFollowers(userId, page = 1).fold(
                     onSuccess = {
@@ -140,52 +198,10 @@ class UserDetailState(
         }
     }
 
-    fun loadMoreVideos() = loadNextUserDetailPage(
-        currentItems = videos,
-        currentPage = videosPage,
-        pageSize = USER_VIDEO_PAGE_SIZE,
-        isLoadingMore = isLoadingMoreVideos,
-        hasMore = hasMoreVideos,
-        setLoadingMore = { isLoadingMoreVideos = it },
-        setHasMore = { hasMoreVideos = it },
-        keySelector = { it.contentId },
-        fetchPage = { page ->
-            repo.getOwnerVideos(userId, page = page).map { result ->
-                videosTotalCount = mergeUserVideoTotalCount(videosTotalCount, result.totalCount)
-                result.videos
-            }
-        },
-        hasRemainingByTotal = { hasRemainingByTotalCount(videos.size, videosTotalCount) },
-        onAppended = { merged, nextPage ->
-            videos = merged
-            videosPage = nextPage
-            if (!hasRemainingByTotalCount(merged.size, videosTotalCount)) hasMoreVideos = false
-        }
-    )
+    fun loadMoreVideos() = videoPaging.loadMore(auto = true)
 
     /** 投稿者ショート一覧の追加ページを読み込む */
-    fun loadMoreShorts() = loadNextUserDetailPage(
-        currentItems = shorts,
-        currentPage = shortsPage,
-        pageSize = USER_VIDEO_PAGE_SIZE,
-        isLoadingMore = isLoadingMoreShorts,
-        hasMore = hasMoreShorts,
-        setLoadingMore = { isLoadingMoreShorts = it },
-        setHasMore = { hasMoreShorts = it },
-        keySelector = { it.contentId },
-        fetchPage = { page ->
-            repo.getOwnerShorts(userId, page = page).map { result ->
-                shortsTotalCount = mergeUserVideoTotalCount(shortsTotalCount, result.totalCount)
-                result.videos
-            }
-        },
-        hasRemainingByTotal = { hasRemainingByTotalCount(shorts.size, shortsTotalCount) },
-        onAppended = { merged, nextPage ->
-            shorts = merged
-            shortsPage = nextPage
-            if (!hasRemainingByTotalCount(merged.size, shortsTotalCount)) hasMoreShorts = false
-        }
-    )
+    fun loadMoreShorts() = shortPaging.loadMore(auto = true)
 
     fun loadMoreFollowees() = loadNextUserDetailPage(
         currentItems = followees,
@@ -214,7 +230,7 @@ class UserDetailState(
     )
 
     fun selectSeries(series: UserSeries?) {
-        detailJob?.cancel()
+        clearDrillDown()
         selectedSeries = series
         if (series != null) {
             detailJob = coroutineScope.launch {
@@ -229,7 +245,7 @@ class UserDetailState(
     }
 
     fun selectMylist(mylist: CloudMylist?) {
-        detailJob?.cancel()
+        clearDrillDown()
         selectedMylist = mylist
         if (mylist != null) {
             detailJob = coroutineScope.launch {
@@ -249,14 +265,32 @@ fun rememberUserDetailState(
     userId: Long,
     repo: CloudLibraryRepository,
     interactionRepository: InteractionRepository? = null,
-    authRepository: AuthRepository? = null
+    authRepository: AuthRepository? = null,
+    accountSessionTracker: AccountSessionTracker? = null,
+    visible: Boolean = true,
 ): UserDetailState {
     val coroutineScope = rememberCoroutineScope()
-    val state = remember(userId) {
-        UserDetailState(userId, repo, coroutineScope, interactionRepository, authRepository)
+    val sessionState = accountSessionTracker?.state?.collectAsState()?.value
+    val sessionGeneration = sessionState?.generation ?: 0L
+    val state = remember(userId, sessionGeneration) {
+        UserDetailState(
+            userId = userId,
+            repo = repo,
+            coroutineScope = coroutineScope,
+            interactionRepository = interactionRepository,
+            authRepository = authRepository,
+            accountSessionTracker = accountSessionTracker,
+        )
     }
-    LaunchedEffect(userId) {
-        state.loadInitial()
+    DisposableEffect(state) {
+        onDispose { state.dispose() }
+    }
+    LaunchedEffect(state, visible) {
+        if (visible) {
+            state.loadInitial()
+        } else {
+            state.dispose()
+        }
     }
     return state
 }

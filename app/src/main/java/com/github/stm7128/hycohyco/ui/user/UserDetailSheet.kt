@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +25,10 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
-import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
-import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoExpressiveLoadingIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTabRow
 import com.github.stm7128.hycohyco.ui.main.LocalCollectionQueuePlayHandler
 import org.koin.compose.koinInject
@@ -59,7 +58,8 @@ fun UserDetailSheet(
     onDismissFinished: () -> Unit = {},
     cloudLibraryRepository: CloudLibraryRepository = koinInject(),
     interactionRepository: InteractionRepository = koinInject(),
-    authRepository: AuthRepository = koinInject()
+    authRepository: AuthRepository = koinInject(),
+    accountSessionTracker: AccountSessionTracker = koinInject(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -67,19 +67,33 @@ fun UserDetailSheet(
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
     val currentUserId = userStack.lastOrNull() ?: userId
+    val sessionGeneration by accountSessionTracker.state.collectAsState()
 
     val state = rememberUserDetailState(
         userId = currentUserId,
         repo = cloudLibraryRepository,
         interactionRepository = interactionRepository,
-        authRepository = authRepository
+        authRepository = authRepository,
+        accountSessionTracker = accountSessionTracker,
+        visible = visible,
     )
     SideEffect { state.onFollowChanged = onFollowChanged }
-    var selectedTab by remember(currentUserId) { mutableIntStateOf(0) }
+    var selectedTab by remember(currentUserId, sessionGeneration.generation) { mutableIntStateOf(0) }
     var showMylistShareSheet by remember { mutableStateOf(false) }
     var showSeriesShareSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedTab) {
+    LaunchedEffect(visible, currentUserId, sessionGeneration.generation) {
+        if (!visible) {
+            showMylistShareSheet = false
+            showSeriesShareSheet = false
+        } else {
+            showMylistShareSheet = false
+            showSeriesShareSheet = false
+        }
+    }
+
+    LaunchedEffect(selectedTab, visible, currentUserId, sessionGeneration.generation) {
+        if (!visible) return@LaunchedEffect
         when (UserDetailTab.entries.getOrNull(selectedTab)) {
             UserDetailTab.FOLLOWEES -> state.ensureFolloweesLoaded()
             UserDetailTab.FOLLOWERS -> state.ensureFollowersLoaded()
@@ -114,18 +128,19 @@ fun UserDetailSheet(
         onDismissFinished = onDismissFinished,
         allowPartialExpand = true
     ) {
-        // シリーズ/マイリスト詳細、またはユーザー遷移スタックの戻る処理 (C-10: シート再帰破綻根絶)
         BackHandler(
             enabled = visible && !showMylistShareSheet && !showSeriesShareSheet &&
                 (hasDrillDown || canPopStack)
         ) {
             if (state.selectedSeries != null) state.selectSeries(null)
             else if (state.selectedMylist != null) state.selectMylist(null)
-            else if (canPopStack) userStack = userStack.dropLast(1)
+            else if (canPopStack) {
+                state.clearDrillDown()
+                userStack = userStack.dropLast(1)
+            }
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // ユーザープロフィールヘッダー
             UserHeaderSection(
                 userId = currentUserId,
                 profile = state.profile,
@@ -141,6 +156,7 @@ fun UserDetailSheet(
                 onDismissFollowFeedback = { state.dismissFollowFeedback() },
                 onClose = {
                     if (canPopStack) {
+                        state.clearDrillDown()
                         userStack = userStack.dropLast(1)
                     } else {
                         onDismissRequest()
@@ -151,21 +167,21 @@ fun UserDetailSheet(
                     onVideoClick(videoId)
                 },
                 onFolloweesClick = {
-                    state.selectedSeries = null
-                    state.selectedMylist = null
+                    state.clearDrillDown()
                     selectedTab = UserDetailTab.FOLLOWEES.ordinal
                 },
                 onFollowersClick = {
-                    state.selectedSeries = null
-                    state.selectedMylist = null
+                    state.clearDrillDown()
                     selectedTab = UserDetailTab.FOLLOWERS.ordinal
                 },
-                onUserClick = { newId -> userStack = userStack + newId },
+                onUserClick = { newId ->
+                    state.clearDrillDown()
+                    userStack = userStack + newId
+                },
                 onOpenUrl = { url -> openExternalWebLink(context, uriHandler, url) }
             )
 
-            // ドリルダウン表示中でない場合のみタブバーを表示
-            if (state.selectedSeries == null && state.selectedMylist == null) {
+            if (!hasDrillDown) {
                 val formatLoadedCount = { total: Number?, size: Int, more: Boolean ->
                     total?.toString() ?: if (state.isLoading && size == 0) "-" else "$size${if (more) "+" else ""}"
                 }
@@ -188,13 +204,9 @@ fun UserDetailSheet(
                 )
             }
 
-            // タブコンテンツまたはドリルダウン詳細ビュー
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-                if (state.isLoading) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        HycoExpressiveLoadingIndicator(modifier = Modifier.size(44.dp))
-                    }
-                } else if (state.selectedSeries != null) {
+                val activeTab = UserDetailTab.entries.getOrNull(selectedTab)
+                if (state.selectedSeries != null) {
                     UserItemDetailView(
                         title = state.selectedSeries!!.title,
                         subtitle = "${state.selectedSeries!!.itemsCount} 本の動画",
@@ -215,35 +227,28 @@ fun UserDetailSheet(
                         onShareClick = { showMylistShareSheet = true }
                     )
                 } else {
-                    when (UserDetailTab.entries.getOrNull(selectedTab)) {
-                        UserDetailTab.VIDEOS -> UserVideosTab(
-                            videos = state.videos,
-                            isLoadingMore = state.isLoadingMoreVideos,
-                            hasMore = state.hasMoreVideos,
-                            onLoadMore = { state.loadMoreVideos() },
+                    when (activeTab) {
+                        UserDetailTab.VIDEOS -> UserVideoTabContent(
+                            pagingState = state.videoPaging,
+                            isActiveTab = visible && activeTab == UserDetailTab.VIDEOS,
                             onVideoItemClick = openSelectedItem,
-                            totalCount = state.videosTotalCount
                         )
-                        UserDetailTab.SHORTS -> UserVideosTab(
-                            videos = state.shorts,
-                            isLoadingMore = state.isLoadingMoreShorts,
-                            hasMore = state.hasMoreShorts,
-                            onLoadMore = { state.loadMoreShorts() },
+                        UserDetailTab.SHORTS -> UserVideoTabContent(
+                            pagingState = state.shortPaging,
+                            isActiveTab = visible && activeTab == UserDetailTab.SHORTS,
                             emptyMessage = "ショート動画がありません",
-                            onVideoItemClick = { video, sortedQueue ->
-                                onDismissRequest()
-                                onShortClick(video.contentId, sortedQueue)
-                            },
-                            totalCount = state.shortsTotalCount
+                            onVideoItemClick = openSelectedItem,
                         )
-                        UserDetailTab.SERIES -> UserSeriesTab(
-                            seriesList = state.seriesList,
-                            onSeriesClick = { state.selectSeries(it) }
-                        )
-                        UserDetailTab.MYLISTS -> UserMylistsTab(
-                            mylists = state.mylists,
-                            onMylistClick = { state.selectMylist(it) }
-                        )
+                        UserDetailTab.SERIES -> if (state.isLoading) {
+                            CenteredLoader()
+                        } else {
+                            UserSeriesTab(seriesList = state.seriesList, onSeriesClick = { state.selectSeries(it) })
+                        }
+                        UserDetailTab.MYLISTS -> if (state.isLoading) {
+                            CenteredLoader()
+                        } else {
+                            UserMylistsTab(mylists = state.mylists, onMylistClick = { state.selectMylist(it) })
+                        }
                         UserDetailTab.FOLLOWEES -> UserFolloweesTab(
                             followees = state.followees,
                             isLoadingMore = state.isLoadingMoreFollowees,
@@ -265,33 +270,19 @@ fun UserDetailSheet(
         }
     }
 
-    HycoAnimatedOverlaySlot(
-        targetState = if (showMylistShareSheet) state.selectedMylist else null
-    ) { shareVisible, mylist, onShareDismissFinished ->
-        HycoUrlShareSheet(
-            visible = shareVisible,
-            headerTitle = "マイリストを共有",
-            title = mylist.name,
-            url = HycoShareUtils.mylistUrl(mylist.id),
-            rawId = mylist.id.toString(),
-            idLabel = "マイリストID",
-            onDismissRequest = { showMylistShareSheet = false },
-            onDismissFinished = onShareDismissFinished
-        )
-    }
+    UserDetailShareSheets(
+        showMylistShareSheet = showMylistShareSheet,
+        selectedMylist = state.selectedMylist,
+        onDismissMylistShare = { showMylistShareSheet = false },
+        showSeriesShareSheet = showSeriesShareSheet,
+        selectedSeries = state.selectedSeries,
+        onDismissSeriesShare = { showSeriesShareSheet = false },
+    )
+}
 
-    HycoAnimatedOverlaySlot(
-        targetState = if (showSeriesShareSheet) state.selectedSeries else null
-    ) { shareVisible, series, onShareDismissFinished ->
-        HycoUrlShareSheet(
-            visible = shareVisible,
-            headerTitle = "シリーズを共有",
-            title = series.title,
-            url = HycoShareUtils.seriesUrl(series.id),
-            rawId = series.id.toString(),
-            idLabel = "シリーズID",
-            onDismissRequest = { showSeriesShareSheet = false },
-            onDismissFinished = onShareDismissFinished
-        )
+@Composable
+private fun CenteredLoader() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        HycoExpressiveLoadingIndicator(modifier = Modifier.size(44.dp))
     }
 }
