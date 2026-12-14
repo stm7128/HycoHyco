@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.HycoUrlShareSheet
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -75,6 +74,9 @@ fun CloudMylistDetailView(
     onBatchDeleteItems: (Long, List<Long>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     sessionGeneration: Long = 0L,
+    selectedSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
+    onSortSelected: (VideoSortOrder) -> Unit = {},
+    excludedCount: Int = 0,
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
@@ -93,6 +95,9 @@ fun CloudMylistDetailView(
     }
     val currentPayloadIds = remember(effectiveSelected) {
         effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
+    }
+    LaunchedEffect(mylist.id, mylist.isPublic) {
+        if (!mylist.isPublic) showShareSheet = false
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
     LaunchedEffect(editingGeneration != null, confirmDeleteGeneration != null, pendingBatch != null) {
@@ -134,7 +139,9 @@ fun CloudMylistDetailView(
                 if (onEditMylist != null) HycoIconButton(onClick = { editingGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.Edit, contentDescription = "マイリストを編集") }
                 if (onDeleteMylist != null) HycoIconButton(onClick = { confirmDeleteGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error) }
                 if (onBatchDownload != null && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
-                HycoIconButton(onClick = { showShareSheet = true }) { HycoIcon(HycoIcons.Share, contentDescription = "共有", tint = colors.onSurfaceVariant) }
+                if (mylist.isPublic) {
+                    HycoIconButton(onClick = { showShareSheet = true }) { HycoIcon(HycoIcons.Share, contentDescription = "共有", tint = colors.onSurfaceVariant) }
+                }
             }
         }
 
@@ -170,20 +177,26 @@ fun CloudMylistDetailView(
                 }
             }
         } else {
-            var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
-            val sortedVideos = remember(videos, selectedSort) {
-                videos.applySort(selectedSort)
-            }
+            val sortedVideos = videos
 
             if (errorMessage != null) {
                 CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
             }
+            if (excludedCount > 0) {
+                HycoText(
+                    text = "視聴できない動画 ${excludedCount} 件を除外しました",
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+            }
             VideoSortBar(
                 selectedSort = selectedSort,
-                onSortSelected = { selectedSort = it },
+                onSortSelected = onSortSelected,
                 sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
                 totalCount = videos.size,
-                isWatchLater = false
+                isWatchLater = false,
+                enabled = !isLoading && !isSelectionActive && !selectionState.isBusy,
             )
 
             HycoPullToRefreshBox(
@@ -263,7 +276,7 @@ fun CloudMylistDetailView(
         )
     }
     HycoUrlShareSheet(
-        visible = showShareSheet,
+        visible = showShareSheet && mylist.isPublic,
         headerTitle = "マイリストを共有",
         title = mylist.name,
         url = HycoShareUtils.mylistUrl(mylist.id),

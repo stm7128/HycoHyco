@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
-import com.github.stm7128.hycohyco.domain.model.applySort
 import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
@@ -65,6 +64,9 @@ fun WatchLaterListView(
     onBatchDeleteItems: (Long, List<Long>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     sessionGeneration: Long = 0L,
+    selectedSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
+    onSortSelected: (VideoSortOrder) -> Unit = {},
+    excludedCount: Int = 0,
 ) {
     val colors = HycoTheme.colors
     var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
@@ -123,8 +125,7 @@ fun WatchLaterListView(
             }
         }
     } else {
-        var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
-        val sortedVideos = remember(videos, selectedSort) { videos.applySort(selectedSort) }
+        val sortedVideos = videos
 
         Column(modifier = modifier.fillMaxSize()) {
             if (errorMessage != null) {
@@ -158,12 +159,21 @@ fun WatchLaterListView(
                     if (onBatchDownload != null) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
                 }
             }
+            if (excludedCount > 0) {
+                HycoText(
+                    text = "視聴できない動画 ${excludedCount} 件を除外しました",
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+            }
             VideoSortBar(
                 selectedSort = selectedSort,
-                onSortSelected = { selectedSort = it },
+                onSortSelected = onSortSelected,
                 sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
                 totalCount = videos.size,
                 isWatchLater = true,
+                enabled = !isLoading && !isSelectionActive && !selectionState.isBusy,
             )
 
             HycoPullToRefreshBox(

@@ -244,6 +244,9 @@ internal fun MylistContainer(
                 onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedWatchLaterItems(token, ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
                 sessionGeneration = uiState.sessionGeneration,
+                selectedSort = uiState.watchLaterSort,
+                onSortSelected = { viewModel.changeWatchLaterSort(it) },
+                excludedCount = uiState.cloudWatchLaterExcludedCount,
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
                 mylists = uiState.cloudMylists,

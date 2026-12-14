@@ -118,10 +118,8 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
                     } else {
                         state.selectionState
                     }
-                    state.copy(
-                        selectionState = clearedSelection,
-                        dirtyCloudScopes = if (sameSession) state.dirtyCloudScopes + targetScope else state.dirtyCloudScopes,
-                    )
+                    val base = state.copy(selectionState = clearedSelection)
+                    if (sameSession) base.markCloudScopeDirty(targetScope) else base
                 }
             }
         }
@@ -130,7 +128,7 @@ private fun <T> LibraryViewModel.launchCloudBatchMutation(
         if (!isSessionCurrent(guard)) return@launch
         var reloadedScope: LibrarySelectionScope? = null
         if (shouldReload) {
-            updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
+            updateUiState { s -> s.markCloudScopeDirty(targetScope) }
             if (isViewingCloudScope(uiState.value, targetScope, targetDetailId)) {
                 reloadAfterCompletion()
                 reloadedScope = targetScope
@@ -186,7 +184,7 @@ fun LibraryViewModel.deleteSelectedCloudMylistItems(confirmationToken: Long, myl
             val updatedMylists = state.cloudMylists.map { m ->
                 if (m.id == mylistId) m.copy(itemsCount = (m.itemsCount - removed.size).coerceAtLeast(0)) else m
             }
-            state.copy(activeCloudMylistVideos = updatedVideos, cloudMylists = updatedMylists)
+            state.copy(activeCloudMylistVideos = updatedVideos, cloudMylists = updatedMylists).markMylistsDirty()
         },
         reloadAfterCompletion = {
             uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) }

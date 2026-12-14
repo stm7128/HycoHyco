@@ -98,7 +98,12 @@ class LibraryCloudReloadTest {
         vm.selectSubTab(LibrarySubTab.MYLIST)
         assertEquals(1, repo.watchLaterFetchCalls)
 
-        // 手動更新のみで解除・再取得される
+        // 429 待機期間中は手動更新でも迂回させず待機メッセージを案内し、経過後は手動更新で解除・再取得される
+        vm.refreshCloudData()
+        assertEquals(1, repo.watchLaterFetchCalls)
+        assertTrue(vm.uiState.value.actionMessage?.contains("30 秒") == true)
+
+        nowMs += 30_000L
         repo.watchLaterQueue += CompletableDeferred(Result.success(listOf(summary("sm1", 10L))))
         vm.refreshCloudData()
         assertEquals(2, repo.watchLaterFetchCalls)

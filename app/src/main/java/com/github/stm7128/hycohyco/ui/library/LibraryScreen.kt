@@ -48,10 +48,23 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val bottomPadding = contentPadding.calculateBottomPadding()
-    var batchVideos by remember { mutableStateOf<List<VideoSummary>?>(null) }
+    var batchSnapshot by remember { mutableStateOf<BatchDownloadSnapshot?>(null) }
     var hasInnerBatchDialog by remember { mutableStateOf(false) }
     var isPlaylistReorderMode by remember(uiState.activePlaylist?.id) { mutableStateOf(false) }
     val requestNotificationPermission = rememberNotificationPermissionAction()
+
+    LaunchedEffect(
+        uiState.selectedSubTab,
+        uiState.selectedMylistSubTab,
+        uiState.activePlaylist?.id,
+        uiState.activeCloudMylist?.id,
+        uiState.sessionGeneration,
+    ) {
+        val currentSnapshot = batchSnapshot ?: return@LaunchedEffect
+        if (!isBatchDownloadTargetCurrent(uiState, currentSnapshot)) {
+            batchSnapshot = null
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { viewModel.resetSelectionIfIdle() }
@@ -66,7 +79,7 @@ fun LibraryScreen(
     val backDecision = resolveLibraryBackDecision(
         isPlayerExpanded = isPlayerExpanded,
         hasActiveOverlay = hasActiveOverlay,
-        hasBatchSheetOpen = batchVideos != null,
+        hasBatchSheetOpen = batchSnapshot != null,
         hasInnerDialogOpen = hasInnerBatchDialog,
         selectionActive = uiState.selectionState.isActive,
         selectionBusy = uiState.selectionState.isBusy,
@@ -76,7 +89,7 @@ fun LibraryScreen(
     )
     BackHandler(enabled = backDecision != LibraryBackDecision.NONE) {
         when (backDecision) {
-            LibraryBackDecision.DISMISS_BATCH_DOWNLOAD_SHEET -> batchVideos = null
+            LibraryBackDecision.DISMISS_BATCH_DOWNLOAD_SHEET -> batchSnapshot = null
             LibraryBackDecision.CONSUME_BUSY_SELECTION -> Unit
             LibraryBackDecision.EXIT_SELECTION_MODE -> viewModel.exitSelectionMode()
             LibraryBackDecision.EXIT_PLAYLIST_REORDER_MODE -> isPlaylistReorderMode = false
@@ -111,7 +124,15 @@ fun LibraryScreen(
                 },
                 onRenamePlaylist = { viewModel.renamePlaylist(uiState.activePlaylist!!.id, it) },
                 onMoveItem = { from, to -> viewModel.movePlaylistVideo(uiState.activePlaylist!!.id, from, to) },
-                onBatchDownload = { batchVideos = uiState.activePlaylistVideos.map { it.toVideoSummary() } },
+                onBatchDownload = {
+                    val activePlaylist = uiState.activePlaylist ?: return@PlaylistDetailView
+                    batchSnapshot = BatchDownloadSnapshot(
+                        origin = BatchDownloadOrigin.LOCAL_PLAYLIST,
+                        detailId = activePlaylist.id,
+                        sessionGeneration = uiState.sessionGeneration,
+                        videos = uiState.activePlaylistVideos.map { it.toVideoSummary() },
+                    )
+                },
                 bottomPadding = bottomPadding,
                 playlistId = uiState.activePlaylist!!.id,
                 selectionState = uiState.selectionState,
@@ -141,7 +162,14 @@ fun LibraryScreen(
                 onRefresh = { viewModel.openCloudMylist(active) },
                 onEditMylist = { name, description, isPublic, gen -> viewModel.updateCloudMylist(active.id, name, description, isPublic, gen) },
                 onDeleteMylist = { gen -> viewModel.deleteCloudMylist(active.id, gen) },
-                onBatchDownload = { batchVideos = uiState.activeCloudMylistVideos },
+                onBatchDownload = {
+                    batchSnapshot = BatchDownloadSnapshot(
+                        origin = BatchDownloadOrigin.CLOUD_MYLIST,
+                        detailId = active.id.toString(),
+                        sessionGeneration = uiState.sessionGeneration,
+                        videos = uiState.activeCloudMylistVideos,
+                    )
+                },
                 errorMessage = uiState.cloudMylistDetailError,
                 bottomPadding = bottomPadding,
                 isOwnedMylist = isOwned,
@@ -158,6 +186,9 @@ fun LibraryScreen(
                 onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedCloudMylistItems(token, active.id, ids) },
                 onDialogVisibilityChanged = { hasInnerBatchDialog = it },
                 sessionGeneration = uiState.sessionGeneration,
+                selectedSort = uiState.cloudMylistDetailSort,
+                onSortSelected = { viewModel.changeCloudMylistSort(it) },
+                excludedCount = uiState.cloudMylistExcludedCount,
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)
@@ -188,7 +219,14 @@ fun LibraryScreen(
                     onSelectMylistSubTab = { viewModel.selectMylistSubTab(it) },
                     onVideoClick = onPlayVideo,
                     viewModel = viewModel,
-                    onBatchDownloadWatchLater = { batchVideos = uiState.watchLaterVideos },
+                    onBatchDownloadWatchLater = {
+                        batchSnapshot = BatchDownloadSnapshot(
+                            origin = BatchDownloadOrigin.WATCH_LATER,
+                            detailId = null,
+                            sessionGeneration = uiState.sessionGeneration,
+                            videos = uiState.watchLaterVideos,
+                        )
+                    },
                     onVideoClickWithQueue = onPlayCollectionItem,
                     bottomPadding = bottomPadding,
                     onDialogVisibilityChanged = { hasInnerBatchDialog = it },
@@ -220,17 +258,17 @@ fun LibraryScreen(
             }
         }
     }
-    HycoAnimatedOverlaySlot(targetState = batchVideos) { visible, videos, onDismissFinished ->
+    HycoAnimatedOverlaySlot(targetState = batchSnapshot) { visible, snapshot, onDismissFinished ->
         BatchDownloadSheet(
             visible = visible,
-            videos = videos,
+            videos = snapshot.videos,
             existingDownloads = uiState.downloads,
-            onDismiss = { batchVideos = null },
+            onDismiss = { batchSnapshot = null },
             onDismissFinished = onDismissFinished,
             onEnqueue = { type ->
-                batchVideos = null
+                batchSnapshot = null
                 requestNotificationPermission(NotificationPermissionFeature.DOWNLOAD) {
-                    viewModel.enqueueBatchDownloads(videos, type)
+                    viewModel.enqueueBatchDownloads(snapshot, type)
                 }
             }
         )

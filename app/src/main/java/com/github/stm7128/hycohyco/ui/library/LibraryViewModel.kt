@@ -8,7 +8,6 @@ import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
-import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -101,14 +100,6 @@ class LibraryViewModel(
     fun selectSubTab(tab: LibrarySubTab) = switchLibrarySubTab(tab)
 
     fun deleteDownload(target: DownloadDeleteTarget) { deleteSingleDownload(target) }
-
-    fun enqueueBatchDownloads(videos: List<VideoSummary>, downloadType: DownloadType) {
-        val manager = offlineDownloadManager ?: return
-        scope.launch {
-            val result = manager.enqueueBatch(videos, uiState.value.downloads, downloadType)
-            updateUiState { it.copy(actionMessage = result.actionMessage()) }
-        }
-    }
 
     fun deleteHistoryItem(videoId: String) = scope.launch {
         videoSummaryCache.invalidate(videoId)

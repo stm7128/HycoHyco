@@ -389,6 +389,7 @@
 | `LibraryBatchDeleteOperations.kt` | クラウド以外を含む選択状態遷移・単体/一括 DL 安全削除 (`deleteSingleDownload`, `deleteSelectedDownloads`)・完了メッセージ整形拡張 |
 | `LibraryBatchConfirmController.kt` | 全 8 画面共通の確定時再照合 (`resolveBatchConfirmAction`, `LibraryVerifiedBatchConfirmDialog`) と 6 段階 Back 優先順位判定 |
 | `LibraryViewModel.kt` | 端末履歴・ローカルプレイリスト・ダウンロードを管理し、監視中の保存一覧から完了項目の合計容量を集計する |
+| `LibraryBatchDownloadOperations.kt` | クラウド・ローカル一括保存のスナップショット対象/世代照合と予約実行拡張 |
 | `LibrarySessionOperations.kt` | 大分類タブ切替・セッション切替時の進行中クラウド Job キャンセル・クラウド状態初期化拡張（ローカル資産維持） |
 | `LibraryCloudHistoryOperations.kt` | `LibraryViewModel` のクラウド視聴/いいね履歴・要求世代照合・同期キャンセル解除・追加読込手動再試行拡張 |
 | `LibraryCloudNicoruHistoryOperations.kt` | `LibraryViewModel` のクラウド「ニコられた」「ニコった」履歴および投稿者フィルタ切替拡張 |

@@ -1,10 +1,11 @@
 package com.github.stm7128.hycohyco.ui.library
 
-import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
+import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
 import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
+import com.github.stm7128.hycohyco.util.safeLogE
 import kotlinx.coroutines.launch
 
 /**
@@ -32,6 +33,8 @@ fun LibraryViewModel.selectMylistSubTab(tab: MylistSubTab) {
             activePlaylist = null,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
+            cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null
         )
     }
@@ -43,43 +46,72 @@ fun LibraryViewModel.refreshCloudData() {
     if (cloudBatchCoordinator.isMutationRunning) return
     when (uiState.value.selectedMylistSubTab) {
         MylistSubTab.WATCH_LATER -> loadWatchLater()
-        MylistSubTab.CLOUD_MYLIST -> loadCloudMylists()
+        MylistSubTab.CLOUD_MYLIST -> {
+            val active = uiState.value.activeCloudMylist
+            if (active != null) {
+                openCloudMylist(active, sortOrder = uiState.value.cloudMylistDetailSort)
+            } else {
+                loadCloudMylists()
+            }
+        }
         MylistSubTab.LOCAL -> Unit
     }
 }
 
-internal fun LibraryViewModel.loadWatchLater() {
+fun LibraryViewModel.changeWatchLaterSort(sortOrder: VideoSortOrder) {
+    val state = uiState.value
+    if (cloudBatchCoordinator.isMutationRunning || state.selectionState.isActive || state.selectionState.isBusy || state.isCloudLoading) return
+    if (sortOrder == state.watchLaterSort && state.watchLaterError == null) return
+    loadWatchLater(sortOrder = sortOrder)
+}
+
+fun LibraryViewModel.changeCloudMylistSort(sortOrder: VideoSortOrder) {
+    val state = uiState.value
+    val active = state.activeCloudMylist ?: return
+    if (cloudBatchCoordinator.isMutationRunning || state.selectionState.isActive || state.selectionState.isBusy || state.isCloudLoading) return
+    if (sortOrder == state.cloudMylistDetailSort && state.cloudMylistDetailError == null) return
+    openCloudMylist(active, sortOrder = sortOrder)
+}
+
+private fun LibraryViewModel.isBlockedByRateLimit(scope: LibrarySelectionScope, onBlocked: (String) -> Unit): Boolean {
+    val nowMs = cloudBatchCoordinator.currentTimeMs()
+    val limitUntil = uiState.value.cloudRateLimitUntilMs[scope] ?: return false
+    if (nowMs >= limitUntil) return false
+    val remainSec = ((limitUntil - nowMs + 999L) / 1000L).coerceAtLeast(1L)
+    onBlocked("レート制限中のため、あと約 ${remainSec} 秒待ってから再試行してください")
+    return true
+}
+
+internal fun LibraryViewModel.loadWatchLater(sortOrder: VideoSortOrder? = null) {
     if (cloudBatchCoordinator.isMutationRunning) return
     val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
     if (!guard.isLoggedIn) return
+    val scopeKey = LibrarySelectionScope.WATCH_LATER
+    if (isBlockedByRateLimit(scopeKey) { msg -> updateUiState { it.copy(watchLaterError = msg, actionMessage = msg) } }) return
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
-    updateUiState {
-        it.copy(
-            isCloudLoading = true,
-            watchLaterError = null,
-        )
-    }
+    val targetSort = sortOrder ?: uiState.value.watchLaterSort
+    val startedDirtyVersion = uiState.value.cloudScopeDirtyVersion[scopeKey] ?: 0L
+    updateUiState { it.copy(isCloudLoading = true, watchLaterError = null) }
     cloudMylistJob = scope.launch {
         try {
             repository.getVideoCollection(
                 target = VideoCollectionTarget.WatchLater,
-                sortOrder = VideoSortOrder.ADDED_AT_DESC,
+                sortOrder = targetSort,
                 expectedSession = guard,
             ).onSuccess { loaded ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
-                val videos = loaded.videos
-                val scope = LibrarySelectionScope.WATCH_LATER
-                updateUiState {
-                    it.copy(
-                        watchLaterVideos = videos,
+                updateUiState { state ->
+                    state.clearCloudScopeDirtyIfVersion(scopeKey, startedDirtyVersion).copy(
+                        watchLaterVideos = loaded.videos,
+                        watchLaterSort = loaded.appliedSortOrder,
+                        cloudWatchLaterExcludedCount = loaded.excludedCount,
                         watchLaterHasLoaded = true,
                         isCloudLoading = false,
                         watchLaterError = null,
-                        dirtyCloudScopes = it.dirtyCloudScopes - scope,
-                        cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - scope,
-                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - scope,
+                        cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - scopeKey,
+                        suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - scopeKey,
                     )
                 }
             }.onFailure { error ->
@@ -88,7 +120,7 @@ internal fun LibraryViewModel.loadWatchLater() {
                 val message = error.localizedMessage ?: "「あとで見る」の取得に失敗しました"
                 updateUiState { state ->
                     state.withCloudFailureSuppression(
-                        scope = LibrarySelectionScope.WATCH_LATER,
+                        scope = scopeKey,
                         error = error,
                         nowMs = cloudBatchCoordinator.currentTimeMs(),
                     ).copy(
@@ -113,6 +145,7 @@ internal fun LibraryViewModel.loadCloudMylists() {
     if (!guard.isLoggedIn) return
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
+    val startedDirtyVersion = uiState.value.dirtyCloudMylistsVersion
     updateUiState {
         it.copy(isCloudLoading = true, cloudMylistsError = null)
     }
@@ -120,11 +153,10 @@ internal fun LibraryViewModel.loadCloudMylists() {
         try {
             repository.getMylists(expectedSession = guard).onSuccess { mylists ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard)) return@onSuccess
-                updateUiState {
-                    it.copy(
+                updateUiState { state ->
+                    state.clearMylistsDirtyIfVersion(startedDirtyVersion).copy(
                         cloudMylists = mylists,
                         cloudMylistsHasLoaded = true,
-                        dirtyCloudMylists = false,
                         isCloudLoading = false,
                         cloudMylistsError = null,
                     )
@@ -149,19 +181,37 @@ internal fun LibraryViewModel.loadCloudMylists() {
     }
 }
 
-fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
+fun LibraryViewModel.openCloudMylist(mylist: CloudMylist, sortOrder: VideoSortOrder? = null) {
     if (cloudBatchCoordinator.isMutationRunning) return
     val repository = cloudLibraryRepository ?: return
     val guard = currentSessionGuard()
     if (!guard.isLoggedIn) return
+    val detailScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL
+    val switchingMylist = uiState.value.activeCloudMylist?.id != mylist.id
+    if (switchingMylist) resetSelectionIfIdle()
+    val nowMsBlocked = isBlockedByRateLimit(detailScope) { msg ->
+        updateUiState { state ->
+            state.copy(
+                activeCloudMylist = mylist,
+                activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
+                cloudMylistDetailSort = if (switchingMylist) VideoSortOrder.ADDED_AT_DESC else state.cloudMylistDetailSort,
+                cloudMylistExcludedCount = if (switchingMylist) 0 else state.cloudMylistExcludedCount,
+                cloudMylistDetailError = msg,
+                actionMessage = msg,
+            )
+        }
+    }
+    if (nowMsBlocked) return
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
-    if (uiState.value.activeCloudMylist?.id != mylist.id) resetSelectionIfIdle()
+    val requestSort = sortOrder ?: if (switchingMylist) null else uiState.value.cloudMylistDetailSort
+    val startedDirtyVersion = uiState.value.cloudScopeDirtyVersion[detailScope] ?: 0L
     updateUiState { state ->
-        val switchingMylist = state.activeCloudMylist?.id != mylist.id
         state.copy(
             activeCloudMylist = mylist,
             activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
+            cloudMylistDetailSort = if (switchingMylist) VideoSortOrder.ADDED_AT_DESC else state.cloudMylistDetailSort,
+            cloudMylistExcludedCount = if (switchingMylist) 0 else state.cloudMylistExcludedCount,
             cloudMylistDetailError = null,
             isCloudLoading = true,
         )
@@ -170,22 +220,29 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
         try {
             repository.getVideoCollection(
                 target = VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.OWNED),
-                sortOrder = VideoSortOrder.ADDED_AT_DESC,
+                sortOrder = requestSort,
                 expectedSession = guard,
             ).onSuccess { loaded ->
                 if (cloudMylistRequestId != requestId || !isSessionCurrent(guard) || uiState.value.activeCloudMylist?.id != mylist.id) {
                     return@onSuccess
                 }
-                val videos = loaded.videos
-                val detailScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL
-                updateUiState {
-                    it.copy(
-                        activeCloudMylistVideos = videos,
+                val meta = loaded.metadata as? CollectionMetadata.Mylist
+                updateUiState { state ->
+                    val currentActive = state.activeCloudMylist ?: mylist
+                    val updatedActive = if (meta != null && meta.isPublicKnown) {
+                        currentActive.copy(isPublic = meta.mylist.isPublic)
+                    } else {
+                        currentActive
+                    }
+                    state.clearCloudScopeDirtyIfVersion(detailScope, startedDirtyVersion).copy(
+                        activeCloudMylist = updatedActive,
+                        activeCloudMylistVideos = loaded.videos,
+                        cloudMylistDetailSort = loaded.appliedSortOrder,
+                        cloudMylistExcludedCount = loaded.excludedCount,
                         cloudMylistDetailError = null,
                         isCloudLoading = false,
-                        dirtyCloudScopes = it.dirtyCloudScopes - detailScope,
-                        cloudRateLimitUntilMs = it.cloudRateLimitUntilMs - detailScope,
-                        suppressedAutoReloadScopes = it.suppressedAutoReloadScopes - detailScope,
+                        cloudRateLimitUntilMs = state.cloudRateLimitUntilMs - detailScope,
+                        suppressedAutoReloadScopes = state.suppressedAutoReloadScopes - detailScope,
                     )
                 }
             }.onFailure { error ->
@@ -196,7 +253,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist) {
                 val message = error.localizedMessage ?: "マイリストの取得に失敗しました"
                 updateUiState { state ->
                     state.withCloudFailureSuppression(
-                        scope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+                        scope = detailScope,
                         error = error,
                         nowMs = cloudBatchCoordinator.currentTimeMs(),
                     ).copy(
@@ -221,6 +278,8 @@ fun LibraryViewModel.closeCloudMylist() {
         it.copy(
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
+            cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null,
             isCloudLoading = false
         )

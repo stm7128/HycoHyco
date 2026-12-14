@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.library
 
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -30,6 +31,8 @@ internal fun LibraryViewModel.switchLibrarySubTab(tab: LibrarySubTab) {
             activePlaylist = null,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
+            cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null,
             selectionState = nextSelection,
         )
@@ -89,11 +92,15 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             isUserLoggedIn = isLoggedIn,
             sessionGeneration = sessionGeneration,
             watchLaterVideos = emptyList(),
+            watchLaterSort = VideoSortOrder.ADDED_AT_DESC,
+            cloudWatchLaterExcludedCount = 0,
             watchLaterHasLoaded = false,
             cloudMylists = emptyList(),
             cloudMylistsHasLoaded = false,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
+            cloudMylistExcludedCount = 0,
             isCloudLoading = false,
             watchLaterError = null,
             cloudMylistsError = null,
@@ -131,7 +138,9 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             cloudRateLimitUntilMs = emptyMap(),
             suppressedAutoReloadScopes = emptySet(),
             dirtyCloudScopes = emptySet(),
+            cloudScopeDirtyVersion = emptyMap(),
             dirtyCloudMylists = false,
+            dirtyCloudMylistsVersion = 0L,
             selectionState = if (it.selectionState.scope.isCloudSelectionScope() || !it.selectionState.isBusy) {
                 LibrarySelectionState()
             } else {

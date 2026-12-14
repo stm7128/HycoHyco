@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 
@@ -56,11 +57,15 @@ data class LibraryUiState(
     val sessionGeneration: Long = 0L,
     val selectedMylistSubTab: MylistSubTab = MylistSubTab.LOCAL,
     val watchLaterVideos: List<VideoSummary> = emptyList(),
+    val watchLaterSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
+    val cloudWatchLaterExcludedCount: Int = 0,
     val watchLaterHasLoaded: Boolean = false,
     val cloudMylists: List<CloudMylist> = emptyList(),
     val cloudMylistsHasLoaded: Boolean = false,
     val activeCloudMylist: CloudMylist? = null,
     val activeCloudMylistVideos: List<VideoSummary> = emptyList(),
+    val cloudMylistDetailSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
+    val cloudMylistExcludedCount: Int = 0,
     val isCloudLoading: Boolean = false,
     val watchLaterError: String? = null,
     val cloudMylistsError: String? = null,
@@ -107,7 +112,33 @@ data class LibraryUiState(
     val cloudRateLimitUntilMs: Map<LibrarySelectionScope, Long> = emptyMap(),
     val suppressedAutoReloadScopes: Set<LibrarySelectionScope> = emptySet(),
     val dirtyCloudScopes: Set<LibrarySelectionScope> = emptySet(),
+    val cloudScopeDirtyVersion: Map<LibrarySelectionScope, Long> = emptyMap(),
     val dirtyCloudMylists: Boolean = false,
+    val dirtyCloudMylistsVersion: Long = 0L,
     val selectionState: LibrarySelectionState = LibrarySelectionState(),
     val actionMessage: String? = null,
-)
+) {
+    internal fun markCloudScopeDirty(scope: LibrarySelectionScope): LibraryUiState = copy(
+        dirtyCloudScopes = dirtyCloudScopes + scope,
+        cloudScopeDirtyVersion = cloudScopeDirtyVersion + (scope to ((cloudScopeDirtyVersion[scope] ?: 0L) + 1L)),
+    )
+
+    internal fun clearCloudScopeDirtyIfVersion(scope: LibrarySelectionScope, expectedVersion: Long): LibraryUiState =
+        if ((cloudScopeDirtyVersion[scope] ?: 0L) == expectedVersion) {
+            copy(dirtyCloudScopes = dirtyCloudScopes - scope)
+        } else {
+            this
+        }
+
+    internal fun markMylistsDirty(): LibraryUiState = copy(
+        dirtyCloudMylists = true,
+        dirtyCloudMylistsVersion = dirtyCloudMylistsVersion + 1L,
+    )
+
+    internal fun clearMylistsDirtyIfVersion(expectedVersion: Long): LibraryUiState =
+        if (dirtyCloudMylistsVersion == expectedVersion) {
+            copy(dirtyCloudMylists = false)
+        } else {
+            this
+        }
+}

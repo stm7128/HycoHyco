@@ -96,10 +96,8 @@ internal fun <R> LibraryViewModel.launchCloudSingleMutation(
             if (setCloudLoading && sameSession) updateUiState { it.copy(isCloudLoading = false) }
             if (!completedNormally && sameSession) {
                 updateUiState { s ->
-                    s.copy(
-                        dirtyCloudScopes = if (targetScope != null) s.dirtyCloudScopes + targetScope else s.dirtyCloudScopes,
-                        dirtyCloudMylists = s.dirtyCloudMylists || isMylistListMutation,
-                    )
+                    val withScopeDirty = if (targetScope != null) s.markCloudScopeDirty(targetScope) else s
+                    if (isMylistListMutation) withScopeDirty.markMylistsDirty() else withScopeDirty
                 }
             }
         }
@@ -114,7 +112,7 @@ internal fun <R> LibraryViewModel.launchCloudSingleMutation(
                 loadCloudMylists()
                 reloadedMylists = true
             } else if (!suppressedFailure) {
-                updateUiState { it.copy(dirtyCloudMylists = true) }
+                updateUiState { it.markMylistsDirty() }
             }
         } else if (nonSuppressedFailure && targetScope != null && reloadNonSuppressedScope != null) {
             if (isViewingCloudScope(uiState.value, targetScope, targetDetailId) &&
@@ -123,7 +121,7 @@ internal fun <R> LibraryViewModel.launchCloudSingleMutation(
                 reloadNonSuppressedScope()
                 reloadedScope = targetScope
             } else {
-                updateUiState { s -> s.copy(dirtyCloudScopes = s.dirtyCloudScopes + targetScope) }
+                updateUiState { s -> s.markCloudScopeDirty(targetScope) }
             }
         }
         reconcileCloudReloadAfterMutation(guard, alreadyReloadedScope = reloadedScope, alreadyReloadedMylistList = reloadedMylists)
@@ -220,7 +218,7 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String, expec
         },
         rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos, cloudMylists = before.cloudMylists) },
         mutate = { guard -> deleteMylistItem(mylistId, validId, expectedSession = guard) },
-        onSuccessUpdate = { state, _ -> state.copy(dirtyCloudMylists = true, actionMessage = "マイリストから削除しました") },
+        onSuccessUpdate = { state, _ -> state.markMylistsDirty().copy(actionMessage = "マイリストから削除しました") },
         onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },
         reloadNonSuppressedScope = { uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) } },
     )

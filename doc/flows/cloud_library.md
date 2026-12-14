@@ -27,11 +27,16 @@
 - [LibraryCloudMylistOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudMylistOperations.kt) で詳細を閉じると親一覧の `dirtyCloudMylists` を確認する。取得開始時やタブ移動によるキャンセル時に要求を消さない。成功時に解除する。
 - [LibraryCloudHistoryOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudHistoryOperations.kt) と [LibraryCloudNicoruHistoryOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudNicoruHistoryOperations.kt) の対象履歴は先頭からの取得成功で更新要求と抑止を解除する。追加ページの取得成功だけでは解除しない。
 - 401・403・通信障害は自動再取得と自動ページ送りを抑止する。手動で先頭から更新する。429 は待機期限で判定し、期限後の次の判定で許可できる。時間経過だけで通信が始まる保証はない。
+- **あとで見る・マイリスト詳細の 429 待機**: 履歴タブとは異なり、あとで見る・マイリスト詳細では 429 クールダウン期間中の手動再試行および並び順変更でも通信を迂回・実行させず、残り時間等を案内して直前の確定一覧・並び名を維持する。
+- **更新要求の世代保護**: 長時間ページング取得中に別画面通知や一括削除が発生した場合、古い取得の完了が `dirtyCloudScopes` や `dirtyCloudMylists` を上書き解除しないよう、更新世代（`cloudScopeDirtyVersion` / `dirtyCloudMylistsVersion`）が一致するときのみ dirty を解除する。
+- **一括保存の照合**: クラウド由来の一括保存では、`LibraryScreen` でスナップショット（由来・対象 ID・`sessionGeneration`・表示順一覧）を保持し、対象変更・セッション交代・通知許可待ち完了時に不整合があればシートを閉じて予約を中止する。
+- **マイリスト項目の削除**: 単体削除・一括削除のいずれでも、詳細の最新化とは別に親マイリスト一覧の `dirtyCloudMylists` と項目数を同期する。
 
 [通信仕様](../NICO_API_REFERENCE.md) の第5・10節も参照する。
 
 ## 確認
 
+- [LibraryCloudSortAndBatchDownloadTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSortAndBatchDownloadTest.kt) でサーバー並び替え、429 待機中の抑止、変更世代保護、`dirtyCloudMylists` 同期、および一括保存スナップショット照合を確認する。
 - [LibraryCloudReloadFollowUpTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudReloadFollowUpTest.kt) で排他中の追加、取得中のタブ移動、親の件数を確認する。
 - [LibraryCloudReloadEdgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudReloadEdgeTest.kt) で追加通知とページ送りの抑止、[LibraryCloudSessionConfirmationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSessionConfirmationTest.kt) で旧世代の送信拒否を確認する。
 - 実機ではプレイヤーとショートから追加し、一覧へ戻ったときの表示、確認シートを開いたまま再認証したときの閉じ方を確認する。

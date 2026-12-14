@@ -176,9 +176,7 @@ internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutati
 
     when (event.target) {
         CloudLibraryMutationTarget.WATCH_LATER -> {
-            updateUiState { state ->
-                state.copy(dirtyCloudScopes = state.dirtyCloudScopes + LibrarySelectionScope.WATCH_LATER)
-            }
+            updateUiState { state -> state.markCloudScopeDirty(LibrarySelectionScope.WATCH_LATER) }
             val latest = uiState.value
             if (canReloadNow &&
                 isViewingCloudScope(latest, LibrarySelectionScope.WATCH_LATER) &&
@@ -192,14 +190,8 @@ internal fun LibraryViewModel.handleCloudMutationEvent(event: CloudLibraryMutati
             val activeMylist = current.activeCloudMylist
             val detailDirty = activeMylist != null && event.mylistId != null && activeMylist.id == event.mylistId
             updateUiState { state ->
-                state.copy(
-                    dirtyCloudMylists = true,
-                    dirtyCloudScopes = if (detailDirty) {
-                        state.dirtyCloudScopes + LibrarySelectionScope.CLOUD_MYLIST_DETAIL
-                    } else {
-                        state.dirtyCloudScopes
-                    },
-                )
+                val withMylistsDirty = state.markMylistsDirty()
+                if (detailDirty) withMylistsDirty.markCloudScopeDirty(LibrarySelectionScope.CLOUD_MYLIST_DETAIL) else withMylistsDirty
             }
             if (!canReloadNow) return
             val latest = uiState.value
