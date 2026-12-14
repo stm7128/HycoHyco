@@ -1,0 +1,26 @@
+# 認証とアカウント切替
+
+[依頼別の案内](../00_overview.md) ｜ [担当モジュール](../../app/src/main/java/com/github/stm7128/hycohyco/domain/session/EGM.md)
+
+同じ利用者がログインし直した場合にも、前の確認画面や古い通信結果を引き継がない。操作を開始した時点、送信直前、結果適用直前の3か所を確認する。
+
+## セッションの所有者
+
+1. [NicoWebLoginNavigation](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginNavigation.kt) がログイン画面の遷移先を判定する。[NicoWebLoginView](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginView.kt) は認証のため一時的に WebView を使用し、セッション抽出後に破棄する。認証情報の値をログや UI の監視キーに含めない。
+2. [AuthRepositoryImpl](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/AuthRepositoryImpl.kt) の `importSessionCookie` は入力を正規化し、プロフィールを取得して保存する。[AuthPreferencesDataSource](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/AuthPreferencesDataSource.kt) が認証用の永続化を担う。ログアウトでは保存セッションと Web ログイン用 Cookie を消去する。
+3. [AccountSessionTracker](../../app/src/main/java/com/github/stm7128/hycohyco/domain/session/AccountSessionTracker.kt) は利用者と認証状態の変化を監視する。明示的なログイン成功・ログアウトでは `markExplicitSessionTransition` が世代を進める。同じ利用者 ID でも前のガードを再利用できない。世代番号の増分を固定値と仮定せず、一致を確認する。
+
+## 変更操作の確認点
+
+| 時点 | 確認する処理 |
+| --- | --- |
+| 確認画面を表示 | 世代を固定する。共通アクションシートは [MainShellVideoActionHost](../../app/src/main/java/com/github/stm7128/hycohyco/ui/main/MainShellVideoActionHost.kt) がセッション変化で閉じる。確定時に新世代を取り直して古い操作に付与しない |
+| 送信直前 | [LibraryCloudSingleActions](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSingleActions.kt) は表示時の世代と現在のガードを照合し、そのガードを渡す。一括では [LibraryCloudBatchActions](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudBatchActions.kt) の確認トークンと各送信時の照合を追う |
+| Repository | [SessionVerificationHelper](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/SessionVerificationHelper.kt) の `resolveVerifiedSessionCookie` で期待するセッションと保存状態を比較する。不一致時は送信せず、古い操作を新しいアカウントで自動再試行しない |
+| 応答と取消 | [LibrarySessionOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/library/LibrarySessionOperations.kt) は旧ジョブをキャンセルし、対象の一覧・選択・抑止状態をリセットする。遅延応答、部分成功、変更通知にも現在の世代だけを反映する |
+
+通常再生の読み込みは [PlayerSessionOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerSessionOperations.kt)、ショートのフィードや一覧は [ShortsSessionOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt) も追う。表示を閉じる処理だけでは、既に開始した通信や遅れて返る結果を防げない。
+
+## 確認
+
+[AccountSessionRepositoryGuardTest](../../app/src/test/java/com/github/stm7128/hycohyco/domain/session/AccountSessionRepositoryGuardTest.kt) で送信前の拒否、[AccountSessionViewModelIsolationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/session/AccountSessionViewModelIsolationTest.kt) で画面状態、[LibraryCloudSessionConfirmationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSessionConfirmationTest.kt) で別アカウントと同一利用者の再認証を確認する。実機ではログインを中断した場合の表示と、再認証時に古い確認画面が残らないことを確認する。
