@@ -31,6 +31,19 @@ internal data class OfflineDownloadTask(
     val reservationId: String,
 )
 
+/** `ACTION_START_DOWNLOAD` Intent の必須属性を検証し、空・空白の予約識別子や動画 ID を拒否する。 */
+internal fun parseStartDownloadTask(
+    action: String?,
+    videoId: String?,
+    reservationId: String?,
+    title: String?,
+): OfflineDownloadTask? {
+    if (action != OfflineDownloadService.ACTION_START_DOWNLOAD) return null
+    val safeVideoId = videoId?.takeIf { it.isNotBlank() } ?: return null
+    val safeReservationId = reservationId?.takeIf { it.isNotBlank() } ?: return null
+    return OfflineDownloadTask(safeVideoId, title ?: safeVideoId, safeReservationId)
+}
+
 internal fun requestQueuedDownloadSync(context: Context, syncRequestId: Long) {
     val intent = Intent(context, OfflineDownloadService::class.java)
         .setAction(OfflineDownloadService.ACTION_SYNC_QUEUED)

@@ -176,14 +176,16 @@ class OfflineDownloadService : Service() {
             return START_NOT_STICKY
         }
         if (action == ACTION_START_DOWNLOAD) {
-            val videoId = intent.getStringExtra(EXTRA_VIDEO_ID)?.takeIf { it.isNotBlank() } ?: return START_NOT_STICKY
-            val reservationId = intent.getStringExtra(EXTRA_RESERVATION_ID)?.takeIf { it.isNotBlank() }
-                ?: return START_NOT_STICKY
-            val title = intent.getStringExtra(EXTRA_TITLE) ?: videoId
+            val task = parseStartDownloadTask(
+                action = action,
+                videoId = intent.getStringExtra(EXTRA_VIDEO_ID),
+                reservationId = intent.getStringExtra(EXTRA_RESERVATION_ID),
+                title = intent.getStringExtra(EXTRA_TITLE),
+            ) ?: return START_NOT_STICKY
             if (queueWorkerJob?.isActive != true && syncController.activeTaskKey == null) {
                 startForegroundNotification("保存キューを準備中", 0)
             }
-            syncController.enqueueTask(OfflineDownloadTask(videoId, title, reservationId))
+            syncController.enqueueTask(task)
             if (queueWorkerJob?.isActive != true) startQueueWorker()
         }
         return START_NOT_STICKY

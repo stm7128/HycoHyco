@@ -20,12 +20,92 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+internal interface LibraryLocalDataSource {
+    fun getAllWatchHistory(): List<WatchHistoryItem>
+    fun getLastPosition(videoId: String): Long
+    fun insertOrUpdateWatchProgress(item: WatchHistoryItem)
+    fun deleteWatchHistory(videoId: String)
+    fun deleteWatchHistories(videoIds: Collection<String>): Int
+    fun clearWatchHistory()
+    fun getAllPlaylists(): List<LocalPlaylist>
+    fun insertPlaylist(playlist: LocalPlaylist)
+    fun deletePlaylist(playlistId: String)
+    fun deletePlaylists(playlistIds: Collection<String>): Int
+    fun renamePlaylist(playlistId: String, title: String)
+    fun reorderPlaylistItems(playlistId: String, orderedVideoIds: List<String>)
+    fun getPlaylistVideos(playlistId: String): List<PlaylistVideoItem>
+    fun appendOrUpdatePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        title: String,
+        thumbnailUrl: String,
+        durationMs: Long,
+        ownerName: String,
+        viewCounter: Int,
+        commentCounter: Int,
+        likeCounter: Int,
+        mylistCounter: Int,
+    ): PlaylistVideoItem
+    fun deletePlaylistItem(playlistId: String, videoId: String)
+    fun deletePlaylistItemsAndNormalize(playlistId: String, videoIds: Collection<String>): Int
+    fun getAllSearchHistory(): List<SearchHistoryItem>
+    fun insertOrUpdateSearch(keyword: String)
+    fun togglePinSearch(keyword: String)
+    fun deleteSearch(keyword: String)
+    fun clearSearchHistory()
+}
+
+private class HycoLibraryLocalDataSource(
+    private val dbHelper: HycoDatabaseHelper,
+) : LibraryLocalDataSource {
+    override fun getAllWatchHistory() = dbHelper.getAllWatchHistory()
+    override fun getLastPosition(videoId: String) = dbHelper.getLastPosition(videoId)
+    override fun insertOrUpdateWatchProgress(item: WatchHistoryItem) = dbHelper.insertOrUpdateWatchProgress(item)
+    override fun deleteWatchHistory(videoId: String) = dbHelper.deleteWatchHistory(videoId)
+    override fun deleteWatchHistories(videoIds: Collection<String>) = dbHelper.dbDeleteWatchHistories(videoIds)
+    override fun clearWatchHistory() = dbHelper.clearWatchHistory()
+    override fun getAllPlaylists() = dbHelper.getAllPlaylists()
+    override fun insertPlaylist(playlist: LocalPlaylist) = dbHelper.insertPlaylist(playlist)
+    override fun deletePlaylist(playlistId: String) = dbHelper.deletePlaylist(playlistId)
+    override fun deletePlaylists(playlistIds: Collection<String>) = dbHelper.dbDeletePlaylists(playlistIds)
+    override fun renamePlaylist(playlistId: String, title: String) = dbHelper.renamePlaylist(playlistId, title)
+    override fun reorderPlaylistItems(playlistId: String, orderedVideoIds: List<String>) = dbHelper.reorderPlaylistItems(playlistId, orderedVideoIds)
+    override fun getPlaylistVideos(playlistId: String) = dbHelper.getPlaylistVideos(playlistId)
+    override fun appendOrUpdatePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        title: String,
+        thumbnailUrl: String,
+        durationMs: Long,
+        ownerName: String,
+        viewCounter: Int,
+        commentCounter: Int,
+        likeCounter: Int,
+        mylistCounter: Int,
+    ) = dbHelper.appendOrUpdatePlaylistItem(playlistId, videoId, title, thumbnailUrl, durationMs, ownerName, viewCounter, commentCounter, likeCounter, mylistCounter)
+    override fun deletePlaylistItem(playlistId: String, videoId: String) = dbHelper.deletePlaylistItem(playlistId, videoId)
+    override fun deletePlaylistItemsAndNormalize(playlistId: String, videoIds: Collection<String>) =
+        dbHelper.deletePlaylistItemsAndNormalize(playlistId, videoIds)
+    override fun getAllSearchHistory() = dbHelper.getAllSearchHistory()
+    override fun insertOrUpdateSearch(keyword: String) = dbHelper.insertOrUpdateSearch(keyword)
+    override fun togglePinSearch(keyword: String) = dbHelper.togglePinSearch(keyword)
+    override fun deleteSearch(keyword: String) = dbHelper.deleteSearch(keyword)
+    override fun clearSearchHistory() = dbHelper.clearSearchHistory()
+}
+
 /**
  * SQLite ヘルパーを用いたライブラリ (履歴・プレイリスト・検索履歴) のリポジトリ実装
  */
-class LibraryRepositoryImpl(
-    private val dbHelper: HycoDatabaseHelper
+class LibraryRepositoryImpl private constructor(
+    private val dbHelper: LibraryLocalDataSource,
 ) : LibraryRepository {
+
+    constructor(dbHelper: HycoDatabaseHelper) : this(HycoLibraryLocalDataSource(dbHelper))
+
+    internal companion object {
+        fun createForTesting(localDataSource: LibraryLocalDataSource): LibraryRepositoryImpl =
+            LibraryRepositoryImpl(localDataSource)
+    }
 
     // データの変更を購読者へ即座に通知するためのシグナル Flow
     private val historyUpdateSignal = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
@@ -71,7 +151,7 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun deleteWatchHistories(videoIds: Collection<String>): Int = withContext(Dispatchers.IO) {
-        val deleted = dbHelper.dbDeleteWatchHistories(videoIds)
+        val deleted = dbHelper.deleteWatchHistories(videoIds)
         if (deleted > 0) historyUpdateSignal.emit(Unit)
         deleted
     }
@@ -103,7 +183,7 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun deletePlaylists(playlistIds: Collection<String>): Int = withContext(Dispatchers.IO) {
-        val deleted = dbHelper.dbDeletePlaylists(playlistIds)
+        val deleted = dbHelper.deletePlaylists(playlistIds)
         if (deleted > 0) playlistUpdateSignal.emit(Unit)
         deleted
     }

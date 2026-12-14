@@ -102,12 +102,21 @@ class LibrarySelectionStateTest {
         vm.closePlaylistDetail()
         assertFalse(vm.uiState.value.selectionState.isActive)
 
-        // 4. アカウント世代変更でリセット
+        // アカウント世代変更でリセット
         vm.enterSelectionMode(LibrarySelectionScope.DOWNLOADS, keys, initialKey = "sm1")
         sessionFlow.value = UserSession(userId = 2L, userSessionCookie = "c2")
         assertFalse(vm.uiState.value.selectionState.isActive)
 
-        // unused reference guard check
+        // L02/L03: ViewModel 経由の pruneSelection が検索・フィルタ連動と空集合終了を行う
+        vm.enterSelectionMode(LibrarySelectionScope.DOWNLOADS, keys, initialKey = "sm1")
+        vm.toggleSelectionKey("sm2", keys)
+        vm.pruneSelection(LibrarySelectionScope.DOWNLOADS, setOf("sm1"))
+        assertTrue(vm.uiState.value.selectionState.isActive)
+        assertEquals(setOf("sm1"), vm.uiState.value.selectionState.selectedKeys)
+        vm.pruneSelection(LibrarySelectionScope.DOWNLOADS, emptySet())
+        assertFalse(vm.uiState.value.selectionState.isActive)
+
+        // 未使用状態の初期ダウンロード一覧が空であることを確認
         assertEquals(emptyList<DownloadedVideoItem>(), vm.uiState.value.downloads)
     }
 

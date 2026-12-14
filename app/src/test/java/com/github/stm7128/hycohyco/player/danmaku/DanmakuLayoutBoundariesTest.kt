@@ -1,0 +1,143 @@
+package com.github.stm7128.hycohyco.player.danmaku
+
+import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.CommentPosition
+import com.github.stm7128.hycohyco.domain.model.CommentSize
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * M68-F6（F02, F04〜F06, F08, F09, F11, F12, F14）：弾幕境界・縦型ショート・全 areaMode・追い越し・満杯クランプ検証。
+ */
+class DanmakuLayoutBoundariesTest {
+
+    private fun comment(
+        id: String,
+        vposMs: Long,
+        body: String = "テスト",
+        position: CommentPosition = CommentPosition.NAKA,
+        size: CommentSize = CommentSize.MEDIUM,
+        isMyComment: Boolean = false,
+    ) = CommentItem(id = id, no = 1L, vposMs = vposMs, body = body, position = position, size = size, isMyComment = isMyComment)
+
+    @Test
+    fun `F02_1_500_999_1000ms境界と半開区間およびvpos前後座標式を検証する`() {
+        val vposList = listOf(0L, 1L, 500L, 999L, 1_000L)
+        val items = DanmakuLayoutEngine.buildRenderItems(
+            vposList.mapIndexed { idx, v -> comment("n$idx", vposMs = v, body = "境界$idx") },
+            settings = DanmakuDisplaySettings(speedScale = 1.0f),
+        )
+        assertEquals(listOf(-1_000L, -999L, -500L, -1L, 0L), items.map { it.startMs })
+        assertEquals(listOf(3_000L, 3_001L, 3_500L, 3_999L, 4_000L), items.map { it.endMs })
+
+        val n1 = items[1] // start=-999, end=3001
+        // 半開区間 [startMs, endMs): startMs は表示内、endMs は表示外
+        assertTrue(-999L in n1.startMs until n1.endMs)
+        assertFalse(3_001L in n1.startMs until n1.endMs)
+
+        // vpos=10_000 の位置式: startMs=9_000 で右端、vpos=10_000 で進捗0.25、endMs=13_000 で左端外
+        val ref = DanmakuLayoutEngine.buildRenderItems(listOf(comment("ref", 10_000L, "あ"))).single()
+        assertEquals(ref.virtualCanvasWidth, ref.calculateVirtualX(9_000L), 0.1f)
+        val expectedAtVpos = ref.virtualCanvasWidth - (ref.virtualCanvasWidth + ref.textWidth) * 0.25f
+        assertEquals(expectedAtVpos, ref.calculateVirtualX(10_000L), 0.1f)
+        assertEquals(-ref.textWidth, ref.calculateVirtualX(13_000L), 0.1f)
+    }
+
+    @Test
+    fun `F04_F05_速度0_5倍2_0倍境界と速度変更中フレームのappliedSpeedScale描画一貫性を検証する`() {
+        val item05 = DanmakuLayoutEngine.buildRenderItems(
+            listOf(comment("s05", 10_000L, "低速")),
+            settings = DanmakuDisplaySettings(speedScale = 0.5f),
+        ).single()
+        val item20 = DanmakuLayoutEngine.buildRenderItems(
+            listOf(comment("s20", 10_000L, "高速")),
+            settings = DanmakuDisplaySettings(speedScale = 2.0f),
+        ).single()
+
+        assertEquals(8_000L, item05.endMs - item05.startMs)
+        assertEquals(2_000L, item20.endMs - item20.startMs)
+        assertEquals(item05.calculateVirtualX(12_000L), item05.calculateVirtualX(12_000L, item05.appliedSpeedScale), 0.01f)
+        assertEquals(item20.calculateVirtualX(10_500L), item20.calculateVirtualX(10_500L, item20.appliedSpeedScale), 0.01f)
+
+        // F05: 速度変更後の再計算前に、既存の DanmakuRenderItem を appliedSpeedScale で描画すると半開区間で一貫進行する
+        val midX = item05.calculateVirtualX(item05.startMs + 4_000L, item05.appliedSpeedScale)
+        assertEquals(item05.virtualCanvasWidth - (item05.virtualCanvasWidth + item05.textWidth) * 0.5f, midX, 0.5f)
+    }
+
+    @Test
+    fun `F06_短文直後の長文NAKAは追い越し衝突せず別レーンへ退避する`() {
+        val shortFirst = comment("short", vposMs = 1_000L, body = "あ")
+        val longFollow = comment("long", vposMs = 1_200L, body = "あ".repeat(40))
+        val rendered = DanmakuLayoutEngine.buildRenderItems(listOf(shortFirst, longFollow))
+        val rShort = rendered.first { it.comment.id == "short" }
+        val rLong = rendered.first { it.comment.id == "long" }
+        assertTrue("短文の後続長文が別レーンへ退避すること", kotlin.math.abs(rLong.virtualY - rShort.virtualY) > 1f)
+    }
+
+    @Test
+    fun `F08_F09_空行含む複数行CAの95パーセント縮小と満杯時の異高さクランプを検証する`() {
+        val caWithBlanks = (1..20).joinToString("\n") { if (it % 4 == 0) "" else "CA行$it" }
+        val itemsCa = DanmakuLayoutEngine.buildRenderItems(
+            listOf(comment("ca", 1_000L, body = caWithBlanks, position = CommentPosition.UE, size = CommentSize.BIG)),
+            settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.ALL),
+        )
+        val rCa = itemsCa.single()
+        assertTrue(rCa.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT * 0.95f + 0.1f)
+        assertTrue(rCa.virtualY >= 0f && rCa.virtualY + rCa.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)
+
+        // F09: 満杯状態で異なる高さ（BIG/SMALL）が追加されても [usableTop, usableBottom] に収まる
+        val fullAndMixed = buildList {
+            for (i in 0 until 20) add(comment("fill_$i", 1_000L, body = "固定$i", position = CommentPosition.UE, size = CommentSize.BIG))
+            add(comment("extra_small", 1_000L, body = "小行1\n小行2", position = CommentPosition.UE, size = CommentSize.SMALL))
+            add(comment("extra_big", 1_000L, body = "大行1\n大行2", position = CommentPosition.SHITA, size = CommentSize.BIG))
+        }
+        val settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.AVOID_SUBTITLE)
+        val (usableTop, usableBottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode = false, settings.areaMode)
+        val rendered = DanmakuLayoutEngine.buildRenderItems(fullAndMixed, isPortraitMode = false, settings = settings)
+        for (item in rendered) {
+            assertTrue(item.virtualY >= usableTop - 0.01f)
+            assertTrue(item.virtualY + item.totalHeight <= usableBottom + 0.01f)
+        }
+    }
+
+    @Test
+    fun `F11_F12_F14_縦型ショート全areaModeと自コメント時間一致とUE_SHITA交差及び縁取り比率を検証する`() {
+        // F11: 縦型ショートで 3 つの areaMode すべてが安全領域内に配置される
+        for (mode in DanmakuAreaMode.entries) {
+            val (top, bottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode = true, areaMode = mode)
+            val items = DanmakuLayoutEngine.buildRenderItems(
+                listOf(
+                    comment("p_n", 1_000L, "流れる", CommentPosition.NAKA),
+                    comment("p_u", 1_000L, "上", CommentPosition.UE),
+                    comment("p_s", 1_000L, "下", CommentPosition.SHITA),
+                ),
+                isPortraitMode = true,
+                settings = DanmakuDisplaySettings(areaMode = mode),
+            )
+            assertEquals(DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH, items.first().virtualCanvasWidth, 0.01f)
+            for (item in items) {
+                assertTrue("mode=$mode 上端境界", item.virtualY >= top - 0.01f)
+                assertTrue("mode=$mode 下端境界", item.virtualY + item.totalHeight <= bottom + 0.01f)
+            }
+        }
+
+        // F12: 自コメントは同一時間式・座標式で配置される
+        val mine = comment("mine", 5_000L, "自分", isMyComment = true)
+        val other = comment("other", 5_000L, "自分", isMyComment = false)
+        val pair = DanmakuLayoutEngine.buildRenderItems(listOf(mine, other))
+        assertEquals(pair[0].startMs, pair[1].startMs)
+        assertEquals(pair[0].endMs, pair[1].endMs)
+        assertEquals(pair[0].calculateVirtualX(6_000L), pair[1].calculateVirtualX(6_000L), 0.01f)
+
+        // F14: 中央交差時に UE と SHITA の相互重複は許容され、縁取り比率 12% が維持される
+        val crossing = buildList {
+            for (i in 0 until 12) add(comment("ue_$i", 1_000L, "上$i", CommentPosition.UE, CommentSize.BIG))
+            for (i in 0 until 12) add(comment("sh_$i", 1_000L, "下$i", CommentPosition.SHITA, CommentSize.BIG))
+        }
+        val renderedCross = DanmakuLayoutEngine.buildRenderItems(crossing)
+        assertEquals(24, renderedCross.size)
+        assertEquals(0.12f, DanmakuConfig.STROKE_WIDTH_RATIO, 0.0001f)
+    }
+}

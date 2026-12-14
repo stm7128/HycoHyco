@@ -103,3 +103,14 @@ internal fun LibrarySelectionScope?.isCloudSelectionScope(): Boolean = when (thi
     null,
     -> false
 }
+
+/** クラウド画面（非所有マイリスト・ニコられた履歴の選択拒否）で一括選択を開始できるか判定する。 */
+internal fun canStartCloudSelection(
+    scope: LibrarySelectionScope,
+    isOwnedCloudMylist: Boolean = true,
+    isPassiveNicoru: Boolean = false,
+): Boolean = when (scope) {
+    LibrarySelectionScope.CLOUD_MYLIST_DETAIL -> isOwnedCloudMylist
+    LibrarySelectionScope.CLOUD_NICORU_ACTIVE -> !isPassiveNicoru
+    else -> true
+}

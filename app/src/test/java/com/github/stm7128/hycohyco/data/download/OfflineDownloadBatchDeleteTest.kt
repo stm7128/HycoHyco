@@ -103,6 +103,43 @@ class OfflineDownloadBatchDeleteTest {
     }
 
     @Test(timeout = 5_000)
+    fun `L05b_削除中ALREADY_DELETING混在でもdeletedCountを水増しせず独立集計する`() = runBlocking {
+        val db = linkedMapOf(
+            "sm_ok" to item("sm_ok", "r-ok", DownloadStatus.COMPLETED),
+            "sm_busy" to item("sm_busy", "r-busy", DownloadStatus.COMPLETED),
+        )
+        val repo = repoFor(db)
+        val ops = OfflineDownloadOperations()
+        val busyEntered = CompletableDeferred<Unit>()
+        val busyRelease = CompletableDeferred<Unit>()
+        val busyJob = launch {
+            ops.delete(
+                videoId = "sm_busy",
+                shouldProceedDelete = { true },
+                deleteFilesAndRecord = {
+                    busyEntered.complete(Unit)
+                    runBlocking { busyRelease.await() }
+                    1
+                },
+            )
+        }
+        busyEntered.await()
+
+        val result = deleteDownloadTargetsBatch(
+            targets = listOf(DownloadDeleteTarget("sm_ok", "r-ok"), DownloadDeleteTarget("sm_busy", "r-busy")),
+        ) { target ->
+            deleteSingleDownloadTarget(target, repo, deleteFiles = {}, operations = ops)
+        }
+        busyRelease.complete(Unit)
+        busyJob.join()
+
+        assertEquals(BatchDownloadDeleteResult(deletedCount = 1, obsoleteCount = 0, alreadyDeletingCount = 1, failedCount = 0), result)
+        val message = buildBatchDownloadDeleteMessage(result)
+        assertTrue(message.contains("1件のダウンロードを削除しました"))
+        assertTrue(message.contains("削除中 1件"))
+    }
+
+    @Test(timeout = 5_000)
     fun `L12 ファイル削除失敗やDB削除失敗でFAILEDを返し削除中の同一動画再予約を拒否する`() = runBlocking {
         val db = linkedMapOf("sm1" to item("sm1", "r-1", DownloadStatus.COMPLETED))
         var failDbDelete = true

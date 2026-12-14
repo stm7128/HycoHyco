@@ -41,7 +41,7 @@ class QueueAwareSessionPlayer internal constructor(
         onDetachProxy = { proxy -> wrappedPlayer.removeListener(proxy) },
     )
 
-    private fun computeMergedCommandCodes(
+    internal fun computeMergedCommandCodes(
         baseCodes: Set<Int> = notificationBridge.readCommandCodes(wrappedPlayer),
     ): Set<Int> = mergeQueueCommandCodes(
         baseCommands = baseCodes,

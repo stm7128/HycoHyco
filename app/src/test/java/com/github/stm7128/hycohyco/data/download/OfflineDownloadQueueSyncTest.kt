@@ -37,6 +37,17 @@ class OfflineDownloadQueueSyncTest {
             excludeKey = DownloadReservationKey("sm3", "res-3"),
         )
         assertEquals(listOf(t1, t2), queue.toList())
+
+        // D01: Intent 解析純粋関数で欠落・空白予約 ID を破棄する
+        assertEquals(null, parseStartDownloadTask(null, "sm1", "res-1", "t"))
+        assertEquals(null, parseStartDownloadTask(OfflineDownloadService.ACTION_SYNC_QUEUED, "sm1", "res-1", "t"))
+        assertEquals(null, parseStartDownloadTask(OfflineDownloadService.ACTION_START_DOWNLOAD, "", "res-1", "t"))
+        assertEquals(null, parseStartDownloadTask(OfflineDownloadService.ACTION_START_DOWNLOAD, "sm1", null, "t"))
+        assertEquals(null, parseStartDownloadTask(OfflineDownloadService.ACTION_START_DOWNLOAD, "sm1", "   ", "t"))
+        assertEquals(
+            OfflineDownloadTask("sm1", "sm1", "res-1"),
+            parseStartDownloadTask(OfflineDownloadService.ACTION_START_DOWNLOAD, "sm1", "res-1", null),
+        )
     }
 
     @Test
@@ -152,6 +163,51 @@ class OfflineDownloadQueueSyncTest {
         }
         stalledJob.join()
     }
+
+    @Test(timeout = 5_000)
+    fun `D11_読込中待機currentと次フェーズ待機nextを同時にfailAllPendingWaitersで解放する`() = runBlocking {
+        val controller = ServiceQueueSyncController()
+        val (req1, w1) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        val (req2, w2) = OfflineDownloadQueueSyncNotifier.prepareWaiter()
+        val firstReadEntered = CompletableDeferred<Unit>()
+        val blockFirstRead = CompletableDeferred<Unit>()
+        val job = launch {
+            controller.requestSync(
+                syncRequestId = req1,
+                scope = this,
+                readTasks = {
+                    firstReadEntered.complete(Unit)
+                    blockFirstRead.await()
+                    emptyList()
+                },
+                onTasksReady = {},
+                onFinishedIdle = {},
+            )
+            firstReadEntered.await()
+            controller.requestSync(syncRequestId = req2, scope = this, readTasks = { emptyList() }, onTasksReady = {}, onFinishedIdle = {})
+            controller.failAllPendingWaiters(IllegalStateException("同時強制停止"))
+            assertTrue(w1.await().isFailure)
+            assertTrue(w2.await().isFailure)
+            blockFirstRead.complete(Unit)
+        }
+        job.join()
+    }
+
+    @Test
+    fun `D12_状態更新時のDB例外でもクラッシュせずfailedへ分類される`() {
+        val repo = InMemoryQueueSyncDownloadRepo().apply {
+            db["sm_miss"] = syncTestItem("sm_miss", "r1", DownloadStatus.QUEUED)
+            failUpdatesFor = setOf("sm_miss")
+        }
+        val outcome = confirmExpectedReservations(
+            expectedReservations = mapOf("sm_miss" to "r1"),
+            syncResult = Result.success(emptySet()),
+            downloadRepository = repo,
+        )
+        assertEquals(setOf("sm_miss"), outcome.failedIds)
+        assertTrue(outcome.confirmedIds.isEmpty())
+        assertTrue(outcome.obsoleteIds.isEmpty())
+    }
 }
 
 internal fun syncTestItem(
@@ -167,6 +223,7 @@ internal fun syncTestItem(
 internal class InMemoryQueueSyncDownloadRepo : DownloadRepository by syncUnusedProxy() {
     val db = linkedMapOf<String, DownloadedVideoItem>()
     var failReadsFor: Set<String> = emptySet()
+    var failUpdatesFor: Set<String> = emptySet()
 
     override fun getAllDownloads() = flowOf(db.values.toList())
     override fun getDownload(videoId: String): DownloadedVideoItem? {
@@ -194,6 +251,7 @@ internal class InMemoryQueueSyncDownloadRepo : DownloadRepository by syncUnusedP
         errorMessage: String?,
         expectedReservationId: String?,
     ): Boolean {
+        if (videoId in failUpdatesFor) throw IOException("DB 書込失敗")
         if (expectedReservationId != null && expectedReservationId.isBlank()) return false
         val cur = db[videoId] ?: return false
         if (cur.status != expectedStatus) return false

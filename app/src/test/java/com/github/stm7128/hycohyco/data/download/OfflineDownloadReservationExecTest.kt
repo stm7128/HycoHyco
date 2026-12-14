@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.data.download
 
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,5 +85,39 @@ class OfflineDownloadReservationExecTest {
             deletePartialFiles = { error("予約不一致でファイル削除した") },
         )
         assertEquals(DownloadStatus.DOWNLOADING, repo.db["sm_rec"]?.status)
+    }
+
+    @Test
+    fun `D08_OfflineDownloadManager起動時復旧が旧空予約へ採番しsyncQueuedAndAwaitへ渡す`() = runBlocking {
+        val repo = InMemoryQueueSyncDownloadRepo().apply {
+            db["sm_legacy"] = syncTestItem("sm_legacy", reservationId = "", status = DownloadStatus.QUEUED)
+            db["sm_active"] = syncTestItem("sm_active", reservationId = "res-ok", status = DownloadStatus.QUEUED)
+        }
+        var syncedKeys: Set<DownloadReservationKey> = emptySet()
+        val manager = OfflineDownloadManager(
+            downloadRepository = repo,
+            offlineDownloader = null,
+            startService = { _, _, _ -> },
+            syncQueuedAndAwait = {
+                syncedKeys = repo.db.values
+                    .filter { it.status == DownloadStatus.QUEUED && it.reservationId.isNotBlank() }
+                    .map { DownloadReservationKey(it.videoId, it.reservationId) }
+                    .toSet()
+                Result.success(syncedKeys)
+            },
+        )
+
+        manager.recoverInterruptedDownloads()
+
+        val assignedId = repo.db["sm_legacy"]?.reservationId.orEmpty()
+        assertFalse(assignedId.isBlank())
+        assertEquals(DownloadStatus.QUEUED, repo.db["sm_legacy"]?.status)
+        assertEquals(
+            setOf(
+                DownloadReservationKey("sm_legacy", assignedId),
+                DownloadReservationKey("sm_active", "res-ok"),
+            ),
+            syncedKeys,
+        )
     }
 }

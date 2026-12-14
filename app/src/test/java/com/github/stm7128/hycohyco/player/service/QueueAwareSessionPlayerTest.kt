@@ -147,4 +147,87 @@ class QueueAwareSessionPlayerTest {
         assertFalse(registry.contains("L1"))
         assertFalse(registry.contains("L2"))
     }
+
+    @Test
+    fun `P01_実インスタンスのisCommandAvailableと通知ブリッジ生成コマンド集合が一致する`() {
+        val state = FakePlayerState()
+        val bridge = PlaybackQueueBridge()
+        val owner = Any()
+        bridge.attachNavigator(owner, onSkipPrevious = { true }, onSkipNext = { true })
+        bridge.updateAvailability(owner, QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = false))
+
+        var transitioning = false
+        val testNotificationBridge = object : SessionNotificationBridge {
+            override fun readCommandCodes(player: Player): Set<Int> = setOf(
+                Player.COMMAND_PLAY_PAUSE,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+            )
+            override fun buildCommands(codes: Set<Int>): Player.Commands = error("JVM では buildCommands を呼ばない")
+            override fun extractCommandCodes(commands: Player.Commands): Set<Int> = emptySet()
+            override fun extractEventCodes(events: Player.Events): List<Int> = emptyList()
+            override fun dispatchCommandsChanged(listener: Player.Listener, codes: Set<Int>) = Unit
+            override fun dispatchEvents(listener: Player.Listener, player: Player, eventCodes: List<Int>) = Unit
+        }
+        val controlDelegate = object : PlaybackSessionControlDelegate {
+            override val isTransitioning: Boolean get() = transitioning
+        }
+        val wrapper = QueueAwareSessionPlayer(fakePlayer(state), bridge, controlDelegate, testNotificationBridge)
+
+        val expectedNonTrans = wrapper.computeMergedCommandCodes()
+        for (cmd in listOf(
+            Player.COMMAND_PLAY_PAUSE,
+            Player.COMMAND_SEEK_BACK,
+            Player.COMMAND_SEEK_FORWARD,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        )) {
+            assertEquals("コマンド $cmd の一致", cmd in expectedNonTrans, wrapper.isCommandAvailable(cmd))
+        }
+        assertTrue(wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+        assertFalse(wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+        assertTrue(wrapper.isCommandAvailable(Player.COMMAND_SEEK_BACK))
+
+        transitioning = true
+        val expectedTrans = wrapper.computeMergedCommandCodes()
+        assertFalse(wrapper.isCommandAvailable(Player.COMMAND_SEEK_BACK))
+        assertFalse(wrapper.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+        assertTrue(wrapper.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+        assertEquals(expectedTrans.contains(Player.COMMAND_SEEK_BACK), wrapper.isCommandAvailable(Player.COMMAND_SEEK_BACK))
+    }
+
+    @Test
+    fun `P16_dispose後に共有Playerへ新ラッパーを再接続してもスキップとリスナーが正常動作する`() {
+        val state = FakePlayerState()
+        val basePlayer = fakePlayer(state)
+        val bridge = PlaybackQueueBridge()
+        val owner = Any()
+        var nextCount = 0
+        bridge.attachNavigator(owner, onSkipPrevious = { true }, onSkipNext = { nextCount++; true })
+        bridge.updateAvailability(owner, QueueSkipAvailability(isQueueActive = true, canSkipPrevious = false, canSkipNext = true))
+
+        val first = QueueAwareSessionPlayer(basePlayer, bridge)
+        val l1 = object : Player.Listener {}
+        first.addListener(l1)
+        assertEquals(1, state.listeners.size)
+        first.dispose()
+        assertFalse(state.releaseCalled)
+        assertEquals(0, state.listeners.size)
+
+        val second = QueueAwareSessionPlayer(basePlayer, bridge)
+        val l2 = object : Player.Listener {}
+        second.addListener(l2)
+        second.seekToNext()
+        assertEquals(1, nextCount)
+        assertEquals(1, state.listeners.size)
+        second.release()
+        assertFalse(state.releaseCalled)
+        assertEquals(0, state.listeners.size)
+    }
 }

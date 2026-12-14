@@ -21,7 +21,7 @@ class DanmakuLayoutTimingAndFixedTest {
     ) = CommentItem(id = id, no = 1L, vposMs = vposMs, body = body, position = position, size = size)
 
     @Test
-    fun `F01_F02_F03_NAKAは互換前1秒時間窓で負startMsを保持しstartMs昇順にソートされる`() {
+    fun `F02_F03_NAKAは互換前1秒時間窓で負startMsを保持しstartMs昇順にソートされる`() {
         val items = DanmakuLayoutEngine.buildRenderItems(
             comments = listOf(
                 comment("n0", vposMs = 0L, body = "冒頭"),
@@ -44,7 +44,7 @@ class DanmakuLayoutTimingAndFixedTest {
     }
 
     @Test
-    fun `F04_F05_vpos0の同時複数NAKAが負startMsでも複数レーンに分散する`() {
+    fun `F01_vpos0の同時複数NAKAが負startMsでも複数レーンに分散する`() {
         val comments = (1..5).map { comment("n$it", vposMs = 0L, body = "コメント$it") }
         val items = DanmakuLayoutEngine.buildRenderItems(comments)
         assertEquals(5, items.map { it.virtualY }.toSet().size)
