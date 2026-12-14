@@ -390,10 +390,11 @@ sequenceDiagram
 
 ### 5.1 「あとで見る」一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/watch-later?page={page}&pageSize={pageSize}&sortKey={sortKey}&sortOrder={sortOrder}`（現行クライアント既定値: `pageSize=100`。M67-0 時点の実装は最大 `10` ページ固定かつ 2 ページ目以降の失敗で部分結果を返す制限あり）
-- **公式 Web UI 実測（2026-12-14）**:
-  - 公式 UI の並び替え選択肢 20 種（10 軸 × asc/desc）は `addedAt`, `title`, **`memo`**（`メモ昇順/降順`）, `registeredAt`, `viewCount`, `lastCommentTime`（`コメントが新しい順/古い順`）, `commentCount`, `likeCount`, `mylistCount`, `duration` を送信し、全 10 軸 × asc/desc で HTTP `200` を確認済み（9 軸で asc/desc 先頭 `itemId` 差異を確認、`memo` はテスト時メモ未設定により同一）。
-  - `data.watchLater.items[]` 要素キー: `itemId`, `watchId`, **`memo`**, **`decoratedMemoHtml`**, `addedAt`, `video`, `status`（`"public"` / `"hidden"` を観測）。マイリスト側の `description` / `mylistComment` と異なり、あとで見るは **`memo`** フィールド／パラメーターを使用する。
-- **残る未確認事項**: `data.watchLater.totalCount`・`hasNext`・非空 `memo` 時の昇降順・削除／非公開混在時の総数仕様（Cookie なし時は `401 UNAUTHORIZED`）。
+- **認証実測・公式 Web UI 実測（2026-12-14〜15）**:
+  - `data.watchLater` フィールド（全 4 キー）: `items`, `hasInvisibleItems`, `totalCount`, `hasNext`。
+  - `items[]` 要素キー（全 7 キー）: `itemId`, `watchId`, **`memo`**, **`decoratedMemoHtml`**, `addedAt`, `status`（`"public"` / `"hidden"` を観測）, `video`。マイリスト側の `description` / `mylistComment` と異なり、あとで見るは **`memo`** フィールド／パラメーターを使用する。
+  - 公式 UI の並び替え選択肢 20 種（10 軸 × asc/desc）は `addedAt`, `title`, **`memo`**（`メモ昇順/降順`）, `registeredAt`, `viewCount`, `lastCommentTime`（`コメントが新しい順/古い順`）, `commentCount`, `likeCount`, `mylistCount`, `duration` を送信し、全 10 軸 × asc/desc で HTTP `200` を確認済み（9 軸で asc/desc 先頭 `itemId` 差異を確認、`memo` はメモ未設定標本により同一。非空 `memo` 時のサーバー比較順は別途確認対象）。
+  - Cookie なし時は `401 UNAUTHORIZED`。
 - **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`
 
 ### 5.2 マイリスト一覧
@@ -408,12 +409,13 @@ sequenceDiagram
   - ※注意: 自身の非公開マイリスト（`isPublic: false`）に対して `v2/mylists/{id}` を呼び出すと、ログインセッションがあっても `403 FORBIDDEN` となるため、`v1/users/me/mylists/{id}` を優先使用すること。
   - ※実装知見（`NicoCloudApiClient`）: 現行実装はログイン中に `/v1/users/me/mylists/{mylistId}` が失敗すると理由を区別せず `/v2/mylists/{mylistId}` へフォールバックし、動画一覧は最大 `10` ページ（`pageSize=100`）で打ち切り、`fetchMylistDetail` は 1 ページ目のみ取得している（M67 で解消予定）。
 - **公開マイリスト (`v2/mylists/{id}`) のレスポンス仕様（2026-12-14 観測: `mylistId=24972054`・全 337 件）**:
-  - `data.mylist` フィールド: `id`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `items`, `totalItemCount`, `hasNext`, `isPublic`, `owner`, `hasInvisibleItems`, `followerCount`, `isFollowing`。総数キーは `totalCount` ではなく **`totalItemCount`**（1〜3 ページ目各 100 件 `hasNext=true`、4 ページ目 37 件 `hasNext=false`）。
-  - `items[]` 要素: `itemId`, `watchId`, `description`（メモ本文）, `decoratedDescriptionHtml`, `addedAt`, `status`（`"public"` / `"deleted"` 等）, `video`。`status == "deleted"` の項目も `items[]` と `totalItemCount` に含まれ、標本では `public` 329 件 + `deleted` 8 件 = 337 件（`video.title = "削除された動画"`, `video.duration = 0` 等）となる。
+  - `data.mylist` フィールド（全 14 キー）: `id`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `items`, `totalItemCount`, `hasNext`, `isPublic`, `owner`, `hasInvisibleItems`, `followerCount`, `isFollowing`。総数キーは `totalCount` ではなく **`totalItemCount`**（1〜3 ページ目各 100 件 `hasNext=true`、4 ページ目 37 件 `hasNext=false`）。
+  - `items[]` 要素（全 7 キー）: `itemId`, `watchId`, `description`（メモ本文）, `decoratedDescriptionHtml`, `addedAt`, `status`（`"public"` / `"deleted"` 等）, `video`。`status == "deleted"` の項目も `items[]` と `totalItemCount` に含まれ、標本では `public` 329 件 + `deleted` 8 件 = 337 件（`video.title = "削除された動画"`, `video.duration = 0` 等）となる。
   - 存在しないマイリスト ID は `404 NOT_FOUND`。
-- **自分用マイリスト (`v1/users/me/mylists/{id}`) の公式 Web 実測と残る未確認事項（2026-12-14）**:
-  - 公式 UI の並び替え選択肢 20 種（`addedAt`, `title`, `mylistComment`, `registeredAt`, `viewCount`, `lastCommentTime`, `commentCount`, `likeCount`, `mylistCount`, `duration`）は全 10 軸 × asc/desc で HTTP `200` かつ先頭項目の変化を確認済み。存在しない ID（`999999999999`）は `404 NOT_FOUND`。Cookie なし時は `401 UNAUTHORIZED`。
-  - 残る未確認事項: 他人の公開マイリスト（例: `24972054`）へログイン中に `v1/users/me/mylists/{id}` を直接 GET した際の HTTP ステータス／`errorCode`、`data.mylist` 内の `totalItemCount`/`hasNext`/`isPublic` フィールド構成、`defaultSortKey != addedAt` 時の省略時挙動。
+- **自分用マイリスト (`v1/users/me/mylists/{id}`) の認証実測仕様（2026-12-14〜15）**:
+  - `data.mylist` の 14 キーおよび `items[]` の 7 キーは `v2/mylists/{id}` と同一（`isPublic`, `totalItemCount`, `hasNext`, `defaultSortKey`, `defaultSortOrder`, `items[].description`, `items[].status` を含む）。
+  - 公式 UI の並び替え選択肢 20 種（`addedAt`, `title`, `mylistComment`, `registeredAt`, `viewCount`, `lastCommentTime`, `commentCount`, `likeCount`, `mylistCount`, `duration`）は全 10 軸 × asc/desc で HTTP `200` かつ先頭項目の変化を確認済み。
+  - **他人の公開マイリスト vs 存在しない ID の判別**: ログイン中に他人の公開マイリスト（`24972054`）へ `v1/users/me/mylists/{id}` を直接送信すると HTTP **`404 NOT_FOUND`** が返り、存在しない ID（`999999999999`）の **`404 NOT_FOUND`** と応答上区別できない（Cookie なし時は `401 UNAUTHORIZED`）。そのため所有者不明のマイリストで公開側へ切り替えるには、同一セッション世代の `v1/users/me/mylists` 所有一覧を網羅的に確認し、非所有が確定した場合のみ `v2/mylists/{id}` へ移る必要がある。
 - **サムネイル解決フォールバック (`CloudVideoItemDto.toVideoSummary`)**:
   - `thumbnail` の一部フィールドは `null` ではなく空文字 `""` が返ることがあるため、単純な `?:` ではなく `isNotBlank()` 判定で `largeUrl -> middleUrl -> url -> shortUrl -> short` の順に解決する。また `contentType` 欠損時は動画 ID の `ss` プレフィックスで `"short"` / `"long"` を補完する。
 - **ヘッダー**: `X-Frontend-Id: 6`, `Cookie: user_session=...`（公開経路 `v2/mylists/{id}` は Cookie 不要）
@@ -573,7 +575,8 @@ sequenceDiagram
 - **メモ欄パラメーターの相違（重要）**: 公式マイリスト（公開・自分用とも）は `sortKey=mylistComment` / アイテム `description` を使用する一方、「あとで見る」は `sortKey=memo` / アイテム `memo` を使用する。
 - **ページング終端仕様（観測済み）**:
   - `v3/users/{id}/videos`: `data.totalCount` と `items[].essential`。ページは `page` (1始まり) / `pageSize` (アプリ既定 `25`)。
-  - `v2/mylists/{id}`: `data.mylist.totalItemCount` と `data.mylist.hasNext`（`pageSize=100` 確認済み）。
+  - `v2/mylists/{id}`・`v1/users/me/mylists/{id}`: 共通の 14 キー構造で `data.mylist.totalItemCount` と `data.mylist.hasNext`（`pageSize=100` 確認済み）。
+  - `v1/users/me/watch-later`: `data.watchLater.totalCount` と `data.watchLater.hasNext`。
   - `v1/series/{id}`: `data.hasNext` **なし**。`data.totalCount` と `items` 配列のみ。無指定時は 178 件（100 件超）も一括返却、明示 `page` / `pageSize=100` 分割と同一順序・境界を確認。
 
 ---
