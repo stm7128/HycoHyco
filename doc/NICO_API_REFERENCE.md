@@ -665,7 +665,7 @@ sequenceDiagram
   - **注意点**: レスポンスは `data.user` 配下に格納される場合と、`data` 直下にフラットに展開される場合の両方があるため、デコード時に `data.user` 優先のフォールバックを持たせる。
 - **投稿者プロフィール (`NicoUserApiClient.fetchOwnerProfile`)**:
   - **URL**: `GET https://nvapi.nicovideo.jp/v1/users/{userId}`
-  - **取得可能データ**: `nickname`, `icons.large` / `icons.small`, `description` / `strippedDescription`, `followeeCount`, `followerCount`, `relationships.sessionUser.isFollowing`, `relationships.isMe`
+  - **取得可能データ**: `nickname`, `icons.large` / `icons.small`, `description` / `strippedDescription`, `isPremium` (`true`/`false`), `registeredVersion` (`"(Re:turn)"` 等), `followeeCount`, `followerCount`, `relationships.sessionUser.isFollowing`, `relationships.isMe`
 
 ### 8.2 投稿者の投稿動画・ショート一覧
 - **URL**: `GET https://nvapi.nicovideo.jp/v3/users/{userId}/videos?pageSize={pageSize}&page={page}&sortKey={sortKey}&sortOrder={sortOrder}`

@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
+import com.github.stm7128.hycohyco.domain.model.formatRegisteredVersionLabel
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -109,7 +110,9 @@ class NicoUserApiClient(
             iconUrl = user.icons?.large?.ifBlank { user.icons.small }.orEmpty(),
             description = user.description,
             followeeCount = user.followeeCount,
-            followerCount = user.followerCount
+            followerCount = user.followerCount,
+            isPremium = user.isPremium,
+            registeredVersion = formatRegisteredVersionLabel(user.registeredVersion),
         )
     }
 

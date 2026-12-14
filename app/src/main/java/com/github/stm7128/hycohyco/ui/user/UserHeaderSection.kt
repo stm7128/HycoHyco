@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.user
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.domain.model.formatRegisteredVersionLabel
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.common.HycoFollowButton
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
@@ -102,11 +104,34 @@ fun UserHeaderSection(
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
                     )
-                    HycoText(
-                        text = "ユーザーID: $userId",
-                        fontSize = 12.sp,
-                        color = colors.onSurfaceVariant
-                    )
+                    val versionLabel = formatRegisteredVersionLabel(profile?.registeredVersion)
+                    val isPremium = profile?.isPremium
+                    val idText = buildString {
+                        append("ID: ")
+                        append(userId)
+                        if (versionLabel.isNotEmpty()) {
+                            append(' ')
+                            append(versionLabel)
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        HycoText(
+                            text = idText,
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariant,
+                        )
+                        if (isPremium != null) {
+                            HycoText(
+                                text = if (isPremium) "プレミアム会員" else "一般会員",
+                                fontSize = 12.sp,
+                                fontWeight = if (isPremium) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isPremium) colors.nicoruAccent else colors.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
 

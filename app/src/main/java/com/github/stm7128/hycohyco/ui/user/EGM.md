@@ -9,7 +9,7 @@ Creator/user profile modal sheet package supporting user info display, clickable
 - `[UserVideoPagingState.kt:UserVideoPagingState]` - 投稿動画・ショートタブ共通のサーバー並び替え（世代管理・A→B→A 切替・連打抑止・失敗時完成一覧維持）・生件数ベースの継続判定・異常重複停止・手動再試行コントローラ。
 - `[UserVideoTabContent.kt:UserVideoTabContent]` - サーバー順そのままの動画一覧・常時表示 `VideoSortBar`・初回/並び替え/追加失敗の個別案内・短尺および欠損行のみのページ対応末尾監視を提供する。
 - `[UserDetailOperations.kt:toggleFollow]`, `[UserDetailOperations.kt:dismissFollowFeedback]`, `[UserDetailOperations.kt:loadNextUserDetailPage]` - `SessionRequestGuard` 引き渡し対応のフォロー／解除トグル処理およびフォロー系タブの追加ページ読込拡張関数。
-- `[UserHeaderSection.kt:UserHeaderSection]` - アイコン・ニックネーム・ID・フォロー中/フォロワー数・共通 `HycoFollowButton`・フォローエラー通知・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` 折りたたみ概要文・常駐 `HycoUrlShareSheet` を備えるプロフィールヘッダー。
+- `[UserHeaderSection.kt:UserHeaderSection]` - アイコン・ニックネーム・ID（`registeredVersion` の `(...)` 表記および `isPremium` 取得後の「プレミアム会員／一般会員」表示付き）・フォロー中/フォロワー数・共通 `HycoFollowButton`・フォローエラー通知・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` 折りたたみ概要文・常駐 `HycoUrlShareSheet` を備えるプロフィールヘッダー。
 - `[UserItemDetailView.kt:UserItemDetailView]` / `[UserDetailDrillDown.kt:UserDetailDrillDownContent]` - `CollectionDetailState` 連携のシリーズ／公開マイリストドリルダウン一覧（`VideoSortBar`・エラー維持/再試行・複合行キー・`isPublic` 共有制限・`onVideoItemClick` 対応）。
 - `[UserRelationshipTab.kt:UserFolloweesTab]`, `[UserRelationshipTab.kt:UserFollowersTab]`, `[UserRelationshipTab.kt:UserRelationshipUsersTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))` を用いる無限スクロールフォロー中／フォロワー一覧。
 - `[UserTabViews.kt:UserSeriesTab]`, `[UserTabViews.kt:UserMylistsTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))`・`HycoTheme.colors` によるシリーズ／公開マイリストタブ。

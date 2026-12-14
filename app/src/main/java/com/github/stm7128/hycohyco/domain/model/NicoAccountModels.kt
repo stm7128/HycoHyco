@@ -68,8 +68,24 @@ data class OwnerProfile(
     val iconUrl: String = "",
     val description: String = "",
     val followeeCount: Long = 0L,
-    val followerCount: Long = 0L
+    val followerCount: Long = 0L,
+    val isPremium: Boolean? = null,
+    val registeredVersion: String = "",
 )
+
+/**
+ * 登録時ニコニコバージョン文字列を `(...)` 表記へ正規化する（空値や括弧のみは空文字）。
+ */
+fun formatRegisteredVersionLabel(raw: String?): String {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isEmpty()) return ""
+    val inner = if (trimmed.startsWith('(') && trimmed.endsWith(')') && trimmed.length >= 2) {
+        trimmed.substring(1, trimmed.length - 1).trim()
+    } else {
+        trimmed
+    }
+    return if (inner.isEmpty()) "" else "($inner)"
+}
 
 /**
  * 投稿者動画・ショート一覧の 1 ページ分の結果

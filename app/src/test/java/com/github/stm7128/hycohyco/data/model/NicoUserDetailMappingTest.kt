@@ -3,10 +3,20 @@ package com.github.stm7128.hycohyco.data.model
 import com.github.stm7128.hycohyco.data.api.NicoApiConstants
 import com.github.stm7128.hycohyco.data.api.NicoApiException
 import com.github.stm7128.hycohyco.data.api.NicoUserApiClient
+import com.github.stm7128.hycohyco.domain.model.formatRegisteredVersionLabel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -147,5 +157,40 @@ class NicoUserDetailMappingTest {
                 UserVideosRootDto(meta = CloudMetaDto(400, "INVALID_PARAMETER"), data = UserVideosDataDto())
             )
         }
+    }
+
+    @Test
+    fun `ユーザー詳細のisPremiumとregisteredVersionが取得変換され括弧は重複しない`() = runBlocking {
+        val bodies = ArrayDeque(
+            listOf(
+                """{"meta":{"status":200},"data":{"user":{"id":139886408,"nickname":"ゲスト","isPremium":true,"registeredVersion":"(Re:turn)","followeeCount":19,"followerCount":0}}}""",
+                """{"meta":{"status":200},"data":{"user":{"id":1,"nickname":"古参","isPremium":false,"registeredVersion":"β","followeeCount":0,"followerCount":1}}}""",
+                """{"meta":{"status":200},"data":{"user":{"id":2,"nickname":"不明"}}}""",
+            )
+        )
+        val client = HttpClient(MockEngine) {
+            engine {
+                addHandler {
+                    respond(bodies.removeFirst(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            }
+        }
+        client.use { http ->
+            val api = NicoUserApiClient(http)
+            val p1 = api.fetchOwnerProfile(139886408L).getOrThrow()
+            assertEquals(true, p1.isPremium)
+            assertEquals("(Re:turn)", p1.registeredVersion)
+
+            val p2 = api.fetchOwnerProfile(1L).getOrThrow()
+            assertEquals(false, p2.isPremium)
+            assertEquals("(β)", p2.registeredVersion)
+
+            val p3 = api.fetchOwnerProfile(2L).getOrThrow()
+            assertNull(p3.isPremium)
+            assertEquals("", p3.registeredVersion)
+        }
+        assertEquals("", formatRegisteredVersionLabel("  "))
+        assertEquals("", formatRegisteredVersionLabel("()"))
+        assertEquals("(く)", formatRegisteredVersionLabel(" (く) "))
     }
 }
