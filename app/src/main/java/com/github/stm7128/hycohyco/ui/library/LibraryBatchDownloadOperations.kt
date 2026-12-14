@@ -1,7 +1,10 @@
 package com.github.stm7128.hycohyco.ui.library
 
+import com.github.stm7128.hycohyco.data.download.BatchEnqueueAccountBinding
 import com.github.stm7128.hycohyco.domain.model.DownloadType
+import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.launch
 
 internal enum class BatchDownloadOrigin {
@@ -56,13 +59,27 @@ internal fun LibraryViewModel.enqueueBatchDownloads(
         updateUiState { it.copy(actionMessage = "表示対象またはアカウントが変更されたため一括保存を中止しました") }
         return
     }
-    enqueueBatchDownloads(snapshot.videos, downloadType)
+    val binding = if (snapshot.origin == BatchDownloadOrigin.LOCAL_PLAYLIST) {
+        null
+    } else {
+        BatchEnqueueAccountBinding(
+            ownerAccountKey = DownloadedVideoItem.accountKeyForSession(guard.userId, guard.isLoggedIn),
+            expectedSessionGeneration = guard.generation,
+        )
+    }
+    enqueueBatchDownloads(snapshot.videos, downloadType, accountBinding = binding, expectedGuard = if (binding != null) guard else null)
 }
 
-fun LibraryViewModel.enqueueBatchDownloads(videos: List<VideoSummary>, downloadType: DownloadType) {
+fun LibraryViewModel.enqueueBatchDownloads(
+    videos: List<VideoSummary>,
+    downloadType: DownloadType,
+    accountBinding: BatchEnqueueAccountBinding? = null,
+    expectedGuard: SessionRequestGuard? = null,
+) {
     val manager = offlineDownloadManager ?: return
     scope.launch {
-        val result = manager.enqueueBatch(videos, uiState.value.downloads, downloadType)
+        val result = manager.enqueueBatch(videos, uiState.value.downloads, downloadType, accountBinding = accountBinding)
+        if (expectedGuard != null && !isSessionCurrent(expectedGuard)) return@launch
         updateUiState { it.copy(actionMessage = result.actionMessage()) }
     }
 }

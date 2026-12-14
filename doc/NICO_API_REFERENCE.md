@@ -389,7 +389,7 @@ sequenceDiagram
 ## 5. 公式クラウドライブラリ API (あとで見る・マイリスト)
 
 ### 5.1 「あとで見る」一覧
-- **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/watch-later?page={page}&pageSize={pageSize}&sortKey={sortKey}&sortOrder={sortOrder}`（現行クライアント既定値: `pageSize=100`。M67-0 時点の実装は最大 `10` ページ固定かつ 2 ページ目以降の失敗で部分結果を返す制限あり）
+- **URL**: `GET https://nvapi.nicovideo.jp/v1/users/me/watch-later?page={page}&pageSize={pageSize}&sortKey={sortKey}&sortOrder={sortOrder}`（現行クライアント既定値: `pageSize=100`、安全上限 `100` ページ。M67-0 時点の旧実装には最大 `10` ページ固定・部分結果返却の制限があったが、現行の `CollectionPageLoader` では全ページ確定成功のみを採用する）
 - **認証実測・公式 Web UI 実測（2026-12-14〜15）**:
   - `data.watchLater` フィールド（全 4 キー）: `items`, `hasInvisibleItems`, `totalCount`, `hasNext`。
   - `items[]` 要素キー（全 7 キー）: `itemId`, `watchId`, **`memo`**, **`decoratedMemoHtml`**, `addedAt`, `status`（`"public"` / `"hidden"` を観測）, `video`。マイリスト側の `description` / `mylistComment` と異なり、あとで見るは **`memo`** フィールド／パラメーターを使用する。
@@ -408,7 +408,7 @@ sequenceDiagram
   - 自身のアカウントのマイリスト（非公開含む）: `GET https://nvapi.nicovideo.jp/v1/users/me/mylists/{mylistId}?page={page}&pageSize={pageSize}`
   - 他人の公開マイリスト: `GET https://nvapi.nicovideo.jp/v2/mylists/{mylistId}?page={page}&pageSize={pageSize}`
   - ※注意: 自身の非公開マイリスト（`isPublic: false`）に対して `v2/mylists/{id}` を呼び出すと、ログインセッションがあっても `403 FORBIDDEN` となるため、`v1/users/me/mylists/{id}` を優先使用すること。
-  - ※実装知見（`NicoCloudApiClient`）: 現行実装はログイン中に `/v1/users/me/mylists/{mylistId}` が失敗すると理由を区別せず `/v2/mylists/{mylistId}` へフォールバックし、動画一覧は最大 `10` ページ（`pageSize=100`）で打ち切り、`fetchMylistDetail` は 1 ページ目のみ取得している（M67 で解消予定）。
+  - ※実装契約（`CloudCollectionReader` / `NicoCollectionPageApi`）: M67-0 時点の旧 `NicoCloudApiClient` 実装には `10` ページ打ち切り・理由不問フォールバック・1 ページ目のみの `fetchMylistDetail` があった。現行実装では入口別（`OWNED` / `PUBLIC` / `UNKNOWN_OWNER`）に経路を固定し、`UNKNOWN_OWNER` での初回 `404` かつ同一セッション世代の所有一覧（`/v1/users/me/mylists`, `pageSize=50` 上限）完全性検証・対象不在確定時のみ Cookie なしの `v2/mylists/{id}` へ切り替え、`CollectionPageLoader` で最大 `100` ページまで全件取得する。
 - **公開マイリスト (`v2/mylists/{id}`) のレスポンス仕様（2026-12-14 観測: `mylistId=24972054`・全 337 件）**:
   - `data.mylist` フィールド（全 14 キー）: `id`, `name`, `description`, `decoratedDescriptionHtml`, `defaultSortKey`, `defaultSortOrder`, `items`, `totalItemCount`, `hasNext`, `isPublic`, `owner`, `hasInvisibleItems`, `followerCount`, `isFollowing`。総数キーは `totalCount` ではなく **`totalItemCount`**（1〜3 ページ目各 100 件 `hasNext=true`、4 ページ目 37 件 `hasNext=false`）。
   - `items[]` 要素（全 7 キー）: `itemId`, `watchId`, `description`（メモ本文）, `decoratedDescriptionHtml`, `addedAt`, `status`（`"public"` / `"deleted"` 等）, `video`。`status == "deleted"` の項目も `items[]` と `totalItemCount` に含まれ、標本では `public` 329 件 + `deleted` 8 件 = 337 件（`video.title = "削除された動画"`, `video.duration = 0` 等）となる。

@@ -127,6 +127,65 @@ class LibraryCloudSortF4Test {
         assertEquals(2, mylistCalls)
     }
 
+    @Test
+    fun `一括保存完了前にセッション交代したら新世代へ旧処理の結果を通知しない`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val sessionFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "user_session=A"))
+        val syncGate = kotlinx.coroutines.CompletableDeferred<Result<Set<com.github.stm7128.hycohyco.data.download.DownloadReservationKey>>>()
+        val downloadRepo = object : com.github.stm7128.hycohyco.domain.repository.DownloadRepository by f4UnusedProxy() {
+            override fun getAllDownloads() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem>>()
+            override fun reserveDownload(item: com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem) =
+                com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult.Enqueued
+        }
+        val tracker = AccountSessionTracker(
+            object : AuthRepository by f4UnusedProxy() { override val userSession = sessionFlow },
+            scope,
+        )
+        val manager = com.github.stm7128.hycohyco.data.download.OfflineDownloadManager(
+            downloadRepository = downloadRepo,
+            offlineDownloader = null,
+            startService = { _, _, _ -> },
+            syncQueuedAndAwait = { syncGate.await() },
+            accountSessionTracker = tracker,
+        )
+        val cloudRepo = object : CloudLibraryRepository by f4UnusedProxy() {
+            override val cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>()
+            override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?) =
+                Result.success(
+                    LoadedVideoCollection(
+                        target = target,
+                        metadata = CollectionMetadata.WatchLater,
+                        videos = listOf(VideoSummary("sm1", "V1", 1, 0, 0, 0, 60, "", "", cloudItemId = 1L)),
+                        requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+                        appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+                        availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
+                    )
+                )
+        }
+        val libRepo = object : LibraryRepository by f4UnusedProxy() {
+            override fun getWatchHistory() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.WatchHistoryItem>>()
+            override fun getPlaylists() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.LocalPlaylist>>()
+        }
+        val authRepo = object : AuthRepository by f4UnusedProxy() { override val userSession = sessionFlow }
+        val vm = LibraryViewModel(libRepo, manager, authRepo, cloudRepo, null, tracker, scope)
+
+        vm.selectSubTab(LibrarySubTab.MYLIST)
+        vm.selectMylistSubTab(MylistSubTab.WATCH_LATER)
+        val snapshot = BatchDownloadSnapshot(
+            origin = BatchDownloadOrigin.WATCH_LATER,
+            detailId = null,
+            sessionGeneration = vm.uiState.value.sessionGeneration,
+            videos = vm.uiState.value.watchLaterVideos,
+        )
+        vm.enqueueBatchDownloads(snapshot, com.github.stm7128.hycohyco.domain.model.DownloadType.VIDEO_AND_DANMAKU)
+
+        // sync 完了前に B へ交代
+        sessionFlow.value = UserSession(userId = 2L, userSessionCookie = "user_session=B")
+        syncGate.complete(Result.success(emptySet()))
+        kotlinx.coroutines.delay(50)
+        assertNull(vm.uiState.value.actionMessage)
+    }
+
     private fun createVm(
         scope: CoroutineScope,
         requests: MutableList<VideoSortOrder?>,

@@ -152,6 +152,7 @@ val appModule = module {
             downloadRepository = get(),
             offlineDownloader = get(),
             authPreferencesDataSource = get(),
+            accountSessionTracker = get(),
         )
     }
 

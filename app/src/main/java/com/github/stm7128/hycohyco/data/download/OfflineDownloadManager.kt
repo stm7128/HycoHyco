@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.util.safeLogE
 import com.github.stm7128.hycohyco.util.safeLogW
 import java.util.UUID
@@ -37,16 +38,19 @@ class OfflineDownloadManager internal constructor(
     private val startService: (videoId: String, title: String, reservationId: String) -> Unit,
     private val syncQueuedAndAwait: suspend (List<DownloadReservationKey>) -> Result<Set<DownloadReservationKey>>,
     private val deletePartialFiles: (String) -> Unit = { videoId -> offlineDownloader?.deleteDownloadedFiles(videoId) },
+    private val accountSessionTracker: AccountSessionTracker? = null,
 ) {
     constructor(
         context: Context,
         downloadRepository: DownloadRepository,
         offlineDownloader: OfflineDownloader,
         authPreferencesDataSource: AuthPreferencesDataSource? = null,
+        accountSessionTracker: AccountSessionTracker? = null,
     ) : this(
         downloadRepository = downloadRepository,
         offlineDownloader = offlineDownloader,
         authPreferencesDataSource = authPreferencesDataSource,
+        accountSessionTracker = accountSessionTracker,
         startService = { videoId, title, reservationId ->
             OfflineDownloadService.startDownload(context, videoId, title, reservationId)
         },
@@ -171,52 +175,21 @@ class OfflineDownloadManager internal constructor(
     suspend fun enqueueBatch(
         videos: List<VideoSummary>,
         existingDownloads: List<DownloadedVideoItem>,
-        downloadType: DownloadType
+        downloadType: DownloadType,
+        accountBinding: BatchEnqueueAccountBinding? = null,
     ): BatchEnqueueResult = withContext(Dispatchers.IO) {
-        recoverInterruptedDownloads()
-        val accountKey = resolveCurrentAccountKey()
-        val accumulator = stateMutex.withLock {
-            val latestDownloads = runCatching { downloadRepository.getAllDownloads().firstOrNull() }.getOrNull()
-                ?: existingDownloads
-            val candidates = filterEnqueueableVideos(videos, latestDownloads)
-            BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size).also { acc ->
-                for (video in candidates) {
-                    val reservationId = UUID.randomUUID().toString()
-                    val item = DownloadedVideoItem(
-                        videoId = video.contentId,
-                        title = video.title,
-                        durationMs = video.lengthSeconds * 1_000L,
-                        ownerName = video.ownerName,
-                        thumbnailUrl = video.thumbnailUrl,
-                        downloadType = downloadType,
-                        ownerAccountKey = accountKey,
-                        reservationId = reservationId,
-                    )
-                    val result = try {
-                        offlineDownloadOperations.reserve(item.videoId) { downloadRepository.reserveDownload(item) }
-                    } catch (error: RuntimeException) {
-                        safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
-                        DownloadEnqueueResult.Failed(error.localizedMessage)
-                    }
-                    acc.record(item.videoId, result, reservationId)
-                }
-            }
-        }
-        val reservedReservations = accumulator.reservedReservations
-        if (reservedReservations.isEmpty()) {
-            return@withContext BatchEnqueueResult(
-                enqueuedCount = 0,
-                skippedCount = accumulator.skippedCount,
-                failedCount = accumulator.failedCount,
-                cancelledOrSupersededCount = 0,
-            )
-        }
-        val outcome = confirmQueueSync(reservedReservations)
-        BatchEnqueueResult(
-            enqueuedCount = outcome.confirmedIds.size,
-            skippedCount = accumulator.skippedCount,
-            failedCount = accumulator.failedCount + outcome.failedIds.size,
-            cancelledOrSupersededCount = outcome.obsoleteIds.size,
+        executeBatchEnqueue(
+            videos = videos,
+            existingDownloads = existingDownloads,
+            downloadType = downloadType,
+            accountBinding = accountBinding,
+            accountSessionTracker = accountSessionTracker,
+            stateMutex = stateMutex,
+            downloadRepository = downloadRepository,
+            offlineDownloadOperations = offlineDownloadOperations,
+            recoverInterruptedDownloads = { recoverInterruptedDownloads() },
+            resolveCurrentAccountKey = { resolveCurrentAccountKey() },
+            confirmQueueSync = { confirmQueueSync(it) },
         )
     }
 
