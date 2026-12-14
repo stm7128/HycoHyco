@@ -21,6 +21,7 @@ import io.ktor.client.statement.bodyAsText
 internal data class CollectionRawItem(
     val video: VideoSummary?,
     val cloudItemId: Long?,
+    val isDeleted: Boolean = false,
 )
 
 internal data class CollectionRawPage(
@@ -75,6 +76,7 @@ class NicoCollectionPageApi(
                 CollectionRawItem(
                     video = item.video?.toVideoSummary()?.copy(cloudItemId = itemId),
                     cloudItemId = itemId,
+                    isDeleted = item.status?.trim()?.equals("deleted", ignoreCase = true) == true,
                 )
             },
             rawItemCount = items.size,
@@ -245,6 +247,7 @@ class NicoCollectionPageApi(
                 CollectionRawItem(
                     video = item.video?.toVideoSummary()?.copy(cloudItemId = itemId),
                     cloudItemId = itemId,
+                    isDeleted = item.status?.trim()?.equals("deleted", ignoreCase = true) == true,
                 )
             },
             rawItemCount = items.size,

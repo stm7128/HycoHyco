@@ -45,6 +45,7 @@ internal class CloudCollectionReader(
             appliedSortOrder = effectiveSort,
             availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
             deduplicateByItemId = true,
+            allowDeletedManagement = true,
         ) { page, pageSize ->
             suspendRunCatching {
                 val cookie = verifySession(expectedSession, requireLoggedIn = true)
@@ -83,6 +84,7 @@ internal class CloudCollectionReader(
             appliedSortOrder = effectiveSort,
             availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
             deduplicateByItemId = true,
+            allowDeletedManagement = true,
             firstPageResult = firstPageResult,
         ) { page, pageSize ->
             suspendRunCatching {

@@ -247,6 +247,7 @@ internal fun MylistContainer(
                 selectedSort = uiState.watchLaterSort,
                 onSortSelected = { viewModel.changeWatchLaterSort(it) },
                 excludedCount = uiState.cloudWatchLaterExcludedCount,
+                entries = uiState.displayWatchLaterEntries,
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
                 mylists = uiState.cloudMylists,

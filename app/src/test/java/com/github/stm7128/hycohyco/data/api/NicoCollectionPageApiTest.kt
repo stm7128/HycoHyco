@@ -112,6 +112,30 @@ class NicoCollectionPageApiTest {
         }
     }
 
+    @Test
+    fun `非空ID付き削除行はisDeletedとなり0秒動画や未知statusは再生可能として残る`() = runBlocking {
+        val requests = mutableListOf<Pair<String, String?>>()
+        val replies = ArrayDeque(
+            listOf(
+                """{"meta":{"status":200},"data":{"watchLater":{"totalCount":4,"hasNext":false,"items":[{"itemId":11,"status":"deleted","video":{"id":"sm11","title":"削除済み","duration":0}},{"itemId":12,"status":"public","video":{"id":"sm12","title":"0秒","duration":0}},{"itemId":13,"status":"unknown_state","video":{"id":"sm13","title":"未知"}},{"itemId":14,"video":{"id":"sm14","title":"欠損status"}}]}}}""",
+            )
+        )
+        val client = mockClient(requests, replies)
+
+        client.use { http ->
+            val api = NicoCollectionPageApi(http)
+            val page = api.fetchWatchLaterPage("sess", page = 1).getOrThrow()
+            assertEquals(4, page.items.size)
+            assertTrue(page.items[0].isDeleted)
+            assertEquals(11L, page.items[0].cloudItemId)
+            assertEquals("sm11", page.items[0].video?.contentId)
+            assertFalse(page.items[1].isDeleted)
+            assertEquals(0, page.items[1].video?.lengthSeconds)
+            assertFalse(page.items[2].isDeleted)
+            assertFalse(page.items[3].isDeleted)
+        }
+    }
+
     private fun mockClient(
         requests: MutableList<Pair<String, String?>>,
         replies: ArrayDeque<String>,

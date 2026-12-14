@@ -154,7 +154,10 @@ fun LibraryViewModel.deleteSelectedWatchLaterItems(confirmationToken: Long, item
         sendDelete = { itemId, guard -> repo.deleteWatchLaterItem(itemId.toString(), expectedSession = guard) },
         applySucceededOptimistically = { state, succeeded ->
             val removed = succeeded.toSet()
-            state.copy(watchLaterVideos = state.watchLaterVideos.filter { it.cloudItemId !in removed })
+            state.copy(
+                watchLaterVideos = state.watchLaterVideos.filter { it.cloudItemId !in removed },
+                watchLaterEntries = state.watchLaterEntries.filter { it.cloudItemId !in removed },
+            )
         },
         reloadAfterCompletion = { refreshCloudData() },
     )
@@ -181,10 +184,11 @@ fun LibraryViewModel.deleteSelectedCloudMylistItems(confirmationToken: Long, myl
         applySucceededOptimistically = { state, succeeded ->
             val removed = succeeded.toSet()
             val updatedVideos = state.activeCloudMylistVideos.filter { it.cloudItemId !in removed }
+            val updatedEntries = state.activeCloudMylistEntries.filter { it.cloudItemId !in removed }
             val updatedMylists = state.cloudMylists.map { m ->
                 if (m.id == mylistId) m.copy(itemsCount = (m.itemsCount - removed.size).coerceAtLeast(0)) else m
             }
-            state.copy(activeCloudMylistVideos = updatedVideos, cloudMylists = updatedMylists).markMylistsDirty()
+            state.copy(activeCloudMylistVideos = updatedVideos, activeCloudMylistEntries = updatedEntries, cloudMylists = updatedMylists).markMylistsDirty()
         },
         reloadAfterCompletion = {
             uiState.value.activeCloudMylist?.takeIf { it.id == mylistId }?.let { openCloudMylist(it) }

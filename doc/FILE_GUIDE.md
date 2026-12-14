@@ -161,7 +161,7 @@
 | `SessionCookieInput.kt` | 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値サニタイズ純粋関数 |
 | `CloudLibraryRepositoryImpl.kt` | 公式クラウドライブラリ（あとで見る・マイリスト・フォロー新着・投稿動画等）の取得・編集実装（送信前セッション検証、あとで見る・マイリストへの追加成功時の変更通知） |
 | `CloudCollectionReader.kt` | あとで見る・マイリスト（所有/公開/所有者不明）・シリーズの認証境界・経路固定・公開補完を統合する全件取得リーダー |
-| `CollectionPageLoader.kt` | コレクション（あとで見る・マイリスト・シリーズ）の直列全件取得・重複排除・終端整合性検証・安全上限判定を行う共通ローダー |
+| `CollectionPageLoader.kt` | コレクション（あとで見る・マイリスト・シリーズ）の直列全件取得・重複排除・削除済み行仕分け・終端整合性検証・安全上限判定を行う共通ローダー |
 | `DomandStreamSelection.kt` | Watch v3 DTO から Domand HLS 映像・音声トラックおよび固定／ABR 出力組を解決する純粋ヘルパー |
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
@@ -206,7 +206,7 @@
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
 | `VideoDetail.kt` | 動画詳細・投稿者本人フラグ・タグ・シリーズ・統計に加え、`TagMutationOperation` と `TagBatchMutationResult` を定義 |
-| `VideoCollection.kt` | サーバーから全件取得するコレクションの対象種別（`VideoCollectionTarget`）・メタ情報（`CollectionMetadata`）・結果モデル（`LoadedVideoCollection`） |
+| `VideoCollection.kt` | サーバーから全件取得するコレクションの対象種別（`VideoCollectionTarget`）・メタ情報（`CollectionMetadata`）・行モデル（`CollectionVideoEntry`）・結果モデル（`LoadedVideoCollection`） |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
 
@@ -416,7 +416,8 @@
 | `CloudNicoruHistoryCard.kt` | ニコられた/ニコった 1件分のコメントカード（時間ジャンプ・注目バッジ・ニコる解除） |
 | `CloudLibraryViews.kt` | 公式マイリスト一覧ビュー（作成ダイアログ含む） |
 | `WatchLaterListView.kt` | 公式「あとで見る」一覧ビュー（ソート・キュー付き再生・一括保存・削除対応） |
-| `CloudMylistDetailView.kt` | 公式マイリスト詳細ビュー（ソート・キュー付き連続再生・アイテム削除） |
+| `CloudMylistDetailView.kt` | 公式マイリスト詳細ビュー（ソート・キュー付き連続再生・削除済み行管理・アイテム削除） |
+| `DeletedCollectionItemCard.kt` | 自分用クラウド一覧における削除済み行の管理専用カード（単体・一括削除のみ許可し再生・保存対象から除外） |
 | `MylistDetailSheet.kt` | Deep Link や概要欄リンクから単体マイリストを直接表示するボトムシート（キュー付き再生対応） |
 
 ### 6.6 通常・全画面・ミニプレイヤー (`ui/player/`)

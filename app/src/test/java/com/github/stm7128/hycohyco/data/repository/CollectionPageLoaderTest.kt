@@ -162,42 +162,107 @@ class CollectionPageLoaderTest {
     }
 
     @Test
-    fun `T07_登録ID優先と欠損行除外およびページ跨ぎ重複不足を正確に集計する`() = runBlocking {
+    fun `T07_登録ID優先と正常除外および重複不足エラーと総数不明や非表示ありを区別する`() = runBlocking {
         val target = VideoCollectionTarget.Mylist(10L, CloudMylistAccessScope.OWNED)
         val meta = CollectionMetadata.Mylist(CloudMylist(10L, "M"), isOwned = true, isPublicKnown = true)
-        val result = CollectionPageLoader.loadPaged(
+
+        // 1. 正常な除外・別登録・ID欠損統合（総数8に一致）
+        val valid = CollectionPageLoader.loadPaged(
             target = target,
             requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
             appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
             availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
             deduplicateByItemId = true,
+            allowDeletedManagement = true,
             pageSize = 5,
         ) { page, _ ->
             val items = when (page) {
                 1 -> listOf(
                     CollectionRawItem(video("smSame"), cloudItemId = 101L),
-                    CollectionRawItem(video("smSame"), cloudItemId = 102L), // 別IDの同一動画は両方残す
-                    CollectionRawItem(video("smMix"), cloudItemId = null), // 後続ページの正IDで置換される
+                    CollectionRawItem(video("smSame"), cloudItemId = 102L),
+                    CollectionRawItem(video("smMix"), cloudItemId = null),
                     CollectionRawItem(video("smMissingOnly"), cloudItemId = null),
-                    CollectionRawItem(null, cloudItemId = 103L), // 動画欠損 -> 除外件数へ
+                    CollectionRawItem(null, cloudItemId = 103L),
                 )
                 else -> listOf(
-                    CollectionRawItem(video("smMix"), cloudItemId = 201L), // ID欠損より優先
-                    CollectionRawItem(video("smMissingOnly"), cloudItemId = null), // ID欠損同士は重複抑止
-                    CollectionRawItem(video(""), cloudItemId = 202L), // 空ID -> 除外件数へ
-                    CollectionRawItem(video("smSame"), cloudItemId = 101L), // ページ跨ぎ重複 -> 件数不足フラグ
+                    CollectionRawItem(video("smMix"), cloudItemId = 201L),
+                    CollectionRawItem(video("smMissingOnly"), cloudItemId = null),
+                    CollectionRawItem(video(""), cloudItemId = 202L),
                 )
             }
-            Result.success(CollectionRawPage(items, items.size, 9, page == 1, false, meta))
+            val pageTotal = if (page == 1) 6 else null // 後続の欠損で既知総数を失わない
+            Result.success(CollectionRawPage(items, items.size, pageTotal, page == 1, false, meta))
         }.getOrThrow()
 
-        assertEquals(2, result.excludedCount)
+        assertEquals(2, valid.excludedCount)
+        assertEquals(6, valid.totalCount)
         assertEquals(
             listOf("smSame" to 101L, "smSame" to 102L, "smMissingOnly" to null, "smMix" to 201L),
-            result.videos.map { it.contentId to it.cloudItemId },
+            valid.videos.map { it.contentId to it.cloudItemId },
         )
-        assertTrue(result.hasDuplicateShortfall)
-        assertFalse(result.videos.any { it.contentId.isBlank() })
+        assertFalse(valid.videos.any { it.contentId.isBlank() })
+
+        // 2. 重複不足 (総数4で [A,B] と [B,C]) は失敗
+        val shortfall = CollectionPageLoader.loadPaged(
+            target = target,
+            requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
+            deduplicateByItemId = true,
+            pageSize = 2,
+        ) { page, _ ->
+            val items = if (page == 1) {
+                listOf(CollectionRawItem(video("smA"), 1L), CollectionRawItem(video("smB"), 2L))
+            } else {
+                listOf(CollectionRawItem(video("smB"), 2L), CollectionRawItem(video("smC"), 3L))
+            }
+            Result.success(CollectionRawPage(items, 2, 4, page == 1, false, meta))
+        }
+        assertTrue(shortfall.exceptionOrNull() is CollectionPagingException)
+
+        // 3. 総数不明・非表示ありは重複があっても確定できる
+        val unknownTotal = CollectionPageLoader.loadPaged(
+            target, VideoSortOrder.ADDED_AT_DESC, VideoSortOrder.ADDED_AT_DESC, VideoSortOrder.MYLIST_SORT_ORDERS, true, pageSize = 2,
+        ) { page, _ ->
+            val items = if (page == 1) listOf(CollectionRawItem(video("smA"), 1L)) else listOf(CollectionRawItem(video("smA"), 1L), CollectionRawItem(video("smB"), 2L))
+            Result.success(CollectionRawPage(items, items.size, null, page == 1, false, meta))
+        }.getOrThrow()
+        assertEquals(listOf("smA", "smB"), unknownTotal.videos.map { it.contentId })
+
+        val invisible = CollectionPageLoader.loadPaged(
+            target, VideoSortOrder.ADDED_AT_DESC, VideoSortOrder.ADDED_AT_DESC, VideoSortOrder.MYLIST_SORT_ORDERS, true, pageSize = 2,
+        ) { _, _ ->
+            Result.success(CollectionRawPage(listOf(CollectionRawItem(video("smA"), 1L)), 1, 3, false, true, meta))
+        }.getOrThrow()
+        assertEquals(listOf("smA"), invisible.videos.map { it.contentId })
+    }
+
+    @Test
+    fun `削除済み行は自分用で管理だけに残し公開とID不明では除外し二重加算しない`() = runBlocking {
+        val meta = CollectionMetadata.Mylist(CloudMylist(10L, "M"), isOwned = true, isPublicKnown = true)
+        val raw = listOf(
+            CollectionRawItem(video("smOk"), cloudItemId = 1L, isDeleted = false),
+            CollectionRawItem(video("smDelOwned"), cloudItemId = 2L, isDeleted = true),
+            CollectionRawItem(video("smDelNoId"), cloudItemId = null, isDeleted = true),
+        )
+        suspend fun runWith(scope: CloudMylistAccessScope, allow: Boolean) = CollectionPageLoader.loadPaged(
+            target = VideoCollectionTarget.Mylist(10L, scope),
+            requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
+            deduplicateByItemId = true,
+            allowDeletedManagement = allow,
+        ) { _, _ -> Result.success(CollectionRawPage(raw, 3, 3, false, false, meta)) }.getOrThrow()
+
+        val owned = runWith(CloudMylistAccessScope.OWNED, true)
+        assertEquals(listOf("smOk"), owned.videos.map { it.contentId })
+        assertEquals(listOf("smOk", "smDelOwned"), owned.entries.map { it.video.contentId })
+        assertEquals(1, owned.excludedCount)
+
+        val pub = runWith(CloudMylistAccessScope.PUBLIC, false)
+        assertEquals(listOf("smOk"), pub.videos.map { it.contentId })
+        assertEquals(listOf("smOk"), pub.entries.map { it.video.contentId })
+        assertEquals(2, pub.excludedCount)
     }
 
     private suspend fun loadSingleFailure(build: (Int) -> CollectionRawPage) =

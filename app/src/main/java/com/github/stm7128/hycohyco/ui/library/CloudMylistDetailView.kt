@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.CollectionVideoEntry
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
@@ -77,6 +78,7 @@ fun CloudMylistDetailView(
     selectedSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
     onSortSelected: (VideoSortOrder) -> Unit = {},
     excludedCount: Int = 0,
+    entries: List<CollectionVideoEntry> = videos.map { CollectionVideoEntry(it, it.cloudItemId) },
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
@@ -84,8 +86,9 @@ fun CloudMylistDetailView(
     var confirmDeleteGeneration by remember(mylist.id, sessionGeneration) { mutableStateOf<Long?>(null) }
     var pendingBatch by remember(mylist.id, sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
     val canStartSelection = canStartCloudSelection(LibrarySelectionScope.CLOUD_MYLIST_DETAIL, isOwnedCloudMylist = isOwnedMylist)
-    val visibleKeys = remember(videos, canStartSelection) {
-        if (!canStartSelection) emptySet() else videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
+    val playableVideos = remember(entries) { entries.filter { it.isPlayable }.map { it.video } }
+    val visibleKeys = remember(entries, canStartSelection) {
+        if (!canStartSelection) emptySet() else entries.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
     }
     val isSelectionActive = canStartSelection && selectionState.isActive &&
         selectionState.scope == LibrarySelectionScope.CLOUD_MYLIST_DETAIL &&
@@ -138,25 +141,25 @@ fun CloudMylistDetailView(
                 if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
                 if (onEditMylist != null) HycoIconButton(onClick = { editingGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.Edit, contentDescription = "マイリストを編集") }
                 if (onDeleteMylist != null) HycoIconButton(onClick = { confirmDeleteGeneration = sessionGeneration }, enabled = !isLoading) { HycoIcon(HycoIcons.DeleteOutline, contentDescription = "マイリストを削除", tint = colors.error) }
-                if (onBatchDownload != null && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
+                if (onBatchDownload != null && playableVideos.isNotEmpty()) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
                 if (mylist.isPublic) {
                     HycoIconButton(onClick = { showShareSheet = true }) { HycoIcon(HycoIcons.Share, contentDescription = "共有", tint = colors.onSurfaceVariant) }
                 }
             }
         }
 
-        if (isLoading && videos.isEmpty()) {
+        if (isLoading && entries.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 HycoProgressIndicator(modifier = Modifier.size(36.dp))
             }
-        } else if (videos.isEmpty() && errorMessage != null) {
+        } else if (entries.isEmpty() && errorMessage != null) {
             CloudEmptyErrorState(
                 errorMessage = errorMessage,
                 isRefreshing = isLoading,
                 onRetry = onRefresh,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             )
-        } else if (videos.isEmpty()) {
+        } else if (entries.isEmpty()) {
             HycoPullToRefreshBox(
                 isRefreshing = isLoading,
                 onRefresh = onRefresh,
@@ -194,7 +197,7 @@ fun CloudMylistDetailView(
                 selectedSort = selectedSort,
                 onSortSelected = onSortSelected,
                 sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
-                totalCount = videos.size,
+                totalCount = entries.size,
                 isWatchLater = false,
                 enabled = !isLoading && !isSelectionActive && !selectionState.isBusy,
             )
@@ -208,27 +211,37 @@ fun CloudMylistDetailView(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = bottomPadding)
                 ) {
-                    items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
-                        val itemKey = if (isOwnedMylist) video.cloudItemId?.takeIf { it > 0L }?.toString() else null
-                        VideoItemCard(
-                            video = video,
-                            onClick = {
-                                if (onVideoClickWithQueue != null) onVideoClickWithQueue(video, sortedVideos) else onVideoClick(video.contentId)
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            contextActions = buildList {
-                                if (itemKey != null) add(VideoCardContextAction("select_mylist_item", "選択して削除", onClick = { onEnterSelection(visibleKeys, itemKey) }))
-                                if (isOwnedMylist) {
-                                    val capturedGeneration = sessionGeneration
-                                    onDeleteVideo?.let { onDelete ->
-                                        add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey.orEmpty(), capturedGeneration) }))
+                    items(entries, key = { "${it.video.contentId}_${it.cloudItemId ?: 0L}" }) { entry ->
+                        val video = entry.video
+                        val itemKey = if (isOwnedMylist) entry.cloudItemId?.takeIf { it > 0L }?.toString() else null
+                        if (entry.isDeleted) {
+                            val capturedGeneration = sessionGeneration
+                            DeletedCollectionItemCard(
+                                entry = entry,
+                                isSelectionMode = isSelectionActive,
+                                isSelected = itemKey != null && itemKey in effectiveSelected,
+                                onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
+                                onDeleteClick = if (itemKey != null && isOwnedMylist && onDeleteVideo != null) ({ onDeleteVideo(itemKey, capturedGeneration) }) else null,
+                                onEnterSelection = if (itemKey != null) ({ onEnterSelection(visibleKeys, itemKey) }) else null,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        } else {
+                            VideoItemCard(
+                                video = video,
+                                onClick = { if (onVideoClickWithQueue != null) onVideoClickWithQueue(video, playableVideos) else onVideoClick(video.contentId) },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                contextActions = buildList {
+                                    if (itemKey != null) add(VideoCardContextAction("select_mylist_item", "選択して削除", onClick = { onEnterSelection(visibleKeys, itemKey) }))
+                                    if (isOwnedMylist) {
+                                        val capturedGeneration = sessionGeneration
+                                        onDeleteVideo?.let { onDelete -> add(VideoCardContextAction("delete_mylist_item", "マイリストから削除", isDestructive = true, onClick = { onDelete(itemKey.orEmpty(), capturedGeneration) })) }
                                     }
-                                }
-                            },
-                            isSelectionMode = isSelectionActive,
-                            isSelected = itemKey != null && itemKey in effectiveSelected,
-                            onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
-                        )
+                                },
+                                isSelectionMode = isSelectionActive,
+                                isSelected = itemKey != null && itemKey in effectiveSelected,
+                                onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
+                            )
+                        }
                     }
                 }
             }

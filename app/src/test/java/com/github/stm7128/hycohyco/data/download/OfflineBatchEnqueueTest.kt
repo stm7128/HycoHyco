@@ -58,6 +58,35 @@ class OfflineBatchEnqueueTest {
         assertEquals(3, accumulator.failedCount)
     }
 
+    @Test
+    fun `削除済み行を含む本体変換結果から一括保存対象を抽出すると管理行が除外される`() = kotlinx.coroutines.runBlocking {
+        val loaded = com.github.stm7128.hycohyco.data.repository.CollectionPageLoader.loadPaged(
+            target = com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget.WatchLater,
+            requestedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+            appliedSortOrder = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.ADDED_AT_DESC,
+            availableSortOrders = com.github.stm7128.hycohyco.domain.model.VideoSortOrder.MYLIST_SORT_ORDERS,
+            deduplicateByItemId = true,
+            allowDeletedManagement = true,
+        ) { _, _ ->
+            Result.success(
+                com.github.stm7128.hycohyco.data.api.CollectionRawPage(
+                    items = listOf(
+                        com.github.stm7128.hycohyco.data.api.CollectionRawItem(video("smDel"), cloudItemId = 1L, isDeleted = true),
+                        com.github.stm7128.hycohyco.data.api.CollectionRawItem(video("sm1"), cloudItemId = 2L, isDeleted = false),
+                    ),
+                    rawItemCount = 2,
+                    totalCount = 2,
+                    hasNext = false,
+                    hasInvisibleItems = false,
+                    metadata = com.github.stm7128.hycohyco.domain.model.CollectionMetadata.WatchLater,
+                )
+            )
+        }.getOrThrow()
+
+        assertEquals(listOf("smDel", "sm1"), loaded.entries.map { it.video.contentId })
+        assertEquals(listOf("sm1"), filterEnqueueableVideos(loaded.videos, emptyList()).map { it.contentId })
+    }
+
     private fun download(id: String, status: DownloadStatus) =
         DownloadedVideoItem(videoId = id, title = id, durationMs = 0, status = status)
 

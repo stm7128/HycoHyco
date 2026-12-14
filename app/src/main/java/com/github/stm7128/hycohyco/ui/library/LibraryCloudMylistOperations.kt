@@ -33,6 +33,7 @@ fun LibraryViewModel.selectMylistSubTab(tab: MylistSubTab) {
             activePlaylist = null,
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            activeCloudMylistEntries = emptyList(),
             cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
             cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null
@@ -105,6 +106,7 @@ internal fun LibraryViewModel.loadWatchLater(sortOrder: VideoSortOrder? = null) 
                 updateUiState { state ->
                     state.clearCloudScopeDirtyIfVersion(scopeKey, startedDirtyVersion).copy(
                         watchLaterVideos = loaded.videos,
+                        watchLaterEntries = loaded.entries,
                         watchLaterSort = loaded.appliedSortOrder,
                         cloudWatchLaterExcludedCount = loaded.excludedCount,
                         watchLaterHasLoaded = true,
@@ -126,7 +128,7 @@ internal fun LibraryViewModel.loadWatchLater(sortOrder: VideoSortOrder? = null) 
                     ).copy(
                         isCloudLoading = false,
                         watchLaterError = message,
-                        actionMessage = if (state.watchLaterVideos.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
+                        actionMessage = if (state.displayWatchLaterEntries.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
                     )
                 }
             }
@@ -194,6 +196,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist, sortOrder: VideoSortOr
             state.copy(
                 activeCloudMylist = mylist,
                 activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
+                activeCloudMylistEntries = if (switchingMylist) emptyList() else state.activeCloudMylistEntries,
                 cloudMylistDetailSort = if (switchingMylist) VideoSortOrder.ADDED_AT_DESC else state.cloudMylistDetailSort,
                 cloudMylistExcludedCount = if (switchingMylist) 0 else state.cloudMylistExcludedCount,
                 cloudMylistDetailError = msg,
@@ -237,6 +240,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist, sortOrder: VideoSortOr
                     state.clearCloudScopeDirtyIfVersion(detailScope, startedDirtyVersion).copy(
                         activeCloudMylist = updatedActive,
                         activeCloudMylistVideos = loaded.videos,
+                        activeCloudMylistEntries = loaded.entries,
                         cloudMylistDetailSort = loaded.appliedSortOrder,
                         cloudMylistExcludedCount = loaded.excludedCount,
                         cloudMylistDetailError = null,
@@ -259,7 +263,7 @@ fun LibraryViewModel.openCloudMylist(mylist: CloudMylist, sortOrder: VideoSortOr
                     ).copy(
                         isCloudLoading = false,
                         cloudMylistDetailError = message,
-                        actionMessage = if (state.activeCloudMylistVideos.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
+                        actionMessage = if (state.displayCloudMylistEntries.isNotEmpty()) "更新に失敗しました: $message" else state.actionMessage
                     )
                 }
             }
@@ -278,6 +282,7 @@ fun LibraryViewModel.closeCloudMylist() {
         it.copy(
             activeCloudMylist = null,
             activeCloudMylistVideos = emptyList(),
+            activeCloudMylistEntries = emptyList(),
             cloudMylistDetailSort = VideoSortOrder.ADDED_AT_DESC,
             cloudMylistExcludedCount = 0,
             cloudMylistDetailError = null,

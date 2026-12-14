@@ -33,7 +33,7 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - `[MylistEditorDialog.kt:MylistEditorDialog]` が公式マイリストの名前・説明・公開設定を編集する。`[LibraryCloudMylistOperations.kt]` は操作成功時に一覧・詳細を更新して再取得し、削除した一覧を表示中なら詳細を閉じる。
 - `[BatchDownloadSheet.kt:BatchDownloadSheet]` はローカルプレイリスト・あとで見る・公式マイリストで共用する。対象件数・スキップ件数を表示し、選択した保存種別で一括予約して結果を通知する。
 - `[DownloadListFilter.kt:filterDownloadedVideos]` はタイトル・投稿者・動画 ID で検索し、「ダウンロード済み」(`COMPLETED`)・保存種別または進行・失敗（`PAUSED` は既存互換のため `ALL` および種別フィルタのみ表示）で絞り込む。`[DownloadViews.kt:DownloadListView]` は空結果から条件を解除でき、ヘッダー「選択」／カード長押しから選択一括削除（解放容量表示・確定時最新対象再検証付き）を提供する。
-- `[CloudLibraryViews.kt:CloudMylistListView]` / `[WatchLaterListView.kt:WatchLaterListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` - サーバー並び替え状態・選択中 `VideoSortBar(enabled = ...)` 無効化・除外件数表示・`isPublic == true` 限定の URL 共有・表示順コレクション連続再生（`onVideoClickWithQueue`）を備えるあとで見る／公式マイリスト一覧・詳細ビュー。
+- `[CloudLibraryViews.kt:CloudMylistListView]` / `[WatchLaterListView.kt:WatchLaterListView]` / `[CloudMylistDetailView.kt:CloudMylistDetailView]` / `[DeletedCollectionItemCard.kt:DeletedCollectionItemCard]` - サーバー並び替え状態・選択中 `VideoSortBar(enabled = ...)` 無効化・除外件数表示・自分用一覧での削除済み行管理（再生・保存除外）・`isPublic == true` 限定の URL 共有・表示順コレクション連続再生（`onVideoClickWithQueue`）を備えるあとで見る／公式マイリスト一覧・詳細ビュー。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - `HycoModalBottomSheet`（必須 `visible: Boolean` 常駐契約・Koin で `CloudLibraryRepository` 注入・内部 `HycoUrlShareSheet` 常駐）による単体マイリスト表示シート。
 - `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - 合計容量・`HycoLinearProgressIndicator`・`HycoCard(contentPadding)` を用いるオフライン保存一覧／カード。
 - サブディレクトリ: なし。

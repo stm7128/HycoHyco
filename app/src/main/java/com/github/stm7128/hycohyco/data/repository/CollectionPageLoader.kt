@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.data.repository
 import com.github.stm7128.hycohyco.data.api.CollectionRawItem
 import com.github.stm7128.hycohyco.data.api.CollectionRawPage
 import com.github.stm7128.hycohyco.domain.model.CollectionMetadata
+import com.github.stm7128.hycohyco.domain.model.CollectionVideoAvailability
+import com.github.stm7128.hycohyco.domain.model.CollectionVideoEntry
 import com.github.stm7128.hycohyco.domain.model.LoadedVideoCollection
 import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
@@ -32,12 +34,16 @@ internal object CollectionPageLoader {
         appliedSortOrder: VideoSortOrder,
         availableSortOrders: List<VideoSortOrder>,
         deduplicateByItemId: Boolean,
+        allowDeletedManagement: Boolean = false,
         pageSize: Int = DEFAULT_PAGE_SIZE,
         maxPages: Int = DEFAULT_MAX_PAGES,
         firstPageResult: Result<CollectionRawPage>? = null,
         fetchPage: suspend (page: Int, pageSize: Int) -> Result<CollectionRawPage>,
     ): Result<LoadedVideoCollection> = suspendRunCatching {
-        val accumulator = RowAccumulator(deduplicateByItemId = deduplicateByItemId)
+        val accumulator = RowAccumulator(
+            deduplicateByItemId = deduplicateByItemId,
+            allowDeletedManagement = allowDeletedManagement,
+        )
         val seenPageSignatures = HashSet<List<Pair<Long?, String>>>()
         var consumedRawCount = 0
         var latestMetadata: CollectionMetadata? = null
@@ -59,7 +65,9 @@ internal object CollectionPageLoader {
             if (latestMetadata == null) {
                 latestMetadata = rawPage.metadata
             }
-            latestTotalCount = rawPage.totalCount
+            if (rawPage.totalCount != null) {
+                latestTotalCount = rawPage.totalCount
+            }
             latestHasInvisible = latestHasInvisible || rawPage.hasInvisibleItems
             consumedRawCount += rawPage.rawItemCount
 
@@ -105,21 +113,15 @@ internal object CollectionPageLoader {
             page++
         }
 
-        val videos = accumulator.buildVideos()
-        val hasShortfall = latestTotalCount != null &&
-            !latestHasInvisible &&
-            (videos.size + accumulator.excludedCount) < latestTotalCount
-
-        LoadedVideoCollection(
+        finalizeCollection(
             target = target,
             metadata = requireNotNull(latestMetadata),
-            videos = videos,
+            accumulator = accumulator,
             requestedSortOrder = requestedSortOrder,
             appliedSortOrder = appliedSortOrder,
             availableSortOrders = availableSortOrders,
             totalCount = latestTotalCount,
-            excludedCount = accumulator.excludedCount,
-            hasDuplicateShortfall = hasShortfall,
+            hasInvisibleItems = latestHasInvisible,
         )
     }
 
@@ -145,20 +147,20 @@ internal object CollectionPageLoader {
 
         val total = unpaged.totalCount
         if (total != null && unpaged.rawItemCount >= total) {
-            val accumulator = RowAccumulator(deduplicateByItemId = false)
+            val accumulator = RowAccumulator(
+                deduplicateByItemId = false,
+                allowDeletedManagement = false,
+            )
             accumulator.addAll(unpaged.items)
-            val videos = accumulator.buildVideos()
-            val hasShortfall = (videos.size + accumulator.excludedCount) < total
-            return@suspendRunCatching LoadedVideoCollection(
+            return@suspendRunCatching finalizeCollection(
                 target = target,
                 metadata = unpaged.metadata,
-                videos = videos,
+                accumulator = accumulator,
                 requestedSortOrder = requestedSortOrder,
                 appliedSortOrder = appliedSortOrder,
                 availableSortOrders = availableSortOrders,
                 totalCount = total,
-                excludedCount = accumulator.excludedCount,
-                hasDuplicateShortfall = hasShortfall,
+                hasInvisibleItems = unpaged.hasInvisibleItems,
             )
         }
 
@@ -174,13 +176,46 @@ internal object CollectionPageLoader {
         ).getOrThrow()
     }
 
+    private fun finalizeCollection(
+        target: VideoCollectionTarget,
+        metadata: CollectionMetadata,
+        accumulator: RowAccumulator,
+        requestedSortOrder: VideoSortOrder,
+        appliedSortOrder: VideoSortOrder,
+        availableSortOrders: List<VideoSortOrder>,
+        totalCount: Int?,
+        hasInvisibleItems: Boolean,
+    ): LoadedVideoCollection {
+        val entries = accumulator.buildEntries()
+        val videos = entries.filter { it.isPlayable }.map { it.video }
+        val accountedCount = entries.size + accumulator.excludedCount
+        if (totalCount != null && !hasInvisibleItems && accountedCount < totalCount) {
+            throw CollectionPagingException(
+                "一部の動画を取得できなかったため、先頭から再読み込みしてください（取得 ${accountedCount} 件 / 全 ${totalCount} 件）"
+            )
+        }
+        return LoadedVideoCollection(
+            target = target,
+            metadata = metadata,
+            videos = videos,
+            entries = entries,
+            requestedSortOrder = requestedSortOrder,
+            appliedSortOrder = appliedSortOrder,
+            availableSortOrders = availableSortOrders,
+            totalCount = totalCount,
+            excludedCount = accumulator.excludedCount,
+        )
+    }
+
     private class RowAccumulator(
         private val deduplicateByItemId: Boolean,
+        private val allowDeletedManagement: Boolean,
     ) {
-        private val entries = ArrayList<VideoSummary?>()
+        private val entries = ArrayList<CollectionVideoEntry?>()
         private val seenItemIds = HashSet<Long>()
         private val contentIdsWithPositiveItemId = HashSet<String>()
         private val missingItemIdIndexByContentId = HashMap<String, Int>()
+        private val excludedMissingItemDeletedContentIds = HashSet<String>()
         private val seenContentIds = HashSet<String>()
         var excludedCount: Int = 0
             private set
@@ -189,34 +224,60 @@ internal object CollectionPageLoader {
             for (item in items) {
                 val video = item.video
                 val contentId = video?.contentId.orEmpty()
+                val itemId = item.cloudItemId?.takeIf { it > 0L }
                 if (video == null || contentId.isBlank()) {
-                    excludedCount++
+                    if (!deduplicateByItemId || itemId == null || seenItemIds.add(itemId)) {
+                        excludedCount++
+                    }
                     continue
                 }
                 if (!deduplicateByItemId) {
                     if (seenContentIds.add(contentId)) {
-                        entries.add(video.copy(cloudItemId = null))
+                        if (item.isDeleted) excludedCount++ else entries.add(entryOf(video, null))
                     }
                     continue
                 }
 
-                val itemId = item.cloudItemId?.takeIf { it > 0L }
                 if (itemId != null) {
                     if (!seenItemIds.add(itemId)) continue
-                    contentIdsWithPositiveItemId.add(contentId)
-                    missingItemIdIndexByContentId.remove(contentId)?.let { oldIndex ->
-                        entries[oldIndex] = null
+                    if (item.isDeleted) {
+                        if (allowDeletedManagement) {
+                            entries.add(entryOf(video, itemId, CollectionVideoAvailability.DELETED))
+                        } else {
+                            excludedCount++
+                        }
+                        continue
                     }
-                    entries.add(video.copy(cloudItemId = itemId))
+                    contentIdsWithPositiveItemId.add(contentId)
+                    missingItemIdIndexByContentId.remove(contentId)?.let { entries[it] = null }
+                    entries.add(entryOf(video, itemId))
                 } else {
-                    if (contentId in contentIdsWithPositiveItemId) continue
-                    if (contentId in missingItemIdIndexByContentId) continue
+                    if (item.isDeleted) {
+                        if (contentId !in contentIdsWithPositiveItemId &&
+                            contentId !in missingItemIdIndexByContentId &&
+                            excludedMissingItemDeletedContentIds.add(contentId)
+                        ) {
+                            excludedCount++
+                        }
+                        continue
+                    }
+                    if (contentId in contentIdsWithPositiveItemId || contentId in missingItemIdIndexByContentId) continue
                     missingItemIdIndexByContentId[contentId] = entries.size
-                    entries.add(video.copy(cloudItemId = null))
+                    entries.add(entryOf(video, null))
                 }
             }
         }
 
-        fun buildVideos(): List<VideoSummary> = entries.filterNotNull()
+        private fun entryOf(
+            video: VideoSummary,
+            itemId: Long?,
+            availability: CollectionVideoAvailability = CollectionVideoAvailability.AVAILABLE,
+        ) = CollectionVideoEntry(
+            video = video.copy(cloudItemId = itemId),
+            cloudItemId = itemId,
+            availability = availability,
+        )
+
+        fun buildEntries(): List<CollectionVideoEntry> = entries.filterNotNull()
     }
 }

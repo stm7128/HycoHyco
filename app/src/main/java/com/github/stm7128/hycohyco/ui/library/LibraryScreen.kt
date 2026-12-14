@@ -189,6 +189,7 @@ fun LibraryScreen(
                 selectedSort = uiState.cloudMylistDetailSort,
                 onSortSelected = { viewModel.changeCloudMylistSort(it) },
                 excludedCount = uiState.cloudMylistExcludedCount,
+                entries = uiState.displayCloudMylistEntries,
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)

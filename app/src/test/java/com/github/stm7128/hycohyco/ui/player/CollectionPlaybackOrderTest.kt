@@ -81,6 +81,38 @@ class CollectionPlaybackOrderTest {
         assertEquals(1, collectionPlan.startIndex)
     }
 
+    @Test
+    fun `削除済み行を含む自分用コレクションの本体変換結果から管理行を除いてキューと開始位置を組む`() = runTest {
+        val loaded = com.github.stm7128.hycohyco.data.repository.CollectionPageLoader.loadPaged(
+            target = VideoCollectionTarget.WatchLater,
+            requestedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            appliedSortOrder = VideoSortOrder.ADDED_AT_DESC,
+            availableSortOrders = VideoSortOrder.MYLIST_SORT_ORDERS,
+            deduplicateByItemId = true,
+            allowDeletedManagement = true,
+        ) { _, _ ->
+            Result.success(
+                com.github.stm7128.hycohyco.data.api.CollectionRawPage(
+                    items = listOf(
+                        com.github.stm7128.hycohyco.data.api.CollectionRawItem(video("smDel"), cloudItemId = 1L, isDeleted = true),
+                        com.github.stm7128.hycohyco.data.api.CollectionRawItem(video("sm1"), cloudItemId = 2L, isDeleted = false),
+                        com.github.stm7128.hycohyco.data.api.CollectionRawItem(video("sm2"), cloudItemId = 3L, isDeleted = false),
+                    ),
+                    rawItemCount = 3,
+                    totalCount = 3,
+                    hasNext = false,
+                    hasInvisibleItems = false,
+                    metadata = CollectionMetadata.WatchLater,
+                )
+            )
+        }.getOrThrow()
+
+        assertEquals(listOf("smDel", "sm1", "sm2"), loaded.entries.map { it.video.contentId })
+        val plan = buildPlaybackQueuePlan(loaded.videos, loaded.videos[1])!!
+        assertEquals(listOf("sm1", "sm2"), plan.queueIds)
+        assertEquals(1, plan.startIndex)
+    }
+
     private fun video(id: String, title: String = id, contentType: String = "official", cloudItemId: Long? = null) =
         VideoSummary(id, title, 0, 0, 0, 0, 60, "", "", contentType = contentType, cloudItemId = cloudItemId)
 }

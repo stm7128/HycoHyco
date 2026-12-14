@@ -149,6 +149,7 @@ fun LibraryViewModel.deleteCloudMylist(mylistId: Long, expectedSessionGeneration
             cloudMylists = state.cloudMylists.filterNot { it.id == mylistId },
             activeCloudMylist = state.activeCloudMylist.takeUnless { deletedActive },
             activeCloudMylistVideos = if (deletedActive) emptyList() else state.activeCloudMylistVideos,
+            activeCloudMylistEntries = if (deletedActive) emptyList() else state.activeCloudMylistEntries,
         )
     }
 }
@@ -174,7 +175,7 @@ private fun <T> LibraryViewModel.mutateCloudMylist(
 
 fun LibraryViewModel.deleteWatchLaterItem(itemId: String, expectedSessionGeneration: Long) {
     val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
-    if (numericId == null || uiState.value.watchLaterVideos.any { it.contentId == itemId && it.cloudItemId != numericId }) {
+    if (numericId == null || uiState.value.displayWatchLaterEntries.any { it.video.contentId == itemId && it.cloudItemId != numericId }) {
         updateUiState { it.copy(actionMessage = "アイテム ID 未取得のため一覧を更新してください") }
         return
     }
@@ -186,8 +187,8 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String, expectedSessionGenerat
         failureLogLabel = "あとで見る削除失敗",
         targetScope = LibrarySelectionScope.WATCH_LATER,
         cancelMylistLoads = true,
-        optimisticUpdate = { it.copy(watchLaterVideos = it.watchLaterVideos.filterNot { v -> v.cloudItemId == numericId }) },
-        rollbackOptimistic = { cur, before -> cur.copy(watchLaterVideos = before.watchLaterVideos) },
+        optimisticUpdate = { it.copy(watchLaterVideos = it.watchLaterVideos.filterNot { v -> v.cloudItemId == numericId }, watchLaterEntries = it.watchLaterEntries.filterNot { e -> e.cloudItemId == numericId }) },
+        rollbackOptimistic = { cur, before -> cur.copy(watchLaterVideos = before.watchLaterVideos, watchLaterEntries = before.watchLaterEntries) },
         mutate = { guard -> deleteWatchLaterItem(validId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state.copy(actionMessage = "あとで見るから削除しました") },
         onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },
@@ -197,7 +198,7 @@ fun LibraryViewModel.deleteWatchLaterItem(itemId: String, expectedSessionGenerat
 
 fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String, expectedSessionGeneration: Long) {
     val numericId = itemId.toLongOrNull()?.takeIf { it > 0L }
-    if (numericId == null || uiState.value.activeCloudMylistVideos.any { it.contentId == itemId && it.cloudItemId != numericId }) {
+    if (numericId == null || uiState.value.displayCloudMylistEntries.any { it.video.contentId == itemId && it.cloudItemId != numericId }) {
         updateUiState { it.copy(actionMessage = "アイテム ID 未取得のため一覧を更新してください") }
         return
     }
@@ -213,10 +214,11 @@ fun LibraryViewModel.deleteCloudMylistItem(mylistId: Long, itemId: String, expec
         optimisticUpdate = { state ->
             state.copy(
                 activeCloudMylistVideos = state.activeCloudMylistVideos.filterNot { it.cloudItemId == numericId },
+                activeCloudMylistEntries = state.activeCloudMylistEntries.filterNot { it.cloudItemId == numericId },
                 cloudMylists = state.cloudMylists.map { if (it.id == mylistId) it.copy(itemsCount = (it.itemsCount - 1).coerceAtLeast(0)) else it },
             )
         },
-        rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos, cloudMylists = before.cloudMylists) },
+        rollbackOptimistic = { cur, before -> cur.copy(activeCloudMylistVideos = before.activeCloudMylistVideos, activeCloudMylistEntries = before.activeCloudMylistEntries, cloudMylists = before.cloudMylists) },
         mutate = { guard -> deleteMylistItem(mylistId, validId, expectedSession = guard) },
         onSuccessUpdate = { state, _ -> state.markMylistsDirty().copy(actionMessage = "マイリストから削除しました") },
         onFailureUpdate = { state, error -> state.copy(actionMessage = "削除に失敗しました: ${error.localizedMessage ?: "通信エラー"}") },

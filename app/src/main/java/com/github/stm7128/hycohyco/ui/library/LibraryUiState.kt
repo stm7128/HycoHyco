@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.library
 import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.CollectionVideoEntry
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.NicoruHistoryItem
@@ -57,6 +58,7 @@ data class LibraryUiState(
     val sessionGeneration: Long = 0L,
     val selectedMylistSubTab: MylistSubTab = MylistSubTab.LOCAL,
     val watchLaterVideos: List<VideoSummary> = emptyList(),
+    val watchLaterEntries: List<CollectionVideoEntry> = emptyList(),
     val watchLaterSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
     val cloudWatchLaterExcludedCount: Int = 0,
     val watchLaterHasLoaded: Boolean = false,
@@ -64,6 +66,7 @@ data class LibraryUiState(
     val cloudMylistsHasLoaded: Boolean = false,
     val activeCloudMylist: CloudMylist? = null,
     val activeCloudMylistVideos: List<VideoSummary> = emptyList(),
+    val activeCloudMylistEntries: List<CollectionVideoEntry> = emptyList(),
     val cloudMylistDetailSort: VideoSortOrder = VideoSortOrder.ADDED_AT_DESC,
     val cloudMylistExcludedCount: Int = 0,
     val isCloudLoading: Boolean = false,
@@ -118,6 +121,12 @@ data class LibraryUiState(
     val selectionState: LibrarySelectionState = LibrarySelectionState(),
     val actionMessage: String? = null,
 ) {
+    val displayWatchLaterEntries: List<CollectionVideoEntry>
+        get() = watchLaterEntries.ifEmpty { watchLaterVideos.map { CollectionVideoEntry(it, it.cloudItemId) } }
+
+    val displayCloudMylistEntries: List<CollectionVideoEntry>
+        get() = activeCloudMylistEntries.ifEmpty { activeCloudMylistVideos.map { CollectionVideoEntry(it, it.cloudItemId) } }
+
     internal fun markCloudScopeDirty(scope: LibrarySelectionScope): LibraryUiState = copy(
         dirtyCloudScopes = dirtyCloudScopes + scope,
         cloudScopeDirtyVersion = cloudScopeDirtyVersion + (scope to ((cloudScopeDirtyVersion[scope] ?: 0L) + 1L)),

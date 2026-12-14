@@ -83,6 +83,8 @@ fun MylistDetailSheet(
     val mylist = mylistMeta?.mylist
     val isShareAllowed = mylistMeta?.let { it.isPublicKnown && it.mylist.isPublic } == true
     val displayVideos = state.videos
+    val deletedPlayableGap = state.collection?.let { it.entries.size - it.videos.size }?.coerceAtLeast(0) ?: 0
+    val effectiveExcludedCount = state.excludedCount + deletedPlayableGap
 
     LaunchedEffect(isShareAllowed) {
         if (!isShareAllowed) showShareSheet = false
@@ -115,7 +117,7 @@ fun MylistDetailSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val excludedNote = if (state.excludedCount > 0) "（非表示 ${state.excludedCount} 件除外）" else ""
+                    val excludedNote = if (effectiveExcludedCount > 0) "（非表示 ${effectiveExcludedCount} 件除外）" else ""
                     HycoText(
                         text = "mylist/$mylistId • 全 ${displayVideos.size} 件$excludedNote",
                         fontSize = 12.sp,
