@@ -125,7 +125,8 @@
   ```bash
   ./gradlew assembleDebug
   ```
-- リリースビルド・開発規約・全体構成: [AGENTS.md](AGENTS.md) / [doc/00_overview.md](doc/00_overview.md) / [doc/FILE_GUIDE.md](doc/FILE_GUIDE.md) / [doc/NICO_API_REFERENCE.md](doc/NICO_API_REFERENCE.md)
+
+開発に参加する方は [開発規約](AGENTS.md) と [機能別の案内](doc/00_overview.md) から、関連する実装とテストを探せます。[環境と検証手順](doc/development/verification.md) にビルドの詳細をまとめています。
 
 ---
 
