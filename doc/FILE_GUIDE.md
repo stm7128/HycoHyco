@@ -290,7 +290,8 @@
 | `ui/common/video/VideoItemActionSheet.kt` | 動画プレビューヘッダー・再生キュー・あとで見る・マイリスト／プレイリスト・DL・投稿者・共有・固有操作を表示する共通アクションボトムシート |
 | `ui/common/video/VideoItemThumbnail.kt` | `VideoItemCard` 用のサムネイル・再生時間・進捗バー・選択チェック表示 |
 | `ui/common/video/VideoItemCard.kt` | 動画一覧・検索結果・ランキング・ライブラリ共通の動画カード（右上ケバブ `⋮`・長押しメニュー・進捗バー・4大指標対応） |
-| `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバーおよびソート選択ボトムシート |
+| `ui/common/video/CollectionDetailState.kt` | マイリスト・シリーズ・投稿者詳細ドリルダウン共通の取得/並び替え/エラー状態管理および再試行 UI |
+| `ui/common/video/VideoSortSelector.kt` | 動画一覧向けソートバー（`enabled` 制御対応）およびソート選択ボトムシート |
 | `ui/common/video/VideoTagChipGroup.kt` | 通常・全画面・ショート共通のタグ欄と、長押しメニュー・単発追加・編集シートの起動 |
 | `ui/common/video/VideoTagChips.kt` | 折り返し一覧のタグチップと追加チップ。ロック鍵と大百科「百」バッジを表示 |
 | `ui/common/video/VideoTagDialogs.kt` | タグ長押しの検索・大百科・投稿者向けロック/解除・削除確認と単発追加ダイアログ |
@@ -541,6 +542,7 @@
 | `ui/user/UserDetailState.kt` | 投稿者/ユーザー詳細シートの状態・総数・フォロー状態・タブ別ページネーションホルダー |
 | `ui/user/UserDetailOperations.kt` | ユーザー詳細シートのフォロー操作・エラー通知消去・タブ共通ページング補助関数 |
 | `ui/user/UserDetailSheet.kt` | ユーザー詳細ボトムシート（投稿動画/シリーズ/マイリスト/フォロー中/フォロワー） |
+| `ui/user/UserDetailDrillDown.kt` | ユーザー詳細内のシリーズ／公開マイリスト詳細ドリルダウン配線（並び替え・再試行・共有制御） |
 | `ui/user/UserHeaderSection.kt` | ユーザーアイコン・ニックネーム・説明・フォロー・URL 共有ヘッダー |
 | `ui/user/UserTabViews.kt` | ユーザー公開マイリスト・シリーズ一覧タブ |
 | `ui/user/UserVideoPagingState.kt` | ユーザー投稿動画・ショートタブ共通のサーバー並び替え・独立ページング状態管理 |

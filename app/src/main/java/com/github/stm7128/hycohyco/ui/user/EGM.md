@@ -10,7 +10,7 @@ Creator/user profile modal sheet package supporting user info display, clickable
 - `[UserVideoTabContent.kt:UserVideoTabContent]` - サーバー順そのままの動画一覧・常時表示 `VideoSortBar`・初回/並び替え/追加失敗の個別案内・短尺および欠損行のみのページ対応末尾監視を提供する。
 - `[UserDetailOperations.kt:toggleFollow]`, `[UserDetailOperations.kt:dismissFollowFeedback]`, `[UserDetailOperations.kt:loadNextUserDetailPage]` - `SessionRequestGuard` 引き渡し対応のフォロー／解除トグル処理およびフォロー系タブの追加ページ読込拡張関数。
 - `[UserHeaderSection.kt:UserHeaderSection]` - アイコン・ニックネーム・ID・フォロー中/フォロワー数・共通 `HycoFollowButton`・フォローエラー通知・`DescriptionLinkParser(..., linkColor = HycoTheme.colors.primary)` 折りたたみ概要文・常駐 `HycoUrlShareSheet` を備えるプロフィールヘッダー。
-- `[UserItemDetailView.kt:UserItemDetailView]` - `HycoProgressIndicator`・`HycoTheme.colors` によるシリーズ／マイリスト内動画ドリルダウン一覧（`onVideoItemClick` 対応）。
+- `[UserItemDetailView.kt:UserItemDetailView]` / `[UserDetailDrillDown.kt:UserDetailDrillDownContent]` - `CollectionDetailState` 連携のシリーズ／公開マイリストドリルダウン一覧（`VideoSortBar`・エラー維持/再試行・複合行キー・`isPublic` 共有制限・`onVideoItemClick` 対応）。
 - `[UserRelationshipTab.kt:UserFolloweesTab]`, `[UserRelationshipTab.kt:UserFollowersTab]`, `[UserRelationshipTab.kt:UserRelationshipUsersTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))` を用いる無限スクロールフォロー中／フォロワー一覧。
 - `[UserTabViews.kt:UserSeriesTab]`, `[UserTabViews.kt:UserMylistsTab]` - `HycoCard(contentPadding = PaddingValues(12.dp))`・`HycoTheme.colors` によるシリーズ／公開マイリストタブ。
 
@@ -21,7 +21,7 @@ Creator/user profile modal sheet package supporting user info display, clickable
 - `[UserRelationshipTab.kt:UserRelationshipUsersTab]` は末尾から 3 件以内、 `[UserVideoTabContent.kt:UserVideoTabContent]` は表示中タブ・現在ページ・末尾位置・空一覧時の `hasMore` を監視して `onLoadMore()` / `loadMore()` を発火する。
 
 ## Side Effects
-- `[UserDetailState.kt:UserDetailState]`・`[UserDetailOperations.kt]` は `CloudLibraryRepository`（`getOwnerProfile`, `getOwnerVideos`, `getOwnerShorts`, `getOwnerSeries`, `getOwnerPublicMylists`, `getFollowingUsers`, `getFollowers`, `getSeriesVideos`, `getVideoCollection`）および `InteractionRepository`（`isUserFollowed`, `followUser`, `unfollowUser`）経由で非同期通信を実行する。
+- `[UserDetailState.kt:UserDetailState]`・`[UserDetailOperations.kt]` は `CloudLibraryRepository`（`getOwnerProfile`, `getOwnerVideos`, `getOwnerShorts`, `getOwnerSeries`, `getOwnerPublicMylists`, `getFollowingUsers`, `getFollowers`, `getVideoCollection`）および `InteractionRepository`（`isUserFollowed`, `followUser`, `unfollowUser`）経由で非同期通信を実行する。
 - `[UserDetailSheet.kt:UserDetailSheet]` and `[UserHeaderSection.kt:UserHeaderSection]` open external links via `LocalUriHandler.openUri` and launch `HycoUrlShareSheet` for sharing/clipboard actions.
 
 ## Verification

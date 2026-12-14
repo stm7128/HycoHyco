@@ -231,8 +231,6 @@ class UserDetailOperationsTest {
         override suspend fun getOwnerShorts(userId: Long, page: Int, sortOrder: VideoSortOrder): Result<UserVideoPage> = Result.success(UserVideoPage())
         override suspend fun getOwnerProfile(userId: Long): Result<OwnerProfile> = Result.failure(UnsupportedOperationException())
         override suspend fun getOwnerSeries(userId: Long): Result<List<UserSeries>> = Result.success(emptyList())
-        override suspend fun getSeriesVideos(seriesId: Long): Result<List<VideoSummary>> = Result.success(emptyList())
-        override suspend fun getSeriesDetail(seriesId: Long): Result<Pair<UserSeries, List<VideoSummary>>> = Result.failure(UnsupportedOperationException())
         override suspend fun getOwnerPublicMylists(userId: Long): Result<List<CloudMylist>> = Result.success(emptyList())
         override suspend fun getFollowingUsers(userId: Long, page: Int): Result<List<OwnerProfile>> = Result.success(emptyList())
         override suspend fun getFollowers(userId: Long, page: Int): Result<List<OwnerProfile>> = Result.success(emptyList())

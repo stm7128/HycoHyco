@@ -133,14 +133,6 @@ class CloudLibraryRepositoryImpl(
         return userApiClient.fetchUserSeries(userId)
     }
 
-    override suspend fun getSeriesVideos(seriesId: Long): Result<List<VideoSummary>> {
-        return userApiClient.fetchSeriesVideos(seriesId)
-    }
-
-    override suspend fun getSeriesDetail(seriesId: Long): Result<Pair<UserSeries, List<VideoSummary>>> {
-        return userApiClient.fetchSeriesDetail(seriesId)
-    }
-
     override suspend fun getOwnerPublicMylists(userId: Long): Result<List<CloudMylist>> {
         return userApiClient.fetchUserPublicMylists(userId)
     }

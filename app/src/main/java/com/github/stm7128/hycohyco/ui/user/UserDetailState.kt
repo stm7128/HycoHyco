@@ -15,11 +15,13 @@ import com.github.stm7128.hycohyco.domain.model.CloudMylistAccessScope
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.VideoCollectionTarget
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.ui.common.video.CollectionDetailState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -65,11 +67,12 @@ class UserDetailState(
     var followers by mutableStateOf<List<OwnerProfile>>(emptyList())
     var isLoading by mutableStateOf(true)
 
-    // ドリルダウン表示
+    // ドリルダウン表示（シリーズ／公開マイリスト共用状態）
+    val detailState = CollectionDetailState(repo, coroutineScope, accountSessionTracker)
     var selectedSeries by mutableStateOf<UserSeries?>(null)
     var selectedMylist by mutableStateOf<CloudMylist?>(null)
-    var detailVideos by mutableStateOf<List<VideoSummary>>(emptyList())
-    var isDetailLoading by mutableStateOf(false)
+    val detailVideos: List<VideoSummary> get() = detailState.videos
+    val isDetailLoading: Boolean get() = detailState.isLoading
 
     // ページネーション状態（動画・ショートは各 PagingState へ委譲）
     val hasMoreVideos: Boolean get() = videoPaging.hasMore
@@ -85,7 +88,6 @@ class UserDetailState(
     var hasMoreFollowers by mutableStateOf(true)
     var isLoadingMoreFollowers by mutableStateOf(false)
 
-    private var detailJob: Job? = null
     private var initialLoadJob: Job? = null
     private var followeesJob: Job? = null
     private var followersJob: Job? = null
@@ -127,12 +129,9 @@ class UserDetailState(
 
     /** ドリルダウン中の通信を止め、選択状態と詳細一覧を初期化する。 */
     fun clearDrillDown() {
-        detailJob?.cancel()
-        detailJob = null
+        detailState.reset()
         selectedSeries = null
         selectedMylist = null
-        detailVideos = emptyList()
-        isDetailLoading = false
     }
 
     /** シート終了・ユーザー切替・セッション交代時に進行中通信と状態を破棄する。 */
@@ -235,14 +234,11 @@ class UserDetailState(
         clearDrillDown()
         selectedSeries = series
         if (series != null) {
-            detailJob = coroutineScope.launch {
-                isDetailLoading = true
-                repo.getSeriesVideos(series.id).fold(
-                    onSuccess = { detailVideos = it },
-                    onFailure = { detailVideos = emptyList() }
-                )
-                isDetailLoading = false
-            }
+            detailState.open(
+                newTarget = VideoCollectionTarget.Series(series.id),
+                initialSort = VideoSortOrder.REGISTERED_AT_ASC,
+                defaultSortOptions = VideoSortOrder.SERIES_SORT_ORDERS,
+            )
         }
     }
 
@@ -250,14 +246,11 @@ class UserDetailState(
         clearDrillDown()
         selectedMylist = mylist
         if (mylist != null) {
-            detailJob = coroutineScope.launch {
-                isDetailLoading = true
-                repo.getVideoCollection(VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.PUBLIC)).fold(
-                    onSuccess = { detailVideos = it.videos },
-                    onFailure = { detailVideos = emptyList() }
-                )
-                isDetailLoading = false
-            }
+            detailState.open(
+                newTarget = VideoCollectionTarget.Mylist(mylist.id, CloudMylistAccessScope.PUBLIC),
+                initialSort = null,
+                defaultSortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
+            )
         }
     }
 }

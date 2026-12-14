@@ -17,8 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.video.CollectionLoadErrorBox
+import com.github.stm7128.hycohyco.ui.common.video.CollectionSortErrorBanner
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
+import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
@@ -39,7 +43,14 @@ fun UserItemDetailView(
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit = {},
     onVideoItemClick: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
-    onShareClick: (() -> Unit)? = null
+    onShareClick: (() -> Unit)? = null,
+    selectedSort: VideoSortOrder? = null,
+    sortOptions: List<VideoSortOrder> = emptyList(),
+    onSortSelected: ((VideoSortOrder) -> Unit)? = null,
+    sortEnabled: Boolean = true,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null,
+    excludedCount: Int = 0,
 ) {
     val colors = HycoTheme.colors
     Column(modifier = Modifier.fillMaxSize()) {
@@ -62,9 +73,16 @@ fun UserItemDetailView(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
-                if (subtitle.isNotBlank()) {
+                val subtitleWithExcluded = buildString {
+                    if (subtitle.isNotBlank()) append(subtitle)
+                    if (excludedCount > 0) {
+                        if (isNotEmpty()) append(" ")
+                        append("（非表示 $excludedCount 件除外）")
+                    }
+                }
+                if (subtitleWithExcluded.isNotBlank()) {
                     HycoText(
-                        text = subtitle,
+                        text = subtitleWithExcluded,
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant,
                         maxLines = 1
@@ -83,10 +101,30 @@ fun UserItemDetailView(
         }
         HycoHorizontalDivider()
 
-        if (isLoading) {
+        if (videos.isNotEmpty() && selectedSort != null && onSortSelected != null && sortOptions.isNotEmpty()) {
+            VideoSortBar(
+                selectedSort = selectedSort,
+                onSortSelected = onSortSelected,
+                sortOptions = sortOptions,
+                totalCount = videos.size,
+                isWatchLater = false,
+                enabled = sortEnabled,
+            )
+        }
+        if (errorMessage != null && videos.isNotEmpty() && onRetry != null) {
+            CollectionSortErrorBanner(
+                message = errorMessage,
+                onRetry = onRetry,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+
+        if (isLoading && videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 HycoProgressIndicator(modifier = Modifier.size(36.dp))
             }
+        } else if (errorMessage != null && videos.isEmpty() && onRetry != null) {
+            CollectionLoadErrorBox(message = errorMessage, onRetry = onRetry)
         } else if (videos.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 HycoText("動画がありません", color = colors.onSurfaceVariant)
@@ -97,7 +135,7 @@ fun UserItemDetailView(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(videos, key = { it.contentId }) { video ->
+                items(videos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
                     VideoItemCard(
                         video = video,
                         onClick = {

@@ -38,7 +38,7 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - サブディレクトリ: なし。
 
 ## 不変条件
-- 履歴全削除・いいね解除・ニコる解除の確認ダイアログ（`[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudNicoruHistoryViews.kt]`）は `HycoAlertDialog`／`HycoAnimatedOverlaySlot` で常駐管理し、`[MylistDetailSheet.kt:MylistDetailSheet]` は `LaunchedEffect(mylistId, visible, sessionState.generation)` および `DisposableEffect` により表示時のみ読込を開始し、非表示・対象切替・セッション交代時に進行中リクエストをキャンセルする。
+- 履歴全削除・いいね解除・ニコる解除の確認ダイアログ（`[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudNicoruHistoryViews.kt]`）は `HycoAlertDialog`／`HycoAnimatedOverlaySlot` で常駐管理し、`[MylistDetailSheet.kt:MylistDetailSheet]` は共通 `rememberCollectionDetailState` により表示時のみ読込を開始し、非表示・対象切替・セッション交代時に進行中リクエストをキャンセルする。
 - `[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudLibraryViews.kt]`・`[CloudMylistDetailView.kt]`・`[PlaylistDetailView.kt]` の各動画カードにおける個別削除・いいね解除操作は `VideoItemCard(contextActions = ...)`（および「あとで見る」一覧の `hideWatchLaterAction = true`）経由で右上 `⋮`／長押し共通アクションシートへ統合する。
 - `[LibraryViewModel.kt:LibraryViewModel.selectSubTab]` / `[LibrarySessionOperations.kt:switchLibrarySubTab]` / `[LibraryCloudHistoryOperations.kt:selectHistorySubTab]` / `[LibraryCloudMylistOperations.kt:selectMylistSubTab]` / `[LibraryCloudMylistOperations.kt:closeCloudMylist]` は進行中 `cloudHistoryJob` / `cloudMylistJob` をキャンセルし、要求世代（`cloudHistoryRequestId` / `cloudMylistRequestId`）を進めて Loading フラグを同期リセットし、詳細切替（`A -> B`）時は古い詳細結果をクリアし、閉鎖時に未解決の `dirtyCloudMylists` 等があれば `loadMylistTabIfNeeded` で再取得する。
 - `[LibraryScreen.kt:LibraryScreen]` は `resolveLibraryBackDecision()` を用いた `BackHandler` により、一括 DL シート > 内部ダイアログ > 選択モード（`isBusy` 中は解除せずイベント消費）> プレイリスト並び替え > プレイリスト/マイリスト詳細 > 通常戻るの優先順位を守り、`DisposableEffect` 後片付けと `isPlaylistReorderMode` を接続する。
@@ -47,7 +47,7 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - `[LibraryViewModel.kt:LibraryViewModel.enrichHistoryItems]` / `[LibraryViewModel.kt:LibraryViewModel.enrichPlaylistVideos]` は `videoSummaryCache`（`[BoundedSummaryCache.kt:BoundedSummaryCache]`、LRU 上限 500 件、`deleteHistoryItem` / `clearAllHistory` / `removeVideoFromPlaylist` で無効化）未登録かつ `viewCounter <= 0` の項目のみ補完取得し、`ID:` 以外の投稿者名を保持する。
 - `[LibraryViewModel.kt:LibraryViewModel]` は保存完了項目のメディアとコメントのバイト数を `allDownloads` の受信一覧から集計し、一覧と合計を同じ状態更新で反映する。
 - `[WatchLaterListView.kt]`・`[CloudMylistDetailView.kt]`・`[MylistDetailSheet.kt]` は動画タップ時に表示済み（ソート後）一覧を `onVideoClickWithQueue` 経由でコレクション再生キューへ渡す。ローカルプレイリスト (`[PlaylistDetailView.kt:PlaylistDetailView]`) も「全曲再生」・個別動画タップの双方で画面表示中のソート順（`sortedSummaries`）を基準に連続再生し、手動並べ替えで保存された `orderIndex` は破壊しない。
-- `[MylistDetailSheet.kt:MylistDetailSheet]` は `repo.getVideoCollection(VideoCollectionTarget.Mylist(mylistId, CloudMylistAccessScope.UNKNOWN_OWNER), sortOrder, expectedSession)` を用いてサーバー並び替え付き全件を取得し、二重取得フォールバックは行わない。共有ボタン・共有シートは `isPublicKnown && isPublic` が真の場合のみ表示する。
+- `[MylistDetailSheet.kt:MylistDetailSheet]` は `CollectionDetailState` と `repo.getVideoCollection(VideoCollectionTarget.Mylist(mylistId, CloudMylistAccessScope.UNKNOWN_OWNER), sortOrder, expectedSession)` を用いてサーバー並び替え付き全件を取得し、二重取得フォールバックは行わない（並び替え失敗時は直前の確定一覧・並び順を保持）。共有ボタン・共有シートは `isPublicKnown && isPublic` が真の場合のみ表示する。
 
 ## 副作用
 - `[LibrarySessionOperations.kt:observeAccountSession]` - セッション交代時は進行中のクラウド履歴／マイリスト／編集 Job をキャンセルし、公式マイリスト・詳細・あとで見る・4種クラウド履歴および読込済みフラグ・`cloudRateLimitUntilMs`・`dirtyCloudScopes`・`suppressedAutoReloadScopes`・クラウド側選択状態（`isBusy == true` 含む）を即座に初期化する（端末ローカル履歴・ローカルプレイリスト・オフライン保存とローカル側 `isBusy` 選択は維持）。遅延クラウド応答も `SessionRequestGuard` 一致時のみ反映する。

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,14 @@ fun VideoSortBar(
     modifier: Modifier = Modifier,
     sortOptions: List<VideoSortOrder> = VideoSortOrder.USER_VIDEO_SORT_ORDERS,
     totalCount: Int? = null,
-    isWatchLater: Boolean = false
+    isWatchLater: Boolean = false,
+    enabled: Boolean = true,
 ) {
     var showSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) showSheet = false
+    }
 
     Row(
         modifier = modifier
@@ -65,10 +71,10 @@ fun VideoSortBar(
 
         HycoSurface(
             shape = RoundedCornerShape(20.dp),
-            color = HycoTheme.colors.surfaceContainer.copy(alpha = 0.85f),
+            color = HycoTheme.colors.surfaceContainer.copy(alpha = if (enabled) 0.85f else 0.45f),
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .clickable { showSheet = true }
+                .clickable(enabled = enabled) { showSheet = true }
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -78,14 +84,14 @@ fun VideoSortBar(
                     imageVector = HycoIcons.SwapVert,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = HycoTheme.colors.primary
+                    tint = if (enabled) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 HycoText(
                     text = selectedSort.getLabel(isWatchLater),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = HycoTheme.colors.onSurface
+                    color = if (enabled) HycoTheme.colors.onSurface else HycoTheme.colors.onSurfaceVariant
                 )
                 HycoIcon(
                     imageVector = HycoIcons.ArrowDropDown,

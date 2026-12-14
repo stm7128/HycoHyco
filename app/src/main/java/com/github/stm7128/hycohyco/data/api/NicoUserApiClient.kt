@@ -3,7 +3,6 @@ package com.github.stm7128.hycohyco.data.api
 import com.github.stm7128.hycohyco.data.model.CasUserSearchRootDto
 import com.github.stm7128.hycohyco.data.model.FollowingUsersRootDto
 import com.github.stm7128.hycohyco.data.model.MylistRootDto
-import com.github.stm7128.hycohyco.data.model.SeriesDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserDetailRootDto
 import com.github.stm7128.hycohyco.data.model.UserSeriesRootDto
 import com.github.stm7128.hycohyco.data.model.UserVideosRootDto
@@ -15,7 +14,6 @@ import com.github.stm7128.hycohyco.domain.model.UserSearchPage
 import com.github.stm7128.hycohyco.domain.model.UserSeries
 import com.github.stm7128.hycohyco.domain.model.UserVideoPage
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
-import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -166,36 +164,6 @@ class NicoUserApiClient(
                 followerCount = it.followerCount
             )
         }
-    }
-
-    /** 指定したシリーズに属する動画一覧を取得する */
-    suspend fun fetchSeriesVideos(seriesId: Long): Result<List<VideoSummary>> = suspendRunCatching {
-        val response = httpClient.get("https://nvapi.nicovideo.jp/v1/series/$seriesId") {
-            applyNicoHeaders()
-        }
-        response.ensureSuccess("fetchSeriesVideos")
-        val dto: SeriesDetailRootDto = decodeResponse(response.bodyAsText())
-        dto.data?.items?.mapNotNull { it.video?.toVideoSummary() }.orEmpty()
-    }
-
-    /** 指定したシリーズのメタ情報および登録動画一覧を取得する */
-    suspend fun fetchSeriesDetail(seriesId: Long): Result<Pair<UserSeries, List<VideoSummary>>> = suspendRunCatching {
-        val response = httpClient.get("https://nvapi.nicovideo.jp/v1/series/$seriesId") {
-            applyNicoHeaders()
-        }
-        response.ensureSuccess("fetchSeriesDetail")
-        val dto: SeriesDetailRootDto = decodeResponse(response.bodyAsText())
-        val data = dto.data ?: throw IllegalStateException("シリーズ情報が見つかりません")
-        val detail = data.detail
-        val userSeries = UserSeries(
-            id = detail?.id?.takeIf { it > 0L } ?: seriesId,
-            title = detail?.title?.ifBlank { "シリーズ #$seriesId" } ?: "シリーズ #$seriesId",
-            description = detail?.description.orEmpty(),
-            thumbnailUrl = detail?.thumbnailUrl.orEmpty(),
-            itemsCount = data.totalCount.takeIf { it > 0 } ?: (detail?.itemsCount ?: data.items.size)
-        )
-        val videos = data.items.mapNotNull { it.video?.toVideoSummary() }
-        Pair(userSeries, videos)
     }
 
     /** ユーザーID直接指定またはキーワード検索でユーザーを検索・解決する */

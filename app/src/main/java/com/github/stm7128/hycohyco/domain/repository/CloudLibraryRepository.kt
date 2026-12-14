@@ -111,16 +111,6 @@ interface CloudLibraryRepository {
     suspend fun getOwnerSeries(userId: Long): Result<List<UserSeries>>
 
     /**
-     * 指定されたシリーズに属する動画一覧を取得する
-     */
-    suspend fun getSeriesVideos(seriesId: Long): Result<List<VideoSummary>>
-
-    /**
-     * 指定されたシリーズのメタ情報および動画一覧を取得する
-     */
-    suspend fun getSeriesDetail(seriesId: Long): Result<Pair<UserSeries, List<VideoSummary>>>
-
-    /**
      * 指定された投稿者の公開マイリスト一覧を取得する
      */
     suspend fun getOwnerPublicMylists(userId: Long): Result<List<CloudMylist>>

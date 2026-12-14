@@ -206,25 +206,12 @@ fun UserDetailSheet(
 
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                 val activeTab = UserDetailTab.entries.getOrNull(selectedTab)
-                if (state.selectedSeries != null) {
-                    UserItemDetailView(
-                        title = state.selectedSeries!!.title,
-                        subtitle = "${state.selectedSeries!!.itemsCount} 本の動画",
-                        videos = state.detailVideos,
-                        isLoading = state.isDetailLoading,
-                        onBack = { state.selectSeries(null) },
-                        onVideoItemClick = openCollectionDetailItem,
-                        onShareClick = { showSeriesShareSheet = true }
-                    )
-                } else if (state.selectedMylist != null) {
-                    UserItemDetailView(
-                        title = state.selectedMylist!!.name,
-                        subtitle = "${state.selectedMylist!!.itemsCount} 件の動画",
-                        videos = state.detailVideos,
-                        isLoading = state.isDetailLoading,
-                        onBack = { state.selectMylist(null) },
-                        onVideoItemClick = openCollectionDetailItem,
-                        onShareClick = { showMylistShareSheet = true }
+                if (hasDrillDown) {
+                    UserDetailDrillDownContent(
+                        state = state,
+                        onCollectionVideoClick = openCollectionDetailItem,
+                        onShareSeries = { showSeriesShareSheet = true },
+                        onShareMylist = { showMylistShareSheet = true },
                     )
                 } else {
                     when (activeTab) {

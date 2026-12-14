@@ -77,26 +77,20 @@ class NicoCollectionRequestTest {
     @Test
     fun `シリーズ詳細と動画一覧はv1シリーズURLをページ未指定で呼び出す`() = runBlocking {
         val requests = mutableListOf<RecordedRequest>()
-        val client = mockJsonClient(requests, SERIES_DETAIL_RESPONSE, SERIES_DETAIL_RESPONSE)
+        val client = mockJsonClient(requests, SERIES_DETAIL_RESPONSE)
 
         client.use { httpClient ->
-            val api = NicoUserApiClient(httpClient)
-            val (series, videos) = api.fetchSeriesDetail(seriesId = 321570L).getOrThrow()
-            val videosOnly = api.fetchSeriesVideos(seriesId = 321570L).getOrThrow()
+            val page = NicoCollectionPageApi(httpClient).fetchSeriesPage(seriesId = 321570L).getOrThrow()
+            val req = requests.single()
 
-            assertEquals(2, requests.size)
-            requests.forEach { req ->
-                assertEquals(HttpMethod.Get, req.method)
-                assertEquals("nvapi.nicovideo.jp", req.host)
-                assertEquals("/v1/series/321570", req.path)
-                assertNull(req.params["page"])
-                assertNull(req.params["pageSize"])
-                assertCommonHeaders(req, expectedCookie = null)
-            }
-            assertEquals(321570L, series.id)
-            assertEquals(107, series.itemsCount)
-            assertEquals(listOf("sm300"), videos.map { it.contentId })
-            assertEquals(listOf("sm300"), videosOnly.map { it.contentId })
+            assertEquals(HttpMethod.Get, req.method)
+            assertEquals("nvapi.nicovideo.jp", req.host)
+            assertEquals("/v1/series/321570", req.path)
+            assertNull(req.params["page"])
+            assertNull(req.params["pageSize"])
+            assertCommonHeaders(req, expectedCookie = null)
+            assertEquals(107, page.totalCount)
+            assertEquals(listOf("sm300"), page.items.mapNotNull { it.video?.contentId })
         }
     }
 
