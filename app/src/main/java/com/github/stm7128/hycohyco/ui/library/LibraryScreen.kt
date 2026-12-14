@@ -50,6 +50,7 @@ fun LibraryScreen(
     val bottomPadding = contentPadding.calculateBottomPadding()
     var batchVideos by remember { mutableStateOf<List<VideoSummary>?>(null) }
     var hasInnerBatchDialog by remember { mutableStateOf(false) }
+    var isPlaylistReorderMode by remember(uiState.activePlaylist?.id) { mutableStateOf(false) }
     val requestNotificationPermission = rememberNotificationPermissionAction()
 
     DisposableEffect(Unit) {
@@ -62,15 +63,27 @@ fun LibraryScreen(
         viewModel.clearActionMessage()
     }
 
-    val isBackEnabled = !isPlayerExpanded && !hasActiveOverlay
-    val hasDialogOpen = batchVideos != null || hasInnerBatchDialog
-    when {
-        batchVideos != null -> BackHandler(enabled = isBackEnabled) { batchVideos = null }
-        uiState.selectionState.isActive -> BackHandler(enabled = isBackEnabled && !hasDialogOpen && !uiState.selectionState.isBusy) {
-            viewModel.exitSelectionMode()
+    val backDecision = resolveLibraryBackDecision(
+        isPlayerExpanded = isPlayerExpanded,
+        hasActiveOverlay = hasActiveOverlay,
+        hasBatchSheetOpen = batchVideos != null,
+        hasInnerDialogOpen = hasInnerBatchDialog,
+        selectionActive = uiState.selectionState.isActive,
+        selectionBusy = uiState.selectionState.isBusy,
+        isPlaylistReorderMode = isPlaylistReorderMode,
+        hasActivePlaylist = uiState.activePlaylist != null,
+        hasActiveCloudMylist = uiState.activeCloudMylist != null,
+    )
+    BackHandler(enabled = backDecision != LibraryBackDecision.NONE) {
+        when (backDecision) {
+            LibraryBackDecision.DISMISS_BATCH_DOWNLOAD_SHEET -> batchVideos = null
+            LibraryBackDecision.CONSUME_BUSY_SELECTION -> Unit
+            LibraryBackDecision.EXIT_SELECTION_MODE -> viewModel.exitSelectionMode()
+            LibraryBackDecision.EXIT_PLAYLIST_REORDER_MODE -> isPlaylistReorderMode = false
+            LibraryBackDecision.CLOSE_PLAYLIST_DETAIL -> viewModel.closePlaylistDetail()
+            LibraryBackDecision.CLOSE_CLOUD_MYLIST_DETAIL -> viewModel.closeCloudMylist()
+            LibraryBackDecision.NONE -> Unit
         }
-        uiState.activePlaylist != null -> BackHandler(enabled = isBackEnabled && !hasDialogOpen) { viewModel.closePlaylistDetail() }
-        uiState.activeCloudMylist != null -> BackHandler(enabled = isBackEnabled && !hasDialogOpen) { viewModel.closeCloudMylist() }
     }
 
     Column(
@@ -111,6 +124,8 @@ fun LibraryScreen(
                 onExitSelection = { viewModel.exitSelectionMode() },
                 onBatchRemove = { ids -> viewModel.removeSelectedPlaylistVideos(uiState.activePlaylist!!.id, ids) },
                 onDialogVisibilityChanged = { hasInnerBatchDialog = it },
+                externalReorderMode = isPlaylistReorderMode,
+                onReorderModeChanged = { isPlaylistReorderMode = it },
             )
         } else if (uiState.activeCloudMylist != null) {
             val active = uiState.activeCloudMylist!!
@@ -142,6 +157,7 @@ fun LibraryScreen(
                 onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
                 onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedCloudMylistItems(token, active.id, ids) },
                 onDialogVisibilityChanged = { hasInnerBatchDialog = it },
+                sessionGeneration = uiState.sessionGeneration,
             )
         } else {
             // メイン大分類タブバー (履歴 / マイリスト / ダウンロード)

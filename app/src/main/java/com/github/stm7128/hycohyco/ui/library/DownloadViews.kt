@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,7 @@ fun DownloadListView(
     downloads: List<DownloadedVideoItem>,
     totalSizeBytes: Long,
     onPlayVideo: (String) -> Unit,
-    onDeleteDownload: (String) -> Unit,
+    onDeleteDownload: (DownloadDeleteTarget) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp,
     selectionState: LibrarySelectionState = LibrarySelectionState(),
@@ -71,15 +72,17 @@ fun DownloadListView(
     }
     var pendingTargets by remember { mutableStateOf<List<DownloadDeleteTarget>?>(null) }
     var needsReconfirm by remember { mutableStateOf(false) }
+    var hasCardDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(visibleKeys, isSelectionMode) {
         if (isSelectionMode) {
             onPruneSelection(visibleKeys)
         }
     }
-    LaunchedEffect(pendingTargets != null) {
-        onDialogVisibilityChanged(pendingTargets != null)
+    LaunchedEffect(pendingTargets != null, hasCardDeleteDialog) {
+        onDialogVisibilityChanged(pendingTargets != null || hasCardDeleteDialog)
     }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     val selectedItems = remember(filtered, effectiveSelected) {
         filtered.filter { it.videoId in effectiveSelected }
@@ -192,7 +195,8 @@ fun DownloadListView(
                     onToggleSelect = { onToggleSelect(item.videoId, visibleKeys) },
                     onLongClick = { onEnterSelection(visibleKeys, item.videoId) },
                     onClick = { onPlayVideo(item.videoId) },
-                    onDelete = { onDeleteDownload(item.videoId) },
+                    onDelete = onDeleteDownload,
+                    onDialogVisibilityChanged = { hasCardDeleteDialog = it },
                 )
             }
         }

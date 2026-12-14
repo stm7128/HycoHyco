@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
@@ -51,15 +52,8 @@ class LibraryViewModel(
     internal var lastSessionGeneration: Long? = null
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
-
-    internal fun updateUiState(transform: (LibraryUiState) -> LibraryUiState) {
-        _uiState.update(transform)
-    }
-
-    // 重複通信を防止する上限付き LRU 動画詳細メモリキャッシュ
+    internal fun updateUiState(transform: (LibraryUiState) -> LibraryUiState) { _uiState.update(transform) }
     internal val videoSummaryCache = BoundedSummaryCache<VideoSummary>()
-
-    // 重複購読・通信を防止する Job 管理
     private var playlistDetailJob: Job? = null
     internal val playlistEdits = Mutex()
     internal val pendingPlaylistOrders = mutableMapOf<String, List<String>>()
@@ -104,7 +98,7 @@ class LibraryViewModel(
     /** サブタブ (履歴 / マイリスト / ダウンロード) を切り替える */
     fun selectSubTab(tab: LibrarySubTab) = switchLibrarySubTab(tab)
 
-    fun deleteDownload(videoId: String) = offlineDownloadManager?.deleteDownload(videoId)
+    fun deleteDownload(target: DownloadDeleteTarget) { deleteSingleDownload(target) }
 
     fun enqueueBatchDownloads(videos: List<VideoSummary>, downloadType: DownloadType) {
         val manager = offlineDownloadManager ?: return

@@ -99,6 +99,7 @@ internal fun HistoryContainer(
                     LibrarySelectionScope.CLOUD_WATCH_HISTORY,
                     viewModel.cloudBatchCoordinator.currentTimeMs(),
                 ),
+                sessionGeneration = uiState.sessionGeneration,
             )
             HistorySubTab.CLOUD_LIKE -> CloudLikeHistoryView(
                 items = uiState.cloudLikeItems,
@@ -127,6 +128,7 @@ internal fun HistoryContainer(
                     LibrarySelectionScope.CLOUD_LIKE_HISTORY,
                     viewModel.cloudBatchCoordinator.currentTimeMs(),
                 ),
+                sessionGeneration = uiState.sessionGeneration,
             )
             HistorySubTab.CLOUD_NICORU_PASSIVE -> CloudNicoruHistoryView(
                 isPassive = true,
@@ -172,6 +174,7 @@ internal fun HistoryContainer(
                     LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
                     viewModel.cloudBatchCoordinator.currentTimeMs(),
                 ),
+                sessionGeneration = uiState.sessionGeneration,
             )
         }
     }
@@ -249,6 +252,7 @@ internal fun MylistContainer(
                 onCancelConfirmToken = { viewModel.cancelCloudBatchConfirmation() },
                 onBatchDeleteItems = { token, ids -> viewModel.deleteSelectedWatchLaterItems(token, ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
+                sessionGeneration = uiState.sessionGeneration,
             )
             MylistSubTab.CLOUD_MYLIST -> CloudMylistListView(
                 mylists = uiState.cloudMylists,

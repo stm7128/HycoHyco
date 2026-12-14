@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,9 +64,10 @@ fun WatchLaterListView(
     onCancelConfirmToken: () -> Unit = {},
     onBatchDeleteItems: (Long, List<Long>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    sessionGeneration: Long = 0L,
 ) {
     val colors = HycoTheme.colors
-    var pendingBatch by remember { mutableStateOf<Pair<Long, List<Long>>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
     val visibleKeys = remember(videos) {
         videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
     }
@@ -73,27 +75,25 @@ fun WatchLaterListView(
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
         selectionState.selectedKeys.intersect(visibleKeys)
     }
+    val currentPayloadIds = remember(effectiveSelected) {
+        effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
+    }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
     LaunchedEffect(pendingBatch != null) { onDialogVisibilityChanged(pendingBatch != null) }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     if (isLoading && videos.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             HycoProgressIndicator(modifier = Modifier.size(36.dp))
         }
-        return
-    }
-
-    if (videos.isEmpty() && errorMessage != null) {
+    } else if (videos.isEmpty() && errorMessage != null) {
         CloudEmptyErrorState(
             errorMessage = errorMessage,
             isRefreshing = isLoading,
             onRetry = onRefresh,
             modifier = modifier
         )
-        return
-    }
-
-    if (videos.isEmpty()) {
+    } else if (videos.isEmpty()) {
         HycoPullToRefreshBox(
             isRefreshing = isLoading,
             onRefresh = onRefresh,
@@ -122,107 +122,117 @@ fun WatchLaterListView(
                 }
             }
         }
-        return
-    }
+    } else {
+        var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
+        val sortedVideos = remember(videos, selectedSort) { videos.applySort(selectedSort) }
 
-    var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
-    val sortedVideos = remember(videos, selectedSort) {
-        videos.applySort(selectedSort)
-    }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        if (errorMessage != null) {
-            CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
-        }
-        if (isSelectionActive) {
-            LibrarySelectionBar(
-                selectedCount = effectiveSelected.size,
-                totalVisibleCount = visibleKeys.size,
-                onClose = onExitSelection,
-                onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                onConfirmAction = {
-                    val ids = effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
-                    if (ids.isNotEmpty()) pendingBatch = onIssueConfirmToken() to ids
-                },
-                isBusy = selectionState.isBusy,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-        } else if (onBatchDownload != null || visibleKeys.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
-                if (onBatchDownload != null) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
+        Column(modifier = modifier.fillMaxSize()) {
+            if (errorMessage != null) {
+                CloudInlineErrorBanner(errorMessage = errorMessage, onRetry = onRefresh)
             }
-        }
-        VideoSortBar(
-            selectedSort = selectedSort,
-            onSortSelected = { selectedSort = it },
-            sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
-            totalCount = videos.size,
-            isWatchLater = true,
-        )
+            if (isSelectionActive) {
+                LibrarySelectionBar(
+                    selectedCount = effectiveSelected.size,
+                    totalVisibleCount = visibleKeys.size,
+                    onClose = onExitSelection,
+                    onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
+                    onConfirmAction = {
+                        if (currentPayloadIds.isNotEmpty()) {
+                            pendingBatch = BatchConfirmSnapshot(
+                                scope = LibrarySelectionScope.WATCH_LATER,
+                                detailId = null,
+                                sessionGeneration = sessionGeneration,
+                                visibleKeys = visibleKeys,
+                                selectedKeys = effectiveSelected,
+                                payloadTargets = currentPayloadIds,
+                                confirmToken = onIssueConfirmToken(),
+                            )
+                        }
+                    },
+                    isBusy = selectionState.isBusy,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            } else if (onBatchDownload != null || visibleKeys.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    if (visibleKeys.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
+                    if (onBatchDownload != null) BatchDownloadButton(onBatchDownload, enabled = !isLoading)
+                }
+            }
+            VideoSortBar(
+                selectedSort = selectedSort,
+                onSortSelected = { selectedSort = it },
+                sortOptions = VideoSortOrder.MYLIST_SORT_ORDERS,
+                totalCount = videos.size,
+                isWatchLater = true,
+            )
 
-        HycoPullToRefreshBox(
-            isRefreshing = isLoading,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding),
+            HycoPullToRefreshBox(
+                isRefreshing = isLoading,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
-                    val itemKey = video.cloudItemId?.takeIf { it > 0L }?.toString()
-                    VideoItemCard(
-                        video = video,
-                        onClick = {
-                            if (onVideoClickWithQueue != null) {
-                                onVideoClickWithQueue(video, sortedVideos)
-                            } else {
-                                onVideoClick(video.contentId)
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        hideWatchLaterAction = true,
-                        contextActions = buildList {
-                            if (itemKey != null) {
-                                add(
-                                    VideoCardContextAction(
-                                        id = "select_watch_later",
-                                        label = "選択して削除",
-                                        onClick = { onEnterSelection(visibleKeys, itemKey) },
-                                    ),
-                                )
-                            }
-                            onDeleteVideo?.let { onDelete ->
-                                add(
-                                    VideoCardContextAction(
-                                        id = "delete_watch_later",
-                                        label = "「あとで見る」から削除",
-                                        isDestructive = true,
-                                        onClick = { onDelete(itemKey.orEmpty()) },
-                                    ),
-                                )
-                            }
-                        },
-                        isSelectionMode = isSelectionActive,
-                        isSelected = itemKey != null && itemKey in effectiveSelected,
-                        onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
-                    )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = bottomPadding),
+                ) {
+                    items(sortedVideos, key = { "${it.contentId}_${it.cloudItemId ?: 0L}" }) { video ->
+                        val itemKey = video.cloudItemId?.takeIf { it > 0L }?.toString()
+                        VideoItemCard(
+                            video = video,
+                            onClick = {
+                                if (onVideoClickWithQueue != null) {
+                                    onVideoClickWithQueue(video, sortedVideos)
+                                } else {
+                                    onVideoClick(video.contentId)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            hideWatchLaterAction = true,
+                            contextActions = buildList {
+                                if (itemKey != null) {
+                                    add(
+                                        VideoCardContextAction(
+                                            id = "select_watch_later",
+                                            label = "選択して削除",
+                                            onClick = { onEnterSelection(visibleKeys, itemKey) },
+                                        ),
+                                    )
+                                }
+                                onDeleteVideo?.let { onDelete ->
+                                    add(
+                                        VideoCardContextAction(
+                                            id = "delete_watch_later",
+                                            label = "「あとで見る」から削除",
+                                            isDestructive = true,
+                                            onClick = { onDelete(itemKey.orEmpty()) },
+                                        ),
+                                    )
+                                }
+                            },
+                            isSelectionMode = isSelectionActive,
+                            isSelected = itemKey != null && itemKey in effectiveSelected,
+                            onToggleSelect = if (itemKey != null) ({ onToggleSelect(itemKey, visibleKeys) }) else null,
+                        )
+                    }
                 }
             }
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingBatch != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.WATCH_LATER else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = sessionGeneration,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = currentPayloadIds,
+        isBusy = selectionState.isBusy,
         title = "「あとで見る」から削除",
-        message = "選択した ${pendingBatch?.second?.size ?: 0} 件の動画を削除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件の動画を削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
         confirmText = "削除",
-        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
-        onConfirm = {
-            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
-            pendingBatch = null
-            onBatchDeleteItems(token, ids)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onCancelConfirmToken = onCancelConfirmToken,
+        onExecute = { ids, token -> if (token != null) onBatchDeleteItems(token, ids) },
     )
 }

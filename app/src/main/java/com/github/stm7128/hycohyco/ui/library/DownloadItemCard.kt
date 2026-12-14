@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
@@ -53,15 +57,23 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 fun DownloadItemCard(
     item: DownloadedVideoItem,
     onClick: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (DownloadDeleteTarget) -> Unit,
     modifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onToggleSelect: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val isAudio = item.downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
-    var showDeleteDialog by remember(item.videoId) { mutableStateOf(false) }
+    var pendingDeleteTarget by remember(item.videoId) { mutableStateOf<DownloadDeleteTarget?>(null) }
+    val currentPending by rememberUpdatedState(pendingDeleteTarget)
+    LaunchedEffect(item.reservationId, pendingDeleteTarget) {
+        val snapshot = pendingDeleteTarget ?: return@LaunchedEffect
+        if (snapshot.reservationId != item.reservationId) pendingDeleteTarget = null
+    }
+    LaunchedEffect(pendingDeleteTarget != null) { onDialogVisibilityChanged(pendingDeleteTarget != null) }
+    DisposableEffect(Unit) { onDispose { if (currentPending != null) onDialogVisibilityChanged(false) } }
 
     val cardModifier = if (isSelectionMode) {
         modifier
@@ -183,7 +195,7 @@ fun DownloadItemCard(
                 }
 
                 if (!isSelectionMode) {
-                    HycoIconButton(onClick = { showDeleteDialog = true }) {
+                    HycoIconButton(onClick = { pendingDeleteTarget = DownloadDeleteTarget(item.videoId, item.reservationId) }) {
                         HycoIcon(
                             imageVector = HycoIcons.DeleteOutline,
                             contentDescription = "削除",
@@ -220,17 +232,18 @@ fun DownloadItemCard(
     }
 
     HycoAlertDialog(
-        visible = showDeleteDialog,
-        onDismissRequest = { showDeleteDialog = false },
+        visible = pendingDeleteTarget != null,
+        onDismissRequest = { pendingDeleteTarget = null },
         title = "ダウンロードを削除",
         message = "「${item.title}」のダウンロードを削除しますか？この操作は元に戻せません。",
         confirmText = "削除",
         dismissText = "キャンセル",
         isDestructive = true,
         onConfirm = {
-            if (showDeleteDialog) {
-                showDeleteDialog = false
-                onDelete()
+            val snapshot = pendingDeleteTarget ?: return@HycoAlertDialog
+            pendingDeleteTarget = null
+            if (snapshot.reservationId == item.reservationId) {
+                onDelete(snapshot)
             }
         },
     )

@@ -1,8 +1,10 @@
 package com.github.stm7128.hycohyco.ui.library
 
 import com.github.stm7128.hycohyco.domain.model.BatchDownloadDeleteResult
+import com.github.stm7128.hycohyco.domain.model.DownloadDeleteOutcome
 import com.github.stm7128.hycohyco.domain.model.DownloadDeleteTarget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
@@ -65,6 +67,27 @@ internal fun LibraryViewModel.resetSelectionIfIdle() {
         if (state.selectionState.isBusy || !state.selectionState.isActive) return@updateUiState state
         state.copy(selectionState = LibrarySelectionState())
     }
+}
+
+/** 確認時点で固定した予約ターゲットで単一ダウンロードを安全に削除する。 */
+internal fun LibraryViewModel.deleteSingleDownload(target: DownloadDeleteTarget): Job? {
+    val manager = offlineDownloadManager ?: run {
+        updateUiState { it.copy(actionMessage = "ダウンロード機能が利用できません") }
+        return null
+    }
+    return scope.launch {
+        val outcome = manager.deleteDownloadTarget(target)
+        buildSingleDownloadDeleteMessage(outcome)?.let { message ->
+            updateUiState { it.copy(actionMessage = message) }
+        }
+    }
+}
+
+internal fun buildSingleDownloadDeleteMessage(outcome: DownloadDeleteOutcome): String? = when (outcome) {
+    DownloadDeleteOutcome.DELETED -> "ダウンロードを削除しました"
+    DownloadDeleteOutcome.OBSOLETE -> "予約内容が更新または削除済みのため中断しました"
+    DownloadDeleteOutcome.ALREADY_DELETING -> "このダウンロードは削除処理中です"
+    DownloadDeleteOutcome.FAILED -> "ダウンロードの削除に失敗しました"
 }
 
 /** 確定済みの予約ターゲット一覧を用いてダウンロードを一括削除する。 */

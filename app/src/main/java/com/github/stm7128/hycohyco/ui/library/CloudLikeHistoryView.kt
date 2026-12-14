@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,9 +70,10 @@ fun CloudLikeHistoryView(
     onBatchUnlike: (Long, List<String>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     autoPagingEnabled: Boolean = true,
+    sessionGeneration: Long = 0L,
 ) {
     var unlikeTarget by remember { mutableStateOf<CloudLikeHistoryItem?>(null) }
-    var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(items) { items.map { it.video.contentId }.filter { it.isNotBlank() }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.CLOUD_LIKE_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -81,6 +83,7 @@ fun CloudLikeHistoryView(
     LaunchedEffect(unlikeTarget != null, pendingBatch != null) {
         onDialogVisibilityChanged(unlikeTarget != null || pendingBatch != null)
     }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     CloudHistoryStateScaffold(
         isEmpty = items.isEmpty(),
@@ -107,7 +110,17 @@ fun CloudLikeHistoryView(
                     totalVisibleCount = visibleKeys.size,
                     onClose = onExitSelection,
                     onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                    onConfirmAction = { pendingBatch = onIssueConfirmToken() to effectiveSelected.toList() },
+                    onConfirmAction = {
+                        pendingBatch = BatchConfirmSnapshot(
+                            scope = LibrarySelectionScope.CLOUD_LIKE_HISTORY,
+                            detailId = null,
+                            sessionGeneration = sessionGeneration,
+                            visibleKeys = visibleKeys,
+                            selectedKeys = effectiveSelected,
+                            payloadTargets = effectiveSelected.toList(),
+                            confirmToken = onIssueConfirmToken(),
+                        )
+                    },
                     actionLabel = "いいね解除",
                     isBusy = selectionState.isBusy,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -192,17 +205,21 @@ fun CloudLikeHistoryView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingBatch != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.CLOUD_LIKE_HISTORY else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = sessionGeneration,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "いいねを解除",
-        message = "選択した ${pendingBatch?.second?.size ?: 0} 件のいいねを解除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件のいいねを解除しますか？${formatReconfirmNotice(reconfirm, "解除する")}" },
         confirmText = "解除する",
-        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
-        onConfirm = {
-            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
-            pendingBatch = null
-            onBatchUnlike(token, ids)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onCancelConfirmToken = onCancelConfirmToken,
+        onExecute = { ids, token -> if (token != null) onBatchUnlike(token, ids) },
     )
 
     HycoAnimatedOverlaySlot(targetState = unlikeTarget) { visible, target, onDismissFinished ->

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,12 +74,13 @@ fun CloudMylistDetailView(
     onCancelConfirmToken: () -> Unit = {},
     onBatchDeleteItems: (Long, List<Long>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    sessionGeneration: Long = 0L,
 ) {
     val colors = HycoTheme.colors
     var showShareSheet by remember { mutableStateOf(false) }
     var isEditing by remember(mylist.id) { mutableStateOf(false) }
     var isConfirmingDelete by remember(mylist.id) { mutableStateOf(false) }
-    var pendingBatch by remember(mylist.id) { mutableStateOf<Pair<Long, List<Long>>?>(null) }
+    var pendingBatch by remember(mylist.id) { mutableStateOf<BatchConfirmSnapshot<Long>?>(null) }
     val visibleKeys = remember(videos, isOwnedMylist) {
         if (!isOwnedMylist) emptySet() else videos.mapNotNull { it.cloudItemId?.takeIf { id -> id > 0L }?.toString() }.toSet()
     }
@@ -88,10 +90,14 @@ fun CloudMylistDetailView(
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
         selectionState.selectedKeys.intersect(visibleKeys)
     }
+    val currentPayloadIds = remember(effectiveSelected) {
+        effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
+    }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
     LaunchedEffect(isEditing, isConfirmingDelete, pendingBatch != null) {
         onDialogVisibilityChanged(isEditing || isConfirmingDelete || pendingBatch != null)
     }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (isSelectionActive) {
@@ -101,8 +107,17 @@ fun CloudMylistDetailView(
                 onClose = onExitSelection,
                 onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
                 onConfirmAction = {
-                    val ids = effectiveSelected.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
-                    if (ids.isNotEmpty()) pendingBatch = onIssueConfirmToken() to ids
+                    if (currentPayloadIds.isNotEmpty()) {
+                        pendingBatch = BatchConfirmSnapshot(
+                            scope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL,
+                            detailId = mylist.id.toString(),
+                            sessionGeneration = sessionGeneration,
+                            visibleKeys = visibleKeys,
+                            selectedKeys = effectiveSelected,
+                            payloadTargets = currentPayloadIds,
+                            confirmToken = onIssueConfirmToken(),
+                        )
+                    }
                 },
                 isBusy = selectionState.isBusy,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -205,17 +220,21 @@ fun CloudMylistDetailView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingBatch != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.CLOUD_MYLIST_DETAIL else selectionState.scope,
+        currentDetailId = mylist.id.toString(),
+        currentSessionGeneration = sessionGeneration,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = currentPayloadIds,
+        isBusy = selectionState.isBusy,
         title = "マイリストから削除",
-        message = "選択した ${pendingBatch?.second?.size ?: 0} 件の動画を削除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件の動画を削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
         confirmText = "削除",
-        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
-        onConfirm = {
-            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
-            pendingBatch = null
-            onBatchDeleteItems(token, ids)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onCancelConfirmToken = onCancelConfirmToken,
+        onExecute = { ids, token -> if (token != null) onBatchDeleteItems(token, ids) },
     )
 
     if (onEditMylist != null) {

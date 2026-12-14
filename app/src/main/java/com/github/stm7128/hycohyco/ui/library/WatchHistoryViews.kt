@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +58,7 @@ fun HistoryListView(
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
-    var pendingDeleteIds by remember { mutableStateOf<List<String>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -66,9 +67,10 @@ fun HistoryListView(
     LaunchedEffect(isSelectionActive, visibleKeys) {
         if (isSelectionActive) onPruneSelection(visibleKeys)
     }
-    LaunchedEffect(showClearDialog, pendingDeleteIds != null) {
-        onDialogVisibilityChanged(showClearDialog || pendingDeleteIds != null)
+    LaunchedEffect(showClearDialog, pendingBatch != null) {
+        onDialogVisibilityChanged(showClearDialog || pendingBatch != null)
     }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     if (historyItems.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -86,7 +88,16 @@ fun HistoryListView(
                     totalVisibleCount = visibleKeys.size,
                     onClose = onExitSelection,
                     onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                    onConfirmAction = { pendingDeleteIds = effectiveSelected.toList() },
+                    onConfirmAction = {
+                        pendingBatch = BatchConfirmSnapshot(
+                            scope = LibrarySelectionScope.LOCAL_HISTORY,
+                            detailId = null,
+                            sessionGeneration = 0L,
+                            visibleKeys = visibleKeys,
+                            selectedKeys = effectiveSelected,
+                            payloadTargets = effectiveSelected.toList(),
+                        )
+                    },
                     isBusy = selectionState.isBusy,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -149,17 +160,20 @@ fun HistoryListView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingDeleteIds != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.LOCAL_HISTORY else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = 0L,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "視聴履歴を削除",
-        message = "選択した ${pendingDeleteIds?.size ?: 0} 件の視聴履歴を削除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件の視聴履歴を削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
         confirmText = "削除",
-        onDismissRequest = { pendingDeleteIds = null },
-        onConfirm = {
-            val targets = pendingDeleteIds ?: return@LibraryBatchActionConfirmDialog
-            pendingDeleteIds = null
-            onBatchDelete(targets)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onExecute = { targets, _ -> onBatchDelete(targets) },
     )
 
     HycoAlertDialog(

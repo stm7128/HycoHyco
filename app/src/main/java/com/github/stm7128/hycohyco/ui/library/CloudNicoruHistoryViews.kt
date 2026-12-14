@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,9 +71,10 @@ fun CloudNicoruHistoryView(
     onBatchDeleteNicoru: (Long, List<String>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     autoPagingEnabled: Boolean = true,
+    sessionGeneration: Long = 0L,
 ) {
     var deleteTarget by remember { mutableStateOf<NicoruHistoryItem?>(null) }
-    var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(items, isPassive) {
         if (isPassive) emptySet() else items.mapNotNull { it.deletableNicoruId }.toSet()
     }
@@ -82,6 +84,7 @@ fun CloudNicoruHistoryView(
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
     LaunchedEffect(deleteTarget != null, pendingBatch != null) { onDialogVisibilityChanged(deleteTarget != null || pendingBatch != null) }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (isPassive) {
@@ -117,7 +120,17 @@ fun CloudNicoruHistoryView(
                 totalVisibleCount = visibleKeys.size,
                 onClose = onExitSelection,
                 onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                onConfirmAction = { pendingBatch = onIssueConfirmToken() to effectiveSelected.toList() },
+                onConfirmAction = {
+                    pendingBatch = BatchConfirmSnapshot(
+                        scope = LibrarySelectionScope.CLOUD_NICORU_ACTIVE,
+                        detailId = null,
+                        sessionGeneration = sessionGeneration,
+                        visibleKeys = visibleKeys,
+                        selectedKeys = effectiveSelected,
+                        payloadTargets = effectiveSelected.toList(),
+                        confirmToken = onIssueConfirmToken(),
+                    )
+                },
                 actionLabel = "解除",
                 isBusy = selectionState.isBusy,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -198,17 +211,21 @@ fun CloudNicoruHistoryView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingBatch != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.CLOUD_NICORU_ACTIVE else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = sessionGeneration,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "ニコるを解除",
-        message = "選択した ${pendingBatch?.second?.size ?: 0} 件のニコるを解除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件のニコるを解除しますか？${formatReconfirmNotice(reconfirm, "解除する")}" },
         confirmText = "解除する",
-        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
-        onConfirm = {
-            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
-            pendingBatch = null
-            onBatchDeleteNicoru(token, ids)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onCancelConfirmToken = onCancelConfirmToken,
+        onExecute = { ids, token -> if (token != null) onBatchDeleteNicoru(token, ids) },
     )
 
     HycoAnimatedOverlaySlot(targetState = deleteTarget) { visible, target, onDismissFinished ->

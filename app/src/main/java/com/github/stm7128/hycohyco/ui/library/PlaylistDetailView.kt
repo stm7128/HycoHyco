@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,11 +75,13 @@ fun PlaylistDetailView(
     onExitSelection: () -> Unit = {},
     onBatchRemove: (List<String>) -> Unit = {},
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    externalReorderMode: Boolean = false,
+    onReorderModeChanged: (Boolean) -> Unit = {},
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
-    var isReorderMode by remember { mutableStateOf(false) }
+    val isReorderMode = externalReorderMode
     var isRenaming by remember { mutableStateOf(false) }
-    var pendingRemoveIds by remember { mutableStateOf<List<String>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
 
     val summaryList = remember(videos) { videos.map { it.toVideoSummary() } }
     val sortedSummaries = remember(summaryList, selectedSort) { summaryList.applySort(selectedSort) }
@@ -91,8 +94,9 @@ fun PlaylistDetailView(
         selectionState.selectedKeys.intersect(visibleKeys)
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
-    LaunchedEffect(isSelectionActive) { if (isSelectionActive) isReorderMode = false }
-    LaunchedEffect(isRenaming, pendingRemoveIds != null) { onDialogVisibilityChanged(isRenaming || pendingRemoveIds != null) }
+    LaunchedEffect(isSelectionActive) { if (isSelectionActive) onReorderModeChanged(false) }
+    LaunchedEffect(isRenaming, pendingBatch != null) { onDialogVisibilityChanged(isRenaming || pendingBatch != null) }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false); onReorderModeChanged(false) } }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (isSelectionActive) {
@@ -101,7 +105,17 @@ fun PlaylistDetailView(
                 totalVisibleCount = visibleKeys.size,
                 onClose = onExitSelection,
                 onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                onConfirmAction = { pendingRemoveIds = effectiveSelected.toList() },
+                onConfirmAction = {
+                    val targets = effectiveSelected.toList()
+                    pendingBatch = BatchConfirmSnapshot(
+                        scope = LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL,
+                        detailId = playlistId,
+                        sessionGeneration = 0L,
+                        visibleKeys = visibleKeys,
+                        selectedKeys = effectiveSelected,
+                        payloadTargets = targets,
+                    )
+                },
                 isBusy = selectionState.isBusy,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
@@ -110,7 +124,7 @@ fun PlaylistDetailView(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HycoIconButton(onClick = onBack) {
+                HycoIconButton(onClick = { if (isReorderMode) onReorderModeChanged(false) else onBack() }) {
                     HycoIcon(HycoIcons.ArrowBack, contentDescription = "戻る", tint = HycoTheme.colors.onBackground)
                 }
                 Spacer(modifier = Modifier.width(6.dp))
@@ -121,7 +135,7 @@ fun PlaylistDetailView(
                 if (!isReorderMode && videos.isNotEmpty()) HycoTextButton(text = "選択", onClick = { onEnterSelection(visibleKeys, null) })
                 HycoIconButton(onClick = { isRenaming = true }) { HycoIcon(HycoIcons.Edit, contentDescription = "名前を変更") }
                 if (onBatchDownload != null && !isReorderMode && videos.isNotEmpty()) BatchDownloadButton(onBatchDownload)
-                HycoIconButton(onClick = { isReorderMode = !isReorderMode }, enabled = isReorderMode || videos.size > 1) {
+                HycoIconButton(onClick = { onReorderModeChanged(!isReorderMode) }, enabled = isReorderMode || videos.size > 1) {
                     HycoIcon(if (isReorderMode) HycoIcons.Check else HycoIcons.SwapVert, contentDescription = if (isReorderMode) "並び替えを完了" else "手動で並び替え")
                 }
             }
@@ -198,17 +212,20 @@ fun PlaylistDetailView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingRemoveIds != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL else selectionState.scope,
+        currentDetailId = playlistId,
+        currentSessionGeneration = 0L,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "プレイリストから削除",
-        message = "選択した ${pendingRemoveIds?.size ?: 0} 件の動画を削除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件の動画を削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
         confirmText = "削除",
-        onDismissRequest = { pendingRemoveIds = null },
-        onConfirm = {
-            val targets = pendingRemoveIds ?: return@LibraryBatchActionConfirmDialog
-            pendingRemoveIds = null
-            onBatchRemove(targets)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onExecute = { targets, _ -> onBatchRemove(targets) },
     )
 
     HycoAnimatedOverlaySlot(targetState = playlistTitle.takeIf { isRenaming }) { visible, title, onDismissFinished ->

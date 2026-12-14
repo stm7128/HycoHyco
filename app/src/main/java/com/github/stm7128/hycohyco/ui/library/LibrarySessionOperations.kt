@@ -52,9 +52,9 @@ internal fun LibraryViewModel.observeAccountSession() {
             val isLoggedIn = sessionState.session.isLoggedIn
 
             if (sessionChanged) {
-                resetCloudStateForSessionSwitch(isLoggedIn = isLoggedIn)
+                resetCloudStateForSessionSwitch(isLoggedIn = isLoggedIn, sessionGeneration = sessionState.generation)
             } else {
-                updateUiState { it.copy(isUserLoggedIn = isLoggedIn) }
+                updateUiState { it.copy(isUserLoggedIn = isLoggedIn, sessionGeneration = sessionState.generation) }
             }
 
             if (isLoggedIn && (sessionChanged || !wasLoggedIn || uiState.value.selectedSubTab == LibrarySubTab.MYLIST)) {
@@ -71,7 +71,10 @@ internal fun LibraryViewModel.observeAccountSession() {
  * ログアウト・アカウント切替・再ログイン時にクラウド専用状態および進行中クラウド Job を即座に初期化する。
  * 端末ローカル状態（視聴履歴・ローカルプレイリスト・オフライン保存）は維持する。
  */
-internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolean) {
+internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
+    isLoggedIn: Boolean,
+    sessionGeneration: Long = uiState.value.sessionGeneration,
+) {
     cloudHistoryRequestId++
     cloudHistoryJob?.cancel()
     cloudHistoryJob = null
@@ -84,6 +87,7 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(isLoggedIn: Boolea
     updateUiState {
         it.copy(
             isUserLoggedIn = isLoggedIn,
+            sessionGeneration = sessionGeneration,
             watchLaterVideos = emptyList(),
             cloudMylists = emptyList(),
             activeCloudMylist = null,

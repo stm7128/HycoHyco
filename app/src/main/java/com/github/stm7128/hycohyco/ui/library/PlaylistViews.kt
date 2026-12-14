@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,7 @@ fun PlaylistListView(
     var newTitle by remember { mutableStateOf("") }
     var editingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
     var deletingPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
-    var pendingDeleteIds by remember { mutableStateOf<List<String>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(playlists) { playlists.map { it.id }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_PLAYLISTS
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -84,9 +85,10 @@ fun PlaylistListView(
     LaunchedEffect(isSelectionActive, visibleKeys) {
         if (isSelectionActive) onPruneSelection(visibleKeys)
     }
-    LaunchedEffect(editingPlaylist != null, deletingPlaylist != null, pendingDeleteIds != null) {
-        onDialogVisibilityChanged(editingPlaylist != null || deletingPlaylist != null || pendingDeleteIds != null)
+    LaunchedEffect(editingPlaylist != null, deletingPlaylist != null, pendingBatch != null) {
+        onDialogVisibilityChanged(editingPlaylist != null || deletingPlaylist != null || pendingBatch != null)
     }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (isSelectionActive) {
@@ -95,7 +97,16 @@ fun PlaylistListView(
                 totalVisibleCount = visibleKeys.size,
                 onClose = onExitSelection,
                 onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                onConfirmAction = { pendingDeleteIds = effectiveSelected.toList() },
+                onConfirmAction = {
+                    pendingBatch = BatchConfirmSnapshot(
+                        scope = LibrarySelectionScope.LOCAL_PLAYLISTS,
+                        detailId = null,
+                        sessionGeneration = 0L,
+                        visibleKeys = visibleKeys,
+                        selectedKeys = effectiveSelected,
+                        payloadTargets = effectiveSelected.toList(),
+                    )
+                },
                 isBusy = selectionState.isBusy,
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -197,17 +208,22 @@ fun PlaylistListView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingDeleteIds != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.LOCAL_PLAYLISTS else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = 0L,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "プレイリストを削除",
-        message = "選択した ${pendingDeleteIds?.size ?: 0} 件のプレイリストを削除しますか？この操作は元に戻せません。",
-        confirmText = "削除",
-        onDismissRequest = { pendingDeleteIds = null },
-        onConfirm = {
-            val targets = pendingDeleteIds ?: return@LibraryBatchActionConfirmDialog
-            pendingDeleteIds = null
-            onBatchDelete(targets)
+        buildMessage = { count, reconfirm ->
+            "選択した ${count} 件のプレイリストを削除しますか？この操作は元に戻せません。${formatReconfirmNotice(reconfirm, "削除")}"
         },
+        confirmText = "削除",
+        onSnapshotChange = { pendingBatch = it },
+        onExecute = { targets, _ -> onBatchDelete(targets) },
     )
 
     HycoAnimatedOverlaySlot(targetState = editingPlaylist) { visible, playlist, onDismissFinished ->

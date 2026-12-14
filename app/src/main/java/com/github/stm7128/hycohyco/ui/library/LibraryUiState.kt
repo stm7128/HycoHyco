@@ -53,6 +53,7 @@ data class LibraryUiState(
     val activePlaylistVideos: List<PlaylistVideoItem> = emptyList(),
     val isLoading: Boolean = false,
     val isUserLoggedIn: Boolean = false,
+    val sessionGeneration: Long = 0L,
     val selectedMylistSubTab: MylistSubTab = MylistSubTab.LOCAL,
     val watchLaterVideos: List<VideoSummary> = emptyList(),
     val cloudMylists: List<CloudMylist> = emptyList(),

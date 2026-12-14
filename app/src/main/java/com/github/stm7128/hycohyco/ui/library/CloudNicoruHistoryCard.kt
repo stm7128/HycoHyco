@@ -34,6 +34,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
+internal fun resolveNicoruChildClick(isSelectionMode: Boolean, onClick: () -> Unit): (() -> Unit)? =
+    if (isSelectionMode) null else onClick
+
 /**
  * ニコられた / ニコった 履歴1件分のカードコンポーネント
  */
@@ -134,6 +137,8 @@ internal fun NicoruHistoryCard(
                     .padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val playVideoAction = resolveNicoruChildClick(isSelectionMode, onPlayVideo)
+                val playAtCommentAction = resolveNicoruChildClick(isSelectionMode, onPlayAtCommentTime)
                 HycoAsyncImage(
                     url = item.video.thumbnailUrl,
                     contentDescription = item.video.title,
@@ -141,7 +146,7 @@ internal fun NicoruHistoryCard(
                         .width(80.dp)
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onPlayVideo)
+                        .let { m -> if (playVideoAction != null) m.clickable(onClick = playVideoAction) else m }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -152,13 +157,15 @@ internal fun NicoruHistoryCard(
                         color = HycoTheme.colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(onClick = onPlayVideo)
+                        modifier = if (playVideoAction != null) Modifier.clickable(onClick = playVideoAction) else Modifier
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     HycoSurface(
                         shape = RoundedCornerShape(10.dp),
                         color = HycoTheme.colors.primary.copy(alpha = 0.14f),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onPlayAtCommentTime)
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .let { m -> if (playAtCommentAction != null) m.clickable(onClick = playAtCommentAction) else m }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

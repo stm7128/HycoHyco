@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,9 +79,10 @@ fun CloudWatchHistoryView(
     onBatchDelete: (Long, List<String>) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     autoPagingEnabled: Boolean = true,
+    sessionGeneration: Long = 0L,
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
-    var pendingBatch by remember { mutableStateOf<Pair<Long, List<String>>?>(null) }
+    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(items) {
         items.map { it.video.contentId }.filter { it.isNotBlank() && !it.equals("all", ignoreCase = true) }.toSet()
     }
@@ -90,6 +92,7 @@ fun CloudWatchHistoryView(
     }
     LaunchedEffect(isSelectionActive, visibleKeys) { if (isSelectionActive) onPruneSelection(visibleKeys) }
     LaunchedEffect(showClearDialog, pendingBatch != null) { onDialogVisibilityChanged(showClearDialog || pendingBatch != null) }
+    DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
     CloudHistoryStateScaffold(
         isEmpty = items.isEmpty(),
@@ -116,7 +119,17 @@ fun CloudWatchHistoryView(
                     totalVisibleCount = visibleKeys.size,
                     onClose = onExitSelection,
                     onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
-                    onConfirmAction = { pendingBatch = onIssueConfirmToken() to effectiveSelected.toList() },
+                    onConfirmAction = {
+                        pendingBatch = BatchConfirmSnapshot(
+                            scope = LibrarySelectionScope.CLOUD_WATCH_HISTORY,
+                            detailId = null,
+                            sessionGeneration = sessionGeneration,
+                            visibleKeys = visibleKeys,
+                            selectedKeys = effectiveSelected,
+                            payloadTargets = effectiveSelected.toList(),
+                            confirmToken = onIssueConfirmToken(),
+                        )
+                    },
                     isBusy = selectionState.isBusy,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -198,17 +211,21 @@ fun CloudWatchHistoryView(
         }
     }
 
-    LibraryBatchActionConfirmDialog(
-        visible = pendingBatch != null,
+    LibraryVerifiedBatchConfirmDialog(
+        snapshot = pendingBatch,
+        currentScope = if (isSelectionActive) LibrarySelectionScope.CLOUD_WATCH_HISTORY else selectionState.scope,
+        currentDetailId = null,
+        currentSessionGeneration = sessionGeneration,
+        currentVisibleKeys = visibleKeys,
+        currentEffectiveSelected = effectiveSelected,
+        currentPayloadTargets = effectiveSelected.toList(),
+        isBusy = selectionState.isBusy,
         title = "クラウド視聴履歴を削除",
-        message = "選択した ${pendingBatch?.second?.size ?: 0} 件の動画を視聴履歴から削除しますか？",
+        buildMessage = { count, reconfirm -> "選択した ${count} 件の動画を視聴履歴から削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
         confirmText = "削除",
-        onDismissRequest = { pendingBatch = null; onCancelConfirmToken() },
-        onConfirm = {
-            val (token, ids) = pendingBatch ?: return@LibraryBatchActionConfirmDialog
-            pendingBatch = null
-            onBatchDelete(token, ids)
-        },
+        onSnapshotChange = { pendingBatch = it },
+        onCancelConfirmToken = onCancelConfirmToken,
+        onExecute = { ids, token -> if (token != null) onBatchDelete(token, ids) },
     )
 
     HycoAlertDialog(
