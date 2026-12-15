@@ -121,11 +121,16 @@ class WatchHistorySyncStateDao(
                 if (current == null) {
                     upsertImportedWatchHistoryRow(this, candidate)
                     added++
-                } else if (candidate.lastWatchedAt < current.lastWatchedAt || isSameImportedWatchHistoryContent(current, candidate)) {
+                } else if (candidate.lastWatchedAt < current.lastWatchedAt) {
                     unchanged++
                 } else {
-                    upsertImportedWatchHistoryRow(this, mergeImportedWatchHistoryRecord(current, candidate))
-                    updated++
+                    val merged = mergeImportedWatchHistoryRecord(current, candidate)
+                    if (isSameImportedWatchHistoryContent(current, merged)) {
+                        unchanged++
+                    } else {
+                        upsertImportedWatchHistoryRow(this, merged)
+                        updated++
+                    }
                 }
             }
 

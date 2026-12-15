@@ -177,6 +177,52 @@ class HycoDatabaseWatchHistorySyncAndroidTest {
         assertEquals(9_000L, stateDao.getSyncState(10L).clearCutoffAt)
     }
 
+    @Test
+    fun `同一入力や欠損補完後の2回目適用は更新0件となりカウンターのみの更新は反映する`() {
+        val stateDao = WatchHistorySyncStateDao(dbHelper)
+        val first = ImportedWatchHistoryRecord(
+            accountId = 30L,
+            videoId = "smR01",
+            title = "元タイトル",
+            thumbnailUrl = "https://example.com/1.jpg",
+            durationMs = 120_000L,
+            lastPositionMs = 60_000L,
+            hasPlaybackPosition = true,
+            lastWatchedAt = 5_000L,
+            ownerName = "投稿者",
+            ownerId = "100",
+            contentType = WatchHistoryContentType.LONG,
+            viewCounter = 100,
+        )
+        val r1 = stateDao.commitSyncBatch(30L, listOf(first), completedAllPages = true, 0, 0, 10_000L)
+        assertEquals(1, r1.addedCount)
+
+        // 位置欠損・タイトル欠損の再適用は既存値を保持し updated = 0
+        val missingPosAndTitle = first.copy(
+            title = "",
+            lastPositionMs = 0L,
+            hasPlaybackPosition = false,
+            importedAt = 20_000L,
+        )
+        val r2 = stateDao.commitSyncBatch(30L, listOf(missingPosAndTitle), completedAllPages = true, 0, 0, 20_000L)
+        assertEquals(0, r2.addedCount)
+        assertEquals(0, r2.updatedCount)
+        assertEquals(1, r2.unchangedCount)
+
+        val r3 = stateDao.commitSyncBatch(30L, listOf(missingPosAndTitle), completedAllPages = true, 0, 0, 30_000L)
+        assertEquals(0, r3.updatedCount)
+        assertEquals(1, r3.unchangedCount)
+        val stored = syncDao.getImportedWatchHistory(30L).single()
+        assertEquals(60_000L, stored.lastPositionMs)
+        assertEquals("元タイトル", stored.title)
+
+        // カウンターだけの変更は updated = 1
+        val counterChanged = first.copy(viewCounter = 250)
+        val r4 = stateDao.commitSyncBatch(30L, listOf(counterChanged), completedAllPages = true, 0, 0, 40_000L)
+        assertEquals(1, r4.updatedCount)
+        assertEquals(250, syncDao.getImportedWatchHistory(30L).single().viewCounter)
+    }
+
     private fun insertImported(accountId: Long, videoId: String, watchedAt: Long, positionMs: Long) {
         val values = ContentValues().apply {
             put("account_id", accountId)

@@ -3,7 +3,9 @@ package com.github.stm7128.hycohyco.data.sync
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncFailureReason
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
@@ -66,16 +68,38 @@ class WatchHistorySyncWorker(
                 trigger = WatchHistorySyncTrigger.PERIODIC,
                 expectedSession = guard,
             )
-            when {
-                summary.status == WatchHistorySyncStatus.SUCCESS -> Result.success()
-                summary.status == WatchHistorySyncStatus.CANCELLED -> Result.success()
-                summary.requiresRelogin -> Result.failure()
-                else -> Result.retry()
-            }
+            decidePeriodicWorkResult(summary, runAttemptCount)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            Result.retry()
+            if (runAttemptCount < MAX_PERIODIC_ATTEMPTS - 1) Result.retry() else Result.success()
+        }
+    }
+
+    companion object {
+        const val MAX_PERIODIC_ATTEMPTS = 3
+
+        internal fun decidePeriodicWorkResult(
+            summary: WatchHistorySyncSummary,
+            runAttemptCount: Int,
+        ): Result = when (summary.status) {
+            WatchHistorySyncStatus.SUCCESS,
+            WatchHistorySyncStatus.CANCELLED,
+            WatchHistorySyncStatus.PARTIAL -> Result.success()
+            WatchHistorySyncStatus.FAILED,
+            WatchHistorySyncStatus.NEVER -> {
+                val reason = summary.failureReason
+                when {
+                    summary.requiresRelogin || reason == WatchHistorySyncFailureReason.AUTH_REQUIRED -> Result.failure()
+                    reason == WatchHistorySyncFailureReason.WIFI_REQUIRED ||
+                        reason == WatchHistorySyncFailureReason.TRANSIENT_ERROR ||
+                        reason == WatchHistorySyncFailureReason.RATE_LIMITED ||
+                        reason == null -> {
+                        if (runAttemptCount < MAX_PERIODIC_ATTEMPTS - 1) Result.retry() else Result.success()
+                    }
+                    else -> Result.success()
+                }
+            }
         }
     }
 }

@@ -64,4 +64,9 @@ internal fun isSameImportedWatchHistoryContent(
     a.thumbnailUrl == b.thumbnailUrl &&
     a.durationMs == b.durationMs &&
     a.ownerName == b.ownerName &&
-    a.contentType == b.contentType
+    a.ownerId == b.ownerId &&
+    a.contentType == b.contentType &&
+    a.viewCounter == b.viewCounter &&
+    a.commentCounter == b.commentCounter &&
+    a.likeCounter == b.likeCounter &&
+    a.mylistCounter == b.mylistCounter

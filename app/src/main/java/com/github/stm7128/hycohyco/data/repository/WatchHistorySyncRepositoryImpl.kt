@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -83,6 +84,8 @@ class WatchHistorySyncRepositoryImpl internal constructor(
     private var activeJob: Job? = null
     @Volatile
     private var activeTrigger: WatchHistorySyncTrigger? = null
+    private val activeRunOwnerId = AtomicLong(0L)
+    private val runSequence = AtomicLong(0L)
 
     private fun currentSettingsVersion(accountId: Long): Long =
         settingsVersionByAccount.getOrPut(accountId) { AtomicLong(0L) }.get()
@@ -136,6 +139,8 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             )
         }
         val guard = expectedSession ?: accountSessionTracker.currentGuard()
+        val runId = runSequence.incrementAndGet()
+        activeRunOwnerId.set(runId)
         try {
             if (!guard.isLoggedIn || !accountSessionTracker.matches(guard)) {
                 return WatchHistorySyncSummary(
@@ -153,9 +158,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             _syncProgress.value = WatchHistorySyncProgress(isRunning = true, trigger = trigger, pagesFetched = 0, itemsReceived = 0)
 
             val result = executeSyncInternal(guard = guard, trigger = trigger, initialSettingsVersion = initialVersion)
-            if (result.addedCount > 0 || result.updatedCount > 0) {
-                libraryRepository.notifyDataChanged()
-            }
+            if (result.addedCount > 0 || result.updatedCount > 0) libraryRepository.notifyDataChanged()
             stateUpdateSignal.emit(guard.userId)
             return result
         } catch (e: SessionMismatchException) {
@@ -169,24 +172,24 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 failureReason = WatchHistorySyncFailureReason.WIFI_REQUIRED,
             )
         } catch (e: CancellationException) {
-            withContext(ioDispatcher) {
-                stateWriteMutex.withLock {
-                    if (accountSessionTracker.matches(guard)) {
-                        storage.recordOutcomeWithoutAdvancingSuccess(
-                            guard.userId,
-                            WatchHistorySyncStatus.CANCELLED,
-                            "同期を中止しました",
-                        )
-                        stateUpdateSignal.tryEmit(guard.userId)
+            try {
+                withContext(NonCancellable + ioDispatcher) {
+                    stateWriteMutex.withLock {
+                        if (activeRunOwnerId.get() == runId && accountSessionTracker.matches(guard)) {
+                            storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.CANCELLED, "同期を中止しました")
+                            stateUpdateSignal.tryEmit(guard.userId)
+                        }
                     }
                 }
-            }
+            } catch (_: Throwable) { }
             throw e
         } finally {
-            activeJob = null
-            activeTrigger = null
-            _syncProgress.value = WatchHistorySyncProgress()
-            activeSyncLock.set(false)
+            if (activeRunOwnerId.compareAndSet(runId, 0L)) {
+                activeJob = null
+                activeTrigger = null
+                _syncProgress.value = WatchHistorySyncProgress()
+                activeSyncLock.set(false)
+            }
         }
     }
 
@@ -221,7 +224,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         return withContext(ioDispatcher) {
             stateWriteMutex.withLock {
                 validateConditionsInTx(guard, trigger, initialSettingsVersion, checkWifi = false)
-                storage.commitSyncBatch(
+                val committed = storage.commitSyncBatch(
                     accountId = guard.userId,
                     candidates = fetched.candidates,
                     completedAllPages = fetched.completedAllPages,
@@ -230,6 +233,11 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                     nowMs = clockMs(),
                     incompleteMessage = fetched.incompleteReason,
                 )
+                if (committed.failureReason == null && fetched.partialFailureReason != null) {
+                    committed.copy(failureReason = fetched.partialFailureReason)
+                } else {
+                    committed
+                }
             }
         }
     }

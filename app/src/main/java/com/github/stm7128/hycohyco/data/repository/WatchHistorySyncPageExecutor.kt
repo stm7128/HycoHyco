@@ -19,6 +19,7 @@ internal data class WatchHistoryPageFetchResult(
     val excludedCount: Int = 0,
     val duplicateCount: Int = 0,
     val incompleteReason: String? = null,
+    val partialFailureReason: WatchHistorySyncFailureReason? = null,
     val failureSummary: WatchHistorySyncSummary? = null,
 )
 
@@ -43,6 +44,7 @@ internal suspend fun fetchAllWatchHistoryPages(
     var duplicateCount = 0
     var completedAllPages = false
     var incompleteReason: String? = null
+    var partialFailureReason: WatchHistorySyncFailureReason? = null
 
     while (true) {
         if (!accountSessionTracker.matches(guard)) throw SessionMismatchException()
@@ -51,6 +53,7 @@ internal suspend fun fetchAllWatchHistoryPages(
             (clockMs() - startMs) >= WatchHistorySyncRepositoryImpl.MAX_SYNC_DURATION_MS
         ) {
             incompleteReason = "取得上限に達したため一部のみ反映しました"
+            partialFailureReason = WatchHistorySyncFailureReason.LIMIT_REACHED
             break
         }
 
@@ -133,10 +136,12 @@ internal suspend fun fetchAllWatchHistoryPages(
         }
         if (page.rawItemCount == 0) {
             incompleteReason = "ページ取得が進まないため中断しました"
+            partialFailureReason = WatchHistorySyncFailureReason.INVALID_RESPONSE_OR_CURSOR
             break
         }
         if (!visitedCursors.add(next)) {
             incompleteReason = "ページ位置が循環したため中断しました"
+            partialFailureReason = WatchHistorySyncFailureReason.INVALID_RESPONSE_OR_CURSOR
             break
         }
         cursor = next
@@ -148,5 +153,6 @@ internal suspend fun fetchAllWatchHistoryPages(
         excludedCount = excludedCount,
         duplicateCount = duplicateCount,
         incompleteReason = incompleteReason,
+        partialFailureReason = partialFailureReason,
     )
 }
