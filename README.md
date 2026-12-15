@@ -37,9 +37,9 @@
 <div align="center">
   <a href="doc/assets/screenshots/mini_player.jpg"><img src="doc/assets/screenshots/mini_player.jpg" width="30%" alt="ランキングの右下に表示したミニプレイヤー" /></a>
   <a href="doc/assets/screenshots/creator_hyperos.jpg"><img src="doc/assets/screenshots/creator_hyperos.jpg" width="30%" alt="HyperOSで投稿者の動画を新しい順に表示した画面" /></a>
-  <a href="doc/assets/screenshots/user_sheet_m3.jpg"><img src="doc/assets/screenshots/user_sheet_m3.jpg" width="30%" alt="Material Youで開いたニコニコ公式プロフィール" /></a>
+  <a href="doc/assets/screenshots/user_sheet_m3.jpg"><img src="doc/assets/screenshots/user_sheet_m3.jpg" width="30%" alt="Material Youで同じ投稿者のプロフィールと投稿動画を表示した画面" /></a>
   <br />
-  <sub>ミニプレイヤー　・　投稿者の動画　・　公式プロフィール</sub>
+  <sub>ミニプレイヤー　・　投稿者プロフィール（HyperOS / Material You）</sub>
 </div>
 
 </details>
@@ -69,6 +69,21 @@
   <br />
   <sub>HyperOS　・　Material You　・　弾幕とNG設定</sub>
 </div>
+
+</details>
+
+<details>
+<summary>アプリ内更新・インストーラーの選択</summary>
+
+<div align="center">
+  <a href="doc/assets/screenshots/settings_updates.jpg"><img src="doc/assets/screenshots/settings_updates.jpg" width="30%" alt="HyperOSで表示したアップデートの確認間隔と適用方式" /></a>
+  <a href="doc/assets/screenshots/installer_options.jpg"><img src="doc/assets/screenshots/installer_options.jpg" width="30%" alt="Material Youで標準インストーラー、Shizuku、Shevery、InstallerX Revivedから選ぶ画面" /></a>
+  <a href="doc/assets/screenshots/update_sheet.jpg"><img src="doc/assets/screenshots/update_sheet.jpg" width="30%" alt="v1.9.0の新機能と更新ボタンを表示したアップデート案内" /></a>
+  <br />
+  <sub>更新設定　・　適用方式の選択　・　更新案内</sub>
+</div>
+
+右端は v1.7.0 のデバッグ版で表示した、v1.9.0 への更新案内です。[更新手順を見る](doc/guide.md#更新するとき)
 
 </details>
 
