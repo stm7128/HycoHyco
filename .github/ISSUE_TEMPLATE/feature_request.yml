@@ -6,7 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        機能のご要望・改善アイデアをありがとうございます。実現可否や設計検討の参考とさせていただきます。
+        [既存の提案を探す](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue%20label%3Aenhancement) ・ [現在の主な機能を見る](https://github.com/stm7128/HycoHyco#主な機能)
+
+        どの画面で何をしたいか、今どこで困っているかを教えてください。
+        投稿は公開されます。画像を添える場合は、アカウント名などの個人情報を隠してください。
   - type: textarea
     id: problem
     attributes:

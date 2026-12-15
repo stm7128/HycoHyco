@@ -6,13 +6,17 @@ body:
   - type: markdown
     attributes:
       value: |
-        不具合の報告ありがとうございます。再現手順や環境情報があると原因特定がスムーズになります。
-        ※ `user_session` などの認証情報や個人情報は**絶対に記載しないでください**。
+        [最新版の変更点](https://github.com/stm7128/HycoHyco/releases/latest)と[解決済みを含む報告](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue)も確認できます。
+
+        アプリの「設定 ＞ サポート・フィードバック ＞ 不具合を報告」から開くと、環境情報が自動入力されます。
+
+        **投稿は公開されます。** 本文や画像から個人情報や Cookie（`user_session` など）を除いてください。
   - type: input
     id: app_version
     attributes:
       label: アプリバージョン
-      placeholder: "例: 1.3.1"
+      description: 「設定 ＞ アプリ情報 ＞ バージョン」で確認できます。
+      placeholder: "例: 1.9.0"
     validations:
       required: true
   - type: input
@@ -45,9 +49,9 @@ body:
       label: 発生している不具合・再現手順
       description: 問題が起きるまでの操作手順と実際の症状をできるだけ詳しくお書きください。
       placeholder: |
-        1. 〜の画面を開く
-        2. 〜をタップする
-        3. 〜が発生する
+        1. 設定からプロフィールを開く
+        2. 「フォロー中」をタップする
+        3. 選択中のタブの背景が文字より右にずれる
     validations:
       required: true
   - type: textarea

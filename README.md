@@ -1,40 +1,19 @@
 <div align="center">
-  <img src="doc/assets/app_icon.svg" width="96" alt="HycoHyco App Icon" />
+  <img src="doc/assets/app_icon.svg" width="80" alt="" />
   <h1>HycoHyco（ハイコハイコ）</h1>
-  <p><strong>HyperOS × Material You 対応・完全ネイティブ Jetpack Compose 製 ニコニコ動画 Android クライアント</strong></p>
+  <p><strong>Android 向けの非公式ニコニコ動画クライアント</strong></p>
+  <p>動画をコメントごと保存して圏外で見たり、PC で見ていた動画の続きをスマホで再生したりできます。</p>
   <p>
-    <a href="https://github.com/stm7128/HycoHyco/releases/latest">
-      <img alt="Latest Release" src="https://img.shields.io/github/v/release/stm7128/HycoHyco?label=Download%20APK&color=007AFF&logo=github" />
-    </a>
-    <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84?logo=android&logoColor=white" />
-    <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" />
-    <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Native-4285F4?logo=jetpackcompose&logoColor=white" />
-    <img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" />
+    <a href="https://github.com/stm7128/HycoHyco/releases/latest"><img alt="最新リリースを開く" src="https://img.shields.io/github/v/release/stm7128/HycoHyco?label=APK&amp;color=007AFF&amp;logo=github" /></a>
+    <img alt="Android 8.0 以上" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&amp;logoColor=white" />
+    <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" /></a>
   </p>
-  <p>
-    <strong>👉 <a href="https://github.com/stm7128/HycoHyco/releases/latest">最新版の APK をダウンロード（GitHub Releases）</a></strong>
-  </p>
-  <p>
-    <a href="#スクリーンショット">スクリーンショット</a> ・
-    <a href="#主な機能">主な機能</a> ・
-    <a href="#インストール">インストール</a> ・
-    <a href="#技術スタック">技術スタック</a> ・
-    <a href="#ビルド">ビルド</a> ・
-    <a href="#不具合報告">不具合報告</a>
-  </p>
+  <p><strong><a href="https://github.com/stm7128/HycoHyco/releases/latest">最新版の APK を入手</a></strong>　·　<a href="https://github.com/stm7128/HycoHyco/releases">更新履歴</a>　·　<a href="#不具合報告">不具合報告・機能要望</a></p>
 </div>
 
----
+**初めての方へ**　[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)の下部にある **Assets** で、末尾が **`.apk`** のファイルを選びます。`Source code` は開発用です。
 
-## 概要
-
-**HycoHyco** は、WebView 主体の重さを排し、再生・コメント弾幕・検索・マイリスト・オフライン保存までを **Jetpack Compose + Media3 + Ktor** で構築した完全ネイティブの非公式ニコニコ動画クライアントです（※ログイン時の 2FA / reCAPTCHA 通過のみ一時的な WebView を使用し、セッション取得後に即破棄します）。
-
-> **名前の由来**: **HyperOS + niconico** を組み合わせた造語です。
->
-> **開発スタイル**: 本プロジェクトは AI エージェントを活用した開発（要件・UX 設計と実機検証は作者が担当）で構築されています。AI 生成コードを含む前提でご利用・ご参照ください。
-
----
+[インストールと更新](#インストール) ・ [主な機能](#主な機能) ・ [よくある質問](#よくある質問) ・ [開発者向け](#開発者向け)
 
 ## スクリーンショット
 
@@ -57,6 +36,14 @@
   </tr>
 </table>
 
+</div>
+
+<details>
+<summary>全画面再生・投稿者プロフィール・Material You の設定画面を見る</summary>
+
+<div align="center">
+
+
 <table>
   <tr>
     <td align="center">
@@ -76,39 +63,73 @@
 </p>
 
 </div>
-
----
-
-## 主な機能
-
-- **HyperOS × Material You デュアルデザイン**
-  - **HyperOS**（`miuix` 準拠 / Android 13+ ライブブラー）と **Material You**（Dynamic Color / AMOLED Pure Black）を設定から即座に切り替え可能。タブレット・折りたたみ向けの 2 ペイン表示や Xiaomi Super Island / Glance ウィジェットにも対応。
-- **高機能ネイティブプレイヤー**
-  - 無料会員でも使える **バックグラウンド再生・自動 PiP（小窓再生）**・ドラッグ可能なミニプレイヤー・再生キュー編集。
-  - 上下スワイプでの全画面切替、全画面時の右側サイドパネル（概要 / コメント / 関連）、左右スワイプの輝度・音量調整や長押し 2.0x 倍速などのジェスチャー操作。
-- **職人 CA（コメントアート）対応弾幕 & コメント**
-  - `ue` / `shita` 固定や複数行 AA のレイアウト再現、再生追従コメント一覧（検索・抽出・並び替え対応）、ニコるヒートマップ波形、過去ログ日時指定取得、コメント / ニコる投稿、詳細な NG フィルター。
-- **検索・ニコニコショート & コンテンツツリー**
-  - 投稿日時・動画時間・最低再生数による詳細絞り込み検索と、`nicovideo.jp` / `nico.ms` / `nicovideo.gay` などの外部リンク直開きに対応。
-  - `/shorts` の縦型連続再生＆縦型最適化弾幕、概要欄からの親作品・子作品（コンテンツツリー）表示、タグ一覧（大百科連携・追加/削除/ロック・一括編集）。
-- **オフライン保存 & ライブラリ管理**
-  - 動画・音声・弾幕コメントの一括／個別ローカル保存、保存一覧絞り込み＆圏外再生、設定からのキャッシュ手動整理に対応。
-  - ログインなしでも視聴履歴・ローカルプレイリスト（名前変更・並び替え）を利用でき、ログイン時は公式マイリストの作成・編集・削除・あとで見る・フォロー新着・各種クラウド履歴も利用可能（認証情報は Android Keystore で暗号化保護 / 設定・履歴等の JSON バックアップ対応）。
-- **Google Play Integrity API を必須としない設計**
-  - HycoHyco はアプリ独自の利用条件として Google Play Integrity API による端末の整合性判定を要求しません。Google Play 開発者サービスが導入されていない環境や、一部のカスタム ROM でも利用できる場合があります。
-  - ※ すべての端末・OS 環境での動作を保証するものではありません。ログイン認証（WebView）・ニコニコ公式側の仕様・端末設定によって一部機能が利用できない場合があります。
-
----
+</details>
 
 ## インストール
 
-- **対応環境**: Android 8.0（API 26）以上（ライブブラー効果は Android 13 以上）
-- [**GitHub Releases（最新版）**](https://github.com/stm7128/HycoHyco/releases/latest) から `HycoHyco-v*.apk` をダウンロードしてインストールしてください（Release 版同士は上書き更新に対応）。
-- **v1.4.0 以降のアプリ内更新**: 「設定 ＞ アプリ情報」や更新案内シートから APK を直接ダウンロードし、**標準インストーラー / Shizuku / Shevery / InstallerX Revived** を選んで適用できます。
+1. **Android 8.0 以上**の端末で[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)を開きます。
+2. **Assets** から `HycoHyco-v` で始まる APK（例：`HycoHyco-v1.9.0.apk`）をダウンロードします。
+3. ダウンロードした APK を開き、端末の案内に従ってインストールします。
 
----
+**すでに使っている方**　v1.4.0 以降は「設定 ＞ サポート・フィードバック ＞ アップデートを確認」から更新できます。GitHub で配布しているリリース版同士なら、最新の APK を開いて上書き更新もできます。
 
-## 技術スタック
+## 主な機能
+
+| やりたいこと | できること |
+| --- | --- |
+| 動画を探す | 投稿日・長さ・再生数で検索を絞り込み、投稿者のプロフィールから動画やシリーズをたどれます。親作品・子作品やタグの大百科も開けます。 |
+| 続けて見る | 再生キューを編集したり、ニコニコショートを縦にスワイプして連続再生したりできます。 |
+| 別のアプリを使いながら見る | バックグラウンド再生と小窓再生（PiP）に対応。アプリ内ではミニプレイヤーを移動できます。 |
+| コメントを楽しむ | 固定コメントや複数行のコメントアートを表示。再生に合わせて流れる一覧から検索でき、過去ログ、NG 設定、コメント投稿、ニコるにも対応しています。 |
+| 圏外で見る | 動画・音声・コメントを個別またはまとめて保存し、ダウンロード済みの動画に絞って探せます。 |
+| 前に見た動画を探す | 端末履歴をタイトル・投稿者名・動画 ID で検索し、視聴日時や再生の進み具合で並べ替えられます。 |
+| 見た目を変える | 設定で HyperOS と Material You を切り替えられます。タブレットや折りたたみ端末では 2 ペイン表示にも対応しています。 |
+
+<details>
+<summary>再生操作や表示のカスタマイズを詳しく見る</summary>
+
+- **全画面再生**　上下スワイプで全画面表示を切り替え、右側のパネルで概要・コメント・関連動画を確認できます。輝度や音量の調整、長押しでの 2 倍速再生にも対応しています。
+- **コメント**　ニコるの多い場面をヒートマップで確認したり、日時を指定して過去ログを取得したりできます。
+- **端末との連携**　ホーム画面のウィジェットや Xiaomi Super Island に対応しています。HyperOS スタイルのライブブラーは Android 13 以上で利用できます。
+
+</details>
+
+## よくある質問
+
+### ログインは必要ですか？
+
+端末の視聴履歴やローカルプレイリストはログインなしで使えます。ニコニコにログインすると、公式マイリスト、あとで見る、フォロー新着、クラウド視聴履歴も利用できます。
+
+### PC で見た動画の続きから再生するには？
+
+ログイン後、「ライブラリ ＞ 履歴 ＞ 端末履歴」で「取り込み」を押します。履歴が空なら「クラウドから取り込む」を選びます。クラウドに再生位置が残っていれば、続きから再生できます。
+
+「設定 ＞ 視聴履歴の同期」で起動時または定期的な自動取り込みを選べます。初期設定はオフです。取り込んだ履歴はアカウントごとに保存され、端末で直接見た履歴はアカウント間で共通です。
+
+### 更新に特別なアプリは必要ですか？
+
+標準インストーラーを使えます。「設定 ＞ サポート・フィードバック ＞ アップデート適用方式」では Shizuku、Shevery、InstallerX Revived も選べます。
+
+### Google Play 開発者サービスがない端末でも使えますか？
+
+HycoHyco は Google Play Integrity API による端末の整合性判定を要求しません。カスタム ROM を含め、端末環境やログイン時の WebView、ニコニコ側の仕様によっては一部の機能が利用できない場合があります。
+
+## 不具合報告
+
+[既存の報告を探す](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue) ・ [不具合を報告する](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml) ・ [機能を提案する](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml)
+
+アプリを開ける場合は「設定 ＞ サポート・フィードバック ＞ 不具合を報告」が便利です。アプリのバージョン、Android バージョン、機種名、デザイン設定がフォームに入ります。どの画面で何をしたときに起きたかを書き添えてください。
+
+> [!IMPORTANT]
+> Issue は公開されます。本文や添付画像に、アカウント情報、Cookie（`user_session` など）、個人情報が写り込んでいないか確認してください。
+
+## 開発者向け
+
+[開発規約](AGENTS.md) ・ [機能別の案内](doc/00_overview.md) ・ [環境と検証手順](doc/development/verification.md)
+
+HycoHyco は HyperOS と niconico を組み合わせた名前です。作者が要件・UX 設計と実機検証を担当し、コードの実装には AI エージェントを使用しています。AI 生成コードを含む前提でご利用・ご参照ください。
+
+### 技術スタック
 
 | カテゴリ | 採用技術 |
 | :--- | :--- |
@@ -116,27 +137,16 @@
 | メディア / 通信 | AndroidX Media3 (ExoPlayer / HLS / MediaSession) / Ktor / `kotlinx.serialization` |
 | DI / 保存 / セキュリティ | Koin / Jetpack DataStore / SQLite / Android Keystore (AES-256-GCM) |
 
----
+通常の画面と通信には Compose と Ktor を使い、ニコニコ公式のログイン時だけ一時的に WebView を使用します。
 
-## ビルド
+### ビルド
 
-- **ビルド環境**　Temurin JDK 27 / Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 37`）
-- `ANDROID_HOME` 環境変数またはルート直下の `local.properties`（`sdk.dir=...`）を設定し、以下でビルドします。
-  ```bash
-  ./gradlew assembleDebug
-  ```
+Temurin JDK 27 と Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 37`）を用意し、`ANDROID_HOME` またはルートの `local.properties` にある `sdk.dir` を設定します。Java のコンパイルターゲットは 17 です。
 
-開発に参加する方は [開発規約](AGENTS.md) と [機能別の案内](doc/00_overview.md) から、関連する実装とテストを探せます。[環境と検証手順](doc/development/verification.md) にビルドの詳細をまとめています。
+リポジトリ直下で次のコマンドを実行します。
 
----
-
-## 不具合報告
-
-- **アプリ内から報告（推奨）**: 「設定 ＞ サポート・フィードバック ＞ 不具合を報告」から環境情報（OS / 機種 / バージョン等）付きで GitHub Issue を開けます。
-- **GitHub から作成**: [不具合報告](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml) / [機能要望](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml) / [Issues 一覧](https://github.com/stm7128/HycoHyco/issues)
-  ※ `user_session` 等の認証情報や個人情報は含めないようご注意ください。
-
----
+- Linux・macOS　`./gradlew assembleDebug`
+- Windows（PowerShell）　`.\gradlew.bat assembleDebug`
 
 ## 免責事項・ライセンス
 

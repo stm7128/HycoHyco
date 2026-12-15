@@ -1,8 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: 📖 よくある質問
+    url: https://github.com/stm7128/HycoHyco#よくある質問
+    about: ログイン、視聴履歴の取り込み、アプリの更新方法を確認できます。
   - name: 📦 最新版 APK の確認 (GitHub Releases)
     url: https://github.com/stm7128/HycoHyco/releases/latest
     about: 報告前に最新リリースで改善されていないかご確認ください。
   - name: 🔍 既知の Issue を検索
-    url: https://github.com/stm7128/HycoHyco/issues
+    url: https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue
     about: 同じ不具合や要望がすでに登録されていないか確認できます。
