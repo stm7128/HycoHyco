@@ -19,6 +19,12 @@
 | 各画面と `player/gesture/` | `Hyco*`、`HycoIcons`、`HycoTheme.colors` を使う。シートとダイアログは既存のオーバーレイに接続し、戻る操作・表示中のテーマ切替も確認する |
 | `ui/widget/` | Glance 専用。アプリ画面用のテーマ部品を持ち込まない |
 
+## HyperOS のタブと選択背景
+
+`HycoTabRow` は件数を含む最長の見出しからタブ幅を決める。Miuix 0.9.4 の `TabRow` と `TabRowWithContour` は初回の幅をスクロール量の計算に使い続けるため、幅の設定、表示領域の幅、画面密度、タブ数、枠の有無が変わったらタブ行を作り直す。選択位置へのスクロールは Miuix に任せる。選択の変更だけでは作り直さない。
+
+幅の計算は `HycoTabsWidthTest`、ユーザー詳細で件数取得後に「フォロー中」の文字と選択背景の中心が揃うことは `HycoTabsAlignmentTest` で確認する。
+
 ## Stage 4 の確認
 
 `ui/designsystem/` 外からの `top.yukonga.miuix.*`、`androidx.compose.material3.*`、`androidx.compose.material.icons.*` の直接利用を禁止する。完全修飾名も対象。直接の `androidx.compose.ui.window.Dialog`、`MaterialTheme.colorScheme`、固定青色 `0xFF0095FF`・`0xFF00C8FF` も禁止する。共通部品と色トークンを使う。

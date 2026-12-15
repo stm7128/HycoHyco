@@ -3,7 +3,6 @@ package com.github.stm7128.hycohyco.ui.designsystem.components
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -11,7 +10,7 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -97,7 +96,6 @@ fun HycoTabRow(
 
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            val listState = rememberLazyListState()
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
             val measureStyle = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold)
@@ -106,10 +104,6 @@ fun HycoTabRow(
                     textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width
                 } ?: 0
                 with(density) { maxPx.toDp() } + TAB_ITEM_HORIZONTAL_PADDING
-            }
-
-            LaunchedEffect(safeSelectedIndex, tabs.size) {
-                listState.animateScrollToItem(safeSelectedIndex)
             }
 
             val inSheet = LocalInOverlaySheet.current
@@ -149,30 +143,32 @@ fun HycoTabRow(
                     val tabMinWidth = widthSpec.minWidthDp.dp
                     val tabMaxWidth = widthSpec.maxWidthDp.dp
 
-                    if (contour) {
-                        MiuixTabRowWithContour(
-                            tabs = tabs,
-                            selectedTabIndex = safeSelectedIndex,
-                            onTabSelected = onTabSelected,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = baseColors,
-                            minWidth = tabMinWidth,
-                            maxWidth = tabMaxWidth,
-                            itemSpacing = spacing,
-                            listState = listState
-                        )
-                    } else {
-                        MiuixTabRow(
-                            tabs = tabs,
-                            selectedTabIndex = safeSelectedIndex,
-                            onTabSelected = onTabSelected,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = baseColors,
-                            minWidth = tabMinWidth,
-                            maxWidth = tabMaxWidth,
-                            itemSpacing = spacing,
-                            listState = listState
-                        )
+                    // Miuix 0.9.4 はスクロール量の計算に初回のタブ幅を保持する。
+                    // 配置条件が変わったら計算を作り直し、選択位置への移動は純正側に任せる。
+                    key(widthSpec, constraints.maxWidth, density.density, tabs.size, contour) {
+                        if (contour) {
+                            MiuixTabRowWithContour(
+                                tabs = tabs,
+                                selectedTabIndex = safeSelectedIndex,
+                                onTabSelected = onTabSelected,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = baseColors,
+                                minWidth = tabMinWidth,
+                                maxWidth = tabMaxWidth,
+                                itemSpacing = spacing
+                            )
+                        } else {
+                            MiuixTabRow(
+                                tabs = tabs,
+                                selectedTabIndex = safeSelectedIndex,
+                                onTabSelected = onTabSelected,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = baseColors,
+                                minWidth = tabMinWidth,
+                                maxWidth = tabMaxWidth,
+                                itemSpacing = spacing
+                            )
+                        }
                     }
                 }
             }
