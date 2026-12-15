@@ -4,8 +4,11 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.stm7128.hycohyco.domain.model.ImportedWatchHistoryRecord
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +98,83 @@ class HycoDatabaseWatchHistorySyncAndroidTest {
         assertTrue(syncDao.getImportedWatchHistory(10L).isEmpty())
         assertTrue(syncDao.isSuppressedByTombstone(10L, "smCloud", 8000L))
         assertFalse(syncDao.isSuppressedByTombstone(10L, "smCloud", 8001L))
+    }
+
+    @Test
+    fun `設定・失敗結果・全消去基準を独立して更新し既存値と他アカウントを保持する`() {
+        val stateDao = WatchHistorySyncStateDao(dbHelper)
+        // 新規行への設定変更・失敗記録・全消去
+        stateDao.updateSyncSettings(10L, WatchHistorySyncInterval.EVERY_6H, wifiOnly = false)
+        assertEquals(WatchHistorySyncInterval.EVERY_6H, stateDao.getSyncState(10L).autoSyncInterval)
+        assertFalse(stateDao.getSyncState(10L).wifiOnly)
+
+        stateDao.updateSyncSettings(20L, WatchHistorySyncInterval.EVERY_24H, wifiOnly = true)
+        stateDao.commitSyncBatch(
+            accountId = 10L,
+            candidates = listOf(
+                ImportedWatchHistoryRecord(
+                    accountId = 10L,
+                    videoId = "sm10",
+                    title = "動画10",
+                    thumbnailUrl = "",
+                    durationMs = 60_000L,
+                    lastPositionMs = 5_000L,
+                    hasPlaybackPosition = true,
+                    lastWatchedAt = 3_000L,
+                )
+            ),
+            completedAllPages = true,
+            excludedCount = 0,
+            duplicateCount = 0,
+            nowMs = 10_000L,
+        )
+
+        // 設定変更→失敗記録→全消去→再設定で前回成功時刻・初回完了・削除基準・他アカウントが保持される
+        stateDao.updateSyncSettings(10L, WatchHistorySyncInterval.EVERY_12H, wifiOnly = true)
+        stateDao.recordOutcomeWithoutAdvancingSuccess(10L, WatchHistorySyncStatus.FAILED, "通信エラー")
+        syncDao.clearImportedWatchHistoryOnly(accountId = 10L, deletedAtMs = 9_000L)
+        // 時計逆行でも clear_cutoff_at は最大値を維持する
+        syncDao.clearImportedWatchHistoryOnly(accountId = 10L, deletedAtMs = 4_000L)
+        stateDao.updateSyncSettings(10L, WatchHistorySyncInterval.OFF, wifiOnly = false)
+
+        val state10 = stateDao.getSyncState(10L)
+        assertEquals(10_000L, state10.lastSyncSuccessAt)
+        assertEquals(3_000L, state10.lastSyncedViewedAt)
+        assertTrue(state10.initialImportCompleted)
+        assertEquals(WatchHistorySyncStatus.FAILED, state10.lastSyncStatus)
+        assertEquals("通信エラー", state10.lastSyncMessage)
+        assertEquals(9_000L, state10.clearCutoffAt)
+        assertEquals(WatchHistorySyncInterval.OFF, state10.autoSyncInterval)
+        assertFalse(state10.wifiOnly)
+
+        val state20 = stateDao.getSyncState(20L)
+        assertEquals(WatchHistorySyncInterval.EVERY_24H, state20.autoSyncInterval)
+        assertTrue(state20.wifiOnly)
+        assertEquals(0L, state20.clearCutoffAt)
+
+        // clear_cutoff_at 更新失敗時は削除もロールバックされる
+        insertImported(accountId = 10L, videoId = "smRollback", watchedAt = 12_000L, positionMs = 1_000L)
+        dbHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER IF NOT EXISTS trigger_fail_cutoff_update
+            BEFORE UPDATE ON ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE}
+            WHEN NEW.account_id = 10 AND NEW.clear_cutoff_at > 9000
+            BEGIN
+                SELECT RAISE(ABORT, '基準時刻更新失敗');
+            END;
+            """.trimIndent()
+        )
+        var failed = false
+        try {
+            syncDao.clearImportedWatchHistoryOnly(accountId = 10L, deletedAtMs = 15_000L)
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            dbHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS trigger_fail_cutoff_update")
+        }
+        assertTrue(failed)
+        assertEquals(listOf("smRollback"), syncDao.getImportedWatchHistory(10L).map { it.videoId })
+        assertEquals(9_000L, stateDao.getSyncState(10L).clearCutoffAt)
     }
 
     private fun insertImported(accountId: Long, videoId: String, watchedAt: Long, positionMs: Long) {

@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.ImportedWatchHistoryRecord
-import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncState
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
@@ -46,21 +45,44 @@ class WatchHistorySyncStateDao(
 
     fun updateSyncSettings(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean) {
         if (accountId <= 0L) return
-        dbHelper.writableDatabase.execSQL(
-            "INSERT INTO ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE} (account_id, auto_sync_interval, wifi_only) " +
-                "VALUES (?, ?, ?) " +
-                "ON CONFLICT(account_id) DO UPDATE SET auto_sync_interval = excluded.auto_sync_interval, wifi_only = excluded.wifi_only",
-            arrayOf<Any>(accountId, interval.name, if (wifiOnly) 1 else 0),
-        )
+        dbHelper.writableDatabase.transaction {
+            ensureSyncStateRow(this, accountId)
+            val values = ContentValues().apply {
+                put("auto_sync_interval", interval.name)
+                put("wifi_only", if (wifiOnly) 1 else 0)
+            }
+            val updated = update(
+                WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE,
+                values,
+                "account_id = ?",
+                arrayOf(accountId.toString()),
+            )
+            check(updated == 1) { "同期設定の更新に失敗しました: accountId=$accountId" }
+        }
     }
 
     fun recordOutcomeWithoutAdvancingSuccess(accountId: Long, status: WatchHistorySyncStatus, message: String) {
         if (accountId <= 0L) return
-        dbHelper.writableDatabase.execSQL(
-            "INSERT INTO ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE} (account_id, last_sync_status, last_sync_message) " +
-                "VALUES (?, ?, ?) " +
-                "ON CONFLICT(account_id) DO UPDATE SET last_sync_status = excluded.last_sync_status, last_sync_message = excluded.last_sync_message",
-            arrayOf<Any>(accountId, status.name, message),
+        dbHelper.writableDatabase.transaction {
+            ensureSyncStateRow(this, accountId)
+            val values = ContentValues().apply {
+                put("last_sync_status", status.name)
+                put("last_sync_message", message)
+            }
+            val updated = update(
+                WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE,
+                values,
+                "account_id = ?",
+                arrayOf(accountId.toString()),
+            )
+            check(updated == 1) { "同期結果の更新に失敗しました: accountId=$accountId" }
+        }
+    }
+
+    private fun ensureSyncStateRow(db: SQLiteDatabase, accountId: Long) {
+        db.execSQL(
+            "INSERT OR IGNORE INTO ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE} (account_id) VALUES (?)",
+            arrayOf<Any>(accountId),
         )
     }
 
@@ -97,12 +119,12 @@ class WatchHistorySyncStateDao(
 
                 val current = existingImported[candidate.videoId]
                 if (current == null) {
-                    upsertImportedRow(this, candidate)
+                    upsertImportedWatchHistoryRow(this, candidate)
                     added++
-                } else if (candidate.lastWatchedAt < current.lastWatchedAt || isSameImportedContent(current, candidate)) {
+                } else if (candidate.lastWatchedAt < current.lastWatchedAt || isSameImportedWatchHistoryContent(current, candidate)) {
                     unchanged++
                 } else {
-                    upsertImportedRow(this, mergeExistingWithCandidate(current, candidate))
+                    upsertImportedWatchHistoryRow(this, mergeImportedWatchHistoryRecord(current, candidate))
                     updated++
                 }
             }
@@ -209,67 +231,6 @@ class WatchHistorySyncStateDao(
         }
         return result
     }
-
-    private fun upsertImportedRow(db: SQLiteDatabase, record: ImportedWatchHistoryRecord) {
-        val values = ContentValues().apply {
-            put("account_id", record.accountId)
-            put("video_id", record.videoId)
-            put("title", record.title)
-            put("thumbnail_url", record.thumbnailUrl)
-            put("duration_ms", record.durationMs)
-            put("last_position_ms", record.lastPositionMs)
-            put("has_playback_position", if (record.hasPlaybackPosition) 1 else 0)
-            put("last_watched_at", record.lastWatchedAt)
-            put("owner_name", record.ownerName)
-            put("owner_id", record.ownerId)
-            put("content_type", record.contentType.name)
-            put("view_counter", record.viewCounter)
-            put("comment_counter", record.commentCounter)
-            put("like_counter", record.likeCounter)
-            put("mylist_counter", record.mylistCounter)
-            put("imported_at", record.importedAt)
-        }
-        db.insertWithOnConflict(
-            WatchHistorySyncSchema.TABLE_IMPORTED_WATCH_HISTORY,
-            null,
-            values,
-            SQLiteDatabase.CONFLICT_REPLACE,
-        )
-    }
-
-    private fun mergeExistingWithCandidate(
-        existing: ImportedWatchHistoryRecord,
-        candidate: ImportedWatchHistoryRecord,
-    ): ImportedWatchHistoryRecord = candidate.copy(
-        title = candidate.title.ifBlank { existing.title },
-        thumbnailUrl = candidate.thumbnailUrl.ifBlank { existing.thumbnailUrl },
-        durationMs = candidate.durationMs.takeIf { it > 0L } ?: existing.durationMs,
-        lastPositionMs = if (candidate.hasPlaybackPosition && candidate.lastPositionMs > 0L) {
-            candidate.lastPositionMs
-        } else {
-            existing.lastPositionMs
-        },
-        hasPlaybackPosition = candidate.hasPlaybackPosition || existing.hasPlaybackPosition,
-        ownerName = candidate.ownerName.ifBlank { existing.ownerName },
-        ownerId = candidate.ownerId.ifBlank { existing.ownerId },
-        contentType = if (candidate.contentType != WatchHistoryContentType.UNKNOWN) candidate.contentType else existing.contentType,
-        viewCounter = if (candidate.viewCounter > 0) candidate.viewCounter else existing.viewCounter,
-        commentCounter = if (candidate.commentCounter > 0) candidate.commentCounter else existing.commentCounter,
-        likeCounter = if (candidate.likeCounter > 0) candidate.likeCounter else existing.likeCounter,
-        mylistCounter = if (candidate.mylistCounter > 0) candidate.mylistCounter else existing.mylistCounter,
-    )
-
-    private fun isSameImportedContent(
-        a: ImportedWatchHistoryRecord,
-        b: ImportedWatchHistoryRecord,
-    ): Boolean = a.lastWatchedAt == b.lastWatchedAt &&
-        a.lastPositionMs == b.lastPositionMs &&
-        a.hasPlaybackPosition == b.hasPlaybackPosition &&
-        a.title == b.title &&
-        a.thumbnailUrl == b.thumbnailUrl &&
-        a.durationMs == b.durationMs &&
-        a.ownerName == b.ownerName &&
-        a.contentType == b.contentType
 
     private fun buildSuccessMessage(added: Int, updated: Int, unchanged: Int, excluded: Int): String =
         buildString {

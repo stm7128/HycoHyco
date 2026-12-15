@@ -180,14 +180,23 @@ class WatchHistorySyncDao(
     }
 
     internal fun upsertClearCutoff(db: SQLiteDatabase, accountId: Long, cutoffAt: Long) {
+        if (accountId <= 0L) return
         val existing = queryClearCutoff(db, accountId)
         val nextCutoff = maxOf(existing, cutoffAt)
         db.execSQL(
-            "INSERT INTO ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE} (account_id, clear_cutoff_at) " +
-                "VALUES (?, ?) " +
-                "ON CONFLICT(account_id) DO UPDATE SET clear_cutoff_at = MAX(clear_cutoff_at, excluded.clear_cutoff_at)",
-            arrayOf(accountId, nextCutoff),
+            "INSERT OR IGNORE INTO ${WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE} (account_id) VALUES (?)",
+            arrayOf<Any>(accountId),
         )
+        val values = ContentValues().apply {
+            put("clear_cutoff_at", nextCutoff)
+        }
+        val updated = db.update(
+            WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE,
+            values,
+            "account_id = ?",
+            arrayOf(accountId.toString()),
+        )
+        check(updated == 1) { "一括削除基準時刻の更新に失敗しました: accountId=$accountId" }
     }
 
     internal fun queryClearCutoff(db: SQLiteDatabase, accountId: Long): Long {

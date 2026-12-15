@@ -186,6 +186,17 @@ class HycoDatabaseMigrationsAndroidTest {
         assertEquals("sm7", items[0].videoId)
         assertEquals(12000L, items[0].lastPositionMs)
         assertEquals("UNKNOWN", items[0].contentType.name)
+
+        val stateDao = WatchHistorySyncStateDao(helper)
+        val syncDao = WatchHistorySyncDao(helper)
+        stateDao.updateSyncSettings(10L, com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval.EVERY_6H, wifiOnly = false)
+        stateDao.recordOutcomeWithoutAdvancingSuccess(10L, com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus.FAILED, "初回失敗")
+        syncDao.clearImportedWatchHistoryOnly(10L, deletedAtMs = 5000L)
+        val state = stateDao.getSyncState(10L)
+        assertEquals(com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval.EVERY_6H, state.autoSyncInterval)
+        assertFalse(state.wifiOnly)
+        assertEquals(com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus.FAILED, state.lastSyncStatus)
+        assertEquals(5000L, state.clearCutoffAt)
     }
 
     private fun assertConnectionSettings(db: SQLiteDatabase) {

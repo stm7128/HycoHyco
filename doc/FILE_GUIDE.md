@@ -129,6 +129,7 @@
 | `data/local/db/DownloadDaoSchema.kt` | `downloaded_videos` テーブル定義 SQL・`ContentValues`・`Cursor` マッパー |
 | `data/local/db/WatchHistorySyncSchema.kt` | 取り込み視聴履歴・同期状態・削除記録テーブル定義および DB v7→v8 移行処理 |
 | `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
+| `data/local/db/WatchHistorySyncRecordCodec.kt` | 取り込み視聴履歴レコードの挿入・欠損補完マージ・差分比較ヘルパー |
 | `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
 | `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
 | `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
