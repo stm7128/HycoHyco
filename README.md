@@ -120,7 +120,7 @@
 
 ## ビルド
 
-- **必要環境**: Java 17 以上 / Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 37`）
+- **ビルド環境**　Temurin JDK 27 / Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSdk = 37`）
 - `ANDROID_HOME` 環境変数またはルート直下の `local.properties`（`sdk.dir=...`）を設定し、以下でビルドします。
   ```bash
   ./gradlew assembleDebug

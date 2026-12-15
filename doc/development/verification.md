@@ -4,7 +4,8 @@
 
 ## 開発環境
 
-- Android SDK は Git 管理外の `local.properties` の `sdk.dir` または `ANDROID_HOME` で指定する。Gradle 用 JDK は17以上。CI と合わせる場合は17を使い、`JAVA_HOME` または個人の Gradle 設定 `org.gradle.java.home` で指定する。端末接続が必要な場合は SDK の `platform-tools` を PATH に置く。個人環境の絶対パス、署名鍵、Cookie はコミットしない。
+- ローカルの検証、Android CI、リリースでは Gradle の実行に Temurin JDK 27 を使う。`JAVA_HOME` または個人の Gradle 設定 `org.gradle.java.home` で指定し、`./gradlew --version` で実行環境を確認する。Java と Kotlin のコンパイルターゲットは 17 に揃える。
+- Android SDK は Git 管理外の `local.properties` の `sdk.dir` または `ANDROID_HOME` で指定する。端末接続が必要な場合は SDK の `platform-tools` を PATH に置く。個人環境の絶対パス、署名鍵、Cookie はコミットしない。
 - [依存バージョン](../../gradle/libs.versions.toml) と [アプリのビルド設定](../../app/build.gradle.kts) で導入版を確認する。Kotlin、Compose、Koin、Ktor、kotlinx.serialization、Media3 を使用。設定と認証は DataStore、ライブラリは [SQLiteOpenHelper](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseHelper.kt) で管理する。
 - Android CLI がある場合は `android-cli` スキルも利用する。Media3・Compose・PiP・戻る操作などの仕様は `android docs search "検索語"` で調べ、結果の URI を `android docs fetch` に渡す。使用中の版のソースと照合する。構成や成果物には `android describe`、専門スキルの確認には `android skills list`、必要な追加には `android skills add <skill-id>` を使う。インストールには `android install` または `adb install` を使い、端末操作の制限を守る。
 

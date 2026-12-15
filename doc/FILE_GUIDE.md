@@ -32,7 +32,7 @@
 | `app/src/main/AndroidManifest.xml` | 権限（通信・FGS・通知・`REQUEST_INSTALL_PACKAGES`）、Deep Link（`nicovideo.jp` / `nico.ms` / `nicovideo.gay`）、`FileProvider`・`ShizukuProvider`・`SheveryProvider`、`<queries>`、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェットレシーバー定義 |
 | `app/src/main/res/xml/file_paths.xml` | アプリ内アップデート APK 受け渡し用 `FileProvider`（`cacheDir/updates/`）パス定義 |
 | `app/src/main/aidl/com/github/stm7128/hycohyco/data/update/IApkInstallUserService.aidl` | Shizuku / Shevery 権限付き UserService 向け APK `ParcelFileDescriptor` 受け渡し AIDL |
-| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 17 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin` 検証） |
+| `.github/workflows/android-ci.yml` | GitHub Actions CI（Temurin JDK 27 での Kotlin 300 行チェック・デザインシステム隔離チェック・`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin` 検証） |
 | `.github/workflows/docs-ci.yml` | 開発文書の相対リンクと本体 Kotlin 索引を検査する独立した CI |
 | `.github/scripts/check_documentation.py` | Git 管理ファイルと文書の対応を確認する。[実行手順](development/verification.md) を参照 |
 | `.github/scripts/test_check_documentation.py` | リンクと索引検査の回帰テスト |
