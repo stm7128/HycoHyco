@@ -16,6 +16,7 @@
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - `HycoSwitchPreference`・`HycoDropdownPreference`・`HycoPreferenceDivider`・`NgTagEditorBlock` カスタムスロットによる NG フィルター管理セクション。
 - `[SettingsBackupSection.kt:SettingsBackupSection]`, `[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション、および共有 `buildBackupImportConfirmRows` / `HycoCheckbox` 項目選択付きインポート確認ダイアログ。
 - `[SettingsStorageSection.kt:SettingsStorageSection]` - 一時ファイル、サムネイルメモリ、オフライン保存の使用量を表示し、確認後に一時キャッシュだけを削除して再計測する。適用中や再試行待ちの更新 APK は保持する。
+- `[SettingsWatchHistorySyncSection.kt:SettingsWatchHistorySyncSection]`, `[SettingsWatchHistorySyncViewModel.kt:SettingsWatchHistorySyncViewModel]`, `[SettingsWatchHistorySyncUiState.kt:SettingsWatchHistorySyncUiState]` - `SyncWatchHistoryUseCase`・`WatchHistorySyncSettingsController`・`WatchHistoryLocalProgressStore`・`AccountSessionTracker` を介して手動同期、自動同期設定、取り込み済みクラウド履歴削除、今回の操作結果と保存済み最終成功日時の区別表示を行う。
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference`・`HycoSwitchPreference`・`HycoDropdownPreference`・`HycoArrowPreference` によるアプリ情報、起動時アップデート自動確認 ON/OFF・確認間隔選択（6h〜7日）・適用方式選択・手動確認（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）、およびサポート・フィードバック導線セクション。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
@@ -24,6 +25,7 @@
 - `[NicoWebLoginNavigation.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを表示しつつ API 31 未満（Android 12 未満）では `[resolveDynamicColorPreferenceUi]` により保存済み設定を維持したままスイッチ無効化＋非対応理由を表示し、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。
+- `[SettingsWatchHistorySyncViewModel.kt:SettingsWatchHistorySyncViewModel]` は `AccountSessionTracker` の世代変化時に旧ジョブ・未完了確認ダイアログ・保留表示を破棄し、設定読み込み完了前や保存失敗時に古い設定値で上書きしない。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` は不透明度スライダー変更を `alphaDraft` に保持し、`onValueChangeFinished` で `DanmakuDisplaySettings` を確定保存する。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]` は認証 Cookie・ユーザー ID・視聴履歴などの個人情報を一切含めない診断情報のみを扱い、`themeModeOption` は `.github/ISSUE_TEMPLATE/bug_report.yml` の選択肢（`"HyperOS"` / `"Material You"`）と一致させる。
 

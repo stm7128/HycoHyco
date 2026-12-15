@@ -23,11 +23,11 @@
 
 - **端末共通履歴 (`watch_history`)**: 従来どおり端末全体で共有し、ログイン前後で過去の端末履歴を特定アカウントへ帰属させない。`content_type` 列を追加し、旧履歴は `UNKNOWN` として保持する。
 - **アカウント別取り込み履歴 (`imported_watch_history`)**: `(account_id, video_id)` を主キーとし、現在ログイン中のアカウント分だけを `WatchHistoryMerger` で端末共通履歴と統合して表示・再開位置解決に使う。
-- **統合規則**: 同一 `video_id` は 1 行に統合し、視聴日時が新しい側を優先する（同時刻は端末優先）。クラウド側が新しい場合は有効な正の再生位置を採用（巻き戻し含む）し、位置欠損や曖昧な 0 秒で既存の有効位置を消さない。再開用の統合位置は共有 `watch_history` に転記しない。
-- **削除と再取り込み防止 (`watch_history_tombstones` / `clear_cutoff_at`)**: 端末履歴からの単体・選択削除は同一トランザクションで `watch_history` と現在アカウントの `imported_watch_history` を削除し、アカウント別の除外基準時刻を保存する。同時刻以下の履歴は再同期で復活せず、再視聴された新しい行のみ復活する。ニコニコ側のクラウド履歴は変更しない。
+- **統合規則**: 同一 `video_id` は 1 行に統合し、視聴日時が新しい側を優先する（同時刻は端末優先）。クラウド側が新しい場合は有効な正の再生位置を採用（巻き戻し含む）し、位置欠損や曖昧な 0 秒で既存の有効位置を消さない。差分判定は欠損補完マージ後の全永続化フィールド（`imported_at` 等の管理情報を除く）で行い、同一内容の再適用時は更新 0 件として通知を抑止する。再開用の統合位置は共有 `watch_history` に転記しない。
+- **削除と再取り込み防止 (`watch_history_tombstones` / `clear_cutoff_at`)**: 端末履歴からの単体・選択削除・全消去は確認時点で `WatchHistoryDeleteScope`（対象アカウント・ゲスト区別とセッション世代、非秘密）を固定し、DB 書き込み直前に `AccountSessionTracker` と照合する。`WatchHistorySyncStateDao` / `WatchHistorySyncDao` は API 26 以降の旧 SQLite 互換のため `INSERT OR IGNORE` + `account_id` 条件付き `UPDATE` で設定・結果・`clear_cutoff_at` を独立更新する。同時刻以下の履歴は再同期で復活せず、再視聴された新しい行のみ復活する。ニコニコ側のクラウド履歴は変更しない。
 
 ## 3. 検索・絞り込み・定期同期・バックアップ境界
 
 - **検索・並び替え・絞り込み**: 端末履歴タブ内で `WatchHistoryQueryEngine` が NFKC + `Locale.ROOT` 正規化の複数語 AND 検索（タイトル・投稿者名・動画 ID）、5 軸絞り込み（種類・95% 境界の進捗・完了済みメディア DL・端末暦の期間・採用由来）、10 種の並び替えを実行する。検索中は無条件の全消去を隠し、一括削除は表示中かつ絞り込み後の対象に限定し、確認中に世代・対象・由来・日時が変われば無効化する。
-- **起動時・定期同期**: `WatchHistoryAutoSyncCoordinator` と `WorkManagerWatchHistorySyncScheduler` / `WatchHistorySyncWorker` がアカウント別設定（初期 OFF、Wi-Fi 限定初期 ON）を管理する。予約データには非秘密の `account_id` のみを保存し、送信前にも `NetworkHelper.isWifiConnected` とセッションを再照合する。
+- **起動時・定期同期・設定画面**: `WatchHistoryAutoSyncCoordinator`（`WatchHistorySyncSettingsController` 実装）と `WorkManagerWatchHistorySyncScheduler` / `WatchHistorySyncWorker` がアカウント別設定（初期 OFF、Wi-Fi 限定初期 ON）を管理する。予約データには非秘密の `account_id` のみを保存し、全ページ GET 直前・リトライ前・DB 確定直前に取消・セッション・設定版・`NetworkHelper.isWifiConnected` を検証する。Worker は一時障害のみ 1 周期最大 3 試行まで `retry` し、古い予約は `cancelPeriodic()` を呼ばず終了する。設定画面は `SettingsWatchHistorySyncViewModel` 経由で `StateFlow` とドメイン契約を利用し、操作結果と保存済み最終成功日時を区別して表示する。
 - **バックアップ・復元**: `BackupManager` は端末共通履歴（`watch_history`）のみを読み書きし、アカウント別の取り込み履歴・削除記録・同期設定は含めない。復元時も同期設定や既存アカウント別取り込み履歴を破壊・有効化しない。
