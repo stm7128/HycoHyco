@@ -158,6 +158,43 @@ class LibraryLocalBatchDeleteTest {
         assertNull(vm.uiState.value.actionMessage)
     }
 
+    @Test
+    fun `F7_切替中は旧履歴を消し遅延通知も破棄する`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val sessions = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
+        val tracker = AccountSessionTracker().apply { bindSessionFlow(sessions, scope) }
+        val repo = FakeLocalLibraryRepo()
+        val old = WatchHistoryItem("sm1", "旧履歴", "", 60_000L, 0L, 100L)
+        repo.historyFlow.value = listOf(old)
+        val vm = LibraryViewModel(repo, accountSessionTracker = tracker, requestScope = scope)
+        vm.historyTransformJob?.join()
+        assertEquals(listOf(old), vm.uiState.value.filteredHistoryItems)
+        val next = kotlinx.coroutines.flow.MutableSharedFlow<List<WatchHistoryItem>>(replay = 1)
+        repo.historySource = next
+        sessions.value = UserSession(userId = 2L, userSessionCookie = "s2")
+        repo.historyFlow.value = listOf(old.copy(title = "遅延"))
+        assertTrue(vm.uiState.value.historyItems.isEmpty())
+        assertTrue(vm.uiState.value.filteredHistoryItems.isEmpty())
+        next.emit(listOf(old.copy(title = "新履歴")))
+        vm.historyTransformJob?.join()
+        assertEquals("新履歴", vm.uiState.value.filteredHistoryItems.single().title)
+    }
+
+    @Test
+    fun `F7_投稿者の補完で検索条件を変えずに表示が更新される`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeLocalLibraryRepo()
+        repo.historyFlow.value = listOf(WatchHistoryItem("sm1", "動画", "", 60_000L, 0L, 100L))
+        val pending = CompletableDeferred<Result<List<VideoSummary>>>()
+        val vm = createViewModel(scope, repo, FakeEnrichVideoRepo().apply { nextBatchResult = pending })
+        vm.setWatchHistorySearchQuery("投稿者")
+        vm.historyTransformJob?.join()
+        assertTrue(vm.uiState.value.filteredHistoryItems.isEmpty())
+        pending.complete(Result.success(listOf(VideoSummary("sm1", "動画", 50, 0, 0, 0, 60, "", "", ownerName = "投稿者"))))
+        vm.historyTransformJob?.join()
+        assertEquals("投稿者", vm.uiState.value.filteredHistoryItems.single().ownerName)
+    }
+
     private fun createViewModel(scope: CoroutineScope, repo: FakeLocalLibraryRepo, videoRepo: FakeEnrichVideoRepo): LibraryViewModel {
         val auth = object : AuthRepository by localBatchUnusedProxy() {
             override val userSession: Flow<UserSession> = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
@@ -193,7 +230,8 @@ class LibraryLocalBatchDeleteTest {
         override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean = true
         override suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long?): Boolean = true
 
-        override fun getWatchHistory(): Flow<List<WatchHistoryItem>> = historyFlow
+        var historySource: Flow<List<WatchHistoryItem>> = historyFlow
+        override fun getWatchHistory(): Flow<List<WatchHistoryItem>> = historySource
         override fun getPlaylists(): Flow<List<LocalPlaylist>> = playlistsFlow
         override fun getPlaylistVideos(playlistId: String): Flow<List<PlaylistVideoItem>> =
             playlistVideosMap.getOrPut(playlistId) { MutableStateFlow(emptyList()) }

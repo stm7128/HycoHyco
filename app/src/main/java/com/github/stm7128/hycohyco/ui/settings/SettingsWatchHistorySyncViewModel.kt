@@ -44,7 +44,15 @@ class SettingsWatchHistorySyncViewModel(
 
     init {
         syncUseCase.progress
-            .onEach { progress -> _uiState.update { it.copy(syncProgress = progress) } }
+            .onEach { progress ->
+                _uiState.update { current ->
+                    val visible = progress.forSession(current.accountId, current.sessionGeneration)
+                    current.copy(
+                        syncProgress = visible,
+                        runningDialogRunId = current.runningDialogRunId?.takeIf { it == visible.runId },
+                    )
+                }
+            }
             .launchIn(scope)
 
         accountSessionTracker.state
@@ -69,7 +77,7 @@ class SettingsWatchHistorySyncViewModel(
                             sessionGeneration = gen,
                             isSyncStateLoaded = !isLoggedIn,
                             syncState = WatchHistorySyncState(accountId = accountId),
-                            syncProgress = it.syncProgress,
+                            syncProgress = syncUseCase.progress.value.forSession(accountId, gen),
                         )
                     }
                     if (isLoggedIn && accountId > 0L) {
@@ -100,7 +108,7 @@ class SettingsWatchHistorySyncViewModel(
         val current = _uiState.value
         if (!current.isLoggedIn || !current.isSyncStateLoaded) return
         if (current.syncProgress.isRunning) {
-            _uiState.update { it.copy(showSyncRunningDialog = true) }
+            _uiState.update { it.copy(runningDialogRunId = current.syncProgress.runId) }
             return
         }
         if (current.isSyncSubmitting || syncJob?.isActive == true) return
@@ -145,12 +153,13 @@ class SettingsWatchHistorySyncViewModel(
     }
 
     fun dismissSyncRunningDialog() {
-        _uiState.update { it.copy(showSyncRunningDialog = false) }
+        _uiState.update { it.copy(runningDialogRunId = null) }
     }
 
     fun cancelRunningSync() {
-        _uiState.update { it.copy(showSyncRunningDialog = false) }
-        scope.launch { syncUseCase.cancel() }
+        val runId = _uiState.value.runningDialogRunId
+        _uiState.update { it.copy(runningDialogRunId = null) }
+        if (runId != null) scope.launch { syncUseCase.cancel(runId) }
     }
 
     fun selectAutoSyncInterval(chosen: WatchHistorySyncInterval) {

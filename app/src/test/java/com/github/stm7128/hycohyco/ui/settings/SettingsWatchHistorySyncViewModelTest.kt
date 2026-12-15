@@ -36,6 +36,48 @@ import org.junit.Test
 class SettingsWatchHistorySyncViewModelTest {
 
     @Test
+    fun `旧世代の進捗を表示せず終了済み実行の中止確認を破棄する`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val sessions = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
+        val tracker = AccountSessionTracker().apply { bindSessionFlow(sessions, scope) }
+        val repo = FakeSettingsSyncRepository().apply {
+            stateFlows[100L] = MutableStateFlow(WatchHistorySyncState(accountId = 100L))
+            stateFlows[200L] = MutableStateFlow(WatchHistorySyncState(accountId = 200L))
+        }
+        val vm = SettingsWatchHistorySyncViewModel(
+            syncUseCase = SyncWatchHistoryUseCase(repo),
+            settingsController = FakeSettingsController(repo),
+            progressStore = FakeProgressStore(),
+            accountSessionTracker = tracker,
+            requestScope = scope,
+        )
+        val oldGeneration = tracker.currentGuard().generation
+        repo.publishProgress(WatchHistorySyncProgress(
+            isRunning = true, accountId = 100L, sessionGeneration = oldGeneration, runId = 1L,
+        ))
+        vm.syncNow()
+        assertTrue(vm.uiState.value.showSyncRunningDialog)
+
+        sessions.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
+        assertFalse(vm.uiState.value.syncProgress.isRunning)
+        assertFalse(vm.uiState.value.showSyncRunningDialog)
+        repo.publishProgress(WatchHistorySyncProgress(
+            isRunning = true, accountId = 100L, sessionGeneration = oldGeneration, runId = 1L,
+        ))
+        assertFalse(vm.uiState.value.syncProgress.isRunning)
+        val current = WatchHistorySyncProgress(
+            isRunning = true, accountId = 200L, sessionGeneration = tracker.currentGuard().generation, runId = 2L,
+        )
+        repo.publishProgress(current)
+        vm.syncNow()
+        assertTrue(vm.uiState.value.showSyncRunningDialog)
+        repo.publishProgress(current.copy(runId = 3L))
+        assertFalse(vm.uiState.value.showSyncRunningDialog)
+        vm.cancelRunningSync()
+        assertNull(repo.cancelledRun)
+    }
+
+    @Test
     fun `WiFi保留・認証切れ・連打抑止・設定保存失敗・アカウント変更と遅延結果破棄を検証する`() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val sessionFlow = MutableStateFlow(UserSession(userId = 100L, nickname = "A", userSessionCookie = "cookieA"))
@@ -119,6 +161,8 @@ class SettingsWatchHistorySyncViewModelTest {
         val stateFlows = mutableMapOf<Long, MutableStateFlow<WatchHistorySyncState>>()
         private val _progress = MutableStateFlow(WatchHistorySyncProgress())
         override val syncProgress: StateFlow<WatchHistorySyncProgress> = _progress.asStateFlow()
+        var cancelledRun: Long? = null
+        fun publishProgress(progress: WatchHistorySyncProgress) { _progress.value = progress }
         var syncCalls = 0
         var nextSyncResult: suspend () -> WatchHistorySyncSummary = { WatchHistorySyncSummary(WatchHistorySyncStatus.SUCCESS) }
 
@@ -138,6 +182,7 @@ class SettingsWatchHistorySyncViewModelTest {
         }
 
         override suspend fun cancelActiveSync() = Unit
+        override suspend fun cancelSync(runId: Long) { cancelledRun = runId }
         override suspend fun updateSyncSettings(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean) {
             stateFlows.getOrPut(accountId) { MutableStateFlow(WatchHistorySyncState(accountId = accountId)) }
                 .value = getSyncState(accountId).copy(autoSyncInterval = interval, wifiOnly = wifiOnly)

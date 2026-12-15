@@ -39,4 +39,8 @@ class SyncWatchHistoryUseCase(
     suspend fun cancel() {
         syncRepository.cancelActiveSync()
     }
+
+    suspend fun cancel(runId: Long) {
+        syncRepository.cancelSync(runId)
+    }
 }

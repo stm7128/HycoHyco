@@ -57,7 +57,7 @@ internal fun HistoryContainer(
                 syncProgress = uiState.watchHistorySyncProgress,
                 syncSummary = uiState.watchHistorySyncSummary,
                 onImportCloudHistory = { viewModel.importCloudWatchHistory() },
-                onCancelImportCloudHistory = { viewModel.cancelCloudWatchHistoryImport() },
+                onCancelImportCloudHistory = { viewModel.cancelCloudWatchHistoryImport(uiState.watchHistorySyncProgress.runId) },
                 onDismissSyncSummary = { viewModel.dismissWatchHistorySyncSummary() },
                 totalHistoryCount = uiState.historyItems.size,
                 query = uiState.watchHistoryQuery,

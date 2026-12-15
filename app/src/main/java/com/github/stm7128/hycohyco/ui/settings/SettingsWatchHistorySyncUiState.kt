@@ -24,10 +24,14 @@ data class SettingsWatchHistorySyncUiState(
     val lastOperationFeedback: String? = null,
     val pendingAutoInterval: WatchHistorySyncInterval? = null,
     val clearDialogGuardGeneration: Long? = null,
-    val showSyncRunningDialog: Boolean = false,
+    val runningDialogRunId: Long? = null,
 ) {
     val showClearImportedDialog: Boolean get() = clearDialogGuardGeneration != null
+    val showSyncRunningDialog: Boolean get() = runningDialogRunId != null
 }
+
+internal fun WatchHistorySyncProgress.forSession(accountId: Long, generation: Long): WatchHistorySyncProgress =
+    if (isRunning && this.accountId == accountId && sessionGeneration == generation) this else WatchHistorySyncProgress()
 
 internal fun formatWatchHistorySyncFeedback(summary: WatchHistorySyncSummary): String = when (summary.status) {
     WatchHistorySyncStatus.SUCCESS ->

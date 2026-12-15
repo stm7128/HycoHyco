@@ -92,6 +92,9 @@ data class WatchHistorySyncProgress(
     val trigger: WatchHistorySyncTrigger? = null,
     val pagesFetched: Int = 0,
     val itemsReceived: Int = 0,
+    val accountId: Long? = null,
+    val sessionGeneration: Long? = null,
+    val runId: Long? = null,
 )
 
 /**

@@ -46,10 +46,10 @@ class WatchHistoryAutoSyncCoordinator(
             .map { it.generation to (it.session.takeIf { s -> s.isLoggedIn }?.userId ?: 0L) }
             .distinctUntilChanged()
             .onEach { (gen, accountId) ->
-                val changed = previousGeneration != null && previousGeneration != gen
+                val oldGeneration = previousGeneration
                 previousGeneration = gen
-                if (changed) {
-                    syncRepository.cancelActiveSync()
+                if (oldGeneration != null && oldGeneration != gen) {
+                    syncRepository.cancelSessionSync(oldGeneration)
                 }
                 scheduleMutex.withLock {
                     val currentId = sessionTracker.currentState.session.takeIf { it.isLoggedIn }?.userId ?: 0L
@@ -97,9 +97,10 @@ class WatchHistoryAutoSyncCoordinator(
     ) {
         if (accountId <= 0L) return
         scheduleMutex.withLock {
-            val isCurrentAccount = sessionTracker.currentState.session.let { it.isLoggedIn && it.userId == accountId }
+            val state = sessionTracker.currentState
+            val isCurrentAccount = state.session.let { it.isLoggedIn && it.userId == accountId }
             if (isCurrentAccount) {
-                syncRepository.cancelAutoSync()
+                syncRepository.cancelAutoSync(state.generation)
             }
             syncRepository.updateSyncSettings(accountId, interval, wifiOnly)
             val stillCurrent = sessionTracker.currentState.session.let { it.isLoggedIn && it.userId == accountId }

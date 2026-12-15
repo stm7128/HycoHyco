@@ -27,8 +27,17 @@ interface WatchHistorySyncRepository {
 
     suspend fun cancelActiveSync()
 
+    /** 指定した実行だけを停止する。既に別の実行へ移った場合は何もしない。 */
+    suspend fun cancelSync(runId: Long) {}
+
+    /** 指定世代の実行だけを停止する。 */
+    suspend fun cancelSessionSync(sessionGeneration: Long) {}
+
     /** 起動時・定期などの自動同期が実行中であれば中止する（手動同期は中止しない）。 */
     suspend fun cancelAutoSync() {}
+
+    /** 指定世代の自動同期だけを停止する。 */
+    suspend fun cancelAutoSync(sessionGeneration: Long) {}
 
     suspend fun updateSyncSettings(
         accountId: Long,

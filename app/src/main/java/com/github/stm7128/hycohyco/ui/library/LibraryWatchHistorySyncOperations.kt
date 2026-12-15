@@ -14,7 +14,11 @@ internal fun LibraryViewModel.observeWatchHistorySyncProgress() {
     val useCase = syncWatchHistoryUseCase ?: return
     useCase.progress
         .onEach { progress ->
-            updateUiState { it.copy(watchHistorySyncProgress = progress) }
+            updateUiState {
+                if (!progress.isRunning || (progress.accountId == it.currentAccountId &&
+                        progress.sessionGeneration == it.sessionGeneration)
+                ) it.copy(watchHistorySyncProgress = progress) else it
+            }
         }
         .launchIn(scope)
 }
@@ -58,14 +62,15 @@ fun LibraryViewModel.importCloudWatchHistory(fullReimport: Boolean = false) {
                 )
             }
         } finally {
-            watchHistorySyncJob = null
+            if (isSessionCurrent(guard)) watchHistorySyncJob = null
         }
     }
 }
 
-fun LibraryViewModel.cancelCloudWatchHistoryImport() {
+fun LibraryViewModel.cancelCloudWatchHistoryImport(runId: Long?) {
     val useCase = syncWatchHistoryUseCase ?: return
-    scope.launch { useCase.cancel() }
+    if (runId == null) return
+    scope.launch { useCase.cancel(runId) }
 }
 
 fun LibraryViewModel.dismissWatchHistorySyncSummary() {

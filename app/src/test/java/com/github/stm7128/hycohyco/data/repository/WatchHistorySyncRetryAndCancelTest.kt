@@ -107,6 +107,14 @@ class WatchHistorySyncRetryAndCancelTest {
     }
 
     @Test
+    fun `Workerの早期終了経路も周期内3試行を上限とする`() {
+        assertEquals(ListenableWorker.Result.retry(), WatchHistorySyncWorker.retryOrFinish(0))
+        assertEquals(ListenableWorker.Result.retry(), WatchHistorySyncWorker.retryOrFinish(1))
+        assertEquals(ListenableWorker.Result.success(), WatchHistorySyncWorker.retryOrFinish(2))
+        assertEquals(ListenableWorker.Result.success(), WatchHistorySyncWorker.retryOrFinish(10))
+    }
+
+    @Test
     fun `Worker再試行判定は一時障害のみ3試行までretryし401や形式不整合や部分反映は再試行しない`() {
         val transient = WatchHistorySyncSummary(
             status = WatchHistorySyncStatus.FAILED,

@@ -29,5 +29,12 @@
 ## 3. 検索・絞り込み・定期同期・バックアップ境界
 
 - **検索・並び替え・絞り込み**: 端末履歴タブ内で `WatchHistoryQueryEngine` が NFKC + `Locale.ROOT` 正規化の複数語 AND 検索（タイトル・投稿者名・動画 ID）、5 軸絞り込み（種類・95% 境界の進捗・完了済みメディア DL・端末暦の期間・採用由来）、10 種の並び替えを実行する。検索中は無条件の全消去を隠し、一括削除は表示中かつ絞り込み後の対象に限定し、確認中に世代・対象・由来・日時が変われば無効化する。
-- **起動時・定期同期・設定画面**: `WatchHistoryAutoSyncCoordinator`（`WatchHistorySyncSettingsController` 実装）と `WorkManagerWatchHistorySyncScheduler` / `WatchHistorySyncWorker` がアカウント別設定（初期 OFF、Wi-Fi 限定初期 ON）を管理する。予約データには非秘密の `account_id` のみを保存し、全ページ GET 直前・リトライ前・DB 確定直前に取消・セッション・設定版・`NetworkHelper.isWifiConnected` を検証する。Worker は一時障害のみ 1 周期最大 3 試行まで `retry` し、古い予約は `cancelPeriodic()` を呼ばず終了する。設定画面は `SettingsWatchHistorySyncViewModel` 経由で `StateFlow` とドメイン契約を利用し、操作結果と保存済み最終成功日時を区別して表示する。
+- **起動時・定期同期・設定画面**: `WatchHistoryAutoSyncCoordinator`（`WatchHistorySyncSettingsController` 実装）と `WorkManagerWatchHistorySyncScheduler` / `WatchHistorySyncWorker` がアカウント別設定（初期 OFF、Wi-Fi 限定初期 ON）を管理する。予約データには非秘密の `account_id` のみを保存し、各 GET と再送の前に取消・セッション・自動設定版・Wi-Fi 条件を検証し、DB 確定直前にもセッションと自動設定版を照合する。Worker は一時障害のみ 1 周期最大 3 試行まで `retry` し、古い予約は `cancelPeriodic()` を呼ばず終了する。設定画面は `SettingsWatchHistorySyncViewModel` 経由で `StateFlow` とドメイン契約を利用し、操作結果と保存済み最終成功日時を区別して表示する。
 - **バックアップ・復元**: `BackupManager` は端末共通履歴（`watch_history`）のみを読み書きし、アカウント別の取り込み履歴・削除記録・同期設定は含めない。復元時も同期設定や既存アカウント別取り込み履歴を破壊・有効化しない。
+
+## アカウント切替と同期中止
+
+- ライブラリは切替時に統合済み一覧と検索結果を破棄し、新しいセッションで SQLite の履歴を再購読する。端末共通の保存行は残る。投稿者名の補完後にも検索を再実行する。
+- 同期は実行 ID・セッション・起動理由・ジョブをまとめて管理する。画面からは表示中の実行 ID、セッション交代時は旧世代を指定して停止する。進捗の識別子はプロセス内だけで扱う。
+- Worker の初期化待ち、セッション待ち、Wi-Fi 待ちにも同じ上限を適用する。初回を含む3試行後は次の周期に委ね、取り込み成功として記録しない。
+- 回帰検証は LibraryLocalBatchDeleteTest と WatchHistorySyncRetryAndCancelTest を参照する。

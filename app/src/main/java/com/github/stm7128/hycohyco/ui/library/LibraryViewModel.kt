@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -71,16 +72,8 @@ class LibraryViewModel(
     internal var historyTransformJob: Job? = null
     internal var historyTransformGeneration: Long = 0L
     internal val cloudBatchCoordinator = CloudBatchCoordinator()
+    private var historySubscription: Job? = null
     init {
-        // 視聴履歴の購読 & 最新情報の非同期自動補完
-        libraryRepository.getWatchHistory()
-            .onEach { history ->
-                _uiState.update { it.copy(historyItems = history) }
-                recomputeFilteredHistory(history, _uiState.value.watchHistoryQuery)
-                enrichHistoryItems(history)
-            }
-            .launchIn(scope)
-
         // プレイリスト一覧の購読
         libraryRepository.getPlaylists()
             .onEach { playlists -> _uiState.update { it.copy(playlists = playlists) } }
@@ -136,47 +129,39 @@ class LibraryViewModel(
             .launchIn(scope)
     }
 
-    private fun enrichHistoryItems(items: List<WatchHistoryItem>) {
-        if (videoRepository == null) return
-        // キャッシュ済みデータがあれば即時 UI 反映 (0ms)
-        if (items.any { videoSummaryCache.containsKey(it.videoId) }) {
-            _uiState.update { state ->
-                state.copy(historyItems = state.historyItems.map { h ->
-                    val s = videoSummaryCache[h.videoId] ?: return@map h
-                    h.copy(
-                        ownerName = if (s.ownerName.isNotBlank() && !s.ownerName.startsWith("ID:")) s.ownerName else h.ownerName,
-                        viewCounter = s.viewCounter, commentCounter = s.commentCounter,
-                        likeCounter = s.likeCounter, mylistCounter = s.mylistCounter
-                    )
-                })
-            }
-        }
-
-        val targets = items.filter { it.viewCounter <= 0 && !videoSummaryCache.containsKey(it.videoId) }
-        safeLogD("LibraryViewModel", "enrichHistoryItems: 全体=${items.size}件, 未取得=${targets.size}件")
-        if (targets.isEmpty()) return
-
-        enrichHistoryJob?.cancel()
-        val generation = ++enrichHistoryGeneration
-        enrichHistoryJob = scope.launch {
-            videoRepository.getVideoSummaries(targets.map { it.videoId })
-                .onSuccess { summaries ->
-                    if (generation != enrichHistoryGeneration) return@onSuccess
-                    safeLogD("LibraryViewModel", "履歴スナップショット一括補完成功: ${summaries.size}件取得")
-                    summaries.forEach { s -> videoSummaryCache[s.contentId] = s }
-                    _uiState.update { state ->
-                        state.copy(historyItems = state.historyItems.map { h ->
-                            val s = videoSummaryCache[h.videoId] ?: return@map h
-                            h.copy(
-                                ownerName = if (s.ownerName.isNotBlank() && !s.ownerName.startsWith("ID:")) s.ownerName else h.ownerName,
-                                viewCounter = s.viewCounter, commentCounter = s.commentCounter,
-                                likeCounter = s.likeCounter, mylistCounter = s.mylistCounter
-                            )
-                        })
+    internal fun subscribeHistory(guard: SessionRequestGuard) {
+        historySubscription?.cancel()
+        historySubscription = libraryRepository.getWatchHistory().onEach { items ->
+            if (!isSessionCurrent(guard)) return@onEach
+            enrichHistoryJob?.cancel()
+            val generation = ++enrichHistoryGeneration
+            publishHistory(items)
+            val repository = videoRepository ?: return@onEach
+            val targets = items.filter { it.viewCounter <= 0 && !videoSummaryCache.containsKey(it.videoId) }
+            if (targets.isEmpty()) return@onEach
+            enrichHistoryJob = scope.launch {
+                repository.getVideoSummaries(targets.map { it.videoId })
+                    .onSuccess { summaries ->
+                        if (generation != enrichHistoryGeneration || !isSessionCurrent(guard)) return@onSuccess
+                        summaries.forEach { videoSummaryCache[it.contentId] = it }
+                        publishHistory(items)
                     }
-                }
-                .onFailure { error -> safeLogE("LibraryViewModel", "履歴スナップショット一括補完失敗", error) }
+                    .onFailure { safeLogE("LibraryViewModel", "履歴の一括補完に失敗しました", it) }
+            }
+        }.launchIn(scope)
+    }
+
+    private fun publishHistory(items: List<WatchHistoryItem>) {
+        val enriched = items.map { item ->
+            val summary = videoSummaryCache[item.videoId] ?: return@map item
+            item.copy(
+                ownerName = summary.ownerName.takeIf { it.isNotBlank() && !it.startsWith("ID:") } ?: item.ownerName,
+                viewCounter = summary.viewCounter, commentCounter = summary.commentCounter,
+                likeCounter = summary.likeCounter, mylistCounter = summary.mylistCounter,
+            )
         }
+        _uiState.update { it.copy(historyItems = enriched) }
+        recomputeFilteredHistory(enriched, _uiState.value.watchHistoryQuery)
     }
 
     private fun enrichPlaylistVideos(videos: List<PlaylistVideoItem>) {

@@ -27,7 +27,7 @@ class WatchHistorySyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val koin = GlobalContext.getOrNull() ?: return Result.retry()
+        val koin = GlobalContext.getOrNull() ?: return retryOrFinish(runAttemptCount)
         val authRepository = koin.get<AuthRepository>()
         val sessionTracker = koin.get<AccountSessionTracker>()
         val syncUseCase = koin.get<SyncWatchHistoryUseCase>()
@@ -48,7 +48,7 @@ class WatchHistorySyncWorker(
                 it.session.userId == session.userId &&
                     it.session.formattedCookieHeader == session.formattedCookieHeader
             }
-        } ?: return Result.retry()
+        } ?: return retryOrFinish(runAttemptCount)
         val guard = trackerState.toGuard()
         if (!guard.isLoggedIn || guard.userId != expectedAccountId) {
             return Result.success()
@@ -60,7 +60,7 @@ class WatchHistorySyncWorker(
         }
 
         if (!WatchHistoryAutoSyncPolicy.isWifiSatisfied(syncState.wifiOnly, NetworkHelper.isWifiConnected(applicationContext))) {
-            return Result.retry()
+            return retryOrFinish(runAttemptCount)
         }
 
         return try {
@@ -72,12 +72,16 @@ class WatchHistorySyncWorker(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            if (runAttemptCount < MAX_PERIODIC_ATTEMPTS - 1) Result.retry() else Result.success()
+            retryOrFinish(runAttemptCount)
         }
     }
 
     companion object {
         const val MAX_PERIODIC_ATTEMPTS = 3
+
+        /** 周期内の再試行上限に達したら次回周期に委ねる。 */
+        internal fun retryOrFinish(runAttemptCount: Int): Result =
+            if (runAttemptCount < MAX_PERIODIC_ATTEMPTS - 1) Result.retry() else Result.success()
 
         internal fun decidePeriodicWorkResult(
             summary: WatchHistorySyncSummary,
@@ -95,7 +99,7 @@ class WatchHistorySyncWorker(
                         reason == WatchHistorySyncFailureReason.TRANSIENT_ERROR ||
                         reason == WatchHistorySyncFailureReason.RATE_LIMITED ||
                         reason == null -> {
-                        if (runAttemptCount < MAX_PERIODIC_ATTEMPTS - 1) Result.retry() else Result.success()
+                        retryOrFinish(runAttemptCount)
                     }
                     else -> Result.success()
                 }

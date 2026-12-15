@@ -38,3 +38,5 @@
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
+
+同期進捗はアカウントとセッション世代が一致するときだけ表示する。中止確認は実行 ID に紐付け、別の同期に変わった時点で閉じる。

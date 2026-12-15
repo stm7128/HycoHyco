@@ -69,6 +69,8 @@ internal fun LibraryViewModel.observeAccountSession() {
                 }
             }
 
+            if (prevGen == null || sessionChanged) subscribeHistory(sessionState.toGuard())
+
             if (isLoggedIn && (sessionChanged || !wasLoggedIn || uiState.value.selectedSubTab == LibrarySubTab.MYLIST)) {
                 loadMylistTabIfNeeded(uiState.value.selectedMylistSubTab)
             }
@@ -81,7 +83,7 @@ internal fun LibraryViewModel.observeAccountSession() {
 
 /**
  * ログアウト・アカウント切替・再ログイン時にクラウド専用状態および進行中クラウド Job を即座に初期化する。
- * 端末ローカル状態（視聴履歴・ローカルプレイリスト・オフライン保存）は維持する。
+ * 統合履歴は再取得し、端末共通のプレイリストとオフライン保存は維持する。
  */
 internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
     isLoggedIn: Boolean,
@@ -97,6 +99,9 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
     cloudMutationJob = null
     watchHistorySyncJob?.cancel()
     watchHistorySyncJob = null
+    enrichHistoryJob?.cancel()
+    enrichHistoryGeneration++
+    historyTransformGeneration++
     historyTransformJob?.cancel()
     historyTransformJob = null
     cloudBatchCoordinator.invalidate()
@@ -106,6 +111,9 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             sessionGeneration = sessionGeneration,
             currentAccountId = sessionTracker.currentState.session.takeIf { s -> s.isLoggedIn }?.userId,
             currentAccountName = sessionTracker.currentState.session.nickname,
+            historyItems = emptyList(),
+            filteredHistoryItems = emptyList(),
+            watchHistorySyncProgress = com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress(),
             watchHistorySyncSummary = null,
             watchLaterVideos = emptyList(),
             watchLaterEntries = emptyList(),

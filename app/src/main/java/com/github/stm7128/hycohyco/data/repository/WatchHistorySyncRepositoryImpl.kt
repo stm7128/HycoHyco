@@ -16,21 +16,19 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
-import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
 import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,19 +71,24 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         isWifiConnected = isWifiConnected,
     )
 
-    private val activeSyncLock = AtomicBoolean(false)
     private val stateWriteMutex = Mutex()
     private val settingsVersionByAccount = ConcurrentHashMap<Long, AtomicLong>()
     private val stateUpdateSignal = MutableSharedFlow<Long>(replay = 1).apply { tryEmit(0L) }
     private val _syncProgress = MutableStateFlow(WatchHistorySyncProgress())
     override val syncProgress: StateFlow<WatchHistorySyncProgress> = _syncProgress.asStateFlow()
 
-    @Volatile
-    private var activeJob: Job? = null
-    @Volatile
-    private var activeTrigger: WatchHistorySyncTrigger? = null
-    private val activeRunOwnerId = AtomicLong(0L)
+    private data class ActiveRun(
+        val id: Long,
+        val guard: SessionRequestGuard,
+        val trigger: WatchHistorySyncTrigger,
+        val job: Job?,
+    )
+
+    private val activeRun = AtomicReference<ActiveRun?>(null)
     private val runSequence = AtomicLong(0L)
+    private val conditions = WatchHistorySyncConditions(
+        accountSessionTracker, storage, isWifiConnected, ::currentSettingsVersion, ioDispatcher,
+    )
 
     private fun currentSettingsVersion(accountId: Long): Long =
         settingsVersionByAccount.getOrPut(accountId) { AtomicLong(0L) }.get()
@@ -116,13 +119,30 @@ class WatchHistorySyncRepositoryImpl internal constructor(
     }
 
     override suspend fun cancelActiveSync() {
-        activeJob?.cancel()
+        activeRun.get()?.job?.cancel()
+    }
+
+    override suspend fun cancelSync(runId: Long) {
+        activeRun.get()?.takeIf { it.id == runId }?.job?.cancel()
+    }
+
+    override suspend fun cancelSessionSync(sessionGeneration: Long) {
+        activeRun.get()?.takeIf { it.guard.generation == sessionGeneration }?.job?.cancel()
     }
 
     override suspend fun cancelAutoSync() {
-        val trigger = activeTrigger
-        if (trigger == WatchHistorySyncTrigger.ON_LAUNCH || trigger == WatchHistorySyncTrigger.PERIODIC) {
-            activeJob?.cancel()
+        val run = activeRun.get()
+        if (run?.trigger == WatchHistorySyncTrigger.ON_LAUNCH || run?.trigger == WatchHistorySyncTrigger.PERIODIC) {
+            run.job?.cancel()
+        }
+    }
+
+    override suspend fun cancelAutoSync(sessionGeneration: Long) {
+        val run = activeRun.get() ?: return
+        if (run.guard.generation == sessionGeneration &&
+            (run.trigger == WatchHistorySyncTrigger.ON_LAUNCH || run.trigger == WatchHistorySyncTrigger.PERIODIC)
+        ) {
+            run.job?.cancel()
         }
     }
 
@@ -131,16 +151,15 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         fullReimport: Boolean,
         expectedSession: SessionRequestGuard?,
     ): WatchHistorySyncSummary {
-        if (!activeSyncLock.compareAndSet(false, true)) {
+        val guard = expectedSession ?: accountSessionTracker.currentGuard()
+        val run = ActiveRun(runSequence.incrementAndGet(), guard, trigger, currentCoroutineContext()[Job])
+        if (!activeRun.compareAndSet(null, run)) {
             return WatchHistorySyncSummary(
                 status = WatchHistorySyncStatus.CANCELLED,
                 message = "すでに同期を実行中です",
                 failureReason = WatchHistorySyncFailureReason.ALREADY_RUNNING,
             )
         }
-        val guard = expectedSession ?: accountSessionTracker.currentGuard()
-        val runId = runSequence.incrementAndGet()
-        activeRunOwnerId.set(runId)
         try {
             if (!guard.isLoggedIn || !accountSessionTracker.matches(guard)) {
                 return WatchHistorySyncSummary(
@@ -151,13 +170,14 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 )
             }
             val initialVersion = currentSettingsVersion(guard.userId)
-            validateConditions(guard, trigger, initialVersion, checkWifi = true)
+            conditions.validate(guard, trigger, initialVersion, checkWifi = true)
 
-            activeTrigger = trigger
-            activeJob = currentCoroutineContext()[Job]
-            _syncProgress.value = WatchHistorySyncProgress(isRunning = true, trigger = trigger, pagesFetched = 0, itemsReceived = 0)
+            _syncProgress.value = WatchHistorySyncProgress(
+                isRunning = true, trigger = trigger, accountId = guard.userId,
+                sessionGeneration = guard.generation, runId = run.id,
+            )
 
-            val result = executeSyncInternal(guard = guard, trigger = trigger, initialSettingsVersion = initialVersion)
+            val result = executeSyncInternal(guard = guard, trigger = trigger, initialSettingsVersion = initialVersion, run = run)
             if (result.addedCount > 0 || result.updatedCount > 0) libraryRepository.notifyDataChanged()
             stateUpdateSignal.emit(guard.userId)
             return result
@@ -175,7 +195,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             try {
                 withContext(NonCancellable + ioDispatcher) {
                     stateWriteMutex.withLock {
-                        if (activeRunOwnerId.get() == runId && accountSessionTracker.matches(guard)) {
+                        if (activeRun.get() === run && accountSessionTracker.matches(guard)) {
                             storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.CANCELLED, "同期を中止しました")
                             stateUpdateSignal.tryEmit(guard.userId)
                         }
@@ -184,11 +204,9 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             } catch (_: Throwable) { }
             throw e
         } finally {
-            if (activeRunOwnerId.compareAndSet(runId, 0L)) {
-                activeJob = null
-                activeTrigger = null
+            if (activeRun.get() === run) {
                 _syncProgress.value = WatchHistorySyncProgress()
-                activeSyncLock.set(false)
+                activeRun.compareAndSet(run, null)
             }
         }
     }
@@ -197,6 +215,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         guard: SessionRequestGuard,
         trigger: WatchHistorySyncTrigger,
         initialSettingsVersion: Long,
+        run: ActiveRun,
     ): WatchHistorySyncSummary {
         val fetched = fetchAllWatchHistoryPages(
             apiClient = apiClient,
@@ -206,8 +225,10 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             trigger = trigger,
             clockMs = clockMs,
             retryDelayMs = retryDelayMs,
-            onProgress = { _syncProgress.value = it },
-            validateBeforeGet = { validateConditions(guard, trigger, initialSettingsVersion, checkWifi = true) },
+            onProgress = {
+                _syncProgress.value = it.copy(accountId = guard.userId, sessionGeneration = guard.generation, runId = run.id)
+            },
+            validateBeforeGet = { conditions.validate(guard, trigger, initialSettingsVersion, checkWifi = true) },
         )
         fetched.failureSummary?.let { failure ->
             withContext(ioDispatcher) {
@@ -220,10 +241,10 @@ class WatchHistorySyncRepositoryImpl internal constructor(
             return failure
         }
 
-        verifyGuardOrThrow(guard)
+        conditions.verifyGuardOrThrow(guard)
         return withContext(ioDispatcher) {
             stateWriteMutex.withLock {
-                validateConditionsInTx(guard, trigger, initialSettingsVersion, checkWifi = false)
+                conditions.validateInTx(guard, trigger, initialSettingsVersion, checkWifi = false)
                 val committed = storage.commitSyncBatch(
                     accountId = guard.userId,
                     candidates = fetched.candidates,
@@ -240,43 +261,6 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 }
             }
         }
-    }
-
-    private suspend fun validateConditions(
-        guard: SessionRequestGuard,
-        trigger: WatchHistorySyncTrigger,
-        initialSettingsVersion: Long,
-        checkWifi: Boolean,
-    ) {
-        currentCoroutineContext().ensureActive()
-        verifyGuardOrThrow(guard)
-        withContext(ioDispatcher) { validateConditionsInTx(guard, trigger, initialSettingsVersion, checkWifi) }
-    }
-
-    private fun validateConditionsInTx(
-        guard: SessionRequestGuard,
-        trigger: WatchHistorySyncTrigger,
-        initialSettingsVersion: Long,
-        checkWifi: Boolean,
-    ) {
-        verifyGuardOrThrow(guard)
-        val state = storage.getSyncState(guard.userId)
-        val currentVersion = currentSettingsVersion(guard.userId)
-        val invalidated = when (trigger) {
-            WatchHistorySyncTrigger.ON_LAUNCH ->
-                currentVersion != initialSettingsVersion || state.autoSyncInterval != WatchHistorySyncInterval.ON_LAUNCH
-            WatchHistorySyncTrigger.PERIODIC ->
-                currentVersion != initialSettingsVersion || WatchHistoryAutoSyncPolicy.resolvePeriodicHours(state.autoSyncInterval) == null
-            else -> false
-        }
-        if (invalidated) throw SyncConditionInvalidatedException()
-        if (checkWifi && !WatchHistoryAutoSyncPolicy.isWifiSatisfied(state.wifiOnly, isWifiConnected())) {
-            throw WifiConstraintBlockedException()
-        }
-    }
-
-    private fun verifyGuardOrThrow(guard: SessionRequestGuard) {
-        if (!accountSessionTracker.matches(guard)) throw SessionMismatchException()
     }
 
     private fun cancelledSummary(message: String, reason: WatchHistorySyncFailureReason) =
