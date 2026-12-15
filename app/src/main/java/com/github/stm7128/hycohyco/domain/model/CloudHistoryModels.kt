@@ -6,7 +6,10 @@ package com.github.stm7128.hycohyco.domain.model
 data class CloudHistoryPage<T>(
     val items: List<T>,
     val nextCursor: String? = null,
-    val hasNext: Boolean = false
+    val hasNext: Boolean = false,
+    val rawItemCount: Int = items.size,
+    val excludedCount: Int = 0,
+    val exclusionReasons: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -16,7 +19,11 @@ data class CloudWatchHistoryItem(
     val itemId: String,
     val viewedAt: String,
     val playbackPositionSec: Long,
-    val video: VideoSummary
+    val video: VideoSummary,
+    val viewedAtEpochMs: Long? = null,
+    val hasPlaybackPosition: Boolean = false,
+    val playbackPositionMs: Long? = null,
+    val isContentTypeExplicit: Boolean = false,
 ) {
     /** 視聴進捗率 (0.0f .. 1.0f) */
     val progressFraction: Float

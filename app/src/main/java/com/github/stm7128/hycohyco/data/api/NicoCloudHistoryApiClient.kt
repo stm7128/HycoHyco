@@ -1,10 +1,12 @@
 package com.github.stm7128.hycohyco.data.api
 
 import com.github.stm7128.hycohyco.data.model.CloudLikeHistoryRootDto
+import com.github.stm7128.hycohyco.data.model.CloudWatchHistoryConversionResult
 import com.github.stm7128.hycohyco.data.model.CloudWatchHistoryRootDto
 import com.github.stm7128.hycohyco.data.model.NicoruHistoryRootDto
 import com.github.stm7128.hycohyco.data.model.NicoruReceiveCountRootDto
 import com.github.stm7128.hycohyco.data.model.toDomain
+import com.github.stm7128.hycohyco.data.model.toDomainWithReason
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudLikeHistoryItem
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
@@ -36,9 +38,42 @@ class NicoCloudHistoryApiClient(
         response.ensureSuccess("fetchWatchHistory")
         val body = response.bodyAsText()
         val dto: CloudWatchHistoryRootDto = NicoApiConstants.sharedJsonParser.decodeFromString(body)
-        val items = dto.data?.items.orEmpty().mapNotNull { it.toDomain() }
-        val next = dto.data?.nextCursor?.takeIf { it.isNotBlank() }
-        CloudHistoryPage(items = items, nextCursor = next, hasNext = next != null)
+        val meta = dto.meta
+        if (meta != null && meta.status !in 200..299) {
+            throw NicoApiException(
+                statusCode = meta.status,
+                message = "[fetchWatchHistory] API エラー: ${meta.status} ${meta.errorCode}".trim(),
+            )
+        }
+        val data = dto.data ?: throw NicoApiException(
+            statusCode = 500,
+            message = "[fetchWatchHistory] レスポンスの data が欠落しています",
+        )
+        val rawItems = data.items ?: throw NicoApiException(
+            statusCode = 500,
+            message = "[fetchWatchHistory] レスポンスの items が欠落しています",
+        )
+        val validItems = mutableListOf<CloudWatchHistoryItem>()
+        val exclusionReasons = mutableMapOf<String, Int>()
+        var excludedCount = 0
+        for (raw in rawItems) {
+            when (val converted = raw.toDomainWithReason()) {
+                is CloudWatchHistoryConversionResult.Valid -> validItems += converted.item
+                is CloudWatchHistoryConversionResult.Excluded -> {
+                    excludedCount++
+                    exclusionReasons[converted.reason] = (exclusionReasons[converted.reason] ?: 0) + 1
+                }
+            }
+        }
+        val next = data.nextCursor?.takeIf { it.isNotBlank() }
+        CloudHistoryPage(
+            items = validItems,
+            nextCursor = next,
+            hasNext = next != null,
+            rawItemCount = rawItems.size,
+            excludedCount = excludedCount,
+            exclusionReasons = exclusionReasons,
+        )
     }
 
     /** クラウド視聴履歴を削除する (target=smXXXX で個別、target=all で全件削除) */
