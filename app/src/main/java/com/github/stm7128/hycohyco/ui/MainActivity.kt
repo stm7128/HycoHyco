@@ -64,6 +64,7 @@ val LocalIsInPipMode = staticCompositionLocalOf { false }
 class MainActivity : ComponentActivity() {
 
     private val playbackManager: NicoPlaybackManager by inject()
+    private val autoSyncCoordinator: com.github.stm7128.hycohyco.data.sync.WatchHistoryAutoSyncCoordinator by inject()
     private val mainViewModel: MainViewModel by viewModel()
     private val playerViewModel: PlayerViewModel by viewModel()
     private val shortsViewModel: ShortsViewModel by viewModel()
@@ -92,6 +93,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIncomingIntent(intent)
         pipAutoEnterCoordinator.attach()
+        if (savedInstanceState == null) {
+            autoSyncCoordinator.triggerOnAppLaunch()
+        }
 
         setContent {
             val uiState by mainViewModel.uiState.collectAsState()

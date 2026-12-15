@@ -199,6 +199,10 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // 7. データ管理・バックアップ
+        SettingsWatchHistorySyncSection(userSession = userSession)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         SettingsBackupSection()
 
         Spacer(modifier = Modifier.height(16.dp))

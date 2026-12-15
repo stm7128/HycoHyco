@@ -21,6 +21,7 @@ import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -81,6 +82,8 @@ class WatchHistorySyncRepositoryImpl internal constructor(
     private val rateLimitTracker: CloudRateLimitTracker,
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val retryDelayMs: Long = DEFAULT_RETRY_DELAY_MS,
+    private val isWifiConnected: () -> Boolean = { true },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : WatchHistorySyncRepository {
 
     constructor(
@@ -89,12 +92,14 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         libraryRepository: LibraryRepository,
         accountSessionTracker: AccountSessionTracker,
         rateLimitTracker: CloudRateLimitTracker,
+        isWifiConnected: () -> Boolean = { true },
     ) : this(
         apiClient = apiClient,
         storage = DaoWatchHistorySyncStorage(syncStateDao),
         libraryRepository = libraryRepository,
         accountSessionTracker = accountSessionTracker,
         rateLimitTracker = rateLimitTracker,
+        isWifiConnected = isWifiConnected,
     )
 
     private val syncMutex = Mutex()
@@ -112,9 +117,9 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 emit(storage.getSyncState(accountId))
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(ioDispatcher)
 
-    override suspend fun getSyncState(accountId: Long): WatchHistorySyncState = withContext(Dispatchers.IO) {
+    override suspend fun getSyncState(accountId: Long): WatchHistorySyncState = withContext(ioDispatcher) {
         storage.getSyncState(accountId)
     }
 
@@ -122,7 +127,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         accountId: Long,
         interval: WatchHistorySyncInterval,
         wifiOnly: Boolean,
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(ioDispatcher) {
         storage.updateSyncSettings(accountId, interval, wifiOnly)
         stateUpdateSignal.emit(accountId)
     }
@@ -144,6 +149,13 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 requiresRelogin = true,
             )
         }
+        val currentSyncState = withContext(ioDispatcher) { storage.getSyncState(guard.userId) }
+        if (currentSyncState.wifiOnly && !isWifiConnected()) {
+            return WatchHistorySyncSummary(
+                status = WatchHistorySyncStatus.FAILED,
+                message = "Wi-Fi 接続時のみ同期する設定のため送信を保留しました",
+            )
+        }
 
         activeJob = currentCoroutineContext()[Job]
         _syncProgress.value = WatchHistorySyncProgress(isRunning = true, trigger = trigger, pagesFetched = 0, itemsReceived = 0)
@@ -161,7 +173,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 message = e.message ?: "アカウントが切り替わりました",
             )
         } catch (e: CancellationException) {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 if (accountSessionTracker.matches(guard)) {
                     storage.recordOutcomeWithoutAdvancingSuccess(
                         guard.userId,
@@ -211,7 +223,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                     apiEx?.statusCode == 429 -> apiEx.message ?: "レート制限中です。しばらく待ってから再試行してください"
                     else -> err.localizedMessage ?: "視聴履歴の取得に失敗しました"
                 }
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     if (accountSessionTracker.matches(guard)) {
                         storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.FAILED, message)
                     }
@@ -273,7 +285,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         }
 
         verifyGuardOrThrow(guard)
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             verifyGuardOrThrow(guard)
             storage.commitSyncBatch(
                 accountId = guard.userId,
