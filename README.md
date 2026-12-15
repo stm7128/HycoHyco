@@ -13,7 +13,7 @@
 
 **初めての方へ**　[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)の下部にある **Assets** で、末尾が **`.apk`** のファイルを選びます。`Source code` は開発用です。
 
-[インストールと更新](#インストール) ・ [主な機能](#主な機能) ・ [よくある質問](#よくある質問) ・ [開発者向け](#開発者向け)
+[使い方ガイド](doc/guide.md) ・ [インストールと更新](#インストール) ・ [主な機能](#主な機能) ・ [よくある質問](#よくある質問) ・ [開発者向け](#開発者向け)
 
 ## スクリーンショット
 
@@ -96,6 +96,8 @@
 
 ## よくある質問
 
+[コメント付きで保存する](doc/guide.md#オフライン保存) ・ [履歴の削除範囲を確認する](doc/guide.md#履歴の削除)
+
 ### ログインは必要ですか？
 
 端末の視聴履歴やローカルプレイリストはログインなしで使えます。ニコニコにログインすると、公式マイリスト、あとで見る、フォロー新着、クラウド視聴履歴も利用できます。
@@ -115,6 +117,8 @@
 HycoHyco は Google Play Integrity API による端末の整合性判定を要求しません。カスタム ROM を含め、端末環境やログイン時の WebView、ニコニコ側の仕様によっては一部の機能が利用できない場合があります。
 
 ## 不具合報告
+
+認証情報の漏えいなど、セキュリティ上の問題は[非公開で報告してください](SECURITY.md)。
 
 [既存の報告を探す](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue) ・ [不具合を報告する](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml) ・ [機能を提案する](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml)
 

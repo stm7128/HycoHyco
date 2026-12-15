@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: 🔒 セキュリティ上の問題を非公開で報告
+    url: https://github.com/stm7128/HycoHyco/security/advisories/new
+    about: 認証情報の漏えいなどが疑われる場合は、こちらをご利用ください。
+  - name: 📘 使い方ガイド
+    url: https://github.com/stm7128/HycoHyco/blob/main/doc/guide.md
+    about: APK の入手、オフライン保存、視聴履歴の同期と削除の手順を確認できます。
   - name: 📖 よくある質問
     url: https://github.com/stm7128/HycoHyco#よくある質問
     about: ログイン、視聴履歴の取り込み、アプリの更新方法を確認できます。

@@ -6,6 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        認証情報の漏えいなどが疑われる場合は、[非公開の報告フォーム](https://github.com/stm7128/HycoHyco/security/advisories/new)を使ってください。
+
         [最新版の変更点](https://github.com/stm7128/HycoHyco/releases/latest)と[解決済みを含む報告](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue)も確認できます。
 
         アプリの「設定 ＞ サポート・フィードバック ＞ 不具合を報告」から開くと、環境情報が自動入力されます。

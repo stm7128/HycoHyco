@@ -72,6 +72,8 @@
 - [ ] 前回公開版との差分と照合し、機能名、操作手順、対象端末、注意事項を確認した。
 - [ ] `【…】` の仮文や空の見出しが残っていない。Markdown のプレビューで見出し、注意枠、画像を確認した。
 - [ ] 末尾の JSON を解析でき、本文と案内の内容・件数・注意事項が一致する。
-- [ ] [公開ワークフロー](../../.github/workflows/release.yml) が付けるリリース名、GitHub 自動生成ノート、不具合報告・機能要望の案内を重複させていない。
+- [ ] [公開ワークフロー](../../.github/workflows/release.yml) が付けるリリース名、自動生成ノート、APK の入手方法、[使い方ガイド](../guide.md)、通常・非公開の報告先を重複させていない。
+
+末尾の案内を変更する場合、最初の見出しに「不具合報告・機能要望」を残す。アプリが本文から変更点を抽出するときに、この文字列で読み取りを終える。
 
 表示仕様を変更するときは [ReleaseNotesParser](../../app/src/main/java/com/github/stm7128/hycohyco/domain/model/AppUpdateInfo.kt)、[解析テスト](../../app/src/test/java/com/github/stm7128/hycohyco/domain/model/AppUpdateInfoTest.kt)、[更新案内シート](../../app/src/main/java/com/github/stm7128/hycohyco/ui/main/AppUpdateSheet.kt) を確認する。

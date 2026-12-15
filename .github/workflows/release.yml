@@ -151,7 +151,17 @@ jobs:
           fi
 
           if [ "$HAS_BODY" = "true" ]; then
-            printf '\n---\n### 🐛 不具合報告・機能要望\nアプリ内の **「設定 ＞ サポート・フィードバック ＞ 不具合を報告」** から環境情報付きで報告できるほか、[GitHub Issues](https://github.com/stm7128/HycoHyco/issues/new/choose) からも受け付けています。\n' >> "$COMBINED_NOTES"
+            cat >> "$COMBINED_NOTES" <<'FOOTER'
+
+          ---
+          ### 📥 インストール・不具合報告・機能要望
+
+          下の **Assets** から `HycoHyco-v` で始まる **.apk** を選んでください。[インストールと使い方](https://github.com/stm7128/HycoHyco/blob/main/doc/guide.md)
+
+          アプリの「設定 ＞ サポート・フィードバック ＞ 不具合を報告」からは環境情報を自動入力できます。
+
+          [不具合報告・機能要望](https://github.com/stm7128/HycoHyco/issues/new/choose) ・ [セキュリティ上の問題を非公開で報告](https://github.com/stm7128/HycoHyco/security/advisories/new)
+          FOOTER
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
             echo "notes_path=${COMBINED_NOTES}" >> "$GITHUB_OUTPUT"
           else
