@@ -96,6 +96,8 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
     cloudMutationJob = null
     watchHistorySyncJob?.cancel()
     watchHistorySyncJob = null
+    historyTransformJob?.cancel()
+    historyTransformJob = null
     cloudBatchCoordinator.invalidate()
     updateUiState {
         it.copy(

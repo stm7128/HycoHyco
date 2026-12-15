@@ -68,12 +68,15 @@ class LibraryViewModel(
     internal var cloudMylistRequestId: Long = 0L
     internal var cloudMutationJob: Job? = null
     internal var watchHistorySyncJob: Job? = null
+    internal var historyTransformJob: Job? = null
+    internal var historyTransformGeneration: Long = 0L
     internal val cloudBatchCoordinator = CloudBatchCoordinator()
     init {
         // 視聴履歴の購読 & 最新情報の非同期自動補完
         libraryRepository.getWatchHistory()
             .onEach { history ->
                 _uiState.update { it.copy(historyItems = history) }
+                recomputeFilteredHistory(history, _uiState.value.watchHistoryQuery)
                 enrichHistoryItems(history)
             }
             .launchIn(scope)

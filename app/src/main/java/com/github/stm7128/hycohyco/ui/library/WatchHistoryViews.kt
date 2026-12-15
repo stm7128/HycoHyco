@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryQuery
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySortOrder
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
@@ -65,20 +68,31 @@ fun HistoryListView(
     onImportCloudHistory: () -> Unit = {},
     onCancelImportCloudHistory: () -> Unit = {},
     onDismissSyncSummary: () -> Unit = {},
+    totalHistoryCount: Int = historyItems.size,
+    query: WatchHistoryQuery = WatchHistoryQuery(),
+    queryVersion: Long = 0L,
+    onSearchTextChange: (String) -> Unit = {},
+    onSortOrderChange: (WatchHistorySortOrder) -> Unit = {},
+    onResetQuery: () -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showSortSheet by remember { mutableStateOf(false) }
     var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    val listState = rememberLazyListState()
     val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
         selectionState.selectedKeys.intersect(visibleKeys)
     }
+    LaunchedEffect(queryVersion) {
+        if (queryVersion > 0L) listState.scrollToItem(0)
+    }
     LaunchedEffect(isSelectionActive, visibleKeys) {
         if (isSelectionActive) onPruneSelection(visibleKeys)
     }
-    LaunchedEffect(showClearDialog, showImportDialog, pendingBatch != null) {
-        onDialogVisibilityChanged(showClearDialog || showImportDialog || pendingBatch != null)
+    LaunchedEffect(showClearDialog, showImportDialog, showSortSheet, pendingBatch != null) {
+        onDialogVisibilityChanged(showClearDialog || showImportDialog || showSortSheet || pendingBatch != null)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
@@ -91,15 +105,26 @@ fun HistoryListView(
             onDismissSummary = onDismissSyncSummary,
         )
 
+        if (totalHistoryCount > 0 || query.hasSearchText) {
+            WatchHistorySearchBar(
+                query = query,
+                onSearchTextChange = onSearchTextChange,
+                onOpenSortSheet = { showSortSheet = true },
+            )
+        }
+
         if (historyItems.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val emptyText = if (totalHistoryCount == 0) "視聴履歴はありません" else "条件に一致する履歴がありません"
                     HycoText(
-                        text = "視聴履歴はありません",
+                        text = emptyText,
                         color = HycoTheme.colors.onBackgroundVariant,
                         fontSize = 14.sp
                     )
-                    if (isUserLoggedIn && !syncProgress.isRunning) {
+                    if (totalHistoryCount > 0) {
+                        HycoTextButton(text = "検索・並び替えをリセット", onClick = onResetQuery)
+                    } else if (isUserLoggedIn && !syncProgress.isRunning) {
                         HycoTextButton(
                             text = "クラウドから取り込む",
                             onClick = { showImportDialog = true },
@@ -160,6 +185,7 @@ fun HistoryListView(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -230,6 +256,13 @@ fun HistoryListView(
             onImportCloudHistory()
         },
         onDismiss = { showImportDialog = false },
+    )
+
+    WatchHistorySortSheet(
+        visible = showSortSheet,
+        currentOrder = query.sortOrder,
+        onSelectOrder = onSortOrderChange,
+        onDismiss = { showSortSheet = false },
     )
 }
 

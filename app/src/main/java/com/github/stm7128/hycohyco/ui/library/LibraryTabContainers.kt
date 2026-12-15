@@ -38,7 +38,7 @@ internal fun HistoryContainer(
 
         if (uiState.selectedHistorySubTab == HistorySubTab.LOCAL) {
             HistoryListView(
-                historyItems = uiState.historyItems,
+                historyItems = uiState.filteredHistoryItems,
                 onPlayVideo = onPlayVideo,
                 onDeleteHistory = { viewModel.deleteHistoryItem(it) },
                 onClearAll = { viewModel.clearAllHistory() },
@@ -58,6 +58,12 @@ internal fun HistoryContainer(
                 onImportCloudHistory = { viewModel.importCloudWatchHistory() },
                 onCancelImportCloudHistory = { viewModel.cancelCloudWatchHistoryImport() },
                 onDismissSyncSummary = { viewModel.dismissWatchHistorySyncSummary() },
+                totalHistoryCount = uiState.historyItems.size,
+                query = uiState.watchHistoryQuery,
+                queryVersion = uiState.watchHistoryQueryVersion,
+                onSearchTextChange = { viewModel.setWatchHistorySearchQuery(it) },
+                onSortOrderChange = { viewModel.setWatchHistorySortOrder(it) },
+                onResetQuery = { viewModel.resetWatchHistoryQuery() },
             )
             return
         }

@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryQuery
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 
@@ -136,6 +137,9 @@ data class LibraryUiState(
     val watchHistorySyncProgress: WatchHistorySyncProgress = WatchHistorySyncProgress(),
     val watchHistorySyncSummary: WatchHistorySyncSummary? = null,
     val currentAccountName: String = "",
+    val watchHistoryQuery: WatchHistoryQuery = WatchHistoryQuery(),
+    val filteredHistoryItems: List<WatchHistoryItem> = emptyList(),
+    val watchHistoryQueryVersion: Long = 0L,
 ) {
     val displayWatchLaterEntries: List<CollectionVideoEntry>
         get() = watchLaterEntries.ifEmpty { watchLaterVideos.map { CollectionVideoEntry(it, it.cloudItemId) } }
