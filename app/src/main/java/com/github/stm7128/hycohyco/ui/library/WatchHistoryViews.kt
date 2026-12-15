@@ -24,13 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryQuery
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySortOrder
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
-import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.common.video.VideoCardContextAction
@@ -73,14 +71,22 @@ fun HistoryListView(
     queryVersion: Long = 0L,
     onSearchTextChange: (String) -> Unit = {},
     onSortOrderChange: (WatchHistorySortOrder) -> Unit = {},
+    onUpdateQuery: ((WatchHistoryQuery) -> WatchHistoryQuery) -> Unit = {},
+    onClearFiltersOnly: () -> Unit = {},
     onResetQuery: () -> Unit = {},
+    sessionGeneration: Long = 0L,
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
     var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    var pendingFingerprints by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val listState = rememberLazyListState()
     val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
+    val currentFingerprints = remember(historyItems) {
+        historyItems.associate { it.videoId to "${it.origin.name}:${it.lastWatchedAt}" }
+    }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
         selectionState.selectedKeys.intersect(visibleKeys)
@@ -91,8 +97,17 @@ fun HistoryListView(
     LaunchedEffect(isSelectionActive, visibleKeys) {
         if (isSelectionActive) onPruneSelection(visibleKeys)
     }
-    LaunchedEffect(showClearDialog, showImportDialog, showSortSheet, pendingBatch != null) {
-        onDialogVisibilityChanged(showClearDialog || showImportDialog || showSortSheet || pendingBatch != null)
+    LaunchedEffect(currentFingerprints, sessionGeneration) {
+        val snap = pendingBatch ?: return@LaunchedEffect
+        val invalidated = snap.sessionGeneration != sessionGeneration ||
+            snap.selectedKeys.any { key -> pendingFingerprints[key] != currentFingerprints[key] }
+        if (invalidated) {
+            pendingBatch = null
+            pendingFingerprints = emptyMap()
+        }
+    }
+    LaunchedEffect(showClearDialog, showImportDialog, showSortSheet, showFilterSheet, pendingBatch != null) {
+        onDialogVisibilityChanged(showClearDialog || showImportDialog || showSortSheet || showFilterSheet || pendingBatch != null)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
@@ -105,11 +120,13 @@ fun HistoryListView(
             onDismissSummary = onDismissSyncSummary,
         )
 
-        if (totalHistoryCount > 0 || query.hasSearchText) {
+        if (totalHistoryCount > 0 || query.isFiltering) {
             WatchHistorySearchBar(
                 query = query,
                 onSearchTextChange = onSearchTextChange,
                 onOpenSortSheet = { showSortSheet = true },
+                onOpenFilterSheet = { showFilterSheet = true },
+                onResetQuery = onResetQuery,
             )
         }
 
@@ -140,10 +157,11 @@ fun HistoryListView(
                     onClose = onExitSelection,
                     onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
                     onConfirmAction = {
+                        pendingFingerprints = effectiveSelected.associateWith { currentFingerprints[it].orEmpty() }
                         pendingBatch = BatchConfirmSnapshot(
                             scope = LibrarySelectionScope.LOCAL_HISTORY,
                             detailId = null,
-                            sessionGeneration = 0L,
+                            sessionGeneration = sessionGeneration,
                             visibleKeys = visibleKeys,
                             selectedKeys = effectiveSelected,
                             payloadTargets = effectiveSelected.toList(),
@@ -160,7 +178,12 @@ fun HistoryListView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+                    val countLabel = if (query.isFiltering) {
+                        "${historyItems.size} / $totalHistoryCount 件の履歴"
+                    } else {
+                        "${historyItems.size} 件の履歴"
+                    }
+                    HycoText(countLabel, fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isUserLoggedIn && !syncProgress.isRunning) {
                             HycoTextButton(
@@ -172,13 +195,15 @@ fun HistoryListView(
                             text = "選択",
                             onClick = { onEnterSelection(visibleKeys, null) },
                         )
-                        HycoIconButton(onClick = { showClearDialog = true }) {
-                            HycoIcon(
-                                imageVector = HycoIcons.DeleteOutline,
-                                contentDescription = "全消去",
-                                tint = HycoTheme.colors.error,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        if (!query.isFiltering) {
+                            HycoIconButton(onClick = { showClearDialog = true }) {
+                                HycoIcon(
+                                    imageVector = HycoIcons.DeleteOutline,
+                                    contentDescription = "全消去",
+                                    tint = HycoTheme.colors.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -222,13 +247,16 @@ fun HistoryListView(
         snapshot = pendingBatch,
         currentScope = if (isSelectionActive) LibrarySelectionScope.LOCAL_HISTORY else selectionState.scope,
         currentDetailId = null,
-        currentSessionGeneration = 0L,
+        currentSessionGeneration = sessionGeneration,
         currentVisibleKeys = visibleKeys,
         currentEffectiveSelected = effectiveSelected,
         currentPayloadTargets = effectiveSelected.toList(),
         isBusy = selectionState.isBusy,
         title = "視聴履歴を削除",
-        buildMessage = { count, reconfirm -> "選択した ${count} 件の視聴履歴を削除しますか？${formatReconfirmNotice(reconfirm, "削除")}" },
+        buildMessage = { count, reconfirm ->
+            "選択した ${count} 件の視聴履歴を端末から削除しますか？\n（端末の保存履歴と現在アカウントの取り込み履歴の両方が対象になり、ニコニコのクラウド履歴には影響しません）" +
+                formatReconfirmNotice(reconfirm, "削除")
+        },
         confirmText = "削除",
         onSnapshotChange = { pendingBatch = it },
         onExecute = { targets, _ -> onBatchDelete(targets) },
@@ -264,24 +292,12 @@ fun HistoryListView(
         onSelectOrder = onSortOrderChange,
         onDismiss = { showSortSheet = false },
     )
-}
 
-/**
- * 視聴履歴モデルを統一カード用の VideoSummary に変換
- */
-fun WatchHistoryItem.toVideoSummary(): VideoSummary {
-    val dateText = DateTimeFormatters.formatEpochMillisToDate(lastWatchedAt)
-
-    return VideoSummary(
-        contentId = videoId,
-        title = title,
-        viewCounter = viewCounter,
-        commentCounter = commentCounter,
-        likeCounter = likeCounter,
-        mylistCounter = mylistCounter,
-        lengthSeconds = (durationMs / 1000).toInt(),
-        thumbnailUrl = thumbnailUrl,
-        startTime = dateText,
-        ownerName = ownerName
+    WatchHistoryFilterSheet(
+        visible = showFilterSheet,
+        query = query,
+        onUpdateQuery = onUpdateQuery,
+        onClearFilters = onClearFiltersOnly,
+        onDismiss = { showFilterSheet = false },
     )
 }

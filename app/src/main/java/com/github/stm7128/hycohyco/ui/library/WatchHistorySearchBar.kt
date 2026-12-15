@@ -30,6 +30,8 @@ internal fun WatchHistorySearchBar(
     query: WatchHistoryQuery,
     onSearchTextChange: (String) -> Unit,
     onOpenSortSheet: () -> Unit,
+    onOpenFilterSheet: () -> Unit,
+    onResetQuery: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -74,6 +76,18 @@ internal fun WatchHistorySearchBar(
                 onClick = onOpenSortSheet,
                 label = query.sortOrder.label,
             )
+            val filterLabel = if (query.activeFilterCount > 0) "絞り込み (${query.activeFilterCount})" else "絞り込み"
+            HycoFilterChip(
+                selected = query.activeFilterCount > 0,
+                onClick = onOpenFilterSheet,
+                label = filterLabel,
+            )
+            if (query.isFiltering) {
+                com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton(
+                    text = "解除",
+                    onClick = onResetQuery,
+                )
+            }
         }
     }
 }

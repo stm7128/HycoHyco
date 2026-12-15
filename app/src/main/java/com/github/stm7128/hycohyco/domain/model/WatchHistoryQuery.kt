@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.domain.model
 
-import java.text.Normalizer
-import java.util.Locale
+import java.time.LocalDate
 
 /**
  * 端末視聴履歴の並び替え順。
@@ -19,131 +18,62 @@ enum class WatchHistorySortOrder(val label: String) {
     OWNER_DESC("投稿者名: 降順"),
 }
 
+enum class WatchHistoryTypeFilter(val label: String) {
+    ALL("すべて"),
+    LONG("通常動画"),
+    SHORT("ショート"),
+}
+
+enum class WatchHistoryProgressFilter(val label: String) {
+    ALL("すべて"),
+    IN_PROGRESS("視聴途中"),
+    COMPLETED("視聴完了"),
+}
+
+enum class WatchHistoryDownloadFilter(val label: String) {
+    ALL("すべて"),
+    DOWNLOADED_ONLY("ダウンロード済みのみ"),
+}
+
+enum class WatchHistoryDateFilter(val label: String) {
+    ALL("すべて"),
+    TODAY("今日"),
+    LAST_7_DAYS("過去7日"),
+    LAST_30_DAYS("過去30日"),
+    CUSTOM_RANGE("期間指定"),
+}
+
+enum class WatchHistoryOriginFilter(val label: String) {
+    ALL("すべて"),
+    LOCAL("端末"),
+    CLOUD_IMPORTED("クラウドから取り込み"),
+}
+
 /**
- * 端末視聴履歴の検索・並び替え条件。
+ * 端末視聴履歴の検索・絞り込み・並び替え条件。
  */
 data class WatchHistoryQuery(
     val searchText: String = "",
     val sortOrder: WatchHistorySortOrder = WatchHistorySortOrder.WATCHED_AT_DESC,
+    val typeFilter: WatchHistoryTypeFilter = WatchHistoryTypeFilter.ALL,
+    val progressFilter: WatchHistoryProgressFilter = WatchHistoryProgressFilter.ALL,
+    val downloadFilter: WatchHistoryDownloadFilter = WatchHistoryDownloadFilter.ALL,
+    val dateFilter: WatchHistoryDateFilter = WatchHistoryDateFilter.ALL,
+    val customStartDate: LocalDate? = null,
+    val customEndDate: LocalDate? = null,
+    val originFilter: WatchHistoryOriginFilter = WatchHistoryOriginFilter.ALL,
 ) {
     val hasSearchText: Boolean get() = searchText.isNotBlank()
-}
 
-/**
- * 端末視聴履歴の検索・並び替えを純粋 Kotlin で実行するエンジン。
- */
-object WatchHistoryQueryEngine {
-    private val WHITESPACE_REGEX = Regex("\\s+")
+    val activeFilterCount: Int
+        get() = listOf(
+            typeFilter != WatchHistoryTypeFilter.ALL,
+            progressFilter != WatchHistoryProgressFilter.ALL,
+            downloadFilter != WatchHistoryDownloadFilter.ALL,
+            dateFilter != WatchHistoryDateFilter.ALL,
+            originFilter != WatchHistoryOriginFilter.ALL,
+        ).count { it }
 
-    fun normalizeForSearch(raw: String): String {
-        if (raw.isEmpty()) return ""
-        return Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
-    }
-
-    fun tokenizeQuery(rawQuery: String): List<String> {
-        val normalized = normalizeForSearch(rawQuery).trim()
-        if (normalized.isEmpty()) return emptyList()
-        return normalized.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
-    }
-
-    fun apply(
-        items: List<WatchHistoryItem>,
-        query: WatchHistoryQuery,
-    ): List<WatchHistoryItem> {
-        if (items.isEmpty()) return emptyList()
-        val tokens = tokenizeQuery(query.searchText)
-        val filtered = if (tokens.isEmpty()) {
-            items
-        } else {
-            items.filter { item -> matchesTokens(item, tokens) }
-        }
-        if (filtered.size <= 1) return filtered
-        return sortItems(filtered, query.sortOrder)
-    }
-
-    private fun matchesTokens(item: WatchHistoryItem, tokens: List<String>): Boolean {
-        val normTitle = normalizeForSearch(item.title)
-        val normOwner = normalizeForSearch(item.ownerName)
-        val normId = normalizeForSearch(item.videoId)
-        for (token in tokens) {
-            if (token !in normTitle && token !in normOwner && token !in normId) {
-                return false
-            }
-        }
-        return true
-    }
-
-    private fun sortItems(
-        items: List<WatchHistoryItem>,
-        sortOrder: WatchHistorySortOrder,
-    ): List<WatchHistoryItem> {
-        return when (sortOrder) {
-            WatchHistorySortOrder.WATCHED_AT_DESC ->
-                items.sortedWith(compareByDescending<WatchHistoryItem> { it.lastWatchedAt }.thenBy { it.videoId })
-            WatchHistorySortOrder.WATCHED_AT_ASC ->
-                items.sortedWith(compareBy<WatchHistoryItem> { it.lastWatchedAt }.thenBy { it.videoId })
-            WatchHistorySortOrder.TITLE_ASC -> {
-                val keys = items.associate { it.videoId to normalizeForSearch(it.title) }
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { keys.getValue(it.videoId) }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            }
-            WatchHistorySortOrder.TITLE_DESC -> {
-                val keys = items.associate { it.videoId to normalizeForSearch(it.title) }
-                items.sortedWith(
-                    compareByDescending<WatchHistoryItem> { keys.getValue(it.videoId) }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            }
-            WatchHistorySortOrder.DURATION_DESC ->
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { it.durationMs <= 0L }
-                        .thenByDescending { it.durationMs }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            WatchHistorySortOrder.DURATION_ASC ->
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { it.durationMs <= 0L }
-                        .thenBy { it.durationMs }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            WatchHistorySortOrder.PROGRESS_DESC ->
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { it.durationMs <= 0L }
-                        .thenByDescending { if (it.durationMs > 0L) it.lastPositionMs.toDouble() / it.durationMs.toDouble() else 0.0 }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            WatchHistorySortOrder.PROGRESS_ASC ->
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { it.durationMs <= 0L }
-                        .thenBy { if (it.durationMs > 0L) it.lastPositionMs.toDouble() / it.durationMs.toDouble() else 0.0 }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            WatchHistorySortOrder.OWNER_ASC -> {
-                val keys = items.associate { it.videoId to normalizeForSearch(it.ownerName.trim()) }
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { keys.getValue(it.videoId).isEmpty() }
-                        .thenBy { keys.getValue(it.videoId) }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            }
-            WatchHistorySortOrder.OWNER_DESC -> {
-                val keys = items.associate { it.videoId to normalizeForSearch(it.ownerName.trim()) }
-                items.sortedWith(
-                    compareBy<WatchHistoryItem> { keys.getValue(it.videoId).isEmpty() }
-                        .thenByDescending { keys.getValue(it.videoId) }
-                        .thenByDescending { it.lastWatchedAt }
-                        .thenBy { it.videoId }
-                )
-            }
-        }
-    }
+    val isFiltering: Boolean
+        get() = hasSearchText || activeFilterCount > 0
 }

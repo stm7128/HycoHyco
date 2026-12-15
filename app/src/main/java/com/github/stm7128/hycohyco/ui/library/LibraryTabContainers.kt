@@ -63,7 +63,10 @@ internal fun HistoryContainer(
                 queryVersion = uiState.watchHistoryQueryVersion,
                 onSearchTextChange = { viewModel.setWatchHistorySearchQuery(it) },
                 onSortOrderChange = { viewModel.setWatchHistorySortOrder(it) },
+                onUpdateQuery = { viewModel.updateWatchHistoryQuery(it) },
+                onClearFiltersOnly = { viewModel.clearWatchHistoryFiltersOnly() },
                 onResetQuery = { viewModel.resetWatchHistoryQuery() },
+                sessionGeneration = uiState.sessionGeneration,
             )
             return
         }

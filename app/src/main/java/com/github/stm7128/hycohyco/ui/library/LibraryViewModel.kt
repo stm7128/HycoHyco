@@ -93,6 +93,9 @@ class LibraryViewModel(
                 _uiState.update {
                     it.copy(downloads = downloads, totalDownloadSizeBytes = totalBytes)
                 }
+                if (_uiState.value.watchHistoryQuery.downloadFilter == com.github.stm7128.hycohyco.domain.model.WatchHistoryDownloadFilter.DOWNLOADED_ONLY) {
+                    recomputeFilteredHistory(_uiState.value.historyItems, _uiState.value.watchHistoryQuery, downloads)
+                }
             }
             ?.launchIn(scope)
 
