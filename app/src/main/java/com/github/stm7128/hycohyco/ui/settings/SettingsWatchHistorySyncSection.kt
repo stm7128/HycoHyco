@@ -167,7 +167,10 @@ internal fun SettingsWatchHistorySyncSection(
         confirmText = "削除",
         onConfirm = {
             showClearImportedDialog = false
-            scope.launch { libraryRepository.clearImportedWatchHistory(accountId) }
+            scope.launch {
+                (libraryRepository as? com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore)
+                    ?.clearImportedWatchHistory(accountId)
+            }
         },
         dismissText = "キャンセル",
         isDestructive = true,

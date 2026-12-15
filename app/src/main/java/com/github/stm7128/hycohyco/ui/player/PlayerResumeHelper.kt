@@ -1,7 +1,9 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
@@ -51,23 +53,35 @@ object PlayerResumeHelper {
         val detail = snapshot.detail
         // 再生位置が 0L 以下（未再生・バッファリング直後）の場合は、既存のレジューム位置を上書き消去しないよう保護
         val targetPos = if (snapshot.positionMs <= 0L) {
-            libraryRepository.getLocalLastPosition(detail.id)
+            if (libraryRepository is WatchHistoryLocalProgressStore) {
+                libraryRepository.getLocalLastPosition(detail.id)
+            } else {
+                libraryRepository.getLastPosition(detail.id)
+            }
         } else {
             snapshot.positionMs
         }
-        libraryRepository.saveWatchProgress(
-            videoId = detail.id,
-            title = detail.title,
-            thumbnailUrl = detail.thumbnailUrl,
-            durationMs = snapshot.durationMs,
-            positionMs = targetPos,
-            ownerName = detail.ownerName,
-            contentType = if (detail.isShort) {
-                com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.SHORT
-            } else {
-                com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.LONG
-            },
-        )
+        val contentType = if (detail.isShort) WatchHistoryContentType.SHORT else WatchHistoryContentType.LONG
+        if (libraryRepository is WatchHistoryLocalProgressStore) {
+            libraryRepository.saveWatchProgressWithType(
+                videoId = detail.id,
+                title = detail.title,
+                thumbnailUrl = detail.thumbnailUrl,
+                durationMs = snapshot.durationMs,
+                positionMs = targetPos,
+                ownerName = detail.ownerName,
+                contentType = contentType,
+            )
+        } else {
+            libraryRepository.saveWatchProgress(
+                videoId = detail.id,
+                title = detail.title,
+                thumbnailUrl = detail.thumbnailUrl,
+                durationMs = snapshot.durationMs,
+                positionMs = targetPos,
+                ownerName = detail.ownerName,
+            )
+        }
     }
 
     /**

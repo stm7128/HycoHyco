@@ -142,3 +142,41 @@ internal fun WatchHistorySortSheet(
         }
     }
 }
+
+@Composable
+internal fun HistoryListTopBar(
+    visibleCount: Int,
+    totalCount: Int,
+    isFiltering: Boolean,
+    showImportButton: Boolean,
+    onImportClick: () -> Unit,
+    onSelectClick: () -> Unit,
+    onClearAllClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val countLabel = if (isFiltering) "$visibleCount / $totalCount 件の履歴" else "$visibleCount 件の履歴"
+        HycoText(countLabel, fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showImportButton) {
+                com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton(text = "取り込み", onClick = onImportClick)
+            }
+            com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton(text = "選択", onClick = onSelectClick)
+            if (!isFiltering) {
+                HycoIconButton(onClick = onClearAllClick) {
+                    HycoIcon(
+                        imageVector = HycoIcons.DeleteOutline,
+                        contentDescription = "全消去",
+                        tint = HycoTheme.colors.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}

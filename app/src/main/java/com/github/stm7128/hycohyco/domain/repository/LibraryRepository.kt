@@ -17,9 +17,6 @@ interface LibraryRepository {
 
     suspend fun getLastPosition(videoId: String): Long
 
-    /** 端末共通テーブルのみの再生位置を返す（0秒保存時の保護用）。 */
-    suspend fun getLocalLastPosition(videoId: String): Long = getLastPosition(videoId)
-
     suspend fun saveWatchProgress(
         videoId: String,
         title: String,
@@ -28,16 +25,6 @@ interface LibraryRepository {
         positionMs: Long,
         ownerName: String = "",
     )
-
-    suspend fun saveWatchProgress(
-        videoId: String,
-        title: String,
-        thumbnailUrl: String,
-        durationMs: Long,
-        positionMs: Long,
-        ownerName: String = "",
-        contentType: WatchHistoryContentType,
-    ) = saveWatchProgress(videoId, title, thumbnailUrl, durationMs, positionMs, ownerName)
 
     suspend fun deleteWatchHistory(videoId: String)
 
@@ -48,9 +35,6 @@ interface LibraryRepository {
     }
 
     suspend fun clearAllWatchHistory()
-
-    /** 指定アカウントの取り込み済みクラウド履歴だけを削除する（端末共通行は残す）。 */
-    suspend fun clearImportedWatchHistory(accountId: Long) {}
 
     // --- ローカルプレイリスト ---
     fun getPlaylists(): Flow<List<LocalPlaylist>>
@@ -109,4 +93,22 @@ interface LibraryRepository {
      * バックアップ復元時などに全購読 Flow へデータ更新シグナルを一括送信する
      */
     suspend fun notifyDataChanged()
+}
+
+/**
+ * 端末共通履歴のみの再開位置参照・動画種別記録・アカウント別取り込み履歴削除を提供する拡張契約。
+ * `Proxy` ベースの既存テストダブルと互換性を保つため `LibraryRepository` から分離する。
+ */
+interface WatchHistoryLocalProgressStore {
+    suspend fun getLocalLastPosition(videoId: String): Long
+    suspend fun saveWatchProgressWithType(
+        videoId: String,
+        title: String,
+        thumbnailUrl: String,
+        durationMs: Long,
+        positionMs: Long,
+        ownerName: String = "",
+        contentType: WatchHistoryContentType = WatchHistoryContentType.UNKNOWN,
+    )
+    suspend fun clearImportedWatchHistory(accountId: Long)
 }

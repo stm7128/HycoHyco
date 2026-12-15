@@ -171,42 +171,15 @@ fun HistoryListView(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val countLabel = if (query.isFiltering) {
-                        "${historyItems.size} / $totalHistoryCount 件の履歴"
-                    } else {
-                        "${historyItems.size} 件の履歴"
-                    }
-                    HycoText(countLabel, fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isUserLoggedIn && !syncProgress.isRunning) {
-                            HycoTextButton(
-                                text = "取り込み",
-                                onClick = { showImportDialog = true },
-                            )
-                        }
-                        HycoTextButton(
-                            text = "選択",
-                            onClick = { onEnterSelection(visibleKeys, null) },
-                        )
-                        if (!query.isFiltering) {
-                            HycoIconButton(onClick = { showClearDialog = true }) {
-                                HycoIcon(
-                                    imageVector = HycoIcons.DeleteOutline,
-                                    contentDescription = "全消去",
-                                    tint = HycoTheme.colors.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                HistoryListTopBar(
+                    visibleCount = historyItems.size,
+                    totalCount = totalHistoryCount,
+                    isFiltering = query.isFiltering,
+                    showImportButton = isUserLoggedIn && !syncProgress.isRunning,
+                    onImportClick = { showImportDialog = true },
+                    onSelectClick = { onEnterSelection(visibleKeys, null) },
+                    onClearAllClick = { showClearDialog = true },
+                )
             }
 
             LazyColumn(

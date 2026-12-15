@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.di.appModule
 import com.github.stm7128.hycohyco.di.playbackModule
 import com.github.stm7128.hycohyco.di.viewModelModule
+import com.github.stm7128.hycohyco.di.watchHistorySyncModule
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.ui.widget.HycoWidgetUpdater
 import com.github.stm7128.hycohyco.util.SafeLogConfig
@@ -27,7 +28,7 @@ class HycoHycoApp : Application() {
         startKoin {
             androidLogger(Level.ERROR)
             androidContext(this@HycoHycoApp)
-            modules(appModule, playbackModule, viewModelModule)
+            modules(appModule, playbackModule, viewModelModule, watchHistorySyncModule)
         }
 
         val snapshotStore = GlobalContext.get().get<PlaybackSnapshotStore>()

@@ -105,7 +105,7 @@ fun SettingsBackupSection(
     ) {
         HycoArrowPreference(
             title = "バックアップを書き出し (JSON)",
-            summary = "設定、NG、プレイリスト、視聴履歴をファイルに保存します",
+            summary = "設定、NG、プレイリスト、端末共通の視聴履歴を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
             enabled = !isProcessing,
             onClick = {
                 val dateStr = DateTimeFormatters.formatCurrentForBackup()
@@ -122,7 +122,7 @@ fun SettingsBackupSection(
 
         HycoArrowPreference(
             title = "バックアップから復元 (JSON)",
-            summary = "以前書き出した JSON ファイルから全データを復元します",
+            summary = "以前書き出した JSON ファイルから復元します（旧形式の視聴履歴の動画種別は不明として復元され、自動同期は有効になりません）",
             enabled = !isProcessing,
             onClick = {
                 importLauncher.launch(arrayOf("application/json", "*/*"))

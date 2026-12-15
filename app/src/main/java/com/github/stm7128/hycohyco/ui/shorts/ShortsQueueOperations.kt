@@ -160,15 +160,26 @@ internal fun ShortsViewModel.extendQueueFromSeed(seedVideoId: String) {
 internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
     scope.launch {
         try {
-            libraryRepository.saveWatchProgress(
-                videoId = detail.id,
-                title = detail.title,
-                thumbnailUrl = detail.thumbnailUrl,
-                durationMs = detail.durationSeconds * 1000L,
-                positionMs = 0L,
-                ownerName = detail.ownerName,
-                contentType = com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.SHORT,
-            )
+            if (libraryRepository is com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore) {
+                libraryRepository.saveWatchProgressWithType(
+                    videoId = detail.id,
+                    title = detail.title,
+                    thumbnailUrl = detail.thumbnailUrl,
+                    durationMs = detail.durationSeconds * 1000L,
+                    positionMs = 0L,
+                    ownerName = detail.ownerName,
+                    contentType = com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.SHORT,
+                )
+            } else {
+                libraryRepository.saveWatchProgress(
+                    videoId = detail.id,
+                    title = detail.title,
+                    thumbnailUrl = detail.thumbnailUrl,
+                    durationMs = detail.durationSeconds * 1000L,
+                    positionMs = 0L,
+                    ownerName = detail.ownerName,
+                )
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {}

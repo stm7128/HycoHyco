@@ -39,7 +39,6 @@ import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
-import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncStateDao
 import com.github.stm7128.hycohyco.data.repository.AppUpdateRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.AuthRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.CloudLibraryRepositoryImpl
@@ -48,9 +47,6 @@ import com.github.stm7128.hycohyco.data.repository.InteractionRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.LibraryRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.ThemeRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.VideoRepositoryImpl
-import com.github.stm7128.hycohyco.data.repository.WatchHistorySyncRepositoryImpl
-import com.github.stm7128.hycohyco.data.sync.WatchHistoryAutoSyncCoordinator
-import com.github.stm7128.hycohyco.data.sync.WorkManagerWatchHistorySyncScheduler
 import com.github.stm7128.hycohyco.data.update.ApkInstallCoordinator
 import com.github.stm7128.hycohyco.data.update.ApkUpdateDownloader
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
@@ -61,11 +57,7 @@ import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
-import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncRepository
-import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncScheduler
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
-import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
-import com.github.stm7128.hycohyco.util.NetworkHelper
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import org.koin.android.ext.koin.androidContext
@@ -173,32 +165,6 @@ val appModule = module {
     // ライブラリリポジトリ
     single<LibraryRepository> {
         LibraryRepositoryImpl(dbHelper = get(), accountSessionTracker = get())
-    }
-    single { WatchHistorySyncStateDao(dbHelper = get()) }
-    single<WatchHistorySyncRepository> {
-        val ctx = androidContext()
-        WatchHistorySyncRepositoryImpl(
-            apiClient = get(),
-            syncStateDao = get(),
-            libraryRepository = get(),
-            accountSessionTracker = get(),
-            rateLimitTracker = get(),
-            isWifiConnected = { NetworkHelper.isWifiConnected(ctx) },
-        )
-    }
-    single { SyncWatchHistoryUseCase(syncRepository = get()) }
-    single<WatchHistorySyncScheduler> { WorkManagerWatchHistorySyncScheduler(context = androidContext()) }
-    single {
-        val ctx = androidContext()
-        WatchHistoryAutoSyncCoordinator(
-            authRepository = get(),
-            syncRepository = get(),
-            syncUseCase = get(),
-            scheduler = get(),
-            sessionTracker = get(),
-            scope = get(org.koin.core.qualifier.named("applicationIoScope")),
-            isWifiConnected = { NetworkHelper.isWifiConnected(ctx) },
-        )
     }
 
     // リポジトリ

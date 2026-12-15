@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,7 +30,7 @@ import java.util.UUID
 class LibraryRepositoryImpl private constructor(
     private val dbHelper: LibraryLocalDataSource,
     private val accountSessionTracker: AccountSessionTracker? = null,
-) : LibraryRepository {
+) : LibraryRepository, WatchHistoryLocalProgressStore {
 
     constructor(
         dbHelper: HycoDatabaseHelper,
@@ -78,7 +79,7 @@ class LibraryRepositoryImpl private constructor(
         durationMs: Long,
         positionMs: Long,
         ownerName: String,
-    ) = saveWatchProgress(
+    ) = saveWatchProgressWithType(
         videoId = videoId,
         title = title,
         thumbnailUrl = thumbnailUrl,
@@ -88,7 +89,7 @@ class LibraryRepositoryImpl private constructor(
         contentType = WatchHistoryContentType.UNKNOWN,
     )
 
-    override suspend fun saveWatchProgress(
+    override suspend fun saveWatchProgressWithType(
         videoId: String,
         title: String,
         thumbnailUrl: String,

@@ -8,7 +8,6 @@ import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncStateDao
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.ImportedWatchHistoryRecord
-import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncState
@@ -36,40 +35,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-interface WatchHistorySyncStorage {
-    fun getSyncState(accountId: Long): WatchHistorySyncState
-    fun updateSyncSettings(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean)
-    fun recordOutcomeWithoutAdvancingSuccess(accountId: Long, status: WatchHistorySyncStatus, message: String)
-    fun commitSyncBatch(
-        accountId: Long,
-        candidates: List<ImportedWatchHistoryRecord>,
-        completedAllPages: Boolean,
-        excludedCount: Int,
-        duplicateCount: Int,
-        nowMs: Long,
-        incompleteMessage: String? = null,
-    ): WatchHistorySyncSummary
-}
-
-private class DaoWatchHistorySyncStorage(
-    private val dao: WatchHistorySyncStateDao,
-) : WatchHistorySyncStorage {
-    override fun getSyncState(accountId: Long) = dao.getSyncState(accountId)
-    override fun updateSyncSettings(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean) =
-        dao.updateSyncSettings(accountId, interval, wifiOnly)
-    override fun recordOutcomeWithoutAdvancingSuccess(accountId: Long, status: WatchHistorySyncStatus, message: String) =
-        dao.recordOutcomeWithoutAdvancingSuccess(accountId, status, message)
-    override fun commitSyncBatch(
-        accountId: Long,
-        candidates: List<ImportedWatchHistoryRecord>,
-        completedAllPages: Boolean,
-        excludedCount: Int,
-        duplicateCount: Int,
-        nowMs: Long,
-        incompleteMessage: String?,
-    ) = dao.commitSyncBatch(accountId, candidates, completedAllPages, excludedCount, duplicateCount, nowMs, incompleteMessage)
-}
 
 /**
  * クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装。
@@ -212,7 +177,16 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 break
             }
 
-            val page = fetchPageWithRetry(guard, cursor).getOrElse { err ->
+            val page = fetchWatchHistoryPageWithRetry(
+                apiClient = apiClient,
+                rateLimitTracker = rateLimitTracker,
+                accountSessionTracker = accountSessionTracker,
+                guard = guard,
+                cursor = cursor,
+                pageSize = SYNC_PAGE_SIZE,
+                maxRetries = MAX_TRANSIENT_RETRIES,
+                retryDelayMs = retryDelayMs,
+            ).getOrElse { err ->
                 if (err is SessionMismatchException) {
                     return WatchHistorySyncSummary(status = WatchHistorySyncStatus.CANCELLED, message = err.message ?: "アカウントが切り替わりました")
                 }
@@ -256,7 +230,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                     excludedCount++
                     continue
                 }
-                val record = toImportedRecord(guard.userId, item, watchedAtMs, nowMs)
+                val record = item.toImportedRecord(guard.userId, watchedAtMs, nowMs)
                 val existing = candidatesByVideoId[record.videoId]
                 if (existing == null) {
                     candidatesByVideoId[record.videoId] = record
@@ -299,84 +273,10 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         }
     }
 
-    private suspend fun fetchPageWithRetry(
-        guard: SessionRequestGuard,
-        cursor: String?,
-    ): Result<CloudHistoryPage<CloudWatchHistoryItem>> {
-        var attempt = 0
-        while (true) {
-            verifyGuardOrThrow(guard)
-            try {
-                rateLimitTracker.checkAllowed(guard.generation, CloudRateLimitGroup.WATCH_HISTORY)
-            } catch (e: NicoApiException) {
-                return Result.failure(e)
-            }
-
-            val result = apiClient.fetchWatchHistory(
-                userSessionCookie = guard.sessionCookie,
-                cursor = cursor,
-                limit = SYNC_PAGE_SIZE,
-            )
-            if (result.isSuccess) return result
-
-            val err = result.exceptionOrNull()!!
-            if (err is CancellationException) throw err
-            val apiEx = err as? NicoApiException
-            if (apiEx?.statusCode == 429) {
-                rateLimitTracker.recordRateLimit(guard.generation, CloudRateLimitGroup.WATCH_HISTORY, apiEx.retryAfterSeconds)
-                return result
-            }
-            if (apiEx?.statusCode == 401 || apiEx?.statusCode == 403) {
-                return result
-            }
-            val retryable = apiEx == null || apiEx.statusCode >= 500
-            if (!retryable || attempt >= MAX_TRANSIENT_RETRIES) {
-                return result
-            }
-            attempt++
-            if (retryDelayMs > 0L) {
-                delay(retryDelayMs)
-            }
-            verifyGuardOrThrow(guard)
-        }
-    }
-
     private fun verifyGuardOrThrow(guard: SessionRequestGuard) {
         if (!accountSessionTracker.matches(guard)) {
             throw SessionMismatchException()
         }
-    }
-
-    private fun toImportedRecord(
-        accountId: Long,
-        item: CloudWatchHistoryItem,
-        watchedAtMs: Long,
-        importedAtMs: Long,
-    ): ImportedWatchHistoryRecord {
-        val video = item.video
-        val contentType = when {
-            video.isShort -> WatchHistoryContentType.SHORT
-            item.isContentTypeExplicit -> WatchHistoryContentType.LONG
-            else -> WatchHistoryContentType.UNKNOWN
-        }
-        return ImportedWatchHistoryRecord(
-            accountId = accountId,
-            videoId = video.contentId,
-            title = video.title,
-            thumbnailUrl = video.thumbnailUrl,
-            durationMs = (video.lengthSeconds.toLong().coerceAtLeast(0L)) * 1000L,
-            lastPositionMs = item.playbackPositionMs ?: 0L,
-            hasPlaybackPosition = item.hasPlaybackPosition,
-            lastWatchedAt = watchedAtMs,
-            ownerName = video.ownerName,
-            ownerId = video.ownerId,
-            contentType = contentType,
-            viewCounter = video.viewCounter,
-            commentCounter = video.commentCounter,
-            likeCounter = video.likeCounter,
-            mylistCounter = video.mylistCounter,
-            importedAt = importedAtMs,
-        )
     }
 
     companion object {

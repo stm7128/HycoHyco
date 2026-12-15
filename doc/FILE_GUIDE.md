@@ -49,6 +49,7 @@
 | `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/PlaybackModule.kt` | 再生キュー・MediaSession 連携用 Koin DI モジュール（`PlaybackQueueBridge`） |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
+| `di/WatchHistorySyncModule.kt` | 視聴履歴同期（DAO・Repository・UseCase・WorkManager スケジューラ）の DI モジュール |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
 | `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、Cookie・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
 | `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
@@ -126,6 +127,12 @@
 | `data/local/db/HycoDatabaseBatchImporter.kt` | JSON バックアップのプレイリスト（決定的 `legacy-pl-` ID・マージ時 `order_index` 正規化）・視聴履歴・検索履歴を一つの SQLite トランザクションで復元する |
 | `data/local/db/DownloadDao.kt` | オフラインダウンロード管理テーブル（`downloaded_videos`）用 SQLite DAO（`reservationId` 条件付き進捗・完了・状態遷移・UUID 補完対応） |
 | `data/local/db/DownloadDaoSchema.kt` | `downloaded_videos` テーブル定義 SQL・`ContentValues`・`Cursor` マッパー |
+| `data/local/db/WatchHistorySyncSchema.kt` | 取り込み視聴履歴・同期状態・削除記録テーブル定義および DB v7→v8 移行処理 |
+| `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
+| `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
+| `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
+| `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
+| `data/sync/WatchHistoryAutoSyncCoordinator.kt` | 起動時同期・アカウント切替時の予約整合・設定変更反映を統括するコーディネーター |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
@@ -168,7 +175,10 @@
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
-| `LibraryRepositoryImpl.kt` | 端末視聴履歴・レジューム位置・ローカルプレイリスト・検索履歴と最新メタデータ補完の実装 |
+| `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装 |
+| `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装 |
+| `WatchHistorySyncRepositoryImpl.kt` | クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装（単一フライト・セッションガード・429/リトライ制御） |
+| `WatchHistorySyncStorage.kt` | `WatchHistorySyncRepositoryImpl` が利用する同期ストレージ契約・DAO アダプタ・レコード変換 |
 | `ThemeRepositoryImpl.kt` | `ThemePreferencesDataSource` をラップするテーマ設定リポジトリ実装 |
 | `VideoDetailMapper.kt` | Watch API DTO から `VideoDetail` への変換と `video.viewer.isOwner` による投稿者本人判定 |
 | `VideoRepositoryImpl.kt` | 動画詳細・HLS ストリーム・コメント・検索・ランキング・おすすめ・ショート取得実装 |
@@ -198,7 +208,11 @@
 | `HomeMode.kt` | ホーム画面タブ種別（おすすめ / ランキング / フォロー新着 / ショート） |
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
-| `LibraryModels.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴ドメインモデル |
+| `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |
+| `WatchHistorySyncModels.kt` | アカウント別取り込み履歴レコード・同期間隔・状態・進捗・結果サマリモデル |
+| `WatchHistoryMerger.kt` | 端末共通履歴とアカウント別取り込み履歴の純粋統合規則（一覧・再開位置共通） |
+| `WatchHistoryQuery.kt` | 端末視聴履歴の検索・5軸絞り込み・10種並び替え条件モデル |
+| `WatchHistoryQueryEngine.kt` | NFKC 正規化 AND 検索・5軸絞り込み・安定ソートを実行する純粋エンジン |
 | `NicoAccountModels.kt` | ログインセッション情報 `UserSession`・投稿者プロフィール `OwnerProfile`・ユーザー検索ページ `UserSearchPage` 等 |
 | `PlayerGestureMode.kt` | スライド音量/輝度ジェスチャー有効範囲 Enum（常時 / 全画面のみ / 無効） |
 | `QualityPreference.kt` | デフォルト画質プリファレンス Enum（AUTO〜1080p） |
@@ -222,10 +236,13 @@
 | `domain/repository/DownloadRepository.kt` | オフライン保存一覧・容量・削除契約 |
 | `domain/repository/InteractionRepository.kt` | いいね・コメント・ニコる・フォロー・クラウド履歴契約 |
 | `domain/repository/LibraryRepository.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴契約 |
+| `domain/repository/WatchHistorySyncRepository.kt` | クラウド視聴履歴の取り込み・差分同期・設定管理契約 |
+| `domain/repository/WatchHistorySyncScheduler.kt` | 視聴履歴の定期同期予約・解除契約および自動同期ポリシー |
 | `domain/repository/ThemeRepository.kt` | テーマ・初期ホームタブ設定契約 |
 | `domain/repository/VideoRepository.kt` | 動画詳細・ストリーム・コメント・過去ログ・検索・おすすめ・タグ操作契約 |
 | `domain/session/AccountSessionTracker.kt` | アカウント交代・ログアウト・再ログインの世代追跡と送信前セッションガード (`SessionRequestGuard`, `SessionMismatchException`) |
 | `domain/usecase/OfflinePlaybackResolver.kt` | ローカル保存済み映像・音声・ローカル HLS・コメント JSON を解決して再生データ化する UseCase |
+| `domain/usecase/SyncWatchHistoryUseCase.kt` | 手動・起動時・定期で共通利用する視聴履歴同期ユースケース |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
 | `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
@@ -422,6 +439,12 @@
 | `CloudMylistDetailView.kt` | 公式マイリスト詳細ビュー（ソート・キュー付き連続再生・削除済み行管理・アイテム削除） |
 | `DeletedCollectionItemCard.kt` | 自分用クラウド一覧における削除済み行の管理専用カード（単体・一括削除のみ許可し再生・保存対象から除外） |
 | `MylistDetailSheet.kt` | Deep Link や概要欄リンクから単体マイリストを直接表示するボトムシート（キュー付き再生対応） |
+| `LibraryWatchHistorySyncOperations.kt` | `LibraryViewModel` 向けのクラウド視聴履歴手動取り込み・中止・進捗購読操作 |
+| `LibraryWatchHistoryQueryOperations.kt` | `LibraryViewModel` 向けの端末視聴履歴検索・絞り込み・並び替え非同期再計算操作 |
+| `WatchHistoryImportSheet.kt` | クラウド視聴履歴取り込み確認ダイアログ・進捗/結果バナー |
+| `WatchHistorySearchBar.kt` | 端末視聴履歴の検索欄・並び替え・絞り込みチップバーおよび並び替えシート |
+| `WatchHistoryFilterSheet.kt` | 端末視聴履歴の 5 軸絞り込み（種類・進捗・保存状況・期間・由来）シート |
+| `WatchHistoryItemMapper.kt` | `WatchHistoryItem` から動画種別を保持した `VideoSummary` への変換マッパー |
 
 ### 6.6 通常・全画面・ミニプレイヤー (`ui/player/`)
 
@@ -565,6 +588,7 @@
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
+| `ui/settings/SettingsWatchHistorySyncSection.kt` | 設定画面の「視聴履歴の同期」セクション（今すぐ同期・自動同期・Wi-Fi 限定・状態表示・取り込み分削除） |
 | `ui/settings/SettingsBackupConfirmDialog.kt` | バックアップ復元前の `HycoCheckbox` 項目選択・除外/補正サマリー確認ダイアログ |
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新確認設定（自動確認 ON/OFF・間隔選択・適用方式）・サポート＆フィードバック導線セクション |

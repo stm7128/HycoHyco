@@ -18,3 +18,16 @@
 | 削除済み・欠損 | `video == null` または `video.id.isBlank()` の要素が含まれ得る。 | `MISSING_VIDEO` / `BLANK_VIDEO_ID` として除外理由と変換前件数 `rawItemCount` を記録し、正常な空配列 `items: []` と `data`/`items` 欠損（エラー）を明確に区別する。 |
 | 再生位置 | `item.playbackPosition` または `video.playbackPosition`（秒単位の `Double?`）。 | `null`・非有限値・負値・桁あふれは `hasPlaybackPosition = false` とし、`0.0` 秒と区別する。`0.0` 秒の扱いも既存の有効再生位置を上書き消去しない規則に従う。 |
 | 並び順と保持期間 | 概ね新しい視聴順で返る想定だが、公式の厳密な順序保証・保持期間上限は未確認。 | 初回・明示再取り込みは終端まで走査する。差分同期でも順序の厳密保証に依存しない安全設計（境界重複または全ページ走査）を採る。 |
+
+## 2. 保存構造と統合・削除規則（DB v8）
+
+- **端末共通履歴 (`watch_history`)**: 従来どおり端末全体で共有し、ログイン前後で過去の端末履歴を特定アカウントへ帰属させない。`content_type` 列を追加し、旧履歴は `UNKNOWN` として保持する。
+- **アカウント別取り込み履歴 (`imported_watch_history`)**: `(account_id, video_id)` を主キーとし、現在ログイン中のアカウント分だけを `WatchHistoryMerger` で端末共通履歴と統合して表示・再開位置解決に使う。
+- **統合規則**: 同一 `video_id` は 1 行に統合し、視聴日時が新しい側を優先する（同時刻は端末優先）。クラウド側が新しい場合は有効な正の再生位置を採用（巻き戻し含む）し、位置欠損や曖昧な 0 秒で既存の有効位置を消さない。再開用の統合位置は共有 `watch_history` に転記しない。
+- **削除と再取り込み防止 (`watch_history_tombstones` / `clear_cutoff_at`)**: 端末履歴からの単体・選択削除は同一トランザクションで `watch_history` と現在アカウントの `imported_watch_history` を削除し、アカウント別の除外基準時刻を保存する。同時刻以下の履歴は再同期で復活せず、再視聴された新しい行のみ復活する。ニコニコ側のクラウド履歴は変更しない。
+
+## 3. 検索・絞り込み・定期同期・バックアップ境界
+
+- **検索・並び替え・絞り込み**: 端末履歴タブ内で `WatchHistoryQueryEngine` が NFKC + `Locale.ROOT` 正規化の複数語 AND 検索（タイトル・投稿者名・動画 ID）、5 軸絞り込み（種類・95% 境界の進捗・完了済みメディア DL・端末暦の期間・採用由来）、10 種の並び替えを実行する。検索中は無条件の全消去を隠し、一括削除は表示中かつ絞り込み後の対象に限定し、確認中に世代・対象・由来・日時が変われば無効化する。
+- **起動時・定期同期**: `WatchHistoryAutoSyncCoordinator` と `WorkManagerWatchHistorySyncScheduler` / `WatchHistorySyncWorker` がアカウント別設定（初期 OFF、Wi-Fi 限定初期 ON）を管理する。予約データには非秘密の `account_id` のみを保存し、送信前にも `NetworkHelper.isWifiConnected` とセッションを再照合する。
+- **バックアップ・復元**: `BackupManager` は端末共通履歴（`watch_history`）のみを読み書きし、アカウント別の取り込み履歴・削除記録・同期設定は含めない。復元時も同期設定や既存アカウント別取り込み履歴を破壊・有効化しない。
