@@ -70,6 +70,7 @@ val viewModelModule = module {
             cloudLibraryRepository = get(),
             videoRepository = get(),
             accountSessionTracker = getOrNull(),
+            syncWatchHistoryUseCase = getOrNull(),
         )
     }
 

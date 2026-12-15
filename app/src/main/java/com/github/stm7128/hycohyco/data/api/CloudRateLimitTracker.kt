@@ -10,6 +10,7 @@ enum class CloudRateLimitGroup {
     OWNED_MYLIST_DETAIL,
     PUBLIC_MYLIST_DETAIL,
     SERIES_DETAIL,
+    WATCH_HISTORY,
 }
 
 /**

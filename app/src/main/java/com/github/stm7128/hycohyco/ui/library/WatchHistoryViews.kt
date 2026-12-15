@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
@@ -56,8 +58,16 @@ fun HistoryListView(
     onExitSelection: () -> Unit = {},
     onBatchDelete: (List<String>) -> Unit = {},
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
+    isUserLoggedIn: Boolean = false,
+    accountName: String = "",
+    syncProgress: WatchHistorySyncProgress = WatchHistorySyncProgress(),
+    syncSummary: WatchHistorySyncSummary? = null,
+    onImportCloudHistory: () -> Unit = {},
+    onCancelImportCloudHistory: () -> Unit = {},
+    onDismissSyncSummary: () -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
     val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
@@ -67,21 +77,37 @@ fun HistoryListView(
     LaunchedEffect(isSelectionActive, visibleKeys) {
         if (isSelectionActive) onPruneSelection(visibleKeys)
     }
-    LaunchedEffect(showClearDialog, pendingBatch != null) {
-        onDialogVisibilityChanged(showClearDialog || pendingBatch != null)
+    LaunchedEffect(showClearDialog, showImportDialog, pendingBatch != null) {
+        onDialogVisibilityChanged(showClearDialog || showImportDialog || pendingBatch != null)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
-    if (historyItems.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            HycoText(
-                text = "視聴履歴はありません",
-                color = HycoTheme.colors.onBackgroundVariant,
-                fontSize = 14.sp
-            )
-        }
-    } else {
-        Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
+        WatchHistorySyncBanner(
+            progress = syncProgress,
+            summary = syncSummary,
+            onCancel = onCancelImportCloudHistory,
+            onRetry = onImportCloudHistory,
+            onDismissSummary = onDismissSyncSummary,
+        )
+
+        if (historyItems.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HycoText(
+                        text = "視聴履歴はありません",
+                        color = HycoTheme.colors.onBackgroundVariant,
+                        fontSize = 14.sp
+                    )
+                    if (isUserLoggedIn && !syncProgress.isRunning) {
+                        HycoTextButton(
+                            text = "クラウドから取り込む",
+                            onClick = { showImportDialog = true },
+                        )
+                    }
+                }
+            }
+        } else {
             if (isSelectionActive) {
                 LibrarySelectionBar(
                     selectedCount = effectiveSelected.size,
@@ -111,6 +137,12 @@ fun HistoryListView(
                 ) {
                     HycoText("${historyItems.size} 件の履歴", fontSize = 12.sp, color = HycoTheme.colors.onBackgroundVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isUserLoggedIn && !syncProgress.isRunning) {
+                            HycoTextButton(
+                                text = "取り込み",
+                                onClick = { showImportDialog = true },
+                            )
+                        }
                         HycoTextButton(
                             text = "選択",
                             onClick = { onEnterSelection(visibleKeys, null) },
@@ -188,6 +220,16 @@ fun HistoryListView(
         },
         dismissText = "キャンセル",
         isDestructive = true
+    )
+
+    WatchHistoryImportConfirmDialog(
+        visible = showImportDialog,
+        accountName = accountName,
+        onConfirm = {
+            showImportDialog = false
+            onImportCloudHistory()
+        },
+        onDismiss = { showImportDialog = false },
     )
 }
 

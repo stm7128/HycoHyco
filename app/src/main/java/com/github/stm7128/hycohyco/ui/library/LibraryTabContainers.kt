@@ -51,6 +51,13 @@ internal fun HistoryContainer(
                 onExitSelection = { viewModel.exitSelectionMode() },
                 onBatchDelete = { ids -> viewModel.deleteSelectedWatchHistories(ids) },
                 onDialogVisibilityChanged = onDialogVisibilityChanged,
+                isUserLoggedIn = uiState.isUserLoggedIn,
+                accountName = uiState.currentAccountName,
+                syncProgress = uiState.watchHistorySyncProgress,
+                syncSummary = uiState.watchHistorySyncSummary,
+                onImportCloudHistory = { viewModel.importCloudWatchHistory() },
+                onCancelImportCloudHistory = { viewModel.cancelCloudWatchHistoryImport() },
+                onDismissSyncSummary = { viewModel.dismissWatchHistorySyncSummary() },
             )
             return
         }

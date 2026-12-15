@@ -17,6 +17,7 @@ import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
+import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import com.github.stm7128.hycohyco.ui.common.BoundedSummaryCache
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,8 @@ class LibraryViewModel(
     internal val cloudLibraryRepository: CloudLibraryRepository? = null,
     private val videoRepository: VideoRepository? = null,
     accountSessionTracker: AccountSessionTracker? = null,
-    requestScope: CoroutineScope? = null
+    requestScope: CoroutineScope? = null,
+    internal val syncWatchHistoryUseCase: SyncWatchHistoryUseCase? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -65,6 +67,7 @@ class LibraryViewModel(
     internal var cloudMylistJob: Job? = null
     internal var cloudMylistRequestId: Long = 0L
     internal var cloudMutationJob: Job? = null
+    internal var watchHistorySyncJob: Job? = null
     internal val cloudBatchCoordinator = CloudBatchCoordinator()
     init {
         // 視聴履歴の購読 & 最新情報の非同期自動補完
@@ -94,6 +97,8 @@ class LibraryViewModel(
         observeAccountSession()
         // 他画面等によるクラウド一覧変更通知の購読
         observeCloudMutations()
+        // 視聴履歴同期の進捗購読
+        observeWatchHistorySyncProgress()
     }
 
     /** サブタブ (履歴 / マイリスト / ダウンロード) を切り替える */

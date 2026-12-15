@@ -73,3 +73,39 @@ data class WatchHistorySyncState(
     val initialImportCompleted: Boolean = false,
     val clearCutoffAt: Long = 0L,
 )
+
+/**
+ * 視聴履歴同期の起動契機。
+ */
+enum class WatchHistorySyncTrigger {
+    MANUAL_IMPORT,
+    MANUAL_SYNC,
+    ON_LAUNCH,
+    PERIODIC,
+}
+
+/**
+ * 実行中の視聴履歴同期の進捗状態。
+ */
+data class WatchHistorySyncProgress(
+    val isRunning: Boolean = false,
+    val trigger: WatchHistorySyncTrigger? = null,
+    val pagesFetched: Int = 0,
+    val itemsReceived: Int = 0,
+)
+
+/**
+ * 視聴履歴同期の実行結果サマリ。
+ */
+data class WatchHistorySyncSummary(
+    val status: WatchHistorySyncStatus,
+    val addedCount: Int = 0,
+    val updatedCount: Int = 0,
+    val unchangedCount: Int = 0,
+    val excludedCount: Int = 0,
+    val duplicateCount: Int = 0,
+    val suppressedByTombstoneCount: Int = 0,
+    val message: String = "",
+    val requiresRelogin: Boolean = false,
+    val retryAfterSeconds: Long? = null,
+)

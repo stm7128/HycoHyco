@@ -59,7 +59,13 @@ internal fun LibraryViewModel.observeAccountSession() {
             if (sessionChanged) {
                 resetCloudStateForSessionSwitch(isLoggedIn = isLoggedIn, sessionGeneration = sessionState.generation)
             } else {
-                updateUiState { it.copy(isUserLoggedIn = isLoggedIn, sessionGeneration = sessionState.generation) }
+                updateUiState {
+                    it.copy(
+                        isUserLoggedIn = isLoggedIn,
+                        sessionGeneration = sessionState.generation,
+                        currentAccountName = sessionState.session.nickname,
+                    )
+                }
             }
 
             if (isLoggedIn && (sessionChanged || !wasLoggedIn || uiState.value.selectedSubTab == LibrarySubTab.MYLIST)) {
@@ -88,11 +94,15 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
     cloudMylistJob = null
     cloudMutationJob?.cancel()
     cloudMutationJob = null
+    watchHistorySyncJob?.cancel()
+    watchHistorySyncJob = null
     cloudBatchCoordinator.invalidate()
     updateUiState {
         it.copy(
             isUserLoggedIn = isLoggedIn,
             sessionGeneration = sessionGeneration,
+            currentAccountName = sessionTracker.currentState.session.nickname,
+            watchHistorySyncSummary = null,
             watchLaterVideos = emptyList(),
             watchLaterEntries = emptyList(),
             watchLaterSort = VideoSortOrder.ADDED_AT_DESC,

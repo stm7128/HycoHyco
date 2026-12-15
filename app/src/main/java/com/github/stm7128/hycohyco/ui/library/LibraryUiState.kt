@@ -11,6 +11,8 @@ import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 
 /**
  * ライブラリ画面内の大分類タブ種別
@@ -131,6 +133,9 @@ data class LibraryUiState(
     val dirtyCloudMylistsVersion: Long = 0L,
     val selectionState: LibrarySelectionState = LibrarySelectionState(),
     val actionMessage: String? = null,
+    val watchHistorySyncProgress: WatchHistorySyncProgress = WatchHistorySyncProgress(),
+    val watchHistorySyncSummary: WatchHistorySyncSummary? = null,
+    val currentAccountName: String = "",
 ) {
     val displayWatchLaterEntries: List<CollectionVideoEntry>
         get() = watchLaterEntries.ifEmpty { watchLaterVideos.map { CollectionVideoEntry(it, it.cloudItemId) } }
