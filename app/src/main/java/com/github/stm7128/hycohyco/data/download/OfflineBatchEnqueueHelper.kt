@@ -10,6 +10,8 @@ import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.util.safeLogW
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,7 +65,7 @@ internal fun isBatchBindingCurrent(
     accountSessionTracker: AccountSessionTracker?,
 ): Boolean {
     if (binding == null) return true
-    val tracker = accountSessionTracker ?: return true
+    val tracker = accountSessionTracker ?: return false
     val current = tracker.state.value
     val currentKey = DownloadedVideoItem.accountKeyForSession(
         userId = current.session.userId,
@@ -87,85 +89,105 @@ internal suspend fun executeBatchEnqueue(
     resolveCurrentAccountKey: suspend () -> String,
     confirmQueueSync: suspend (Map<String, String>) -> QueueSyncOutcome,
 ): BatchEnqueueResult {
+    currentCoroutineContext().ensureActive()
     fun aborted(total: Int) = BatchEnqueueResult(0, 0, 0, 0, unattemptedCount = total, abortedBySessionChange = true)
     if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) return aborted(videos.size)
     recoverInterruptedDownloads()
+    currentCoroutineContext().ensureActive()
     if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) return aborted(videos.size)
 
     val accountKey = accountBinding?.ownerAccountKey ?: resolveCurrentAccountKey()
     var abortedBySessionChange = false
     var unattemptedCount = 0
-    val accumulator = stateMutex.withLock {
-        val latestDownloads = try {
-            downloadRepository.getAllDownloads().firstOrNull()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: RuntimeException) {
-            null
-        } ?: existingDownloads
-        val candidates = filterEnqueueableVideos(videos, latestDownloads)
-        BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size).also { acc ->
-            for (index in candidates.indices) {
-                if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) {
-                    abortedBySessionChange = true
-                    unattemptedCount = candidates.size - index
-                    break
-                }
-                val video = candidates[index]
-                val reservationId = UUID.randomUUID().toString()
-                val item = DownloadedVideoItem(
-                    videoId = video.contentId,
-                    title = video.title,
-                    durationMs = video.lengthSeconds * 1_000L,
-                    ownerName = video.ownerName,
-                    thumbnailUrl = video.thumbnailUrl,
-                    downloadType = downloadType,
-                    ownerAccountKey = accountKey,
-                    reservationId = reservationId,
-                )
-                var abortedBeforeWrite = false
-                val result = try {
-                    offlineDownloadOperations.reserve(item.videoId) {
-                        if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) {
-                            abortedBeforeWrite = true
-                            DownloadEnqueueResult.Failed("セッション変更により中止")
-                        } else {
-                            downloadRepository.reserveDownload(item)
-                        }
+    val reservedReservations = LinkedHashMap<String, String>()
+    try {
+        val accumulator = stateMutex.withLock {
+            val latestDownloads = try {
+                downloadRepository.getAllDownloads().firstOrNull()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: RuntimeException) {
+                null
+            } ?: existingDownloads
+            val candidates = filterEnqueueableVideos(videos, latestDownloads)
+            val loopContext = currentCoroutineContext()
+            BatchEnqueueAccumulator(initialSkipped = videos.size - candidates.size).also { acc ->
+                for (index in candidates.indices) {
+                    loopContext.ensureActive()
+                    if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) {
+                        abortedBySessionChange = true
+                        unattemptedCount = candidates.size - index
+                        break
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: RuntimeException) {
-                    safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
-                    DownloadEnqueueResult.Failed(error.localizedMessage)
+                    val video = candidates[index]
+                    val reservationId = UUID.randomUUID().toString()
+                    val item = DownloadedVideoItem(
+                        videoId = video.contentId,
+                        title = video.title,
+                        durationMs = video.lengthSeconds * 1_000L,
+                        ownerName = video.ownerName,
+                        thumbnailUrl = video.thumbnailUrl,
+                        downloadType = downloadType,
+                        ownerAccountKey = accountKey,
+                        reservationId = reservationId,
+                    )
+                    var abortedBeforeWrite = false
+                    val result = try {
+                        offlineDownloadOperations.reserve(item.videoId) {
+                            loopContext.ensureActive()
+                            if (!isBatchBindingCurrent(accountBinding, accountSessionTracker)) {
+                                abortedBeforeWrite = true
+                                DownloadEnqueueResult.Failed("セッション変更により中止")
+                            } else {
+                                downloadRepository.reserveDownload(item)
+                            }
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: RuntimeException) {
+                        safeLogW("OfflineDownloadManager", "一括保存を予約できませんでした", error)
+                        DownloadEnqueueResult.Failed(error.localizedMessage)
+                    }
+                    if (abortedBeforeWrite) {
+                        abortedBySessionChange = true
+                        unattemptedCount = candidates.size - index
+                        break
+                    }
+                    acc.record(item.videoId, result, reservationId)
+                    if (result is DownloadEnqueueResult.Enqueued) {
+                        reservedReservations[item.videoId] = reservationId
+                    }
                 }
-                if (abortedBeforeWrite) {
-                    abortedBySessionChange = true
-                    unattemptedCount = candidates.size - index
-                    break
-                }
-                acc.record(item.videoId, result, reservationId)
             }
         }
-    }
-    val reservedReservations = accumulator.reservedReservations
-    if (reservedReservations.isEmpty()) {
+        if (reservedReservations.isEmpty()) {
+            return BatchEnqueueResult(
+                enqueuedCount = 0,
+                skippedCount = accumulator.skippedCount,
+                failedCount = accumulator.failedCount,
+                cancelledOrSupersededCount = 0,
+                unattemptedCount = unattemptedCount,
+                abortedBySessionChange = abortedBySessionChange,
+            )
+        }
+        currentCoroutineContext().ensureActive()
+        val outcome = confirmQueueSync(reservedReservations.toMap())
         return BatchEnqueueResult(
-            enqueuedCount = 0,
+            enqueuedCount = outcome.confirmedIds.size,
             skippedCount = accumulator.skippedCount,
-            failedCount = accumulator.failedCount,
-            cancelledOrSupersededCount = 0,
+            failedCount = accumulator.failedCount + outcome.failedIds.size,
+            cancelledOrSupersededCount = outcome.obsoleteIds.size,
             unattemptedCount = unattemptedCount,
             abortedBySessionChange = abortedBySessionChange,
         )
+    } catch (ce: CancellationException) {
+        if (reservedReservations.isNotEmpty()) {
+            confirmExpectedReservations(
+                expectedReservations = reservedReservations.toMap(),
+                syncResult = Result.failure(ce),
+                downloadRepository = downloadRepository,
+            )
+        }
+        throw ce
     }
-    val outcome = confirmQueueSync(reservedReservations)
-    return BatchEnqueueResult(
-        enqueuedCount = outcome.confirmedIds.size,
-        skippedCount = accumulator.skippedCount,
-        failedCount = accumulator.failedCount + outcome.failedIds.size,
-        cancelledOrSupersededCount = outcome.obsoleteIds.size,
-        unattemptedCount = unattemptedCount,
-        abortedBySessionChange = abortedBySessionChange,
-    )
 }

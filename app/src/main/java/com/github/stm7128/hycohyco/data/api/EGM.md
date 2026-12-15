@@ -37,7 +37,7 @@
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。
-- `[NicoCollectionPageApi.kt:NicoCollectionPageApi]`: 公開取得（`fetchPublicMylistPage`, `fetchSeriesPage`）では Cookie を送信せず、HTTP エラー・`meta` エラー・必須配列欠損を空一覧に変換しない。`fetchOwnedMylistsPage` は `/v1/users/me/mylists` で `pageSize=100` が `500 INTERNAL_SERVER_ERROR` となる実仕様に基づき `pageSize` を `OWNED_MYLIST_LIST_PAGE_SIZE = 50` 以内にクランプする。
+- `[NicoCollectionPageApi.kt:NicoCollectionPageApi]`: 公開取得（`fetchPublicMylistPage`, `fetchSeriesPage`）では Cookie を送信せず、HTTP エラー・`meta` エラー（`meta.status == 429` の `CloudRateLimitTracker` 記録含む）・必須配列欠損を空一覧に変換しない。`NicoCloudApiClient.fetchMylists` も `CollectionMylistListRootDto` を用いて `meta` 検証と `data`/`mylists` 欠損検出・`meta.status == 429` 記録を行う。`fetchOwnedMylistsPage` は `/v1/users/me/mylists` で `pageSize=100` が `500 INTERNAL_SERVER_ERROR` となる実仕様に基づき `pageSize` を `OWNED_MYLIST_LIST_PAGE_SIZE = 50` 以内にクランプする。
 - `[NicoUserApiClient.kt:buildUserVideoPage]`: `meta` エラーおよび `data` 欠損を例外とし、空 ID・ページ内重複を除外した `videos` と変換前の生件数 `rawItemCount`、負値除外済みの `totalCount` を返す。
 - `[NicoUserApiClient.kt:searchUsers]`: `api.cas.nicovideo.jp/v1/search/users` の仕様上限に従い `limit` を `USER_SEARCH_MAX_LIMIT = 25` 以内にクランプし、`offset >= 0` を付与する（`26` 以上は HTTP 400 となるため禁止）。戻り値は `UserSearchPage`（`meta.totalCount` と生件数から `hasMore` / `nextOffset` を算出）。ユーザーID直接指定は `offset <= 0` のときのみ 1 件解決して `hasMore = false` で終了する。
 

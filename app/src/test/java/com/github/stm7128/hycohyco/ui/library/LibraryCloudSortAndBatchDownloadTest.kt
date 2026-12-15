@@ -191,6 +191,7 @@ class LibraryCloudSortAndBatchDownloadTest {
             override fun updateStatus(videoId: String, status: DownloadStatus, progressPercent: Int, errorMessage: String?) = Unit
             override fun updateStatusIfCurrent(videoId: String, expectedStatus: DownloadStatus, newStatus: DownloadStatus, progressPercent: Int, errorMessage: String?, expectedReservationId: String?) = true
         }
+        val tracker = AccountSessionTracker(auth, scope)
         val manager = OfflineDownloadManager(
             downloadRepository = downloadRepo,
             offlineDownloader = null,
@@ -199,8 +200,9 @@ class LibraryCloudSortAndBatchDownloadTest {
                 enqueuedSignal.complete(Unit)
                 Result.success(it.toSet())
             },
+            accountSessionTracker = tracker,
         )
-        val vm = LibraryViewModel(local, offlineDownloadManager = manager, authRepository = auth, cloudLibraryRepository = cloudRepo, accountSessionTracker = AccountSessionTracker(auth, scope), requestScope = scope)
+        val vm = LibraryViewModel(local, offlineDownloadManager = manager, authRepository = auth, cloudLibraryRepository = cloudRepo, accountSessionTracker = tracker, requestScope = scope)
         return Harness(vm, sessionFlow, reservedIds, enqueuedSignal)
     }
 

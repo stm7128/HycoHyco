@@ -199,7 +199,16 @@ class OfflineDownloadManager internal constructor(
             val expectedKeys = expectedReservations.map { (videoId, reservationId) ->
                 DownloadReservationKey(videoId, reservationId)
             }
-            val syncResult = syncQueuedAndAwait(expectedKeys)
+            val syncResult = try {
+                syncQueuedAndAwait(expectedKeys)
+            } catch (ce: CancellationException) {
+                confirmExpectedReservations(
+                    expectedReservations = expectedReservations,
+                    syncResult = Result.failure(ce),
+                    downloadRepository = downloadRepository,
+                )
+                throw ce
+            }
             confirmExpectedReservations(
                 expectedReservations = expectedReservations,
                 syncResult = syncResult,

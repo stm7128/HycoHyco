@@ -131,6 +131,7 @@ class LibraryCloudSortF4Test {
     fun `一括保存完了前にセッション交代したら新世代へ旧処理の結果を通知しない`() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val sessionFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "user_session=A"))
+        val syncEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val syncGate = kotlinx.coroutines.CompletableDeferred<Result<Set<com.github.stm7128.hycohyco.data.download.DownloadReservationKey>>>()
         val downloadRepo = object : com.github.stm7128.hycohyco.domain.repository.DownloadRepository by f4UnusedProxy() {
             override fun getAllDownloads() = emptyFlow<List<com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem>>()
@@ -145,7 +146,10 @@ class LibraryCloudSortF4Test {
             downloadRepository = downloadRepo,
             offlineDownloader = null,
             startService = { _, _, _ -> },
-            syncQueuedAndAwait = { syncGate.await() },
+            syncQueuedAndAwait = {
+                syncEntered.complete(Unit)
+                syncGate.await()
+            },
             accountSessionTracker = tracker,
         )
         val cloudRepo = object : CloudLibraryRepository by f4UnusedProxy() {
@@ -177,12 +181,13 @@ class LibraryCloudSortF4Test {
             sessionGeneration = vm.uiState.value.sessionGeneration,
             videos = vm.uiState.value.watchLaterVideos,
         )
-        vm.enqueueBatchDownloads(snapshot, com.github.stm7128.hycohyco.domain.model.DownloadType.VIDEO_AND_DANMAKU)
+        val job = vm.enqueueBatchDownloads(snapshot, com.github.stm7128.hycohyco.domain.model.DownloadType.VIDEO_AND_DANMAKU)
 
-        // sync 完了前に B へ交代
+        // sync 到達を確認してから B へ交代し、完了後も新世代へ通知されないことを検証
+        syncEntered.await()
         sessionFlow.value = UserSession(userId = 2L, userSessionCookie = "user_session=B")
         syncGate.complete(Result.success(emptySet()))
-        kotlinx.coroutines.delay(50)
+        job?.join()
         assertNull(vm.uiState.value.actionMessage)
     }
 

@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal enum class BatchDownloadOrigin {
@@ -45,7 +46,7 @@ internal fun isBatchDownloadTargetCurrent(
 internal fun LibraryViewModel.enqueueBatchDownloads(
     snapshot: BatchDownloadSnapshot,
     downloadType: DownloadType,
-) {
+): Job? {
     val guard = currentSessionGuard()
     val state = uiState.value
     val isValid = if (snapshot.origin == BatchDownloadOrigin.LOCAL_PLAYLIST) {
@@ -57,7 +58,7 @@ internal fun LibraryViewModel.enqueueBatchDownloads(
     }
     if (!isValid) {
         updateUiState { it.copy(actionMessage = "表示対象またはアカウントが変更されたため一括保存を中止しました") }
-        return
+        return null
     }
     val binding = if (snapshot.origin == BatchDownloadOrigin.LOCAL_PLAYLIST) {
         null
@@ -67,7 +68,7 @@ internal fun LibraryViewModel.enqueueBatchDownloads(
             expectedSessionGeneration = guard.generation,
         )
     }
-    enqueueBatchDownloads(snapshot.videos, downloadType, accountBinding = binding, expectedGuard = if (binding != null) guard else null)
+    return launchBatchDownloads(snapshot.videos, downloadType, accountBinding = binding, expectedGuard = if (binding != null) guard else null)
 }
 
 fun LibraryViewModel.enqueueBatchDownloads(
@@ -76,8 +77,17 @@ fun LibraryViewModel.enqueueBatchDownloads(
     accountBinding: BatchEnqueueAccountBinding? = null,
     expectedGuard: SessionRequestGuard? = null,
 ) {
-    val manager = offlineDownloadManager ?: return
-    scope.launch {
+    launchBatchDownloads(videos, downloadType, accountBinding, expectedGuard)
+}
+
+private fun LibraryViewModel.launchBatchDownloads(
+    videos: List<VideoSummary>,
+    downloadType: DownloadType,
+    accountBinding: BatchEnqueueAccountBinding? = null,
+    expectedGuard: SessionRequestGuard? = null,
+): Job? {
+    val manager = offlineDownloadManager ?: return null
+    return scope.launch {
         val result = manager.enqueueBatch(videos, uiState.value.downloads, downloadType, accountBinding = accountBinding)
         if (expectedGuard != null && !isSessionCurrent(expectedGuard)) return@launch
         updateUiState { it.copy(actionMessage = result.actionMessage()) }
