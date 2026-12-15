@@ -1,10 +1,15 @@
-name: 開発文書の検査
+name: 開発文書と規約の検査
 
 on:
-  push:
+  push: &check_changes
     branches: [main, master]
-  pull_request:
-    branches: [main, master]
+    # README の掲載画像やソースの削除も検出するため、参照のないものだけ除外する。
+    paths-ignore:
+      - 'doc/assets/social-preview.png'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.gitignore'
+      - 'keystore.properties.example'
+  pull_request: *check_changes
 
 permissions:
   contents: read
@@ -17,7 +22,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: 検査の回帰テスト
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_check_documentation.py'
+      - name: 検査の回帰テストと外部 Action・Gradle の固定確認
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: デザインシステムの隔離を確認
+        run: python3 -B .github/scripts/check_designsystem_quarantine.py
       - name: 参照先と Kotlin 索引を照合
         run: python3 -B .github/scripts/check_documentation.py

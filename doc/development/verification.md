@@ -52,4 +52,17 @@ if ($over) { throw ($over -join [Environment]::NewLine) }
 
 - 対象は開発規約、README、EGM、概要、引き継ぎ、開発手順、機能仕様、ソース索引、API 資料。本文中の相対リンク・画像と HTML の `href`・`src` を確認する。外部 URL、見出しの存在、コード例、説明内容の正確性は検査しない。見出しを変えたら目次と他の文書からの遷移も確認する。
 - [ソース索引](../FILE_GUIDE.md) の Kotlin 行は、表の先頭列にバッククォートで囲んだパスを書く。単一フォルダの節は見出しのフォルダから、複数または指定なしの節はパッケージルートから解決する。変更後は `python -B -m unittest discover -s .github/scripts -p "test_check_documentation.py"` で検査自体の回帰を確認できる。
-- [文書 CI](../../.github/workflows/docs-ci.yml) は main・master への push とそれらを対象とするプルリクエストで文書と検査を確認する。画像やソースの削除も検出するため、変更ファイルの拡張子で実行を制限しない。Markdown のみなら Android CI は従来どおり起動しない。
+
+## 変更内容と CI の対応
+
+`main`・`master` への push と、それらを対象にしたプルリクエストで同じ条件を使う。複数の変更があるときは、該当する検査をすべて実行する。
+
+| 変更対象 | [Android CI](../../.github/workflows/android-ci.yml) | [文書・規約 CI](../../.github/workflows/docs-ci.yml) |
+| --- | --- | --- |
+| `app/`（EGM を除く）、Gradle 関連、`android-ci.yml` | 実行 | 実行 |
+| README、EGM、掲載画像、検査スクリプト、その他のワークフローなど | 省略 | 実行 |
+| `doc/assets/social-preview.png`、`.github/ISSUE_TEMPLATE/`、`.gitignore`、`keystore.properties.example` のみ | 省略 | 省略 |
+
+文書・規約 CI はリンク先の削除も検出するため、README の掲載画像だけを変更したときも実行する。検査スクリプトの回帰テスト、外部 Action と Gradle 配布物の固定確認、デザインシステム隔離検査もここで実行する。
+
+ビルド入力を新しいディレクトリに追加したときや、除外対象を文書から参照するようになったときは起動条件も見直す。`v*` タグの push と手動実行による[リリース](../../.github/workflows/release.yml)は独立している。

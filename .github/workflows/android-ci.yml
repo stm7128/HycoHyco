@@ -1,14 +1,21 @@
 name: Android CI
 
 on:
-  push:
+  push: &android_changes
     branches: [ main, master ]
-    paths-ignore:
-      - '**.md'
-  pull_request:
-    branches: [ main, master ]
-    paths-ignore:
-      - '**.md'
+    paths:
+      - 'app/**'
+      - '!app/**/EGM.md'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'gradle.properties'
+      - '*.gradle'
+      - '*.gradle.kts'
+      - 'buildSrc/**'
+      - 'build-logic/**'
+      - '.github/workflows/android-ci.yml'
+  pull_request: *android_changes
 
 jobs:
   build:
@@ -40,11 +47,6 @@ jobs:
               print(f'ERROR: {f} has {n} lines (limit: 300)')
           sys.exit(1 if over else 0)
           PY
-
-      - name: Verify Design System Quarantine Rules
-        run: |
-          python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
-          python3 .github/scripts/check_designsystem_quarantine.py
 
       - name: Run Unit Tests & Build Debug APK
         run: |
