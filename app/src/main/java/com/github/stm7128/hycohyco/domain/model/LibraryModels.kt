@@ -26,6 +26,15 @@ enum class WatchHistoryOrigin {
 }
 
 /**
+ * 視聴履歴の破壊的操作で確認時点のアカウントとセッション世代を固定する。
+ * 認証 Cookie 等の秘密情報は保持しない。
+ */
+data class WatchHistoryDeleteScope(
+    val accountId: Long? = null,
+    val sessionGeneration: Long = 0L,
+)
+
+/**
  * 視聴履歴アイテム
  *
  * @property videoId 動画 ID (例: "sm9")

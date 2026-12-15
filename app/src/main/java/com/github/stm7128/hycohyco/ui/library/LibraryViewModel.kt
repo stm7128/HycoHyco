@@ -112,14 +112,10 @@ class LibraryViewModel(
 
     fun deleteDownload(target: DownloadDeleteTarget) { deleteSingleDownload(target) }
 
-    fun deleteHistoryItem(videoId: String) = scope.launch {
-        videoSummaryCache.invalidate(videoId)
-        libraryRepository.deleteWatchHistory(videoId)
-    }
-    fun clearAllHistory() = scope.launch {
-        videoSummaryCache.invalidateAll(_uiState.value.historyItems.map { it.videoId })
-        libraryRepository.clearAllWatchHistory()
-    }
+    fun deleteHistoryItem(videoId: String, deleteScope: com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope = currentWatchHistoryDeleteScope()) =
+        scope.launch { deleteHistoryItemForScope(videoId, deleteScope) }
+    fun clearAllHistory(deleteScope: com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope = currentWatchHistoryDeleteScope()) =
+        scope.launch { clearAllHistoryForScope(deleteScope) }
 
     fun openPlaylistDetail(playlist: LocalPlaylist) {
         playlistDetailJob?.cancel()

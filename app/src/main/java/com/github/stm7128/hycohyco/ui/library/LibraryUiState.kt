@@ -136,6 +136,7 @@ data class LibraryUiState(
     val actionMessage: String? = null,
     val watchHistorySyncProgress: WatchHistorySyncProgress = WatchHistorySyncProgress(),
     val watchHistorySyncSummary: WatchHistorySyncSummary? = null,
+    val currentAccountId: Long? = null,
     val currentAccountName: String = "",
     val watchHistoryQuery: WatchHistoryQuery = WatchHistoryQuery(),
     val filteredHistoryItems: List<WatchHistoryItem> = emptyList(),

@@ -166,43 +166,6 @@ internal fun buildBatchDownloadDeleteMessage(result: BatchDownloadDeleteResult):
     }
 }
 
-/** 選択された端末視聴履歴を単一トランザクションで一括削除する。 */
-fun LibraryViewModel.deleteSelectedWatchHistories(videoIds: Collection<String>) {
-    val distinctIds = videoIds.filter { it.isNotBlank() }.distinct()
-    if (distinctIds.isEmpty()) { exitSelectionMode(); return }
-    var started = false
-    updateUiState { state ->
-        if (state.selectionState.isBusy) return@updateUiState state
-        started = true
-        state.copy(selectionState = state.selectionState.copy(isBusy = true))
-    }
-    if (!started) return
-
-    scope.launch {
-        try {
-            val deleted = libraryRepository.deleteWatchHistories(distinctIds)
-            enrichHistoryJob?.cancel(); enrichHistoryJob = null
-            enrichHistoryGeneration++
-            videoSummaryCache.invalidateAll(distinctIds)
-            updateUiState {
-                it.copy(
-                    selectionState = LibrarySelectionState(),
-                    actionMessage = "${deleted}件の視聴履歴を削除しました",
-                )
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (e: Exception) {
-            updateUiState {
-                it.copy(
-                    selectionState = it.selectionState.copy(isBusy = false),
-                    actionMessage = "視聴履歴の一括削除に失敗しました",
-                )
-            }
-        }
-    }
-}
-
 /** 選択されたローカルプレイリストを `playlistEdits` 排他下で一括削除する。 */
 fun LibraryViewModel.deleteSelectedPlaylists(playlistIds: Collection<String>) {
     val distinctIds = playlistIds.filter { it.isNotBlank() }.distinct()

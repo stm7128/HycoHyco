@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
@@ -56,6 +57,21 @@ class LibraryRepositoryImpl private constructor(
 
     private fun currentAccountId(): Long? =
         accountSessionTracker?.currentState?.session?.takeIf { it.isLoggedIn }?.userId
+
+    private fun currentDeleteScope(): WatchHistoryDeleteScope {
+        val state = accountSessionTracker?.currentState
+        return WatchHistoryDeleteScope(
+            accountId = state?.session?.takeIf { it.isLoggedIn }?.userId,
+            sessionGeneration = state?.generation ?: 0L,
+        )
+    }
+
+    private fun matchesDeleteScope(scope: WatchHistoryDeleteScope): Boolean {
+        val tracker = accountSessionTracker ?: return true
+        val state = tracker.currentState
+        val currentId = state.session.takeIf { it.isLoggedIn }?.userId
+        return currentId == scope.accountId && state.generation == scope.sessionGeneration
+    }
 
     // --- 視聴履歴 ---
 
@@ -112,25 +128,54 @@ class LibraryRepositoryImpl private constructor(
         historyUpdateSignal.emit(Unit)
     }
 
-    override suspend fun deleteWatchHistory(videoId: String) = withContext(Dispatchers.IO) {
-        dbHelper.deleteMergedWatchHistories(listOf(videoId), currentAccountId())
-        historyUpdateSignal.emit(Unit)
+    private suspend inline fun <T> runIfDeleteScopeMatches(
+        scope: WatchHistoryDeleteScope,
+        defaultValue: T,
+        crossinline block: suspend () -> T,
+    ): T {
+        if (!matchesDeleteScope(scope)) return defaultValue
+        return withContext(Dispatchers.IO) {
+            if (!matchesDeleteScope(scope)) return@withContext defaultValue
+            block()
+        }
     }
 
-    override suspend fun deleteWatchHistories(videoIds: Collection<String>): Int = withContext(Dispatchers.IO) {
-        val deleted = dbHelper.deleteMergedWatchHistories(videoIds, currentAccountId())
-        if (deleted > 0) historyUpdateSignal.emit(Unit)
-        deleted
+    override suspend fun deleteWatchHistory(videoId: String) {
+        deleteWatchHistoryForScope(videoId, currentDeleteScope())
     }
 
-    override suspend fun clearAllWatchHistory() = withContext(Dispatchers.IO) {
-        dbHelper.clearMergedWatchHistory(currentAccountId())
-        historyUpdateSignal.emit(Unit)
+    override suspend fun deleteWatchHistoryForScope(videoId: String, scope: WatchHistoryDeleteScope): Boolean =
+        deleteWatchHistoriesForScope(listOf(videoId), scope) > 0
+
+    override suspend fun deleteWatchHistories(videoIds: Collection<String>): Int =
+        deleteWatchHistoriesForScope(videoIds, currentDeleteScope())
+
+    override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int =
+        runIfDeleteScopeMatches(scope, 0) {
+            val deleted = dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId)
+            if (deleted > 0) historyUpdateSignal.emit(Unit)
+            deleted
+        }
+
+    override suspend fun clearAllWatchHistory() {
+        clearAllWatchHistoryForScope(currentDeleteScope())
     }
 
-    override suspend fun clearImportedWatchHistory(accountId: Long) = withContext(Dispatchers.IO) {
-        dbHelper.clearImportedWatchHistoryOnly(accountId)
-        historyUpdateSignal.emit(Unit)
+    override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean =
+        runIfDeleteScopeMatches(scope, false) {
+            dbHelper.clearMergedWatchHistory(scope.accountId)
+            historyUpdateSignal.emit(Unit)
+            true
+        }
+
+    override suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long?): Boolean {
+        if (accountId <= 0L) return false
+        val expectedGen = expectedSessionGeneration ?: accountSessionTracker?.currentState?.generation ?: 0L
+        return runIfDeleteScopeMatches(WatchHistoryDeleteScope(accountId, expectedGen), false) {
+            dbHelper.clearImportedWatchHistoryOnly(accountId)
+            historyUpdateSignal.emit(Unit)
+            true
+        }
     }
 
     // --- ローカルプレイリスト ---

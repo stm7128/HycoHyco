@@ -63,6 +63,7 @@ internal fun LibraryViewModel.observeAccountSession() {
                     it.copy(
                         isUserLoggedIn = isLoggedIn,
                         sessionGeneration = sessionState.generation,
+                        currentAccountId = sessionState.session.takeIf { s -> s.isLoggedIn }?.userId,
                         currentAccountName = sessionState.session.nickname,
                     )
                 }
@@ -103,6 +104,7 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
         it.copy(
             isUserLoggedIn = isLoggedIn,
             sessionGeneration = sessionGeneration,
+            currentAccountId = sessionTracker.currentState.session.takeIf { s -> s.isLoggedIn }?.userId,
             currentAccountName = sessionTracker.currentState.session.nickname,
             watchHistorySyncSummary = null,
             watchLaterVideos = emptyList(),
@@ -159,7 +161,10 @@ internal fun LibraryViewModel.resetCloudStateForSessionSwitch(
             cloudScopeDirtyVersion = emptyMap(),
             dirtyCloudMylists = false,
             dirtyCloudMylistsVersion = 0L,
-            selectionState = if (it.selectionState.scope.isCloudSelectionScope() || !it.selectionState.isBusy) {
+            selectionState = if (it.selectionState.scope.isCloudSelectionScope() ||
+                it.selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY ||
+                !it.selectionState.isBusy
+            ) {
                 LibrarySelectionState()
             } else {
                 it.selectionState

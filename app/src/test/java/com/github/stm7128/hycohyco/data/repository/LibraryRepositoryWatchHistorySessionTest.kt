@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryMerger
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
@@ -63,6 +64,69 @@ class LibraryRepositoryWatchHistorySessionTest {
         }
     }
 
+    @Test
+    fun `セッション切替A_B_Aやゲスト切替や同一ID再ログイン後の古い削除要求はDBを変更しない`() = runTest {
+        val sessionFlow = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
+        val trackerScope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val tracker = AccountSessionTracker().apply {
+            bindSessionFlow(sessionFlow, trackerScope)
+        }
+        val fakeDb = InMemoryWatchHistoryLocalDataSource().apply {
+            locals += WatchHistoryItem("smLocal", "端末動画", "", 60_000L, 10_000L, 1000L)
+            importedByAccount[100L] = mutableListOf(
+                ImportedWatchHistoryRecord(100L, "smA", "A動画", "", 60_000L, 25_000L, true, 2000L)
+            )
+            importedByAccount[200L] = mutableListOf(
+                ImportedWatchHistoryRecord(200L, "smB", "B動画", "", 60_000L, 40_000L, true, 3000L)
+            )
+        }
+        val repo = LibraryRepositoryImpl.createForTesting(fakeDb, tracker)
+
+        // A -> B で A 時代の削除要求を拒否
+        val scopeA1 = WatchHistoryDeleteScope(100L, tracker.currentState.generation)
+        sessionFlow.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
+        assertEquals(0, repo.deleteWatchHistoriesForScope(listOf("smLocal", "smA"), scopeA1))
+        assertEquals(listOf("smLocal"), fakeDb.locals.map { it.videoId })
+        assertEquals(listOf("smA"), fakeDb.importedByAccount[100L]?.map { it.videoId })
+        assertEquals(listOf("smB"), fakeDb.importedByAccount[200L]?.map { it.videoId })
+
+        // A -> B -> A で旧世代の削除要求を拒否
+        sessionFlow.value = UserSession(userId = 100L, userSessionCookie = "cookieA")
+        assertEquals(false, repo.clearAllWatchHistoryForScope(scopeA1))
+        assertEquals(listOf("smLocal"), fakeDb.locals.map { it.videoId })
+        assertEquals(listOf("smA"), fakeDb.importedByAccount[100L]?.map { it.videoId })
+
+        // 同一 ID 再ログインで旧世代の取り込み削除を拒否
+        val scopeA2 = WatchHistoryDeleteScope(100L, tracker.currentState.generation)
+        tracker.markExplicitSessionTransition()
+        sessionFlow.value = UserSession(userId = 100L, userSessionCookie = "cookieA")
+        assertEquals(false, repo.clearImportedWatchHistory(100L, expectedSessionGeneration = scopeA2.sessionGeneration))
+        assertEquals(listOf("smA"), fakeDb.importedByAccount[100L]?.map { it.videoId })
+
+        // ゲスト -> A で旧ゲスト要求を拒否
+        sessionFlow.value = UserSession()
+        val scopeGuest = WatchHistoryDeleteScope(null, tracker.currentState.generation)
+        sessionFlow.value = UserSession(userId = 100L, userSessionCookie = "cookieA")
+        assertEquals(false, repo.deleteWatchHistoryForScope("smLocal", scopeGuest))
+        assertEquals(listOf("smLocal"), fakeDb.locals.map { it.videoId })
+
+        // 現行セッションでの一括削除は対象アカウント分と端末共通分を消し、他アカウント分を残す
+        val currentScopeA = WatchHistoryDeleteScope(100L, tracker.currentState.generation)
+        assertEquals(2, repo.deleteWatchHistoriesForScope(listOf("smLocal", "smA"), currentScopeA))
+        assertEquals(emptyList<String>(), fakeDb.locals.map { it.videoId })
+        assertEquals(emptyList<String>(), fakeDb.importedByAccount[100L]?.map { it.videoId })
+        assertEquals(listOf("smB"), fakeDb.importedByAccount[200L]?.map { it.videoId })
+
+        // 設定からの取り込み分のみ削除は端末共通分を残す
+        fakeDb.locals += WatchHistoryItem("smLocal2", "端末動画2", "", 60_000L, 10_000L, 1000L)
+        fakeDb.importedByAccount[100L]?.add(
+            ImportedWatchHistoryRecord(100L, "smA2", "A動画2", "", 60_000L, 25_000L, true, 2000L)
+        )
+        assertEquals(true, repo.clearImportedWatchHistory(100L, expectedSessionGeneration = currentScopeA.sessionGeneration))
+        assertEquals(listOf("smLocal2"), fakeDb.locals.map { it.videoId })
+        assertEquals(emptyList<String>(), fakeDb.importedByAccount[100L]?.map { it.videoId })
+    }
+
     private class InMemoryWatchHistoryLocalDataSource : LibraryLocalDataSource {
         val locals = mutableListOf<WatchHistoryItem>()
         val importedByAccount = mutableMapOf<Long, MutableList<ImportedWatchHistoryRecord>>()
@@ -88,7 +152,30 @@ class LibraryRepositoryWatchHistorySessionTest {
             locals.removeAll { it.videoId in videoIds }
             return before - locals.size
         }
+        override fun deleteMergedWatchHistories(videoIds: Collection<String>, accountId: Long?): Int {
+            val idSet = videoIds.toSet()
+            var count = 0
+            val localRemoved = locals.count { it.videoId in idSet }
+            locals.removeAll { it.videoId in idSet }
+            count += localRemoved
+            if (accountId != null && accountId > 0L) {
+                val list = importedByAccount[accountId]
+                if (list != null) {
+                    val impRemoved = list.count { it.videoId in idSet && locals.none { l -> l.videoId == it.videoId } }
+                    list.removeAll { it.videoId in idSet }
+                    count += impRemoved
+                }
+            }
+            return count
+        }
         override fun clearWatchHistory() { locals.clear() }
+        override fun clearMergedWatchHistory(accountId: Long?) {
+            locals.clear()
+            if (accountId != null && accountId > 0L) importedByAccount[accountId]?.clear()
+        }
+        override fun clearImportedWatchHistoryOnly(accountId: Long) {
+            importedByAccount[accountId]?.clear()
+        }
         override fun getAllPlaylists(): List<LocalPlaylist> = emptyList()
         override fun insertPlaylist(playlist: LocalPlaylist) = Unit
         override fun deletePlaylist(playlistId: String) = Unit

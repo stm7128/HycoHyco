@@ -49,9 +49,9 @@ internal fun SettingsWatchHistorySyncSection(
     val syncState by syncStateFlow.collectAsState(initial = WatchHistorySyncState(accountId = accountId))
     val syncProgress by syncRepository.syncProgress.collectAsState(initial = WatchHistorySyncProgress())
 
-    var pendingAutoInterval by remember { mutableStateOf<WatchHistorySyncInterval?>(null) }
-    var showClearImportedDialog by remember { mutableStateOf(false) }
-    var showSyncRunningDialog by remember { mutableStateOf(false) }
+    var pendingAutoInterval by remember(accountId, userSession.isLoggedIn) { mutableStateOf<WatchHistorySyncInterval?>(null) }
+    var showClearImportedDialog by remember(accountId, userSession.isLoggedIn) { mutableStateOf(false) }
+    var showSyncRunningDialog by remember(accountId, userSession.isLoggedIn) { mutableStateOf(false) }
 
     HycoPreferenceSection(title = "視聴履歴の同期") {
         if (!userSession.isLoggedIn) {

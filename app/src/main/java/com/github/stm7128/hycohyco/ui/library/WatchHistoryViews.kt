@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryQuery
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySortOrder
@@ -47,8 +48,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 fun HistoryListView(
     historyItems: List<WatchHistoryItem>,
     onPlayVideo: (String) -> Unit,
-    onDeleteHistory: (String) -> Unit,
-    onClearAll: () -> Unit,
+    onDeleteHistory: (String, WatchHistoryDeleteScope) -> Unit,
+    onClearAll: (WatchHistoryDeleteScope) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 0.dp,
     selectionState: LibrarySelectionState = LibrarySelectionState(),
@@ -57,9 +58,10 @@ fun HistoryListView(
     onToggleSelectAll: (Set<String>) -> Unit = {},
     onPruneSelection: (Set<String>) -> Unit = {},
     onExitSelection: () -> Unit = {},
-    onBatchDelete: (List<String>) -> Unit = {},
+    onBatchDelete: (List<String>, WatchHistoryDeleteScope) -> Unit = { _, _ -> },
     onDialogVisibilityChanged: (Boolean) -> Unit = {},
     isUserLoggedIn: Boolean = false,
+    accountId: Long? = null,
     accountName: String = "",
     syncProgress: WatchHistorySyncProgress = WatchHistorySyncProgress(),
     syncSummary: WatchHistorySyncSummary? = null,
@@ -76,16 +78,19 @@ fun HistoryListView(
     onResetQuery: () -> Unit = {},
     sessionGeneration: Long = 0L,
 ) {
-    var showClearDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
+    var clearDialogScope by remember(sessionGeneration) { mutableStateOf<WatchHistoryDeleteScope?>(null) }
+    var showImportDialog by remember(sessionGeneration) { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
-    var pendingFingerprints by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingBatch by remember(sessionGeneration) { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    var pendingFingerprints by remember(sessionGeneration) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingBatchScope by remember(sessionGeneration) { mutableStateOf<WatchHistoryDeleteScope?>(null) }
     val listState = rememberLazyListState()
     val visibleKeys = remember(historyItems) { historyItems.map { it.videoId }.toSet() }
     val currentFingerprints = remember(historyItems) {
-        historyItems.associate { it.videoId to "${it.origin.name}:${it.lastWatchedAt}" }
+        historyItems.associate {
+            it.videoId to "${it.origin.name}:${it.lastWatchedAt}:${it.hasLocalRecord}:${it.hasCloudRecord}"
+        }
     }
     val isSelectionActive = selectionState.isActive && selectionState.scope == LibrarySelectionScope.LOCAL_HISTORY
     val effectiveSelected = remember(selectionState.selectedKeys, visibleKeys) {
@@ -104,10 +109,11 @@ fun HistoryListView(
         if (invalidated) {
             pendingBatch = null
             pendingFingerprints = emptyMap()
+            pendingBatchScope = null
         }
     }
-    LaunchedEffect(showClearDialog, showImportDialog, showSortSheet, showFilterSheet, pendingBatch != null) {
-        onDialogVisibilityChanged(showClearDialog || showImportDialog || showSortSheet || showFilterSheet || pendingBatch != null)
+    LaunchedEffect(clearDialogScope != null, showImportDialog, showSortSheet, showFilterSheet, pendingBatch != null) {
+        onDialogVisibilityChanged(clearDialogScope != null || showImportDialog || showSortSheet || showFilterSheet || pendingBatch != null)
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChanged(false) } }
 
@@ -158,6 +164,7 @@ fun HistoryListView(
                     onToggleSelectAll = { onToggleSelectAll(visibleKeys) },
                     onConfirmAction = {
                         pendingFingerprints = effectiveSelected.associateWith { currentFingerprints[it].orEmpty() }
+                        pendingBatchScope = WatchHistoryDeleteScope(accountId = accountId, sessionGeneration = sessionGeneration)
                         pendingBatch = BatchConfirmSnapshot(
                             scope = LibrarySelectionScope.LOCAL_HISTORY,
                             detailId = null,
@@ -178,7 +185,7 @@ fun HistoryListView(
                     showImportButton = isUserLoggedIn && !syncProgress.isRunning,
                     onImportClick = { showImportDialog = true },
                     onSelectClick = { onEnterSelection(visibleKeys, null) },
-                    onClearAllClick = { showClearDialog = true },
+                    onClearAllClick = { clearDialogScope = WatchHistoryDeleteScope(accountId = accountId, sessionGeneration = sessionGeneration) },
                 )
             }
 
@@ -204,7 +211,7 @@ fun HistoryListView(
                                 id = "delete_local_history",
                                 label = "視聴履歴から削除",
                                 isDestructive = true,
-                                onClick = { onDeleteHistory(item.videoId) }
+                                onClick = { onDeleteHistory(item.videoId, WatchHistoryDeleteScope(accountId = accountId, sessionGeneration = sessionGeneration)) }
                             )
                         ),
                         isSelectionMode = isSelectionActive,
@@ -231,46 +238,55 @@ fun HistoryListView(
                 formatReconfirmNotice(reconfirm, "削除")
         },
         confirmText = "削除",
-        onSnapshotChange = { pendingBatch = it },
-        onExecute = { targets, _ -> onBatchDelete(targets) },
+        onSnapshotChange = {
+            pendingBatch = it
+            if (it == null) {
+                pendingFingerprints = emptyMap()
+                pendingBatchScope = null
+            }
+        },
+        onExecute = { targets, _ ->
+            val capturedScope = pendingBatchScope ?: WatchHistoryDeleteScope(accountId = accountId, sessionGeneration = sessionGeneration)
+            pendingBatchScope = null
+            onBatchDelete(targets, capturedScope)
+        },
     )
 
+    val clearScope = clearDialogScope
+    val clearMessage = if (clearScope?.accountId != null) {
+        val label = accountName.ifBlank { "ID: ${clearScope.accountId}" }
+        "端末の保存履歴と「$label」の取り込み履歴をすべて削除しますか？\n（他アカウントの取り込み履歴とニコニコのクラウド履歴は残り、この操作は元に戻せません）"
+    } else {
+        "ゲストの端末視聴履歴をすべて削除しますか？\n（ログイン中アカウントの取り込み履歴には影響せず、この操作は元に戻せません）"
+    }
     HycoAlertDialog(
-        visible = showClearDialog,
-        onDismissRequest = { showClearDialog = false },
+        visible = clearScope != null,
+        onDismissRequest = { clearDialogScope = null },
         title = "視聴履歴を全消去",
-        message = "端末内の視聴履歴をすべて削除しますか？この操作は元に戻せません。",
+        message = clearMessage,
         confirmText = "すべて削除",
         onConfirm = {
-            showClearDialog = false
-            onClearAll()
+            val targetScope = clearDialogScope
+            clearDialogScope = null
+            if (targetScope != null && targetScope.sessionGeneration == sessionGeneration) {
+                onClearAll(targetScope)
+            }
         },
         dismissText = "キャンセル",
         isDestructive = true
     )
 
     WatchHistoryImportConfirmDialog(
-        visible = showImportDialog,
-        accountName = accountName,
-        onConfirm = {
-            showImportDialog = false
-            onImportCloudHistory()
-        },
+        visible = showImportDialog, accountName = accountName,
+        onConfirm = { showImportDialog = false; onImportCloudHistory() },
         onDismiss = { showImportDialog = false },
     )
-
     WatchHistorySortSheet(
-        visible = showSortSheet,
-        currentOrder = query.sortOrder,
-        onSelectOrder = onSortOrderChange,
-        onDismiss = { showSortSheet = false },
+        visible = showSortSheet, currentOrder = query.sortOrder,
+        onSelectOrder = onSortOrderChange, onDismiss = { showSortSheet = false },
     )
-
     WatchHistoryFilterSheet(
-        visible = showFilterSheet,
-        query = query,
-        onUpdateQuery = onUpdateQuery,
-        onClearFilters = onClearFiltersOnly,
-        onDismiss = { showFilterSheet = false },
+        visible = showFilterSheet, query = query, onUpdateQuery = onUpdateQuery,
+        onClearFilters = onClearFiltersOnly, onDismiss = { showFilterSheet = false },
     )
 }

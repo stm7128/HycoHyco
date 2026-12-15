@@ -4,6 +4,7 @@ import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import kotlinx.coroutines.flow.Flow
 
@@ -110,5 +111,8 @@ interface WatchHistoryLocalProgressStore {
         ownerName: String = "",
         contentType: WatchHistoryContentType = WatchHistoryContentType.UNKNOWN,
     )
-    suspend fun clearImportedWatchHistory(accountId: Long)
+    suspend fun deleteWatchHistoryForScope(videoId: String, scope: WatchHistoryDeleteScope): Boolean
+    suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int
+    suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean
+    suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long? = null): Boolean
 }

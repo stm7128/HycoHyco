@@ -9,10 +9,13 @@ import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
+import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import java.io.IOException
@@ -121,6 +124,40 @@ class LibraryLocalBatchDeleteTest {
         assertFalse("世代不一致で遅延補完がキャッシュへ混入しないこと", vm.videoSummaryCache.containsKey("sm2"))
     }
 
+    @Test
+    fun `F2_一括削除のIO待機中にアカウント切替が起きても新画面のメッセージと選択状態を上書きしない`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val sessionFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
+        val auth = object : AuthRepository by localBatchUnusedProxy() {
+            override val userSession: Flow<UserSession> = sessionFlow
+        }
+        val deleteGate = CompletableDeferred<Int>()
+        val repo = FakeLocalLibraryRepo().apply {
+            historyFlow.value = listOf(WatchHistoryItem("sm1", "タイトル", "", 60_000L, 0L, 100L))
+            scopedDeleteGate = deleteGate
+        }
+        val vm = LibraryViewModel(
+            libraryRepository = repo,
+            authRepository = auth,
+            videoRepository = FakeEnrichVideoRepo(),
+            accountSessionTracker = AccountSessionTracker(auth, scope),
+            requestScope = scope,
+        )
+        vm.enterSelectionMode(LibrarySelectionScope.LOCAL_HISTORY, setOf("sm1"), initialKey = "sm1")
+        val scopeA = WatchHistoryDeleteScope(accountId = 1L, sessionGeneration = vm.uiState.value.sessionGeneration)
+        vm.deleteSelectedWatchHistories(listOf("sm1"), scopeA)
+        assertTrue(vm.uiState.value.selectionState.isBusy)
+
+        // IO 待機中に B へ切替
+        sessionFlow.value = UserSession(userId = 2L, userSessionCookie = "s2")
+        assertFalse(vm.uiState.value.selectionState.isActive)
+        assertNull(vm.uiState.value.actionMessage)
+
+        // 旧要求が完了しても新画面の状態を上書きしない
+        deleteGate.complete(1)
+        assertNull(vm.uiState.value.actionMessage)
+    }
+
     private fun createViewModel(scope: CoroutineScope, repo: FakeLocalLibraryRepo, videoRepo: FakeEnrichVideoRepo): LibraryViewModel {
         val auth = object : AuthRepository by localBatchUnusedProxy() {
             override val userSession: Flow<UserSession> = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
@@ -134,13 +171,27 @@ class LibraryLocalBatchDeleteTest {
         )
     }
 
-    private class FakeLocalLibraryRepo : LibraryRepository by localBatchUnusedProxy() {
+    private class FakeLocalLibraryRepo : LibraryRepository by localBatchUnusedProxy(), WatchHistoryLocalProgressStore {
         val historyFlow = MutableStateFlow<List<WatchHistoryItem>>(emptyList())
         val playlistsFlow = MutableStateFlow<List<LocalPlaylist>>(emptyList())
         val playlistVideosMap = mutableMapOf<String, MutableStateFlow<List<PlaylistVideoItem>>>()
         var renameGate: CompletableDeferred<Unit>? = null
+        var scopedDeleteGate: CompletableDeferred<Int>? = null
         var failHistoryDelete = false
         var removedPlaylistItemCalls = 0
+
+        override suspend fun getLocalLastPosition(videoId: String): Long = 0L
+        override suspend fun saveWatchProgressWithType(
+            videoId: String, title: String, thumbnailUrl: String, durationMs: Long,
+            positionMs: Long, ownerName: String, contentType: WatchHistoryContentType,
+        ) = Unit
+        override suspend fun deleteWatchHistoryForScope(videoId: String, scope: WatchHistoryDeleteScope): Boolean = true
+        override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int {
+            scopedDeleteGate?.let { return it.await() }
+            return deleteWatchHistories(videoIds)
+        }
+        override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean = true
+        override suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long?): Boolean = true
 
         override fun getWatchHistory(): Flow<List<WatchHistoryItem>> = historyFlow
         override fun getPlaylists(): Flow<List<LocalPlaylist>> = playlistsFlow
