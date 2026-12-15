@@ -18,51 +18,58 @@
 ## スクリーンショット
 
 <div align="center">
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="doc/assets/screenshots/home_hyperos.jpg" width="210" alt="ホーム・ランキング (HyperOS)" /><br />
-      <sub><b>ホーム・ランキング</b><br />HyperOS × ライブブラー</sub>
-    </td>
-    <td align="center">
-      <img src="doc/assets/screenshots/player_portrait.jpg" width="210" alt="動画再生・コメントログ" /><br />
-      <sub><b>縦画面プレイヤー</b><br />CA 弾幕・タグ大百科・追従コメント</sub>
-    </td>
-    <td align="center">
-      <img src="doc/assets/screenshots/shorts_vertical.jpg" width="210" alt="ニコニコショート縦型再生" /><br />
-      <sub><b>ニコニコショート</b><br />縦型連続再生＆弾幕</sub>
-    </td>
-  </tr>
-</table>
-
+  <a href="doc/assets/screenshots/home_hyperos.jpg"><img src="doc/assets/screenshots/home_hyperos.jpg" width="30%" alt="VOCALOIDの週間ランキング" /></a>
+  <a href="doc/assets/screenshots/player_portrait.jpg"><img src="doc/assets/screenshots/player_portrait.jpg" width="30%" alt="再生位置に合わせてコメントが流れる縦画面プレイヤー" /></a>
+  <a href="doc/assets/screenshots/shorts_vertical.jpg"><img src="doc/assets/screenshots/shorts_vertical.jpg" width="30%" alt="縦長の動画に弾幕を重ねたニコニコショート" /></a>
+  <br />
+  <sub>ランキング　・　コメント付き再生　・　ニコニコショート</sub>
 </div>
 
 <details>
-<summary>全画面再生・投稿者プロフィール・Material You の設定画面を見る</summary>
+<summary>全画面再生・ミニプレイヤー・投稿者プロフィール</summary>
 
 <div align="center">
-
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="doc/assets/screenshots/user_sheet_m3.jpg" width="210" alt="投稿者詳細シート (Material You)" /><br />
-      <sub><b>ユーザー詳細シート</b><br />動画・ショート・シリーズ・並び替え</sub>
-    </td>
-    <td align="center">
-      <img src="doc/assets/screenshots/settings_material_you.jpg" width="210" alt="設定画面 (Material You)" /><br />
-      <sub><b>設定（Material You）</b><br />Dynamic Color × セグメントカード</sub>
-    </td>
-  </tr>
-</table>
-
-<p>
-  <img src="doc/assets/screenshots/fullscreen_sidepanel.jpg" width="660" alt="全画面再生と右側サイドパネル（概要・親作品/子作品・コメント）" /><br />
-  <sub><b>全画面プレイヤー ＋ サイドパネル</b>（CA/AA 弾幕再現 ＆「概要 / コメ / 関連」＋ 親作品・子作品表示）</sub>
-</p>
-
+  <a href="doc/assets/screenshots/fullscreen_sidepanel.jpg"><img src="doc/assets/screenshots/fullscreen_sidepanel.jpg" width="92%" alt="横画面で動画の右側にコメント一覧を表示し、再生中のコメントを強調している様子" /></a>
+  <br />
+  <sub>全画面のまま、右側のパネルで概要・コメント・関連動画を切り替えられます。</sub>
 </div>
+
+<div align="center">
+  <a href="doc/assets/screenshots/mini_player.jpg"><img src="doc/assets/screenshots/mini_player.jpg" width="30%" alt="ランキングの右下に表示したミニプレイヤー" /></a>
+  <a href="doc/assets/screenshots/creator_hyperos.jpg"><img src="doc/assets/screenshots/creator_hyperos.jpg" width="30%" alt="HyperOSで投稿者の動画を新しい順に表示した画面" /></a>
+  <a href="doc/assets/screenshots/user_sheet_m3.jpg"><img src="doc/assets/screenshots/user_sheet_m3.jpg" width="30%" alt="Material Youで開いたニコニコ公式プロフィール" /></a>
+  <br />
+  <sub>ミニプレイヤー　・　投稿者の動画　・　公式プロフィール</sub>
+</div>
+
+</details>
+
+<details>
+<summary>オフライン保存・ライブラリ・視聴履歴の同期</summary>
+
+<div align="center">
+  <a href="doc/assets/screenshots/offline_save.jpg"><img src="doc/assets/screenshots/offline_save.jpg" width="30%" alt="再生設定で弾幕と一緒に動画か音声を保存するメニュー" /></a>
+  <a href="doc/assets/screenshots/library_downloads.jpg"><img src="doc/assets/screenshots/library_downloads.jpg" width="30%" alt="ライブラリのダウンロード一覧に表示される保存手順" /></a>
+  <a href="doc/assets/screenshots/settings_history_sync.jpg"><img src="doc/assets/screenshots/settings_history_sync.jpg" width="30%" alt="視聴履歴を同期するタイミングとWi-Fi接続時のみの設定" /></a>
+  <br />
+  <sub>オフライン保存　・　ダウンロード一覧　・　履歴の同期</sub>
+</div>
+
+[動画を保存する手順](doc/guide.md#オフライン保存) ・ [ほかの端末の視聴履歴を取り込む手順](doc/guide.md#視聴履歴)
+
+</details>
+
+<details>
+<summary>HyperOS と Material You の比較・弾幕の設定</summary>
+
+<div align="center">
+  <a href="doc/assets/screenshots/settings_hyperos.jpg"><img src="doc/assets/screenshots/settings_hyperos.jpg" width="30%" alt="HyperOSの外観とホーム画面の設定" /></a>
+  <a href="doc/assets/screenshots/settings_material_you.jpg"><img src="doc/assets/screenshots/settings_material_you.jpg" width="30%" alt="Material Youの配色とダークモードの設定" /></a>
+  <a href="doc/assets/screenshots/settings_danmaku.jpg"><img src="doc/assets/screenshots/settings_danmaku.jpg" width="30%" alt="弾幕の不透明度・文字サイズ・速度とNGフィルターの設定" /></a>
+  <br />
+  <sub>HyperOS　・　Material You　・　弾幕とNG設定</sub>
+</div>
+
 </details>
 
 ## インストール
