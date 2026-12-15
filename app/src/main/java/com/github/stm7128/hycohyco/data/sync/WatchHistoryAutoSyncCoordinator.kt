@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
 import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncRepository
 import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncScheduler
+import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncSettingsController
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
 import kotlinx.coroutines.CancellationException
@@ -31,7 +32,7 @@ class WatchHistoryAutoSyncCoordinator(
     private val sessionTracker: AccountSessionTracker,
     private val scope: CoroutineScope,
     private val isWifiConnected: () -> Boolean,
-) {
+) : WatchHistorySyncSettingsController {
     private val launchSyncTriggered = AtomicBoolean(false)
     private val scheduleMutex = Mutex()
 
@@ -89,7 +90,7 @@ class WatchHistoryAutoSyncCoordinator(
         }
     }
 
-    suspend fun updateSettingsAndReschedule(
+    override suspend fun updateSettingsAndReschedule(
         accountId: Long,
         interval: WatchHistorySyncInterval,
         wifiOnly: Boolean,

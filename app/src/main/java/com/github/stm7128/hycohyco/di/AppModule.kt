@@ -55,12 +55,14 @@ import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 private const val PREFERENCES_NAME = "hycohyco_preferences"
@@ -163,9 +165,9 @@ val appModule = module {
     }
 
     // ライブラリリポジトリ
-    single<LibraryRepository> {
+    single {
         LibraryRepositoryImpl(dbHelper = get(), accountSessionTracker = get())
-    }
+    } binds arrayOf(LibraryRepository::class, WatchHistoryLocalProgressStore::class)
 
     // リポジトリ
     single<ThemeRepository> {

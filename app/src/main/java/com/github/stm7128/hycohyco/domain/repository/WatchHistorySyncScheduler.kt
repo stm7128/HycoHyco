@@ -25,3 +25,14 @@ interface WatchHistorySyncScheduler {
     fun schedulePeriodic(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean)
     fun cancelPeriodic()
 }
+
+/**
+ * 視聴履歴の自動同期設定を永続化し、定期予約と同期させるドメイン契約。
+ */
+interface WatchHistorySyncSettingsController {
+    suspend fun updateSettingsAndReschedule(
+        accountId: Long,
+        interval: WatchHistorySyncInterval,
+        wifiOnly: Boolean,
+    )
+}

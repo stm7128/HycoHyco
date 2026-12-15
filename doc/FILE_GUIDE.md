@@ -590,7 +590,9 @@
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
-| `ui/settings/SettingsWatchHistorySyncSection.kt` | 設定画面の「視聴履歴の同期」セクション（今すぐ同期・自動同期・Wi-Fi 限定・状態表示・取り込み分削除） |
+| `ui/settings/SettingsWatchHistorySyncSection.kt` | 設定画面の「視聴履歴の同期」セクション（共通部品・ViewModel 状態購読） |
+| `ui/settings/SettingsWatchHistorySyncUiState.kt` | 設定画面の視聴履歴同期 UI 状態と操作結果メッセージ整形 |
+| `ui/settings/SettingsWatchHistorySyncViewModel.kt` | 設定画面の視聴履歴同期・自動設定・取り込み履歴削除 ViewModel |
 | `ui/settings/SettingsBackupConfirmDialog.kt` | バックアップ復元前の `HycoCheckbox` 項目選択・除外/補正サマリー確認ダイアログ |
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新確認設定（自動確認 ON/OFF・間隔選択・適用方式）・サポート＆フィードバック導線セクション |
