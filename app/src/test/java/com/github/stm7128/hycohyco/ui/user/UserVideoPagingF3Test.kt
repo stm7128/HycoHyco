@@ -158,5 +158,74 @@ class UserVideoPagingF3Test {
         assertFalse(paging.hasMore)
     }
 
+    @Test
+    fun `全件重複と総数未達空ページ異常後の復旧1ページ目再失敗でも自動取得せず手動復旧成功後に再開できる`() = runTest {
+        suspend fun verifyRecoveryFailure(anomalyPage: UserVideoPage) {
+            val pages = mutableListOf<Int>()
+            var stage = 0
+            val paging = UserVideoPagingState(pageSize = 2, scope = this) { page, _ ->
+                pages += page
+                when {
+                    page == 1 && stage == 0 -> Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+                    page == 2 && stage == 0 -> { stage = 1; Result.success(anomalyPage) }
+                    page == 1 && stage == 1 -> { stage = 2; Result.failure(RuntimeException("復旧1失敗")) }
+                    page == 1 && stage == 2 -> Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+                    else -> Result.success(UserVideoPage(listOf(video("sm3")), totalCount = 3, rawItemCount = 1))
+                }
+            }
+            paging.loadInitial()
+            advanceUntilIdle()
+            paging.loadMore(auto = true)
+            advanceUntilIdle()
+            assertEquals(LoadMoreRetryKind.RELOAD_FROM_START, paging.loadMoreRetryKind)
+            assertFalse(paging.canAutoLoadMore)
+
+            // 復旧1ページ目が失敗しても canAutoLoadMore は false のままで自動取得しない
+            paging.retryLoadMore()
+            advanceUntilIdle()
+            assertFalse(paging.canAutoLoadMore)
+            assertTrue(paging.isAutoLoadStoppedByAnomaly)
+            assertEquals(LoadMoreRetryKind.RELOAD_FROM_START, paging.loadMoreRetryKind)
+            assertEquals(listOf("sm1", "sm2"), paging.videos.map { it.contentId })
+            assertEquals(VideoSortOrder.REGISTERED_AT_DESC, paging.appliedSort)
+            paging.loadMore(auto = true)
+            advanceUntilIdle()
+            assertEquals(listOf(1, 2, 1), pages)
+
+            // 手動復旧1成功後は通常ページングを再開できる
+            paging.retryLoadMore()
+            advanceUntilIdle()
+            assertEquals(listOf(1, 2, 1, 1), pages)
+            assertTrue(paging.canAutoLoadMore)
+            assertFalse(paging.isAutoLoadStoppedByAnomaly)
+            paging.loadMore(auto = true)
+            advanceUntilIdle()
+            assertEquals(listOf(1, 2, 1, 1, 2), pages)
+            assertEquals(listOf("sm1", "sm2", "sm3"), paging.videos.map { it.contentId })
+        }
+
+        verifyRecoveryFailure(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+        verifyRecoveryFailure(UserVideoPage(emptyList(), totalCount = 4, rawItemCount = 0))
+    }
+
+    @Test
+    fun `並び替え失敗時はcanAutoLoadMoreがfalseとなり旧一覧への自動追加を抑止する`() = runTest {
+        val paging = UserVideoPagingState(pageSize = 2, scope = this) { _, sort ->
+            if (sort == VideoSortOrder.VIEW_COUNT_DESC) Result.failure(RuntimeException("並び替え失敗"))
+            else Result.success(UserVideoPage(listOf(video("sm1"), video("sm2")), totalCount = 4, rawItemCount = 2))
+        }
+        paging.loadInitial()
+        advanceUntilIdle()
+        assertTrue(paging.canAutoLoadMore)
+
+        paging.selectSort(VideoSortOrder.VIEW_COUNT_DESC)
+        advanceUntilIdle()
+        assertFalse(paging.canAutoLoadMore)
+        assertNotNull(paging.sortErrorMessage)
+        assertEquals(VideoSortOrder.VIEW_COUNT_DESC, paging.failedSortRetry)
+        assertEquals(listOf("sm1", "sm2"), paging.videos.map { it.contentId })
+        assertEquals(VideoSortOrder.REGISTERED_AT_DESC, paging.appliedSort)
+    }
+
     private fun video(id: String) = VideoSummary(id, id, 1, 0, 0, 0, 60, "", "")
 }

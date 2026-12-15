@@ -73,14 +73,9 @@ fun UserVideoTabContent(
     LaunchedEffect(
         isActiveTab,
         shouldLoadMore.value,
+        pagingState.canAutoLoadMore,
         pagingState.currentPage,
         videos.size,
-        pagingState.hasMore,
-        pagingState.isLoadingInitial,
-        pagingState.isLoadingMore,
-        pagingState.isAutoLoadStoppedByAnomaly,
-        pagingState.loadMoreErrorMessage,
-        pagingState.pendingSort,
     ) {
         if (isActiveTab && shouldLoadMore.value && pagingState.canAutoLoadMore) {
             pagingState.loadMore(auto = true)
@@ -182,7 +177,7 @@ fun UserVideoTabContent(
                                 HycoProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             }
                         }
-                    } else if (pagingState.loadMoreErrorMessage != null) {
+                    } else if (pagingState.loadMoreErrorMessage != null && !pagingState.isLoadingInitial) {
                         item(key = "load_more_error_footer") {
                             InlineRetryBanner(
                                 message = pagingState.loadMoreErrorMessage.orEmpty(),

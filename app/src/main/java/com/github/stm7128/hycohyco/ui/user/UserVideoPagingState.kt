@@ -56,7 +56,8 @@ class UserVideoPagingState(
 
     val canAutoLoadMore: Boolean
         get() = hasMore && currentPage >= 1 && !isLoadingInitial && !isLoadingMore &&
-            pendingSort == null && loadMoreErrorMessage == null &&
+            pendingSort == null && sortErrorMessage == null && failedSortRetry == null &&
+            loadMoreErrorMessage == null &&
             loadMoreRetryKind == LoadMoreRetryKind.NONE && !isAutoLoadStoppedByAnomaly
 
     private var requestGeneration = 0L
@@ -185,8 +186,11 @@ class UserVideoPagingState(
         isLoadingInitial = true
         pendingSort = targetSort
         failedSortRetry = null
-        clearErrorsAndAnomaly()
-        if (!keepCompletedOnFailure) {
+        if (keepCompletedOnFailure) {
+            initialErrorMessage = null
+            sortErrorMessage = null
+        } else {
+            clearErrorsAndAnomaly()
             videos = emptyList()
             totalCount = null
             consumedRawCount = 0

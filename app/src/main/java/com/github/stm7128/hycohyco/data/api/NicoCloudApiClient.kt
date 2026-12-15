@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.data.api
 
+import com.github.stm7128.hycohyco.data.model.CollectionMylistListRootDto
 import com.github.stm7128.hycohyco.data.model.FollowActivitiesRootDto
-import com.github.stm7128.hycohyco.data.model.MylistRootDto
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -50,20 +50,39 @@ class NicoCloudApiClient(
         sessionGeneration: Long = 0L,
     ): Result<List<CloudMylist>> = suspendRunCatching {
         rateLimitTracker.checkAllowed(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST)
-        val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/mylists") {
-            applyNicoHeaders(userSessionCookie)
-        }
-        try {
+        val dto: CollectionMylistListRootDto = try {
+            val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/mylists") {
+                applyNicoHeaders(userSessionCookie)
+            }
             response.ensureSuccess("fetchMylists")
+            val decoded: CollectionMylistListRootDto = decodeResponse(response.bodyAsText())
+            val meta = decoded.meta
+            if (meta != null && meta.status !in 200..299) {
+                val retryAfter = response.headers["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it >= 0L }
+                throw NicoApiException(
+                    statusCode = meta.status,
+                    message = "[fetchMylists] API エラー: ${meta.status} ${meta.errorCode}".trim(),
+                    retryAfterSeconds = retryAfter,
+                )
+            }
+            decoded
         } catch (e: NicoApiException) {
             if (e.statusCode == 429) {
                 rateLimitTracker.recordRateLimit(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST, e.retryAfterSeconds)
             }
             throw e
         }
-        val dto: MylistRootDto = decodeResponse(response.bodyAsText())
-        dto.data?.mylists.orEmpty().map {
-            CloudMylist(it.id, it.name, it.description, it.isPublic, it.itemsCount)
+        val data = dto.data ?: throw IllegalStateException("マイリスト一覧データが見つかりません")
+        val list = data.mylists ?: throw IllegalStateException("マイリスト一覧が欠損しています")
+        list.mapNotNull { item ->
+            val id = item.id?.takeIf { it > 0L } ?: return@mapNotNull null
+            CloudMylist(
+                id = id,
+                name = item.name.orEmpty().ifBlank { "マイリスト #$id" },
+                description = item.description.orEmpty(),
+                isPublic = item.isPublic == true,
+                itemsCount = item.itemsCount ?: 0,
+            )
         }
     }
 

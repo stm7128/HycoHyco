@@ -130,4 +130,87 @@ class CloudRateLimitTrackerF4Test {
         val err = runCatching { tracker.checkAllowed(1L, CloudRateLimitGroup.WATCH_LATER) }.exceptionOrNull() as NicoApiException
         assertEquals(56L, err.retryAfterSeconds)
     }
+
+    @Test
+    fun `HTTP200のmeta429でも待機期限を記録し別入口と親一覧で送信0件となり世代分離と期限前後を守る`() = runTest {
+        var nowMs = 1_000L
+        val tracker = CloudRateLimitTracker(clockMs = { nowMs }, defaultCooldownSeconds = 60L)
+        val sent = mutableListOf<String>()
+        var failMeta429 = true
+        val client = HttpClient(MockEngine) {
+            engine {
+                addHandler { request ->
+                    sent += request.url.encodedPath
+                    val content = if (failMeta429) {
+                        """{"meta":{"status":429,"errorCode":"TOO_MANY_REQUESTS"}}"""
+                    } else {
+                        when (request.url.encodedPath) {
+                            "/v1/users/me/mylists" -> """{"meta":{"status":200},"data":{"totalCount":0,"hasNext":false,"mylists":[]}}"""
+                            else -> """{"meta":{"status":200},"data":{"watchLater":{"totalCount":0,"hasNext":false,"items":[]}}}"""
+                        }
+                    }
+                    respond(content, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            }
+        }
+        val cloudApi = NicoCloudApiClient(client, tracker)
+        val pageApi = NicoCollectionPageApi(client, tracker)
+
+        // fetchMylists で HTTP 200 + meta.status=429 -> 待機記録
+        val err1 = cloudApi.fetchMylists("sessA", sessionGeneration = 1L).exceptionOrNull() as NicoApiException
+        assertEquals(429, err1.statusCode)
+        assertEquals(1, sent.size)
+
+        // 期限直前(60_999ms)は同系統の fetchOwnedMylistsPage も送信 0 件
+        nowMs = 60_999L
+        val err2 = pageApi.fetchOwnedMylistsPage("sessA", sessionGeneration = 1L).exceptionOrNull() as NicoApiException
+        assertEquals(429, err2.statusCode)
+        assertEquals(1, sent.size)
+
+        // 別世代(gen=2)は送信可能
+        failMeta429 = false
+        assertTrue(cloudApi.fetchMylists("sessB", sessionGeneration = 2L).isSuccess)
+        assertEquals(2, sent.size)
+
+        // fetchWatchLaterPage で HTTP 200 + meta.status=429 -> 待機記録し再試行は送信 0 件
+        failMeta429 = true
+        val wlErr = pageApi.fetchWatchLaterPage("sessA", sessionGeneration = 1L).exceptionOrNull() as NicoApiException
+        assertEquals(429, wlErr.statusCode)
+        val beforeBlocked = sent.size
+        assertEquals(429, (pageApi.fetchWatchLaterPage("sessA", sessionGeneration = 1L).exceptionOrNull() as NicoApiException).statusCode)
+        assertEquals(beforeBlocked, sent.size)
+
+        // 期限到達(121_000ms)で再送信成功
+        nowMs = 121_000L
+        failMeta429 = false
+        assertTrue(pageApi.fetchWatchLaterPage("sessA", sessionGeneration = 1L).isSuccess)
+    }
+
+    @Test
+    fun `fetchMylistsはmeta異常とdata欠損とmylists欠損を失敗扱いし正常空配列のみ成功とする`() = runTest {
+        val replies = ArrayDeque(
+            listOf(
+                """{"meta":{"status":401,"errorCode":"UNAUTHORIZED"}}""",
+                """{"meta":{"status":403,"errorCode":"FORBIDDEN"}}""",
+                """{"meta":{"status":500,"errorCode":"INTERNAL_SERVER_ERROR"}}""",
+                """{"meta":{"status":200}}""",
+                """{"meta":{"status":200},"data":{"totalCount":0}}""",
+                """{"meta":{"status":200},"data":{"totalCount":0,"mylists":[]}}""",
+            )
+        )
+        val client = HttpClient(MockEngine) {
+            engine {
+                addHandler {
+                    respond(replies.removeFirst(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            }
+        }
+        val cloudApi = NicoCloudApiClient(client, CloudRateLimitTracker())
+        assertEquals(401, (cloudApi.fetchMylists("s").exceptionOrNull() as NicoApiException).statusCode)
+        assertEquals(403, (cloudApi.fetchMylists("s").exceptionOrNull() as NicoApiException).statusCode)
+        assertEquals(500, (cloudApi.fetchMylists("s").exceptionOrNull() as NicoApiException).statusCode)
+        assertTrue(cloudApi.fetchMylists("s").isFailure)
+        assertTrue(cloudApi.fetchMylists("s").isFailure)
+        assertEquals(emptyList<Any>(), cloudApi.fetchMylists("s").getOrThrow())
+    }
 }

@@ -186,6 +186,54 @@ class LibraryCloudSortF4Test {
         assertNull(vm.uiState.value.actionMessage)
     }
 
+    @Test
+    fun `429待機中に別マイリストBを初回表示してもsortOrder_nullを保持し期限後に1回だけ取得する`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val requests = mutableListOf<Pair<Long, VideoSortOrder?>>()
+        val results = ArrayDeque<Result<LoadedVideoCollection>>()
+        val repo = object : CloudLibraryRepository by f4UnusedProxy() {
+            override val cloudMutations = MutableSharedFlow<CloudLibraryMutationEvent>()
+            override suspend fun getMylists(expectedSession: SessionRequestGuard?) = Result.success(emptyList<CloudMylist>())
+            override suspend fun getVideoCollection(target: VideoCollectionTarget, sortOrder: VideoSortOrder?, expectedSession: SessionRequestGuard?): Result<LoadedVideoCollection> {
+                val id = (target as VideoCollectionTarget.Mylist).mylistId
+                requests += id to sortOrder
+                return results.removeFirst()
+            }
+        }
+        val vm = createVmWithRepo(scope, repo)
+        var nowMs = 1_000L
+        vm.cloudBatchCoordinator.clockMs = { nowMs }
+        val mylistA = CloudMylist(10L, "A", isPublic = true)
+        val mylistB = CloudMylist(20L, "B", isPublic = false)
+
+        vm.selectSubTab(LibrarySubTab.MYLIST)
+        vm.selectMylistSubTab(MylistSubTab.CLOUD_MYLIST)
+        results += Result.failure(NicoApiException(429, "rate", retryAfterSeconds = 10L))
+        vm.openCloudMylist(mylistA, sortOrder = null)
+        assertEquals(listOf(10L to null), requests)
+
+        // 待機中に B を初回表示 -> HTTP 0 件、sortOrder = null を保持し A は混入しない
+        nowMs = 5_000L
+        vm.openCloudMylist(mylistB, sortOrder = null)
+        assertEquals(1, requests.size)
+        assertEquals(20L, vm.uiState.value.failedCloudMylistRequest?.detailId)
+        assertNull(vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+        assertTrue(vm.uiState.value.activeCloudMylistVideos.isEmpty())
+
+        // 待機中の再取得でも既存の null 要求を上書きしない
+        vm.refreshCloudData()
+        assertEquals(1, requests.size)
+        assertNull(vm.uiState.value.failedCloudMylistRequest?.sortOrder)
+
+        // 期限後に再試行 -> B が sortOrder = null で 1 回だけ取得される
+        nowMs = 12_000L
+        results += Result.success(collection(mylistB, VideoSortOrder.ADDED_AT_DESC, "smB1"))
+        vm.retryCloudMylistDetail()
+        assertEquals(listOf(10L to null, 20L to null), requests)
+        assertEquals(listOf("smB1"), vm.uiState.value.activeCloudMylistVideos.map { it.contentId })
+        assertNull(vm.uiState.value.failedCloudMylistRequest)
+    }
+
     private fun createVm(
         scope: CoroutineScope,
         requests: MutableList<VideoSortOrder?>,

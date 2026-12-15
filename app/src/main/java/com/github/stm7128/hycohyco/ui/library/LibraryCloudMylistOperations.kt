@@ -129,9 +129,7 @@ internal fun LibraryViewModel.loadCloudMylists() {
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
     val startedDirtyVersion = uiState.value.dirtyCloudMylistsVersion
-    updateUiState {
-        it.copy(isCloudLoading = true, cloudMylistsError = null)
-    }
+    updateUiState { it.copy(isCloudLoading = true, cloudMylistsError = null) }
     cloudMylistJob = scope.launch {
         try {
             repository.getMylists(expectedSession = guard).onSuccess { mylists ->
@@ -182,8 +180,10 @@ fun LibraryViewModel.openCloudMylist(
     val detailScope = LibrarySelectionScope.CLOUD_MYLIST_DETAIL
     val switchingMylist = uiState.value.activeCloudMylist?.id != mylist.id
     if (switchingMylist) resetSelectionIfIdle()
+    val requestSort = if (preserveRequestedSortOnNull) sortOrder else (sortOrder ?: if (switchingMylist) null else uiState.value.cloudMylistDetailSort)
     val nowMsBlocked = isBlockedByRateLimit(detailScope) { msg ->
         updateUiState { state ->
+            val existing = state.failedCloudMylistRequest?.takeIf { it.detailId == mylist.id && it.sessionGeneration == guard.generation }
             state.copy(
                 activeCloudMylist = mylist,
                 activeCloudMylistVideos = if (switchingMylist) emptyList() else state.activeCloudMylistVideos,
@@ -191,7 +191,7 @@ fun LibraryViewModel.openCloudMylist(
                 cloudMylistDetailSort = if (switchingMylist) VideoSortOrder.ADDED_AT_DESC else state.cloudMylistDetailSort,
                 cloudMylistExcludedCount = if (switchingMylist) 0 else state.cloudMylistExcludedCount,
                 cloudMylistDetailError = msg,
-                failedCloudMylistRequest = if (switchingMylist) null else state.failedCloudMylistRequest,
+                failedCloudMylistRequest = existing ?: FailedCloudCollectionRequest(mylist.id, guard.generation, requestSort),
                 actionMessage = msg,
             )
         }
@@ -199,7 +199,6 @@ fun LibraryViewModel.openCloudMylist(
     if (nowMsBlocked) return
     cloudMylistJob?.cancel()
     val requestId = ++cloudMylistRequestId
-    val requestSort = if (preserveRequestedSortOnNull) sortOrder else (sortOrder ?: if (switchingMylist) null else uiState.value.cloudMylistDetailSort)
     val startedDirtyVersion = uiState.value.cloudScopeDirtyVersion[detailScope] ?: 0L
     updateUiState { state ->
         state.copy(

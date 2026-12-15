@@ -58,7 +58,7 @@ class NicoCollectionPageApi(
         sessionGeneration: Long = 0L,
     ): Result<CollectionRawPage> = suspendRunCatching {
         val sortParam = sortOrder?.toWatchLaterApiSort()
-        val body = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.WATCH_LATER) {
+        val dto: CollectionWatchLaterRootDto = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.WATCH_LATER) {
             val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/watch-later") {
                 applyNicoHeaders(userSessionCookie)
                 parameter("pageSize", pageSize)
@@ -69,10 +69,8 @@ class NicoCollectionPageApi(
                 }
             }
             response.ensureSuccess("fetchWatchLaterPage")
-            response.bodyAsText()
+            decode<CollectionWatchLaterRootDto>(response.bodyAsText()).also { ensureMetaSuccess(it.meta, "fetchWatchLaterPage") }
         }
-        val dto: CollectionWatchLaterRootDto = decode(body)
-        ensureMetaSuccess(dto.meta, "fetchWatchLaterPage")
         val payload = dto.data?.watchLater ?: throw IllegalStateException("あとで見るデータが見つかりません")
         val items = payload.items ?: throw IllegalStateException("あとで見る動画一覧が欠損しています")
         CollectionRawPage(
@@ -124,17 +122,15 @@ class NicoCollectionPageApi(
     ): Result<OwnedMylistListPage> = suspendRunCatching {
         // /v1/users/me/mylists は pageSize=100 で 500 INTERNAL_SERVER_ERROR を返すため上限 50 に制限する
         val safePageSize = pageSize.coerceIn(1, OWNED_MYLIST_LIST_PAGE_SIZE)
-        val body = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST) {
+        val dto: CollectionMylistListRootDto = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.OWNED_MYLIST_LIST) {
             val response = httpClient.get("https://nvapi.nicovideo.jp/v1/users/me/mylists") {
                 applyNicoHeaders(userSessionCookie)
                 parameter("pageSize", safePageSize)
                 parameter("page", page)
             }
             response.ensureSuccess("fetchOwnedMylistsPage")
-            response.bodyAsText()
+            decode<CollectionMylistListRootDto>(response.bodyAsText()).also { ensureMetaSuccess(it.meta, "fetchOwnedMylistsPage") }
         }
-        val dto: CollectionMylistListRootDto = decode(body)
-        ensureMetaSuccess(dto.meta, "fetchOwnedMylistsPage")
         val data = dto.data ?: throw IllegalStateException("マイリスト一覧データが見つかりません")
         val list = data.mylists ?: throw IllegalStateException("マイリスト一覧が欠損しています")
         OwnedMylistListPage(
@@ -161,17 +157,15 @@ class NicoCollectionPageApi(
         pageSize: Int? = null,
         sessionGeneration: Long = 0L,
     ): Result<CollectionRawPage> = suspendRunCatching {
-        val body = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.SERIES_DETAIL) {
+        val dto: CollectionSeriesDetailRootDto = executeWithRateLimit(sessionGeneration, CloudRateLimitGroup.SERIES_DETAIL) {
             val response = httpClient.get("https://nvapi.nicovideo.jp/v1/series/$seriesId") {
                 applyNicoHeaders(userSessionCookie = null)
                 if (page != null) parameter("page", page)
                 if (pageSize != null) parameter("pageSize", pageSize)
             }
             response.ensureSuccess("fetchSeriesPage")
-            response.bodyAsText()
+            decode<CollectionSeriesDetailRootDto>(response.bodyAsText()).also { ensureMetaSuccess(it.meta, "fetchSeriesPage") }
         }
-        val dto: CollectionSeriesDetailRootDto = decode(body)
-        ensureMetaSuccess(dto.meta, "fetchSeriesPage")
         val data = dto.data ?: throw IllegalStateException("シリーズデータが見つかりません")
         val items = data.items ?: throw IllegalStateException("シリーズ動画一覧が欠損しています")
         val total = data.totalCount?.takeIf { it >= 0 }
@@ -212,7 +206,7 @@ class NicoCollectionPageApi(
         rateLimitGroup: CloudRateLimitGroup,
     ): Result<CollectionRawPage> = suspendRunCatching {
         val sortParam = sortOrder?.toMylistApiSort()
-        val body = executeWithRateLimit(sessionGeneration, rateLimitGroup) {
+        val dto: CollectionMylistDetailRootDto = executeWithRateLimit(sessionGeneration, rateLimitGroup) {
             val response = httpClient.get(url) {
                 applyNicoHeaders(userSessionCookie)
                 parameter("pageSize", pageSize)
@@ -223,10 +217,8 @@ class NicoCollectionPageApi(
                 }
             }
             response.ensureSuccess(endpointName)
-            response.bodyAsText()
+            decode<CollectionMylistDetailRootDto>(response.bodyAsText()).also { ensureMetaSuccess(it.meta, endpointName) }
         }
-        val dto: CollectionMylistDetailRootDto = decode(body)
-        ensureMetaSuccess(dto.meta, endpointName)
         val payload = dto.data?.mylist ?: throw IllegalStateException("マイリストデータが見つかりません")
         mapMylistPayload(payload, mylistId = mylistId, isOwned = isOwned)
     }
