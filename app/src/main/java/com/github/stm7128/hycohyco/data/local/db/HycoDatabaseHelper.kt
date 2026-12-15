@@ -8,6 +8,7 @@ import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 
 /**
@@ -20,7 +21,7 @@ class HycoDatabaseHelper(
 
     companion object {
         const val DATABASE_NAME = "hycohyco_library.db"
-        const val DATABASE_VERSION = 7
+        const val DATABASE_VERSION = 8
 
         // テーブル名
         const val TABLE_WATCH_HISTORY = HycoDatabaseMigrations.TABLE_WATCH_HISTORY
@@ -57,16 +58,10 @@ class HycoDatabaseHelper(
             put("comment_counter", item.commentCounter)
             put("like_counter", item.likeCounter)
             put("mylist_counter", item.mylistCounter)
+            put("content_type", item.contentType.name)
         }
         writableDatabase.transaction {
-            if (item.viewCounter == 0 && item.commentCounter == 0 && item.likeCounter == 0 && item.mylistCounter == 0) {
-                val counters = arrayOf("view_counter", "comment_counter", "like_counter", "mylist_counter")
-                query(TABLE_WATCH_HISTORY, counters, "video_id = ?", arrayOf(item.videoId), null, null, null).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        counters.forEachIndexed { index, column -> values.put(column, cursor.getInt(index)) }
-                    }
-                }
-            }
+            WatchHistorySyncSchema.preserveLocalWatchHistoryMetadata(this, item, values)
             insertWithOnConflict(TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
@@ -96,6 +91,7 @@ class HycoDatabaseHelper(
             val oId = cursor.getColumnIndexOrThrow("owner_name")
             val vc = cursor.getColumnIndex("view_counter"); val cc = cursor.getColumnIndex("comment_counter")
             val lc = cursor.getColumnIndex("like_counter"); val mc = cursor.getColumnIndex("mylist_counter")
+            val ct = cursor.getColumnIndex("content_type")
             while (cursor.moveToNext()) {
                 result.add(
                     WatchHistoryItem(
@@ -103,7 +99,8 @@ class HycoDatabaseHelper(
                         durationMs = cursor.getLong(dId), lastPositionMs = cursor.getLong(pId), lastWatchedAt = cursor.getLong(wId),
                         ownerName = cursor.getString(oId), viewCounter = if (vc >= 0) cursor.getInt(vc) else 0,
                         commentCounter = if (cc >= 0) cursor.getInt(cc) else 0, likeCounter = if (lc >= 0) cursor.getInt(lc) else 0,
-                        mylistCounter = if (mc >= 0) cursor.getInt(mc) else 0
+                        mylistCounter = if (mc >= 0) cursor.getInt(mc) else 0,
+                        contentType = if (ct >= 0) WatchHistoryContentType.fromName(cursor.getString(ct)) else WatchHistoryContentType.UNKNOWN
                     )
                 )
             }

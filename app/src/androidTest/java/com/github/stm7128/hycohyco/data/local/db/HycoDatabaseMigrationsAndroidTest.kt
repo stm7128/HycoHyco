@@ -149,6 +149,45 @@ class HycoDatabaseMigrationsAndroidTest {
         assertEquals("", queued?.reservationId)
     }
 
+    @Test
+    fun `v7からv8への移行で既存端末履歴をUNKNOWNとして保持し同期テーブルを作成する`() {
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL(
+                """
+                CREATE TABLE watch_history (
+                    video_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    thumbnail_url TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL,
+                    last_position_ms INTEGER NOT NULL,
+                    last_watched_at INTEGER NOT NULL,
+                    owner_name TEXT NOT NULL DEFAULT '',
+                    view_counter INTEGER NOT NULL DEFAULT 0,
+                    comment_counter INTEGER NOT NULL DEFAULT 0,
+                    like_counter INTEGER NOT NULL DEFAULT 0,
+                    mylist_counter INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT INTO watch_history VALUES ('sm7', '旧履歴', '', 60000, 12000, 999, '投稿者', 1, 2, 3, 4)"
+            )
+            db.version = 7
+        }
+
+        val db = helper.writableDatabase
+        assertEquals(8, db.version)
+        assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_IMPORTED_WATCH_HISTORY))
+        assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE))
+        assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_WATCH_HISTORY_TOMBSTONES))
+        assertTrue(hasSchemaEntry(db, "index", WatchHistorySyncSchema.INDEX_IMPORTED_ACCOUNT_WATCHED))
+        val items = helper.getAllWatchHistory()
+        assertEquals(1, items.size)
+        assertEquals("sm7", items[0].videoId)
+        assertEquals(12000L, items[0].lastPositionMs)
+        assertEquals("UNKNOWN", items[0].contentType.name)
+    }
+
     private fun assertConnectionSettings(db: SQLiteDatabase) {
         db.rawQuery("PRAGMA journal_mode", null).use {
             assertTrue(it.moveToFirst())

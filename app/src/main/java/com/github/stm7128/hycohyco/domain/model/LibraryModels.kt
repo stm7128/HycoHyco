@@ -1,6 +1,31 @@
 package com.github.stm7128.hycohyco.domain.model
 
 /**
+ * 視聴履歴の動画種別（旧履歴で判別不能な場合は UNKNOWN）。
+ */
+enum class WatchHistoryContentType {
+    UNKNOWN,
+    LONG,
+    SHORT;
+
+    companion object {
+        fun fromName(raw: String?): WatchHistoryContentType = when (raw?.trim()?.uppercase()) {
+            "LONG" -> LONG
+            "SHORT" -> SHORT
+            else -> UNKNOWN
+        }
+    }
+}
+
+/**
+ * 統合後の視聴履歴の採用由来。
+ */
+enum class WatchHistoryOrigin {
+    LOCAL,
+    CLOUD_IMPORTED,
+}
+
+/**
  * 視聴履歴アイテム
  *
  * @property videoId 動画 ID (例: "sm9")
@@ -22,7 +47,12 @@ data class WatchHistoryItem(
     val viewCounter: Int = 0,
     val commentCounter: Int = 0,
     val likeCounter: Int = 0,
-    val mylistCounter: Int = 0
+    val mylistCounter: Int = 0,
+    val contentType: WatchHistoryContentType = WatchHistoryContentType.UNKNOWN,
+    val origin: WatchHistoryOrigin = WatchHistoryOrigin.LOCAL,
+    val hasLocalRecord: Boolean = true,
+    val hasCloudRecord: Boolean = false,
+    val ownerId: String = "",
 ) {
     /** 視聴進捗率 (0.0f 〜 1.0f) */
     val progressRatio: Float

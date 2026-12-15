@@ -164,7 +164,7 @@ val appModule = module {
 
     // ライブラリリポジトリ
     single<LibraryRepository> {
-        LibraryRepositoryImpl(dbHelper = get())
+        LibraryRepositoryImpl(dbHelper = get(), accountSessionTracker = get())
     }
 
     // リポジトリ

@@ -25,7 +25,8 @@ object HycoDatabaseMigrations {
                 "view_counter INTEGER NOT NULL DEFAULT 0, " +
                 "comment_counter INTEGER NOT NULL DEFAULT 0, " +
                 "like_counter INTEGER NOT NULL DEFAULT 0, " +
-                "mylist_counter INTEGER NOT NULL DEFAULT 0" +
+                "mylist_counter INTEGER NOT NULL DEFAULT 0, " +
+                "content_type TEXT NOT NULL DEFAULT 'UNKNOWN'" +
             ")"
         )
         db.execSQL(
@@ -62,6 +63,7 @@ object HycoDatabaseMigrations {
         )
         createWatchHistoryIndex(db)
         DownloadDao.createTable(db)
+        WatchHistorySyncSchema.createTables(db)
     }
 
     fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -105,6 +107,9 @@ object HycoDatabaseMigrations {
                 DownloadDao.TABLE_NAME,
                 "${DownloadDao.COL_RESERVATION_ID} TEXT NOT NULL DEFAULT ''"
             )
+        }
+        if (oldVersion < 8 && newVersion >= 8) {
+            WatchHistorySyncSchema.migrateFromV7(db)
         }
     }
 

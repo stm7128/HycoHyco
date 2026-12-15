@@ -166,7 +166,8 @@ internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
                 thumbnailUrl = detail.thumbnailUrl,
                 durationMs = detail.durationSeconds * 1000L,
                 positionMs = 0L,
-                ownerName = detail.ownerName
+                ownerName = detail.ownerName,
+                contentType = com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.SHORT,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

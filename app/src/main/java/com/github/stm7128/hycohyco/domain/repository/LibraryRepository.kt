@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.domain.repository
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import kotlinx.coroutines.flow.Flow
 
@@ -16,14 +17,27 @@ interface LibraryRepository {
 
     suspend fun getLastPosition(videoId: String): Long
 
+    /** 端末共通テーブルのみの再生位置を返す（0秒保存時の保護用）。 */
+    suspend fun getLocalLastPosition(videoId: String): Long = getLastPosition(videoId)
+
     suspend fun saveWatchProgress(
         videoId: String,
         title: String,
         thumbnailUrl: String,
         durationMs: Long,
         positionMs: Long,
-        ownerName: String = ""
+        ownerName: String = "",
     )
+
+    suspend fun saveWatchProgress(
+        videoId: String,
+        title: String,
+        thumbnailUrl: String,
+        durationMs: Long,
+        positionMs: Long,
+        ownerName: String = "",
+        contentType: WatchHistoryContentType,
+    ) = saveWatchProgress(videoId, title, thumbnailUrl, durationMs, positionMs, ownerName)
 
     suspend fun deleteWatchHistory(videoId: String)
 
@@ -34,6 +48,9 @@ interface LibraryRepository {
     }
 
     suspend fun clearAllWatchHistory()
+
+    /** 指定アカウントの取り込み済みクラウド履歴だけを削除する（端末共通行は残す）。 */
+    suspend fun clearImportedWatchHistory(accountId: Long) {}
 
     // --- ローカルプレイリスト ---
     fun getPlaylists(): Flow<List<LocalPlaylist>>

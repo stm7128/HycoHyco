@@ -51,7 +51,7 @@ object PlayerResumeHelper {
         val detail = snapshot.detail
         // 再生位置が 0L 以下（未再生・バッファリング直後）の場合は、既存のレジューム位置を上書き消去しないよう保護
         val targetPos = if (snapshot.positionMs <= 0L) {
-            libraryRepository.getLastPosition(detail.id)
+            libraryRepository.getLocalLastPosition(detail.id)
         } else {
             snapshot.positionMs
         }
@@ -62,6 +62,11 @@ object PlayerResumeHelper {
             durationMs = snapshot.durationMs,
             positionMs = targetPos,
             ownerName = detail.ownerName,
+            contentType = if (detail.isShort) {
+                com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.SHORT
+            } else {
+                com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType.LONG
+            },
         )
     }
 
