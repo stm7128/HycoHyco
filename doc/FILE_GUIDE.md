@@ -178,6 +178,7 @@
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
 | `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装 |
 | `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装 |
+| `WatchHistorySyncPageExecutor.kt` | `WatchHistorySyncRepositoryImpl` のページ巡回取得・再送前検証・失敗理由判定ヘルパー |
 | `WatchHistorySyncRepositoryImpl.kt` | クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装（単一フライト・セッションガード・429/リトライ制御） |
 | `WatchHistorySyncStorage.kt` | `WatchHistorySyncRepositoryImpl` が利用する同期ストレージ契約・DAO アダプタ・レコード変換 |
 | `ThemeRepositoryImpl.kt` | `ThemePreferencesDataSource` をラップするテーマ設定リポジトリ実装 |

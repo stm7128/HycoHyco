@@ -7,13 +7,12 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
-import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncScheduler
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
-import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
 import com.github.stm7128.hycohyco.util.NetworkHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
 
 /**
@@ -30,40 +29,36 @@ class WatchHistorySyncWorker(
         val authRepository = koin.get<AuthRepository>()
         val sessionTracker = koin.get<AccountSessionTracker>()
         val syncUseCase = koin.get<SyncWatchHistoryUseCase>()
-        val scheduler = koin.get<WatchHistorySyncScheduler>()
 
         val expectedAccountId = inputData.getLong(WorkManagerWatchHistorySyncScheduler.KEY_ACCOUNT_ID, 0L)
         if (expectedAccountId <= 0L) {
-            scheduler.cancelPeriodic()
             return Result.success()
         }
 
-        // DataStore 読込完了前にゲストと誤認しないよう最初の確定セッションを待機
+        // DataStore 読込完了前にゲストと誤認しないよう最初の確定セッションを待機し、古い予約は cancelPeriodic() せず終了
         val session = authRepository.userSession.first()
         if (!session.isLoggedIn || session.userId != expectedAccountId) {
-            scheduler.cancelPeriodic()
+            return Result.success()
+        }
+
+        val trackerState = withTimeoutOrNull(5_000L) {
+            sessionTracker.state.first {
+                it.session.userId == session.userId &&
+                    it.session.formattedCookieHeader == session.formattedCookieHeader
+            }
+        } ?: return Result.retry()
+        val guard = trackerState.toGuard()
+        if (!guard.isLoggedIn || guard.userId != expectedAccountId) {
             return Result.success()
         }
 
         val syncState = syncUseCase.getSyncState(expectedAccountId)
         if (WatchHistoryAutoSyncPolicy.resolvePeriodicHours(syncState.autoSyncInterval) == null) {
-            scheduler.cancelPeriodic()
             return Result.success()
         }
 
         if (!WatchHistoryAutoSyncPolicy.isWifiSatisfied(syncState.wifiOnly, NetworkHelper.isWifiConnected(applicationContext))) {
             return Result.retry()
-        }
-
-        val currentGuard = sessionTracker.currentGuard()
-        val guard = if (currentGuard.isLoggedIn && currentGuard.userId == expectedAccountId) {
-            currentGuard
-        } else {
-            SessionRequestGuard(
-                userId = session.userId,
-                sessionCookie = session.formattedCookieHeader,
-                generation = sessionTracker.currentState.generation,
-            )
         }
 
         return try {

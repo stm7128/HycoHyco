@@ -95,6 +95,22 @@ data class WatchHistorySyncProgress(
 )
 
 /**
+ * 視聴履歴同期の停止・失敗理由（Worker 再試行判定および UI 表示用）。
+ */
+enum class WatchHistorySyncFailureReason {
+    ALREADY_RUNNING,
+    WIFI_REQUIRED,
+    AUTH_REQUIRED,
+    RATE_LIMITED,
+    TRANSIENT_ERROR,
+    INVALID_RESPONSE_OR_CURSOR,
+    LIMIT_REACHED,
+    CONDITION_INVALIDATED,
+    SESSION_MISMATCH,
+    CANCELLED_BY_USER,
+}
+
+/**
  * 視聴履歴同期の実行結果サマリ。
  */
 data class WatchHistorySyncSummary(
@@ -108,4 +124,5 @@ data class WatchHistorySyncSummary(
     val message: String = "",
     val requiresRelogin: Boolean = false,
     val retryAfterSeconds: Long? = null,
+    val failureReason: WatchHistorySyncFailureReason? = null,
 )

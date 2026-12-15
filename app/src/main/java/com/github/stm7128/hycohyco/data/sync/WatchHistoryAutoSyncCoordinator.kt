@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -31,6 +33,7 @@ class WatchHistoryAutoSyncCoordinator(
     private val isWifiConnected: () -> Boolean,
 ) {
     private val launchSyncTriggered = AtomicBoolean(false)
+    private val scheduleMutex = Mutex()
 
     init {
         observeSessionForScheduleSync()
@@ -47,11 +50,14 @@ class WatchHistoryAutoSyncCoordinator(
                 if (changed) {
                     syncRepository.cancelActiveSync()
                 }
-                if (accountId <= 0L) {
-                    scheduler.cancelPeriodic()
-                } else {
-                    val state = syncRepository.getSyncState(accountId)
-                    scheduler.schedulePeriodic(accountId, state.autoSyncInterval, state.wifiOnly)
+                scheduleMutex.withLock {
+                    val currentId = sessionTracker.currentState.session.takeIf { it.isLoggedIn }?.userId ?: 0L
+                    if (currentId <= 0L || currentId != accountId) {
+                        if (currentId <= 0L) scheduler.cancelPeriodic()
+                    } else {
+                        val state = syncRepository.getSyncState(accountId)
+                        scheduler.schedulePeriodic(accountId, state.autoSyncInterval, state.wifiOnly)
+                    }
                 }
             }
             .launchIn(scope)
@@ -66,10 +72,16 @@ class WatchHistoryAutoSyncCoordinator(
             try {
                 val session = authRepository.userSession.first()
                 if (!session.isLoggedIn) return@launch
-                val state = syncRepository.getSyncState(session.userId)
+                val trackerState = sessionTracker.state.first {
+                    it.session.userId == session.userId &&
+                        it.session.formattedCookieHeader == session.formattedCookieHeader
+                }
+                val guard = trackerState.toGuard()
+                if (!guard.isLoggedIn) return@launch
+                val state = syncRepository.getSyncState(guard.userId)
                 if (state.autoSyncInterval != WatchHistorySyncInterval.ON_LAUNCH) return@launch
                 if (!WatchHistoryAutoSyncPolicy.isWifiSatisfied(state.wifiOnly, isWifiConnected())) return@launch
-                syncUseCase.execute(trigger = WatchHistorySyncTrigger.ON_LAUNCH)
+                syncUseCase.execute(trigger = WatchHistorySyncTrigger.ON_LAUNCH, expectedSession = guard)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -83,10 +95,16 @@ class WatchHistoryAutoSyncCoordinator(
         wifiOnly: Boolean,
     ) {
         if (accountId <= 0L) return
-        if (interval == WatchHistorySyncInterval.OFF) {
-            syncRepository.cancelActiveSync()
+        scheduleMutex.withLock {
+            val isCurrentAccount = sessionTracker.currentState.session.let { it.isLoggedIn && it.userId == accountId }
+            if (isCurrentAccount) {
+                syncRepository.cancelAutoSync()
+            }
+            syncRepository.updateSyncSettings(accountId, interval, wifiOnly)
+            val stillCurrent = sessionTracker.currentState.session.let { it.isLoggedIn && it.userId == accountId }
+            if (stillCurrent) {
+                scheduler.schedulePeriodic(accountId, interval, wifiOnly)
+            }
         }
-        syncRepository.updateSyncSettings(accountId, interval, wifiOnly)
-        scheduler.schedulePeriodic(accountId, interval, wifiOnly)
     }
 }

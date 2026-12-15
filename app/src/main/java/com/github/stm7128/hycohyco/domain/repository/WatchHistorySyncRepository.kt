@@ -27,6 +27,9 @@ interface WatchHistorySyncRepository {
 
     suspend fun cancelActiveSync()
 
+    /** 起動時・定期などの自動同期が実行中であれば中止する（手動同期は中止しない）。 */
+    suspend fun cancelAutoSync() {}
+
     suspend fun updateSyncSettings(
         accountId: Long,
         interval: WatchHistorySyncInterval,

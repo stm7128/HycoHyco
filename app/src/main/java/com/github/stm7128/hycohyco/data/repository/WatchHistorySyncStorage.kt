@@ -83,6 +83,14 @@ internal fun CloudWatchHistoryItem.toImportedRecord(
     )
 }
 
+internal class SyncConditionInvalidatedException(
+    message: String = "自動同期の設定が変更されたため同期を中止しました",
+) : IllegalStateException(message)
+
+internal class WifiConstraintBlockedException(
+    message: String = "Wi-Fi 接続時のみ同期する設定のため送信を保留しました",
+) : IllegalStateException(message)
+
 internal suspend fun fetchWatchHistoryPageWithRetry(
     apiClient: NicoCloudHistoryApiClient,
     rateLimitTracker: CloudRateLimitTracker,
@@ -92,10 +100,12 @@ internal suspend fun fetchWatchHistoryPageWithRetry(
     pageSize: Int,
     maxRetries: Int,
     retryDelayMs: Long,
+    validateBeforeGet: suspend () -> Unit = {},
 ): Result<CloudHistoryPage<CloudWatchHistoryItem>> {
     var attempt = 0
     while (true) {
         if (!accountSessionTracker.matches(guard)) throw SessionMismatchException()
+        validateBeforeGet()
         try {
             rateLimitTracker.checkAllowed(guard.generation, CloudRateLimitGroup.WATCH_HISTORY)
         } catch (e: NicoApiException) {
@@ -117,5 +127,6 @@ internal suspend fun fetchWatchHistoryPageWithRetry(
         attempt++
         if (retryDelayMs > 0L) delay(retryDelayMs)
         if (!accountSessionTracker.matches(guard)) throw SessionMismatchException()
+        validateBeforeGet()
     }
 }

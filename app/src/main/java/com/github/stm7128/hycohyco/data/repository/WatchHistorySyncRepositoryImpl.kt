@@ -8,6 +8,7 @@ import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncStateDao
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.ImportedWatchHistoryRecord
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncFailureReason
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncProgress
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncState
@@ -15,16 +16,20 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
 import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,13 +72,20 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         isWifiConnected = isWifiConnected,
     )
 
-    private val syncMutex = Mutex()
+    private val activeSyncLock = AtomicBoolean(false)
+    private val stateWriteMutex = Mutex()
+    private val settingsVersionByAccount = ConcurrentHashMap<Long, AtomicLong>()
     private val stateUpdateSignal = MutableSharedFlow<Long>(replay = 1).apply { tryEmit(0L) }
     private val _syncProgress = MutableStateFlow(WatchHistorySyncProgress())
     override val syncProgress: StateFlow<WatchHistorySyncProgress> = _syncProgress.asStateFlow()
 
     @Volatile
     private var activeJob: Job? = null
+    @Volatile
+    private var activeTrigger: WatchHistorySyncTrigger? = null
+
+    private fun currentSettingsVersion(accountId: Long): Long =
+        settingsVersionByAccount.getOrPut(accountId) { AtomicLong(0L) }.get()
 
     override fun observeSyncState(accountId: Long): Flow<WatchHistorySyncState> = flow {
         emit(storage.getSyncState(accountId))
@@ -93,7 +105,10 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         interval: WatchHistorySyncInterval,
         wifiOnly: Boolean,
     ) = withContext(ioDispatcher) {
-        storage.updateSyncSettings(accountId, interval, wifiOnly)
+        stateWriteMutex.withLock {
+            settingsVersionByAccount.getOrPut(accountId) { AtomicLong(0L) }.incrementAndGet()
+            storage.updateSyncSettings(accountId, interval, wifiOnly)
+        }
         stateUpdateSignal.emit(accountId)
     }
 
@@ -101,183 +116,163 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         activeJob?.cancel()
     }
 
+    override suspend fun cancelAutoSync() {
+        val trigger = activeTrigger
+        if (trigger == WatchHistorySyncTrigger.ON_LAUNCH || trigger == WatchHistorySyncTrigger.PERIODIC) {
+            activeJob?.cancel()
+        }
+    }
+
     override suspend fun sync(
         trigger: WatchHistorySyncTrigger,
         fullReimport: Boolean,
         expectedSession: SessionRequestGuard?,
-    ): WatchHistorySyncSummary = syncMutex.withLock {
+    ): WatchHistorySyncSummary {
+        if (!activeSyncLock.compareAndSet(false, true)) {
+            return WatchHistorySyncSummary(
+                status = WatchHistorySyncStatus.CANCELLED,
+                message = "すでに同期を実行中です",
+                failureReason = WatchHistorySyncFailureReason.ALREADY_RUNNING,
+            )
+        }
         val guard = expectedSession ?: accountSessionTracker.currentGuard()
-        if (!guard.isLoggedIn || !accountSessionTracker.matches(guard)) {
-            return WatchHistorySyncSummary(
-                status = WatchHistorySyncStatus.FAILED,
-                message = "ログイン状態を確認してください",
-                requiresRelogin = true,
-            )
-        }
-        val currentSyncState = withContext(ioDispatcher) { storage.getSyncState(guard.userId) }
-        if (currentSyncState.wifiOnly && !isWifiConnected()) {
-            return WatchHistorySyncSummary(
-                status = WatchHistorySyncStatus.FAILED,
-                message = "Wi-Fi 接続時のみ同期する設定のため送信を保留しました",
-            )
-        }
-
-        activeJob = currentCoroutineContext()[Job]
-        _syncProgress.value = WatchHistorySyncProgress(isRunning = true, trigger = trigger, pagesFetched = 0, itemsReceived = 0)
-
         try {
-            val result = executeSyncInternal(guard = guard, trigger = trigger)
+            if (!guard.isLoggedIn || !accountSessionTracker.matches(guard)) {
+                return WatchHistorySyncSummary(
+                    status = WatchHistorySyncStatus.FAILED,
+                    message = "ログイン状態を確認してください",
+                    requiresRelogin = true,
+                    failureReason = WatchHistorySyncFailureReason.AUTH_REQUIRED,
+                )
+            }
+            val initialVersion = currentSettingsVersion(guard.userId)
+            validateConditions(guard, trigger, initialVersion, checkWifi = true)
+
+            activeTrigger = trigger
+            activeJob = currentCoroutineContext()[Job]
+            _syncProgress.value = WatchHistorySyncProgress(isRunning = true, trigger = trigger, pagesFetched = 0, itemsReceived = 0)
+
+            val result = executeSyncInternal(guard = guard, trigger = trigger, initialSettingsVersion = initialVersion)
             if (result.addedCount > 0 || result.updatedCount > 0) {
                 libraryRepository.notifyDataChanged()
             }
             stateUpdateSignal.emit(guard.userId)
-            result
+            return result
         } catch (e: SessionMismatchException) {
-            WatchHistorySyncSummary(
-                status = WatchHistorySyncStatus.CANCELLED,
-                message = e.message ?: "アカウントが切り替わりました",
+            return cancelledSummary(e.message ?: "アカウントが切り替わりました", WatchHistorySyncFailureReason.SESSION_MISMATCH)
+        } catch (e: SyncConditionInvalidatedException) {
+            return cancelledSummary(e.message ?: "自動同期の設定が変更されたため同期を中止しました", WatchHistorySyncFailureReason.CONDITION_INVALIDATED)
+        } catch (e: WifiConstraintBlockedException) {
+            return WatchHistorySyncSummary(
+                status = WatchHistorySyncStatus.FAILED,
+                message = e.message ?: "Wi-Fi 接続時のみ同期する設定のため送信を保留しました",
+                failureReason = WatchHistorySyncFailureReason.WIFI_REQUIRED,
             )
         } catch (e: CancellationException) {
             withContext(ioDispatcher) {
-                if (accountSessionTracker.matches(guard)) {
-                    storage.recordOutcomeWithoutAdvancingSuccess(
-                        guard.userId,
-                        WatchHistorySyncStatus.CANCELLED,
-                        "同期を中止しました",
-                    )
-                    stateUpdateSignal.tryEmit(guard.userId)
+                stateWriteMutex.withLock {
+                    if (accountSessionTracker.matches(guard)) {
+                        storage.recordOutcomeWithoutAdvancingSuccess(
+                            guard.userId,
+                            WatchHistorySyncStatus.CANCELLED,
+                            "同期を中止しました",
+                        )
+                        stateUpdateSignal.tryEmit(guard.userId)
+                    }
                 }
             }
             throw e
         } finally {
             activeJob = null
+            activeTrigger = null
             _syncProgress.value = WatchHistorySyncProgress()
+            activeSyncLock.set(false)
         }
     }
 
     private suspend fun executeSyncInternal(
         guard: SessionRequestGuard,
         trigger: WatchHistorySyncTrigger,
+        initialSettingsVersion: Long,
     ): WatchHistorySyncSummary {
-        val startMs = clockMs()
-        val visitedCursors = HashSet<String>()
-        val candidatesByVideoId = LinkedHashMap<String, ImportedWatchHistoryRecord>()
-        var cursor: String? = null
-        var pagesFetched = 0
-        var itemsReceived = 0
-        var excludedCount = 0
-        var duplicateCount = 0
-        var completedAllPages = false
-        var incompleteReason: String? = null
-
-        while (true) {
-            verifyGuardOrThrow(guard)
-            if (pagesFetched >= MAX_SYNC_PAGES || itemsReceived >= MAX_SYNC_ITEMS || (clockMs() - startMs) >= MAX_SYNC_DURATION_MS) {
-                incompleteReason = "取得上限に達したため一部のみ反映しました"
-                break
-            }
-
-            val page = fetchWatchHistoryPageWithRetry(
-                apiClient = apiClient,
-                rateLimitTracker = rateLimitTracker,
-                accountSessionTracker = accountSessionTracker,
-                guard = guard,
-                cursor = cursor,
-                pageSize = SYNC_PAGE_SIZE,
-                maxRetries = MAX_TRANSIENT_RETRIES,
-                retryDelayMs = retryDelayMs,
-            ).getOrElse { err ->
-                if (err is SessionMismatchException) {
-                    return WatchHistorySyncSummary(status = WatchHistorySyncStatus.CANCELLED, message = err.message ?: "アカウントが切り替わりました")
-                }
-                val apiEx = err as? NicoApiException
-                val requiresRelogin = apiEx?.statusCode == 401 || apiEx?.statusCode == 403
-                val message = when {
-                    requiresRelogin -> "セッションの有効期限が切れました。再ログインしてください"
-                    apiEx?.statusCode == 429 -> apiEx.message ?: "レート制限中です。しばらく待ってから再試行してください"
-                    else -> err.localizedMessage ?: "視聴履歴の取得に失敗しました"
-                }
-                withContext(ioDispatcher) {
+        val fetched = fetchAllWatchHistoryPages(
+            apiClient = apiClient,
+            rateLimitTracker = rateLimitTracker,
+            accountSessionTracker = accountSessionTracker,
+            guard = guard,
+            trigger = trigger,
+            clockMs = clockMs,
+            retryDelayMs = retryDelayMs,
+            onProgress = { _syncProgress.value = it },
+            validateBeforeGet = { validateConditions(guard, trigger, initialSettingsVersion, checkWifi = true) },
+        )
+        fetched.failureSummary?.let { failure ->
+            withContext(ioDispatcher) {
+                stateWriteMutex.withLock {
                     if (accountSessionTracker.matches(guard)) {
-                        storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.FAILED, message)
-                    }
-                }
-                return WatchHistorySyncSummary(
-                    status = WatchHistorySyncStatus.FAILED,
-                    excludedCount = excludedCount,
-                    duplicateCount = duplicateCount,
-                    message = message,
-                    requiresRelogin = requiresRelogin,
-                    retryAfterSeconds = apiEx?.retryAfterSeconds,
-                )
-            }
-
-            verifyGuardOrThrow(guard)
-            pagesFetched++
-            itemsReceived += page.rawItemCount
-            excludedCount += page.excludedCount
-            _syncProgress.value = WatchHistorySyncProgress(
-                isRunning = true,
-                trigger = trigger,
-                pagesFetched = pagesFetched,
-                itemsReceived = itemsReceived,
-            )
-
-            val nowMs = clockMs()
-            for (item in page.items) {
-                val watchedAtMs = item.viewedAtEpochMs
-                if (watchedAtMs == null) {
-                    excludedCount++
-                    continue
-                }
-                val record = item.toImportedRecord(guard.userId, watchedAtMs, nowMs)
-                val existing = candidatesByVideoId[record.videoId]
-                if (existing == null) {
-                    candidatesByVideoId[record.videoId] = record
-                } else {
-                    duplicateCount++
-                    if (record.lastWatchedAt > existing.lastWatchedAt) {
-                        candidatesByVideoId[record.videoId] = record
+                        storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.FAILED, failure.message)
                     }
                 }
             }
-
-            val next = page.nextCursor
-            if (!page.hasNext || next.isNullOrBlank()) {
-                completedAllPages = true
-                break
-            }
-            if (page.rawItemCount == 0) {
-                incompleteReason = "ページ取得が進まないため中断しました"
-                break
-            }
-            if (!visitedCursors.add(next)) {
-                incompleteReason = "ページ位置が循環したため中断しました"
-                break
-            }
-            cursor = next
+            return failure
         }
 
         verifyGuardOrThrow(guard)
         return withContext(ioDispatcher) {
-            verifyGuardOrThrow(guard)
-            storage.commitSyncBatch(
-                accountId = guard.userId,
-                candidates = candidatesByVideoId.values.toList(),
-                completedAllPages = completedAllPages,
-                excludedCount = excludedCount,
-                duplicateCount = duplicateCount,
-                nowMs = clockMs(),
-                incompleteMessage = incompleteReason,
-            )
+            stateWriteMutex.withLock {
+                validateConditionsInTx(guard, trigger, initialSettingsVersion, checkWifi = false)
+                storage.commitSyncBatch(
+                    accountId = guard.userId,
+                    candidates = fetched.candidates,
+                    completedAllPages = fetched.completedAllPages,
+                    excludedCount = fetched.excludedCount,
+                    duplicateCount = fetched.duplicateCount,
+                    nowMs = clockMs(),
+                    incompleteMessage = fetched.incompleteReason,
+                )
+            }
+        }
+    }
+
+    private suspend fun validateConditions(
+        guard: SessionRequestGuard,
+        trigger: WatchHistorySyncTrigger,
+        initialSettingsVersion: Long,
+        checkWifi: Boolean,
+    ) {
+        currentCoroutineContext().ensureActive()
+        verifyGuardOrThrow(guard)
+        withContext(ioDispatcher) { validateConditionsInTx(guard, trigger, initialSettingsVersion, checkWifi) }
+    }
+
+    private fun validateConditionsInTx(
+        guard: SessionRequestGuard,
+        trigger: WatchHistorySyncTrigger,
+        initialSettingsVersion: Long,
+        checkWifi: Boolean,
+    ) {
+        verifyGuardOrThrow(guard)
+        val state = storage.getSyncState(guard.userId)
+        val currentVersion = currentSettingsVersion(guard.userId)
+        val invalidated = when (trigger) {
+            WatchHistorySyncTrigger.ON_LAUNCH ->
+                currentVersion != initialSettingsVersion || state.autoSyncInterval != WatchHistorySyncInterval.ON_LAUNCH
+            WatchHistorySyncTrigger.PERIODIC ->
+                currentVersion != initialSettingsVersion || WatchHistoryAutoSyncPolicy.resolvePeriodicHours(state.autoSyncInterval) == null
+            else -> false
+        }
+        if (invalidated) throw SyncConditionInvalidatedException()
+        if (checkWifi && !WatchHistoryAutoSyncPolicy.isWifiSatisfied(state.wifiOnly, isWifiConnected())) {
+            throw WifiConstraintBlockedException()
         }
     }
 
     private fun verifyGuardOrThrow(guard: SessionRequestGuard) {
-        if (!accountSessionTracker.matches(guard)) {
-            throw SessionMismatchException()
-        }
+        if (!accountSessionTracker.matches(guard)) throw SessionMismatchException()
     }
+
+    private fun cancelledSummary(message: String, reason: WatchHistorySyncFailureReason) =
+        WatchHistorySyncSummary(status = WatchHistorySyncStatus.CANCELLED, message = message, failureReason = reason)
 
     companion object {
         const val SYNC_PAGE_SIZE = 50
