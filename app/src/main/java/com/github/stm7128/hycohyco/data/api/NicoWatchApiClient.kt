@@ -11,7 +11,6 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
@@ -33,6 +32,7 @@ class NicoWatchApiClient(
         videoId: String,
         userSessionCookie: String = ""
     ): Pair<WatchResponseRootDto, String> {
+        requireNicoVideoId(videoId)
         val actionTrackId = "HycoHyco_${System.currentTimeMillis()}"
         val endpoint = if (userSessionCookie.isNotBlank()) "v3" else "v3_guest"
         val url = "https://www.nicovideo.jp/api/watch/$endpoint/$videoId"
@@ -53,7 +53,7 @@ class NicoWatchApiClient(
             ?.substringBefore(";")
             ?: ""
 
-        val rawText = response.bodyAsText()
+        val rawText = response.bodyAsBoundedText(MAX_WATCH_RESPONSE_BYTES)
         val responseBody: WatchResponseRootDto = try {
             NicoApiConstants.sharedJsonParser.decodeFromString(rawText)
         } catch (e: Exception) {
@@ -61,6 +61,10 @@ class NicoWatchApiClient(
             throw IllegalStateException("動画情報の解析に失敗しました ($videoId)", e)
         }
         return Pair(responseBody, nicosid)
+    }
+
+    private companion object {
+        const val MAX_WATCH_RESPONSE_BYTES = 8 * 1024 * 1024
     }
 
     /**
@@ -81,6 +85,7 @@ class NicoWatchApiClient(
         nicosid: String = "",
         userSessionCookie: String = ""
     ): Pair<String, String> {
+        requireNicoVideoId(videoId)
         val url = "https://nvapi.nicovideo.jp/v1/watch/$videoId/access-rights/hls"
 
         val response = httpClient.post(url) {

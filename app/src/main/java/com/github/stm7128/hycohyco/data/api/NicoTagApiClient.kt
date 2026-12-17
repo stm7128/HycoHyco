@@ -11,7 +11,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.SerializationException
 
@@ -40,11 +39,12 @@ class NicoTagApiClient(
         tagEditKey: String,
         userSessionCookie: String
     ): Result<List<VideoTag>> = suspendRunCatching {
+        val safeWatchId = requireNicoVideoId(watchId)
         val trimmedTag = tag.trim()
         require(trimmedTag.isNotEmpty()) { "追加するタグ名を入力してください" }
-        val response = httpClient.post("$BASE_URL/$watchId/tags") {
+        val response = httpClient.post("$BASE_URL/$safeWatchId/tags") {
             parameter("tag", trimmedTag)
-            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
+            applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
         }
         parseTagMutationResponse(response, trimmedTag, "追加")
     }
@@ -58,11 +58,12 @@ class NicoTagApiClient(
         tagEditKey: String,
         userSessionCookie: String
     ): Result<List<VideoTag>> = suspendRunCatching {
+        val safeWatchId = requireNicoVideoId(watchId)
         val trimmedTag = tag.trim()
         require(trimmedTag.isNotEmpty()) { "削除するタグが指定されていません" }
-        val response = httpClient.delete("$BASE_URL/$watchId/tags") {
+        val response = httpClient.delete("$BASE_URL/$safeWatchId/tags") {
             parameter("tag", trimmedTag)
-            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
+            applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
         }
         parseTagMutationResponse(response, trimmedTag, "削除")
     }
@@ -75,13 +76,14 @@ class NicoTagApiClient(
         tagEditKey: String,
         userSessionCookie: String
     ): Result<List<VideoTag>> = suspendRunCatching {
+        val safeWatchId = requireNicoVideoId(watchId)
         val trimmedTag = tag.trim()
         val action = if (isLocked) "ロック" else "ロック解除"
         require(trimmedTag.isNotEmpty()) { "${action}するタグが指定されていません" }
-        val response = httpClient.put("$BASE_URL/$watchId/tags/lock") {
+        val response = httpClient.put("$BASE_URL/$safeWatchId/tags/lock") {
             parameter("tag", trimmedTag)
             parameter("isLocked", isLocked.toString())
-            applyTagEditHeaders(watchId, userSessionCookie, tagEditKey)
+            applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
         }
         parseTagMutationResponse(response, trimmedTag, action)
     }
@@ -97,7 +99,7 @@ class NicoTagApiClient(
         tag: String,
         action: String
     ): List<VideoTag> {
-        val body = response.bodyAsText()
+        val body = response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES)
         val dto = try {
             NicoApiConstants.sharedJsonParser.decodeFromString<TagMutationRootDto>(body)
         } catch (_: SerializationException) {

@@ -25,10 +25,11 @@ class NicoCloudApiClient(
 ) {
     /** 動画を「あとで見る」に追加する */
     suspend fun addWatchLater(userSessionCookie: String, videoId: String): Result<Unit> = suspendRunCatching {
+        val safeVideoId = requireNicoVideoId(videoId)
         val response = httpClient.post("https://nvapi.nicovideo.jp/v1/users/me/watch-later") {
-            applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/watch/$videoId")
+            applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/watch/$safeVideoId")
             header(HttpHeaders.ContentType, "application/x-www-form-urlencoded")
-            setBody("watchId=$videoId&memo=")
+            setBody("watchId=$safeVideoId&memo=")
         }
         response.ensureSuccess("addWatchLater")
     }
@@ -88,9 +89,10 @@ class NicoCloudApiClient(
 
     /** 動画を公式マイリストに追加する */
     suspend fun addMylistItem(userSessionCookie: String, mylistId: Long, videoId: String): Result<Unit> = suspendRunCatching {
+        val safeVideoId = requireNicoVideoId(videoId)
         val response = httpClient.post("https://nvapi.nicovideo.jp/v1/users/me/mylists/$mylistId/items") {
-            applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/watch/$videoId")
-            parameter("itemId", videoId)
+            applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/watch/$safeVideoId")
+            parameter("itemId", safeVideoId)
             parameter("description", "")
         }
         response.ensureSuccess("addMylistItem")

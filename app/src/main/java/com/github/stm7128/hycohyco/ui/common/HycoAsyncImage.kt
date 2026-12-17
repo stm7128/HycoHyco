@@ -199,7 +199,7 @@ private fun decodeSampledBitmap(
             inJustDecodeBounds = true
         }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+        options.inSampleSize = calculateInSampleSize(options.outWidth, options.outHeight, reqWidth, reqHeight)
         options.inJustDecodeBounds = false
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
     } catch (_: OutOfMemoryError) {
@@ -207,20 +207,21 @@ private fun decodeSampledBitmap(
     }
 }
 
-private fun calculateInSampleSize(
-    options: BitmapFactory.Options,
+/**
+ * 両辺の最大寸法を基準に縮小率を求める。
+ * 極端なアスペクト比でも長い辺が要求寸法の2倍程度に収まるため、巨大ビットマップを展開しない。
+ */
+internal fun calculateInSampleSize(
+    width: Int,
+    height: Int,
     reqWidth: Int,
     reqHeight: Int
 ): Int {
-    val height = options.outHeight
-    val width = options.outWidth
+    if (width <= 0 || height <= 0 || reqWidth <= 0 || reqHeight <= 0) return 1
+    val maxDimension = maxOf(reqWidth, reqHeight).toLong() * 2
     var inSampleSize = 1
-    if (reqWidth > 0 && reqHeight > 0 && (height > reqHeight || width > reqWidth)) {
-        val halfHeight = height / 2
-        val halfWidth = width / 2
-        while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
-            inSampleSize *= 2
-        }
+    while (width / inSampleSize > maxDimension || height / inSampleSize > maxDimension) {
+        inSampleSize *= 2
     }
-    return inSampleSize.coerceAtLeast(1)
+    return inSampleSize
 }

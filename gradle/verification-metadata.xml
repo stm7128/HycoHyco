@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <!-- 今回は Shevery の配布物と依存メタデータのみを検証する。 -->
+      <trusted-artifacts>
+         <trust group="^(?!com[.]hamondev[.]shevery).*" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <!-- Shevery-API 1fb8816caa38f8a708d3cec04918383366c08502 の Git オブジェクトと照合済み -->
+      <component group="com.hamondev.shevery.api" name="aidl" version="14.6.4">
+         <artifact name="aidl-14.6.4.aar">
+            <sha256 value="f6168b2dce8816c0c31bacf6d82b77d27818cccc8638abdcafafc17cca615564"/>
+         </artifact>
+         <artifact name="aidl-14.6.4.module">
+            <sha256 value="cb4ae41c010218bb38dc1cc40dfea7d1ac83f10da992c899137966b03621b706"/>
+         </artifact>
+         <artifact name="aidl-14.6.4.pom">
+            <sha256 value="40201956d138927dedcfea5bedd72de5ba9eea7ec5bbd32e9adc07f489aae525"/>
+         </artifact>
+      </component>
+      <component group="com.hamondev.shevery.api" name="api" version="14.6.4">
+         <artifact name="api-14.6.4.aar">
+            <sha256 value="b88cffab0ece9711e44544660b43112a08b37eedc2aafbff991620d7180da4ee"/>
+         </artifact>
+         <artifact name="api-14.6.4.module">
+            <sha256 value="2592e77ad27531f76881cc161617446f7194613a9daaa36b14f82ade89b825bb"/>
+         </artifact>
+         <artifact name="api-14.6.4.pom">
+            <sha256 value="0d971f511651fc11c28a047f017aad406d28d7672585680b10ca780da2f698d0"/>
+         </artifact>
+      </component>
+      <component group="com.hamondev.shevery.api" name="provider" version="14.6.4">
+         <artifact name="provider-14.6.4.aar">
+            <sha256 value="874b3ee78de49f29ce26c372cb3d3990516f669967e921191b1165f212f56bf2"/>
+         </artifact>
+         <artifact name="provider-14.6.4.module">
+            <sha256 value="28aaa3d8b804434e7f822575dce44bd61fc5549df7c30d8d9ad69a02429bb8db"/>
+         </artifact>
+         <artifact name="provider-14.6.4.pom">
+            <sha256 value="9e349f140b4c2a6ef4f0ef1cee0bc06070b0d7124b45649c66c7fc5509eb0964"/>
+         </artifact>
+      </component>
+      <component group="com.hamondev.shevery.api" name="shared" version="14.6.4">
+         <artifact name="shared-14.6.4.aar">
+            <sha256 value="53b93d5f9ba14ebe2f3368a9832756d2c13e0f6ceb8fc599862f6e2afc64821a"/>
+         </artifact>
+         <artifact name="shared-14.6.4.module">
+            <sha256 value="29f8f7df914135bbf41c174251a5d109cb0e4e9b492ead15ab0d9a5078ce8d71"/>
+         </artifact>
+         <artifact name="shared-14.6.4.pom">
+            <sha256 value="b616b6d787b603d7a132ff388f7a1ca4bed32f14ebab4407cbd94494db26f246"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

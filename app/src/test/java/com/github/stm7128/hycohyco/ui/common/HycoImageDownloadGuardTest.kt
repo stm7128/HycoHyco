@@ -66,7 +66,31 @@ class HycoImageDownloadGuardTest {
             assertNull(guard.downloadImageBytes("http://nicovideo.cdn.nimg.jp/thumbnails/1.jpg", it))
             assertNull(guard.downloadImageBytes("file:///sdcard/thumb.jpg", it))
             assertNull(guard.downloadImageBytes("https://user:pass@nicovideo.cdn.nimg.jp/thumbnails/1.jpg", it))
+            assertNull(guard.downloadImageBytes("https://images.example.test/thumbnails/1.jpg", it))
+            assertNull(guard.downloadImageBytes("https://nicovideo.cdn.nimg.jp:8443/thumbnails/1.jpg", it))
             assertEquals(0, calls)
+        }
+    }
+
+    @Test
+    fun `許可ホストから外部ホストへのリダイレクトは追跡しない`() = runBlocking {
+        var calls = 0
+        val guard = HycoImageDownloadGuard(maxBytes = 1024, maxConcurrentFetches = 2)
+        val client = interceptedClient { chain ->
+            calls++
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(302)
+                .message("Found")
+                .header("Location", "https://images.example.test/thumb.jpg")
+                .body(streamBody(byteArrayOf(), omitContentLength = false))
+                .build()
+        }
+
+        client.use {
+            assertNull(guard.downloadImageBytes("https://nicovideo.cdn.nimg.jp/thumb.jpg", it))
+            assertEquals(1, calls)
         }
     }
 
@@ -140,8 +164,19 @@ class HycoImageDownloadGuardTest {
         }
     }
 
+    @Test
+    fun `極端なアスペクト比でも長い辺を基準に縮小する`() {
+        assertEquals(1, calculateInSampleSize(720, 720, 720, 720))
+        assertEquals(4, calculateInSampleSize(4000, 3000, 720, 720))
+        // 幅だけ巨大な画像は長い辺が要求寸法の2倍程度に収まるまで縮小する
+        val sample = calculateInSampleSize(100_000, 10, 720, 720)
+        assertTrue(100_000 / sample <= 1440)
+        val tallSample = calculateInSampleSize(10, 100_000, 720, 720)
+        assertTrue(100_000 / tallSample <= 1440)
+    }
+
+    // 呼び出し側がリダイレクト有効でもガード側で無効化されることを確認するため、ここでは設定しない
     private fun interceptedClient(interceptor: Interceptor): HttpClient = HttpClient(OkHttp) {
-        followRedirects = false
         engine { config { addInterceptor(interceptor) } }
     }
 

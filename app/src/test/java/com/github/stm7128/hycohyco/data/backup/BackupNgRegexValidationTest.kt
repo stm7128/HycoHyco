@@ -1,5 +1,8 @@
 package com.github.stm7128.hycohyco.data.backup
 
+import com.github.stm7128.hycohyco.domain.util.MAX_NG_REGEX_LENGTH
+import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
+
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,8 +19,8 @@ class BackupNgRegexValidationTest {
             """\Q(a+)+\E""",
             """[(+)*?]+""",
             """\(a\+\)\+""",
-            "a".repeat(MAX_IMPORTED_REGEX_LENGTH),
-        ).forEach { assertNotNull(it, compileImportedNgRegex(it)) }
+            "a".repeat(MAX_NG_REGEX_LENGTH),
+        ).forEach { assertNotNull(it, compileSafeNgRegex(it)) }
     }
 
     @Test
@@ -39,7 +42,7 @@ class BackupNgRegexValidationTest {
             """(?<a>a)\k<a>""",
             """\c[(a+)+]""",
             "(?x)a",
-            "a".repeat(MAX_IMPORTED_REGEX_LENGTH + 1),
-        ).forEach { assertNull(it, compileImportedNgRegex(it)) }
+            "a".repeat(MAX_NG_REGEX_LENGTH + 1),
+        ).forEach { assertNull(it, compileSafeNgRegex(it)) }
     }
 }

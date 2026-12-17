@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
+import com.github.stm7128.hycohyco.data.api.isHostInDomain
 import com.github.stm7128.hycohyco.data.api.readBoundedResponse
 import com.github.stm7128.hycohyco.util.safeLogW
 import io.ktor.client.HttpClient
@@ -9,6 +10,8 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -25,15 +28,29 @@ internal class HycoImageDownloadGuard(
 ) {
     private val fetchSemaphore = Semaphore(maxConcurrentFetches)
 
+    // 呼び出し側クライアントの設定に依存せず、リダイレクトを追跡しない派生クライアントを保持する
+    private val noRedirectClients: MutableMap<HttpClient, HttpClient> =
+        Collections.synchronizedMap(WeakHashMap())
+
+    private fun noRedirectClient(httpClient: HttpClient): HttpClient =
+        synchronized(noRedirectClients) {
+            noRedirectClients.getOrPut(httpClient) {
+                httpClient.config { followRedirects = false }
+            }
+        }
+
     /** URL 検証・同時実行上限・申告長および実読込量上限を適用して画像バイト列を取得する。 */
     suspend fun downloadImageBytes(
         rawUrl: String,
         httpClient: HttpClient,
     ): ByteArray? {
-        val trustedUrl = parseHttpsUrl(rawUrl) ?: return null
+        val trustedUrl = parseHttpsUrl(rawUrl)?.takeIf { url ->
+            url.port == 443 &&
+                (isHostInDomain(url.host, "nicovideo.jp") || isHostInDomain(url.host, "nimg.jp"))
+        } ?: return null
         return fetchSemaphore.withPermit {
             try {
-                httpClient.prepareGet(trustedUrl.toString()) {
+                noRedirectClient(httpClient).prepareGet(trustedUrl.toString()) {
                     expectSuccess = false
                 }.execute { response ->
                     if (response.status.value !in 200..299) {

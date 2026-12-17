@@ -60,9 +60,12 @@ class PlayerPreferencesDataSource(
         .map { it[PreferencesKeys.KEY_AUTOPLAY_ENABLED] ?: true }
         .distinctUntilChanged()
 
-    /** 左右ダブルタップのシーク秒数 Flow (デフォルト: 10秒) */
+    /** 左右ダブルタップのシーク秒数 Flow (デフォルト: 10秒、5〜60秒に制限) */
     val doubleTapSeekSeconds: Flow<Int> = safeData
-        .map { it[PreferencesKeys.KEY_DOUBLE_TAP_SEEK_SECONDS] ?: 10 }
+        .map {
+            (it[PreferencesKeys.KEY_DOUBLE_TAP_SEEK_SECONDS] ?: DEFAULT_DOUBLE_TAP_SEEK_SECONDS)
+                .coerceIn(MIN_DOUBLE_TAP_SEEK_SECONDS, MAX_DOUBLE_TAP_SEEK_SECONDS)
+        }
         .distinctUntilChanged()
 
     /** 共有時に nicovideo.gay を使用するかどうか Flow (デフォルト: false) */
@@ -125,7 +128,10 @@ class PlayerPreferencesDataSource(
     }
 
     suspend fun setDoubleTapSeekSeconds(seconds: Int) {
-        dataStore.edit { it[PreferencesKeys.KEY_DOUBLE_TAP_SEEK_SECONDS] = seconds }
+        dataStore.edit {
+            it[PreferencesKeys.KEY_DOUBLE_TAP_SEEK_SECONDS] =
+                seconds.coerceIn(MIN_DOUBLE_TAP_SEEK_SECONDS, MAX_DOUBLE_TAP_SEEK_SECONDS)
+        }
     }
 
     suspend fun setUseNicovideoGay(enabled: Boolean) {
@@ -167,3 +173,8 @@ class PlayerPreferencesDataSource(
         }
     }
 }
+
+// バックアップ復元側の範囲と一致させる
+internal const val MIN_DOUBLE_TAP_SEEK_SECONDS = 5
+internal const val MAX_DOUBLE_TAP_SEEK_SECONDS = 60
+private const val DEFAULT_DOUBLE_TAP_SEEK_SECONDS = 10

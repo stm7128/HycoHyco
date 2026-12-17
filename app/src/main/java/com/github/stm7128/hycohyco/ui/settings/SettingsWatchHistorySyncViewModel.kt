@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncSettingsCon
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -136,10 +137,11 @@ class SettingsWatchHistorySyncViewModel(
                 }
                 throw e
             } catch (e: Exception) {
+                safeLogW("WatchHistorySync", "手動同期に失敗しました", e)
                 if (!accountSessionTracker.matches(guard)) return@launch
                 _uiState.update {
                     if (it.sessionGeneration != guard.generation) it
-                    else it.copy(lastOperationFeedback = "同期に失敗しました: ${e.localizedMessage ?: "通信エラー"}")
+                    else it.copy(lastOperationFeedback = "同期に失敗しました。しばらくしてから再試行してください")
                 }
             } finally {
                 if (accountSessionTracker.matches(guard)) {

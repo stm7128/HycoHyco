@@ -8,6 +8,7 @@ import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
+import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncFailureReason
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncState
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
@@ -220,6 +221,42 @@ class WatchHistorySyncRepositoryImplTest {
             val blocked = repo.sync(WatchHistorySyncTrigger.MANUAL_SYNC)
             assertEquals(4, callCount)
             assertFalse(blocked.requiresRelogin)
+        }
+    }
+
+    @Test
+    fun `保存時の汎用例外は固定文言の失敗サマリーとして記録される`() = runTest {
+        val replies = ArrayDeque(
+            listOf(HttpStatusCode.OK to """{"meta":{"status":200},"data":{"nextCursor":null,"items":[]}}""")
+        )
+        val inner = InMemoryWatchHistorySyncStorage()
+        val storage = object : WatchHistorySyncStorage by inner {
+            override fun commitSyncBatch(
+                accountId: Long,
+                candidates: List<ImportedWatchHistoryRecord>,
+                completedAllPages: Boolean,
+                excludedCount: Int,
+                duplicateCount: Int,
+                nowMs: Long,
+                incompleteMessage: String?,
+            ): WatchHistorySyncSummary = throw IllegalStateException("DB内部エラー user_session=secret")
+        }
+        val tracker = loggedInTracker(backgroundScope, 100L, "cookieA")
+        mockHttp(replies).use { http ->
+            val repo = WatchHistorySyncRepositoryImpl(
+                apiClient = NicoCloudHistoryApiClient(http),
+                storage = storage,
+                libraryRepository = CountingSyncLibraryRepo(),
+                accountSessionTracker = tracker,
+                rateLimitTracker = CloudRateLimitTracker(),
+                retryDelayMs = 0L,
+            )
+            val summary = repo.sync(WatchHistorySyncTrigger.MANUAL_SYNC)
+            assertEquals(WatchHistorySyncStatus.FAILED, summary.status)
+            assertEquals(WatchHistorySyncFailureReason.TRANSIENT_ERROR, summary.failureReason)
+            assertFalse(summary.message.contains("secret"))
+            assertEquals(WatchHistorySyncStatus.FAILED, inner.getSyncState(100L).lastSyncStatus)
+            assertEquals(summary.message, inner.getSyncState(100L).lastSyncMessage)
         }
     }
 

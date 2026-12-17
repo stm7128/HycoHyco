@@ -22,9 +22,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/**
- * ニコニコ動画の HLS ストリーム (AES-128 復号)・コメント・サムネイルを一括保存するダウンローダーコア
- */
+/** ニコニコ動画の HLS ストリーム (AES-128 復号)・コメント・サムネイルを一括保存するダウンローダーコア */
 class OfflineDownloader(
     private val context: Context,
     private val watchApiClient: NicoWatchApiClient,
@@ -38,7 +36,8 @@ class OfflineDownloader(
         val commentsFilePath: String,
         val thumbnailFilePath: String?,
         val mediaSizeBytes: Long,
-        val commentsSizeBytes: Long
+        val commentsSizeBytes: Long,
+        val commentsAvailable: Boolean = true,
     )
 
     private val json = Json { prettyPrint = false; ignoreUnknownKeys = true; coerceInputValues = true }
@@ -53,8 +52,10 @@ class OfflineDownloader(
         val sessionCookie = resolveVerifiedDownloadCookie(authPreferencesDataSource, expectedAccountKey)
         currentCoroutineContext().ensureActive()
         val downloadDir = getDownloadDir(videoId).apply {
-            if (exists()) deleteRecursively()
-            mkdirs()
+            if (exists() && !deleteRecursively()) {
+                throw IOException("保存先ディレクトリを初期化できませんでした")
+            }
+            if (!mkdirs() && !isDirectory) throw IOException("保存先ディレクトリを初期化できませんでした")
         }
         val isAudioOnly = downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU
         val videoFile = File(downloadDir, "video.mp4")
@@ -128,7 +129,7 @@ class OfflineDownloader(
 
         // 4. コメント取得 (85% 〜 95%)
         onProgress(88)
-        saveComments(watchData, commentsFile, sessionCookie)
+        val commentsAvailable = saveComments(watchData, commentsFile, sessionCookie)
         onProgress(96)
 
         // 5. サムネイル保存 (96% 〜 100%)
@@ -144,7 +145,8 @@ class OfflineDownloader(
             commentsFilePath = commentsFile.absolutePath,
             thumbnailFilePath = savedThumbnailPath,
             mediaSizeBytes = totalMediaSize,
-            commentsSizeBytes = commentsFile.length()
+            commentsSizeBytes = commentsFile.length(),
+            commentsAvailable = commentsAvailable
         )
     }
 
@@ -163,8 +165,6 @@ class OfflineDownloader(
         val content = downloadHttp.fetchPlaylist(playlistUrl, domandBid)
         val segments = HlsPlaylistParser.parseMediaPlaylist(content, playlistUrl)
         if (segments.segmentUrls.isEmpty()) return null
-
-        // 暗号化鍵の取得
         val keyBytes = segments.keyInfo?.let { keyInfo ->
             downloadHttp.fetchKey(keyInfo.keyUrl, domandBid)
         }
@@ -189,7 +189,7 @@ class OfflineDownloader(
             for (index in total.indices) {
                 currentCoroutineContext().ensureActive()
                 val segItem = total[index]
-                val encryptedBytes = downloadHttp.fetchBytes(segItem.url, domandBid, OFFLINE_SEGMENT_MAX_BYTES)
+                val encryptedBytes = fetchOfflineSegmentWithRetry(downloadHttp, segItem.url, domandBid)
 
                 val decryptedBytes = if (keyBytes != null) {
                     val iv = segments.keyInfo.ivHex?.let { HlsSegmentDecryptor.parseIvHex(it) }
@@ -223,7 +223,7 @@ class OfflineDownloader(
         watchData: com.github.stm7128.hycohyco.data.model.WatchDataDto,
         commentsFile: File,
         userSessionCookie: String
-    ) {
+    ): Boolean {
         val nvComment = watchData.comment?.nvComment
         val commentsDto = try {
             if (nvComment != null && nvComment.params != null) {
@@ -238,7 +238,16 @@ class OfflineDownloader(
             throw ce
         } catch (_: Exception) { null }
         currentCoroutineContext().ensureActive()
-        commentsFile.writeText(if (commentsDto != null) json.encodeToString(commentsDto) else "{}")
+        // エラー応答も取得失敗として扱い、失敗時はファイルを作らず「コメントなし」と区別する
+        val validDto = commentsDto?.takeIf {
+            it.meta?.status in 200..299 && it.data != null
+        }
+        if (validDto != null) {
+            commentsFile.writeText(json.encodeToString(validDto))
+        } else if (commentsFile.exists()) {
+            commentsFile.delete()
+        }
+        return validDto != null
     }
 
     private suspend fun saveThumbnail(watchData: com.github.stm7128.hycohyco.data.model.WatchDataDto, thumbnailFile: File): String? {

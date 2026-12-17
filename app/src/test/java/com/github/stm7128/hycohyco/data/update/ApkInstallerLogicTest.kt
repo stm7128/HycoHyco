@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 
 class ApkInstallerLogicTest {
 
@@ -37,6 +38,18 @@ class ApkInstallerLogicTest {
     }
 
     @Test
+    fun `転送した実データのダイジェストが検証済みデータと一致する場合だけ許可する`() {
+        val input = byteArrayOf(1, 2, 3)
+        val output = ByteArrayOutputStream()
+        val digest = copyPrivilegedApk(input.inputStream(), output, 3L)
+        val expected = MessageDigest.getInstance("SHA-256").digest(input)
+        assertTrue(isExpectedApkDigest(expected, digest))
+        assertFalse(isExpectedApkDigest(MessageDigest.getInstance("SHA-256").digest(byteArrayOf(9)), digest))
+        assertFalse(isExpectedApkDigest(null, digest))
+        assertFalse(isExpectedApkDigest(byteArrayOf(1), digest))
+    }
+
+    @Test
     fun `pm install-commit は終了コードと成功出力の両方を要求する`() {
         assertTrue(ShizukuInstallUserService.isCommitSuccessful(0, "SUCCESS\n"))
         assertFalse(ShizukuInstallUserService.isCommitSuccessful(1, "Success"))
@@ -51,6 +64,21 @@ class ApkInstallerLogicTest {
             ShizukuInstallUserService.parseInstallSessionId("Success: created install session [1914420212]")
         )
         assertNull(ShizukuInstallUserService.parseInstallSessionId("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"))
+    }
+
+    @Test
+    fun `特権インストールの呼び出し元は自アプリだけを許可する`() {
+        val output = """
+            package:com.example.other uid:10100
+            package:com.github.stm7128.hycohyco uid:10200
+            package:com.github.stm7128.hycohyco.debug uid:10201
+        """.trimIndent()
+        assertEquals(listOf("com.github.stm7128.hycohyco"), parsePackagesForUid(output, 10200))
+        assertTrue(isAllowedInstallerCaller(parsePackagesForUid(output, 10200)))
+        assertTrue(isAllowedInstallerCaller(parsePackagesForUid(output, 10201)))
+        assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 10100)))
+        assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 2000)))
+        assertFalse(isAllowedInstallerCaller(emptyList()))
     }
 
     @Test

@@ -5,6 +5,7 @@
 
 ## Interface
 - `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: アプリ共通シングルトン `sharedOkHttpClient` と `sharedKtorClient` を提供する。
+- `[ApiResponseSizeLimit.kt:ApiResponseSizeLimit]`: Ktor 専用 OkHttp クライアントの API 応答読み込みを展開後 32 MiB で制限する。
 - `[NicoApiCommon.kt:NicoApiConstants]`, `[NicoApiCommon.kt:applyNicoHeaders]`, `[NicoApiCommon.kt:NicoApiException]`, `[NicoApiCommon.kt:ensureSuccess]`, `[NicoApiCommon.kt:toDomainComments]`: 共通定数、認証/フロントエンドヘッダ付与、HTTP ステータス検証、`NvCommentResponseRootDto` から `List<CommentItem>` への変換を提供する。
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]`: `fetchMe()` でログイン中ユーザープロフィールを取得する。
 - `[NicoWatchApiClient.kt:NicoWatchApiClient]`: `fetchWatchData()`（Watch v3 / v3_guest と `nicosid` 取得）および `fetchDomandHlsAccessRight()`（HLS マスターURL と `domand_bid` Cookie 取得）を提供する。
@@ -29,10 +30,14 @@
 
 ## Invariants
 - `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: 単一の `OkHttpClient`（`ConnectionPool(8, 5, MINUTES)`, connect 10s / read 15s / write 15s）と Ktor `HttpClient`（`ignoreUnknownKeys = true`, `isLenient = true`, `coerceInputValues = true`, `requestTimeoutMillis = 15_000L`）をアプリ全体で共有する。
+- `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: OkHttp と Ktor の自動リダイレクトを無効化し、Cookie・認可ヘッダーを予期しない転送先へ引き継がない。API がリダイレクトを返した場合はその応答を失敗として扱う。
 - `[NicoApiCommon.kt:applyNicoHeaders]`: `X-Frontend-Id = "6"`, `X-Frontend-Version = "0"` を付与し、`userSessionCookie` が非空なら `user_session=` 形式へ正規化して `Cookie` ヘッダに設定する。
 - `[NicoApiCommon.kt:ensureSuccess]`: HTTP 2xx 以外では `[NicoApiCommon.kt:NicoApiException]` をスローする。
 - `[NicoApiCommon.kt:toDomainComments]`: 変換後の `CommentItem` リストは `vposMs` 昇順でソートされる。
 - `[NicoWatchApiClient.kt:fetchWatchData]`: `userSessionCookie` の有無で `v3` と `v3_guest` を切り替え、`Accept: */*` を指定して 406 応答を回避する。
+- `[NicoTrustedUrls.kt:requireNicoVideoId]`, `[NicoTrustedUrls.kt:requireSafePathSegment]`: 動画 ID と不透明 ID を URL パスへ埋め込む前に形式検証し、パス区切り・クエリ注入を拒否する。Watch / Domand およびニコる解除で使用する。
+- `[BoundedResponseBody.kt:bodyAsBoundedText]`: Ktor 応答本文をストリームから読み、申告長と展開後の実読み取り量を上限内に制限して UTF-8 テキスト化する。Watch v3 は 8 MiB を上限とする。
+- `[ApiResponseSizeLimit.kt:ApiResponseSizeLimit]`: Ktor 共通 API クライアント専用の OkHttp 派生クライアントで、HTTP 応答の申告長と展開後のストリーム読み取り量を 32 MiB に制限する。API ごとの通常応答を大きく上回る共通上限で過大応答を防ぐ。
 - `[NicoCommentApiClient.kt:fetchThreads]` および `[NicoInteractionApiClient.kt]` のコメント変更系（`postComment`, `deleteComment`, `postNicoru`）: 共通の `nicoCommentEndpointUrl` で `nicovideo.jp`、`dmc.nico`、`nimg.jp` と各サブドメインの既定ポート 443 HTTPS（クエリ・フラグメント・ユーザー情報なし）を検証し、`followRedirects = false` の派生クライアントで送信する。`fetchThreads` の応答は申告長と実データの両方を 16 MiB 以下に制限する。
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。

@@ -86,7 +86,9 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
 
     private suspend fun decodeMutation(response: HttpResponse): MylistMutationResponseDto {
         response.ensureSuccess("マイリストの変更")
-        val result = NicoApiConstants.sharedJsonParser.decodeFromString<MylistMutationResponseDto>(response.bodyAsText())
+        val result = NicoApiConstants.sharedJsonParser.decodeFromString<MylistMutationResponseDto>(
+            response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES)
+        )
         if (result.meta.status !in 200..299) {
             throw NicoApiException(result.meta.status, "マイリストを変更できませんでした（${result.meta.status}）")
         }

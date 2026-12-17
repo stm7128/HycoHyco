@@ -39,7 +39,7 @@ class BackupRoundTripAndRollbackTest {
                     id = "pl1",
                     title = "リスト",
                     items = listOf(
-                        BackupPlaylistItemDto(videoId = "sm9", thumbnailUrl = "https://example.com/a.jpg"),
+                        BackupPlaylistItemDto(videoId = "sm9", thumbnailUrl = "https://nicovideo.cdn.nimg.jp/thumbnails/9/9.jpg"),
                         BackupPlaylistItemDto(videoId = "../bad", thumbnailUrl = "https://example.com/b.jpg"),
                         BackupPlaylistItemDto(videoId = "sm10", thumbnailUrl = "http://insecure.example/c.jpg"),
                     ),
@@ -54,6 +54,12 @@ class BackupRoundTripAndRollbackTest {
 
         val reimported = decodePreparedBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }
         assertEquals(preparedExport.root.playlists, reimported.root.playlists)
+        // 許可ドメインのサムネイルは保持し、HTTP のサムネイルは補正で除去する。
+        assertEquals(
+            "https://nicovideo.cdn.nimg.jp/thumbnails/9/9.jpg",
+            reimported.root.playlists.single().items[0].thumbnailUrl,
+        )
+        assertEquals("", reimported.root.playlists.single().items[1].thumbnailUrl)
         assertEquals(1.0f, reimported.root.danmakuSettings.alpha)
         assertEquals(0.5f, reimported.root.danmakuSettings.scale)
         assertEquals(2.0f, reimported.root.danmakuSettings.speedScale)

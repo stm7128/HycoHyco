@@ -81,9 +81,10 @@ class NicoCloudHistoryApiClient(
         userSessionCookie: String,
         target: String
     ): Result<Unit> = suspendRunCatching {
+        val safeTarget = if (target == "all") target else requireNicoVideoId(target)
         val response = httpClient.delete("https://nvapi.nicovideo.jp/v2/users/me/watch/history") {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/my/history/video")
-            parameter("target", target)
+            parameter("target", safeTarget)
         }
         response.ensureSuccess("deleteWatchHistory")
     }
@@ -112,9 +113,10 @@ class NicoCloudHistoryApiClient(
         userSessionCookie: String,
         videoId: String
     ): Result<Unit> = suspendRunCatching {
+        val safeVideoId = requireNicoVideoId(videoId)
         val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/likes/items") {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/my/history/like")
-            parameter("videoId", videoId)
+            parameter("videoId", safeVideoId)
         }
         response.ensureSuccess("unlikeVideo")
     }
@@ -177,7 +179,8 @@ class NicoCloudHistoryApiClient(
         userSessionCookie: String,
         nicoruId: String
     ): Result<Unit> = suspendRunCatching {
-        val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/nicoru/send/$nicoruId") {
+        val safeId = requireSafePathSegment(nicoruId)
+        val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/nicoru/send/$safeId") {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/my/nicoru/active")
         }
         response.ensureSuccess("deleteNicoruSend")

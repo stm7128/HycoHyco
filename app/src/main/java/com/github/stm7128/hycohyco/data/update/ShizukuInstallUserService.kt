@@ -1,9 +1,11 @@
 package com.github.stm7128.hycohyco.data.update
 
+import android.os.Binder
 import android.os.ParcelFileDescriptor
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.concurrent.FutureTask
 import kotlin.system.exitProcess
 
@@ -14,12 +16,34 @@ import kotlin.system.exitProcess
 class ShizukuInstallUserService : IApkInstallUserService.Stub() {
 
     override fun destroy() {
-        exitProcess(0)
+        // バインダが漏れた場合に第三者からサービスを止められないよう、呼び出し元を確認する
+        if (isAllowedCaller()) exitProcess(0)
     }
 
-    override fun installApk(pfd: ParcelFileDescriptor?, sizeBytes: Long): String {
+    /** 呼び出し元 UID が自アプリ（debug ビルド含む）のものかを確認する。 */
+    private fun isAllowedCaller(): Boolean = try {
+        val result = runPmCommand(listOf("pm", "list", "packages", "-U"))
+        result.exitCode == 0 &&
+            isAllowedInstallerCaller(parsePackagesForUid(result.output, Binder.getCallingUid()))
+    } catch (_: Exception) {
+        false
+    }
+
+    override fun installApk(
+        pfd: ParcelFileDescriptor?,
+        sizeBytes: Long,
+        expectedDigest: ByteArray?,
+    ): String {
+        if (!isAllowedCaller()) {
+            pfd?.close()
+            return "$ERROR_PREFIX 呼び出し元を確認できませんでした"
+        }
         if (pfd == null) {
             return "$ERROR_PREFIX 無効な APK ファイル記述子です"
+        }
+        if (expectedDigest == null || expectedDigest.size != SHA_256_DIGEST_BYTES) {
+            pfd.close()
+            return "$ERROR_PREFIX APK の検証用ダイジェストが不正です"
         }
         return pfd.use { descriptor ->
             if (!isValidPrivilegedApkSize(sizeBytes, descriptor.statSize)) {
@@ -36,13 +60,17 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
 
             var committed = false
             try {
-                val writeResult = try {
+                val write = try {
                     writeApk(descriptor, sizeBytes, sessionId)
                 } catch (e: Exception) {
                     return@use "$ERROR_PREFIX APK データの書き込みに失敗しました: ${e.message.orEmpty()}"
                 }
-                if (writeResult.exitCode != 0) {
-                    return@use "$ERROR_PREFIX APK の書き込みに失敗しました (${writeResult.exitCode}): ${writeResult.output.trim()}"
+                if (write.result.exitCode != 0) {
+                    return@use "$ERROR_PREFIX APK の書き込みに失敗しました (${write.result.exitCode}): ${write.result.output.trim()}"
+                }
+                // 検証後にキャッシュが差し替わっていた場合は、確定せずセッションを破棄する。
+                if (!isExpectedApkDigest(expectedDigest, write.digest)) {
+                    return@use "$ERROR_PREFIX APK データが検証済みデータと一致しません"
                 }
 
                 val commitResult = runPmCommand(listOf("pm", "install-commit", sessionId))
@@ -59,7 +87,7 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
         descriptor: ParcelFileDescriptor,
         sizeBytes: Long,
         sessionId: String
-    ): PmCommandResult {
+    ): ApkWriteResult {
         val writeProcess = ProcessBuilder(
             "pm", "install-write", "-S", sizeBytes.toString(), sessionId, "base.apk", "-"
         ).redirectErrorStream(true).start()
@@ -67,12 +95,12 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
         val readOutput = FutureTask { writeProcess.inputStream.bufferedReader().use { it.readText() } }
         try {
             Thread(readOutput, "pm-install-write-output").start()
-            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+            val digest = ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                 writeProcess.outputStream.use { output -> copyPrivilegedApk(input, output, sizeBytes) }
             }
             val output = readOutput.get()
             val exitCode = writeProcess.waitFor()
-            return PmCommandResult(exitCode, output)
+            return ApkWriteResult(PmCommandResult(exitCode, output), digest)
         } finally {
             if (writeProcess.isAlive) writeProcess.destroyForcibly()
             readOutput.cancel(true)
@@ -87,6 +115,8 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
     }
 
     private data class PmCommandResult(val exitCode: Int, val output: String)
+
+    private data class ApkWriteResult(val result: PmCommandResult, val digest: ByteArray)
 
     private fun runPmCommand(command: List<String>): PmCommandResult {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
@@ -113,14 +143,43 @@ internal const val MAX_APK_SIZE_BYTES = ApkUpdateDownloader.MAX_APK_BYTES
 internal fun isValidPrivilegedApkSize(declaredSize: Long, fileSize: Long): Boolean =
     declaredSize in 1..MAX_APK_SIZE_BYTES && (fileSize == -1L || declaredSize == fileSize)
 
-internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declaredSize: Long) {
+internal const val SHA_256_DIGEST_BYTES = 32
+
+internal fun isExpectedApkDigest(expectedDigest: ByteArray?, actualDigest: ByteArray): Boolean =
+    expectedDigest != null &&
+        expectedDigest.size == SHA_256_DIGEST_BYTES &&
+        MessageDigest.isEqual(expectedDigest, actualDigest)
+
+/** 転送した実データの SHA-256 を返し、呼び出し側で検証済みダイジェストと照合する。 */
+internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declaredSize: Long): ByteArray {
+    val hash = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var remaining = declaredSize
     while (remaining > 0L) {
         val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
         if (count == -1) throw IOException("APK データが申告サイズより短くなっています")
+        hash.update(buffer, 0, count)
         output.write(buffer, 0, count)
         remaining -= count
     }
     if (input.read() != -1) throw IOException("APK データが申告サイズを超えています")
+    return hash.digest()
 }
+
+private val ALLOWED_INSTALLER_CALLER_PACKAGES = setOf(
+    "com.github.stm7128.hycohyco",
+    "com.github.stm7128.hycohyco.debug",
+)
+
+/** 特権インストールを依頼できるのは自アプリだけに限る。 */
+internal fun isAllowedInstallerCaller(packages: Collection<String>): Boolean =
+    packages.isNotEmpty() && packages.all { it in ALLOWED_INSTALLER_CALLER_PACKAGES }
+
+/** `pm list packages -U` の出力から指定 UID のパッケージ名を取り出す。 */
+internal fun parsePackagesForUid(output: String, uid: Int): List<String> =
+    output.lineSequence().mapNotNull { line ->
+        val parts = line.trim().split(Regex("\\s+"))
+        val name = parts.firstOrNull()?.removePrefix("package:") ?: return@mapNotNull null
+        val lineUid = parts.getOrNull(1)?.removePrefix("uid:")?.toIntOrNull()
+        name.takeIf { lineUid == uid && it.isNotEmpty() }
+    }.toList()

@@ -1,8 +1,8 @@
-package com.github.stm7128.hycohyco.data.backup
+package com.github.stm7128.hycohyco.domain.util
 
 import java.util.regex.PatternSyntaxException
 
-internal const val MAX_IMPORTED_REGEX_LENGTH = 200
+const val MAX_NG_REGEX_LENGTH = 200
 private const val MAX_REPEAT_COUNT = 200
 private const val MAX_FINITE_REPEAT_CHOICES = 128
 
@@ -10,8 +10,8 @@ private const val MAX_FINITE_REPEAT_CHOICES = 128
 private val supportedGroupPrefix = Regex("""\(\?(?::|<[A-Za-z][A-Za-z0-9]*>|[idmsuU]*-?[idmsuU]+[:)])""")
 private val countedRepeat = Regex("""\{([0-9]+)(?:,([0-9]*))?}""")
 
-internal fun compileImportedNgRegex(pattern: String): Regex? {
-    if (pattern.length > MAX_IMPORTED_REGEX_LENGTH || !hasSafeRegexStructure(pattern)) return null
+fun compileSafeNgRegex(pattern: String): Regex? {
+    if (pattern.length > MAX_NG_REGEX_LENGTH || !hasSafeRegexStructure(pattern)) return null
     return try {
         Regex(pattern)
     } catch (_: PatternSyntaxException) {

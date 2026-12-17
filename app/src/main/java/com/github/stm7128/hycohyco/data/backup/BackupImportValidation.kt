@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.data.backup
 
-import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
-import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
+import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -93,9 +92,11 @@ private fun sanitizeBackupPayload(
     var excludedPlaylistVideos = 0
     var excludedHistoryVideos = 0
     var excludedSearches = 0
-    var adjustedPlaylistUrls = 0
-    var adjustedHistoryUrls = 0
+    var adjustedPlaylistFields = 0
+    var adjustedHistoryFields = 0
+    var adjustedSearchFields = 0
     var adjustedSettings = 0
+    var adjustedPlayerSettings = 0
 
     val sanitizedPlaylists = root.playlists.map { playlist ->
         val validItems = ArrayList<BackupPlaylistItemDto>(playlist.items.size)
@@ -105,10 +106,31 @@ private fun sanitizeBackupPayload(
                 continue
             }
             val safeThumb = validatedThumbnailUrl(item.thumbnailUrl)
-            if (safeThumb != item.thumbnailUrl) adjustedPlaylistUrls++
-            validItems.add(item.copy(thumbnailUrl = safeThumb))
+            if (safeThumb != item.thumbnailUrl) adjustedPlaylistFields++
+            val safeItem = item.copy(
+                title = item.title.take(MAX_BACKUP_TITLE_LENGTH),
+                ownerName = item.ownerName.take(MAX_BACKUP_OWNER_LENGTH),
+                thumbnailUrl = safeThumb,
+                durationMs = item.durationMs.coerceIn(0L, MAX_BACKUP_DURATION_MS),
+                orderIndex = item.orderIndex.coerceAtLeast(0),
+                addedAt = validatedTimestamp(item.addedAt),
+                viewCounter = item.viewCounter.coerceAtLeast(0),
+                commentCounter = item.commentCounter.coerceAtLeast(0),
+                likeCounter = item.likeCounter.coerceAtLeast(0),
+                mylistCounter = item.mylistCounter.coerceAtLeast(0),
+            )
+            if (safeItem.copy(thumbnailUrl = item.thumbnailUrl) != item) adjustedPlaylistFields++
+            validItems.add(safeItem)
         }
-        playlist.copy(items = validItems)
+        val safePlaylist = playlist.copy(
+            id = playlist.id.take(MAX_BACKUP_ID_LENGTH),
+            title = playlist.title.take(MAX_BACKUP_TITLE_LENGTH),
+            createdAt = validatedTimestamp(playlist.createdAt),
+            updatedAt = validatedTimestamp(playlist.updatedAt),
+            items = validItems,
+        )
+        if (safePlaylist.copy(items = playlist.items) != playlist) adjustedPlaylistFields++
+        safePlaylist
     }
 
     val sanitizedHistory = ArrayList<BackupWatchHistoryDto>(root.watchHistory.size)
@@ -118,25 +140,59 @@ private fun sanitizeBackupPayload(
             continue
         }
         val safeThumb = validatedThumbnailUrl(entry.thumbnailUrl)
-        if (safeThumb != entry.thumbnailUrl) adjustedHistoryUrls++
-        sanitizedHistory.add(entry.copy(thumbnailUrl = safeThumb))
+        if (safeThumb != entry.thumbnailUrl) adjustedHistoryFields++
+        val safeDurationMs = entry.durationMs.coerceIn(0L, MAX_BACKUP_DURATION_MS)
+        val safeEntry = entry.copy(
+            title = entry.title.take(MAX_BACKUP_TITLE_LENGTH),
+            ownerName = entry.ownerName.take(MAX_BACKUP_OWNER_LENGTH),
+            thumbnailUrl = safeThumb,
+            durationMs = safeDurationMs,
+            // 再生位置は動画長を超えない範囲に収める（動画長不明時は上限のみ）
+            lastPositionMs = entry.lastPositionMs.coerceIn(
+                0L,
+                if (safeDurationMs > 0L) safeDurationMs else MAX_BACKUP_DURATION_MS,
+            ),
+            lastWatchedAt = validatedTimestamp(entry.lastWatchedAt),
+            viewCounter = entry.viewCounter.coerceAtLeast(0),
+            commentCounter = entry.commentCounter.coerceAtLeast(0),
+            likeCounter = entry.likeCounter.coerceAtLeast(0),
+            mylistCounter = entry.mylistCounter.coerceAtLeast(0),
+        )
+        if (safeEntry.copy(thumbnailUrl = entry.thumbnailUrl) != entry) adjustedHistoryFields++
+        sanitizedHistory.add(safeEntry)
     }
 
     val sanitizedSearch = root.searchHistory.filter { item ->
         val keep = item.keyword.isNotBlank()
         if (!keep) excludedSearches++
         keep
+    }.map { item ->
+        val safeItem = item.copy(
+            keyword = item.keyword.take(MAX_BACKUP_SEARCH_LENGTH),
+            searchedAt = validatedTimestamp(item.searchedAt),
+        )
+        if (safeItem != item) adjustedSearchFields++
+        safeItem
     }
 
+    // 長すぎる NG 項目は切り詰めると一致範囲が変わるため、補正ではなく除外する
     val uniqueUserIds = root.ngConfig.ngUserIds.distinct()
+        .filter { it.isNotBlank() && it.length <= MAX_BACKUP_NG_USER_ID_LENGTH }
     val uniqueWords = root.ngConfig.ngWords.distinct()
+        .filter { it.isNotBlank() && it.length <= MAX_BACKUP_NG_WORD_LENGTH }
+    val excludedNgEntries =
+        (root.ngConfig.ngUserIds.distinct().size - uniqueUserIds.size) +
+            (root.ngConfig.ngWords.distinct().size - uniqueWords.size)
+    val safeMinScoreThreshold = root.ngConfig.minScoreThreshold
+        .coerceIn(MIN_BACKUP_NG_SCORE_THRESHOLD, MAX_BACKUP_NG_SCORE_THRESHOLD)
+    val adjustedNgFields = if (safeMinScoreThreshold != root.ngConfig.minScoreThreshold) 1 else 0
     val seenRegexPatterns = HashSet<String>()
     val compiledRegexes = ArrayList<Regex>(root.ngConfig.ngRegexPatterns.size)
     val validRegexPatterns = ArrayList<String>(root.ngConfig.ngRegexPatterns.size)
     var excludedRegexes = 0
     for (pattern in root.ngConfig.ngRegexPatterns) {
         if (!seenRegexPatterns.add(pattern)) continue
-        val compiled = compileImportedNgRegex(pattern)
+        val compiled = compileSafeNgRegex(pattern)
         if (compiled != null) {
             compiledRegexes.add(compiled)
             validRegexPatterns.add(pattern)
@@ -151,6 +207,9 @@ private fun sanitizeBackupPayload(
     if (clampedAlpha != root.danmakuSettings.alpha) adjustedSettings++
     if (clampedScale != root.danmakuSettings.scale) adjustedSettings++
     if (clampedSpeed != root.danmakuSettings.speedScale) adjustedSettings++
+    val safeSeekSeconds = root.playerSettings.doubleTapSeekSeconds
+        .coerceIn(MIN_BACKUP_DOUBLE_TAP_SEEK_SECONDS, MAX_BACKUP_DOUBLE_TAP_SEEK_SECONDS)
+    if (safeSeekSeconds != root.playerSettings.doubleTapSeekSeconds) adjustedPlayerSettings++
 
     val sectionReports = BackupSectionReports(
         danmakuSettings = BackupValidationReport(
@@ -160,31 +219,42 @@ private fun sanitizeBackupPayload(
             ),
         ),
         ngConfig = BackupValidationReport(
-            excludedItemCount = excludedRegexes,
+            excludedItemCount = excludedRegexes + excludedNgEntries,
+            adjustedFieldCount = adjustedNgFields,
             exclusionReasons = listOfNotNull(
                 if (excludedRegexes > 0) "不正または危険なNG正規表現:${excludedRegexes}件" else null,
+                if (excludedNgEntries > 0) "空白または長すぎるNGワード・ユーザーID:${excludedNgEntries}件" else null,
+                if (adjustedNgFields > 0) "NGスコア閾値の範囲補正:${adjustedNgFields}件" else null,
+            ),
+        ),
+        playerSettings = BackupValidationReport(
+            adjustedFieldCount = adjustedPlayerSettings,
+            exclusionReasons = listOfNotNull(
+                if (adjustedPlayerSettings > 0) "シーク秒数の範囲補正:${adjustedPlayerSettings}件" else null,
             ),
         ),
         playlists = BackupValidationReport(
             excludedItemCount = excludedPlaylistVideos,
-            adjustedFieldCount = adjustedPlaylistUrls,
+            adjustedFieldCount = adjustedPlaylistFields,
             exclusionReasons = buildList {
                 if (excludedPlaylistVideos > 0) add("不正な動画ID(プレイリスト):${excludedPlaylistVideos}件")
-                if (adjustedPlaylistUrls > 0) add("サムネイルURL補正(プレイリスト):${adjustedPlaylistUrls}件")
+                if (adjustedPlaylistFields > 0) add("プレイリスト項目の長さ/URL補正:${adjustedPlaylistFields}件")
             },
         ),
         watchHistory = BackupValidationReport(
             excludedItemCount = excludedHistoryVideos,
-            adjustedFieldCount = adjustedHistoryUrls,
+            adjustedFieldCount = adjustedHistoryFields,
             exclusionReasons = buildList {
                 if (excludedHistoryVideos > 0) add("不正な動画ID(履歴):${excludedHistoryVideos}件")
-                if (adjustedHistoryUrls > 0) add("サムネイルURL補正(履歴):${adjustedHistoryUrls}件")
+                if (adjustedHistoryFields > 0) add("履歴項目の長さ/URL補正:${adjustedHistoryFields}件")
             },
         ),
         searchHistory = BackupValidationReport(
             excludedItemCount = excludedSearches,
+            adjustedFieldCount = adjustedSearchFields,
             exclusionReasons = listOfNotNull(
                 if (excludedSearches > 0) "空白の検索履歴:${excludedSearches}件" else null,
+                if (adjustedSearchFields > 0) "検索履歴の文字列長補正:${adjustedSearchFields}件" else null,
             ),
         ),
     )
@@ -195,7 +265,9 @@ private fun sanitizeBackupPayload(
             scale = clampedScale,
             speedScale = clampedSpeed,
         ),
+        playerSettings = root.playerSettings.copy(doubleTapSeekSeconds = safeSeekSeconds),
         ngConfig = root.ngConfig.copy(
+            minScoreThreshold = safeMinScoreThreshold,
             ngUserIds = uniqueUserIds,
             ngWords = uniqueWords,
             ngRegexPatterns = validRegexPatterns,
@@ -214,30 +286,6 @@ private fun sanitizeBackupPayload(
 }
 
 private const val SUPPORTED_BACKUP_VERSION = 1
-
-private fun validatedThumbnailUrl(value: String): String =
-    if (value.isEmpty() || parseHttpsUrl(value) != null) value else ""
-
-internal fun encodeBackupForExport(
-    json: Json,
-    root: BackupRootDto,
-    searchHistory: List<SearchHistoryItem>,
-): ByteArray = encodeBackupForExportWithReport(json, root, searchHistory).first
-
-internal fun encodeBackupForExportWithReport(
-    json: Json,
-    root: BackupRootDto,
-    searchHistory: List<SearchHistoryItem>,
-): Pair<ByteArray, PreparedBackupPayload> {
-    val search = searchHistory.map { item ->
-        BackupSearchHistoryDto(keyword = item.keyword, isPinned = item.isPinned, searchedAt = item.searchedAt)
-    }
-    return encodeValidatedBackupForExport(json, root.copy(searchHistory = search))
-}
-
-internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
-internal const val MAX_BACKUP_RECORDS = 50_000
-internal const val MAX_BACKUP_NG_ENTRIES = 2_000
 
 /** 申告サイズ、実際の UTF-8 バイト数、復元対象の件数をストレージへの反映前に検証する。 */
 internal fun decodeBackupForImport(json: Json, declaredSize: Long, openInput: () -> InputStream): BackupRootDto =

@@ -116,4 +116,11 @@ interface DownloadRepository {
      * @return 復元されたコメントリスト (vposMs 昇順ソート済み)
      */
     fun loadLocalComments(commentsFilePath: String?): List<CommentItem>
+
+    /** コメント本文と実際の読込成否を返す。 */
+    fun loadLocalCommentsResult(commentsFilePath: String?): LocalCommentsLoadResult =
+        runCatching { loadLocalComments(commentsFilePath) }
+            .fold({ LocalCommentsLoadResult(it, true) }, { LocalCommentsLoadResult(emptyList(), false) })
 }
+
+data class LocalCommentsLoadResult(val comments: List<CommentItem>, val available: Boolean)

@@ -72,20 +72,13 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
     val initialSettings = uiState.value.danmakuSettings
     val isPortrait = DanmakuRenderPipeline.isPortraitVideo(targetVideoId)
     danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
-    danmakuLayoutGeneration++
-
     updatePlayerUiState {
         it.copy(
             comments = optimisticList,
-            danmakuRenderItems = DanmakuRenderPipeline.filterAndBuild(
-                rawComments = optimisticList,
-                ngConfig = initialNgConfig,
-                settings = initialSettings,
-                isPortraitMode = isPortrait,
-            ),
             isCommentSubmitting = true,
         )
     }
+    launchDanmakuRecompute(initialNgConfig, initialSettings)
 
     fun isStillCurrent(): Boolean =
         isSessionCurrent(guard) && requestCoordinator.isVideoGenerationCurrent(targetVideoId, playGen)
@@ -127,6 +120,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                 commentDraftStore.clearDraft(accountKey, targetVideoId)
                 danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
                 danmakuLayoutGeneration++
+                var needsRecompute = false
                 updatePlayerUiState { current ->
                     if (!isStillCurrent()) return@updatePlayerUiState current
                     val latestList = current.comments.map {
@@ -135,24 +129,18 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                     val canReuse = latestList == finalComments &&
                         current.ngConfig == snapshot.ngConfig &&
                         !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
-                    val latestRender = if (canReuse) {
-                        newRenderItems
-                    } else {
-                        DanmakuRenderPipeline.filterAndBuild(
-                            rawComments = latestList,
-                            ngConfig = current.ngConfig,
-                            settings = current.danmakuSettings,
-                            isPortraitMode = isPortrait,
-                        )
-                    }
+                    // 事前計算を再利用できない場合はメインスレッドで再計算せず、
+                    // リスト反映後に非同期再計算へ委ねる
+                    needsRecompute = !canReuse
                     current.copy(
                         comments = latestList,
-                        danmakuRenderItems = latestRender,
+                        danmakuRenderItems = if (canReuse) newRenderItems else current.danmakuRenderItems,
                         isCommentSubmitting = false,
                         isCommentInputSheetVisible = false,
                         activeCommentDraft = CommentDraft(),
                     )
                 }
+                if (needsRecompute && isStillCurrent()) launchDanmakuRecompute()
             }.onFailure { error ->
                 if (!isStillCurrent()) return@launch
                 rollbackComment(tempId, targetVideoId, "コメント投稿失敗: ${error.localizedMessage ?: "エラー"}")
@@ -172,22 +160,15 @@ private fun PlayerViewModel.rollbackComment(
     errorMsg: String,
 ) {
     danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
-    danmakuLayoutGeneration++
     updatePlayerUiState { current ->
         val restored = current.comments.filterNot { it.id == tempId }
-        val restoredRenderItems = DanmakuRenderPipeline.filterAndBuild(
-            rawComments = restored,
-            ngConfig = current.ngConfig,
-            settings = current.danmakuSettings,
-            isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(videoId),
-        )
         current.copy(
             comments = restored,
-            danmakuRenderItems = restoredRenderItems,
             isCommentSubmitting = false,
             userFeedbackMessage = errorMsg,
         )
     }
+    launchDanmakuRecompute()
 }
 
 /**
@@ -210,20 +191,17 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
         isSessionCurrent(guard) && requestCoordinator.isVideoGenerationCurrent(targetVideoId, playGen)
 
     val isPortrait = DanmakuRenderPipeline.isPortraitVideo(targetVideoId)
-    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
-    danmakuLayoutGeneration++
 
-    // 0ms 即時ローカル消去
+    // リストと対象の描画アイテムだけ即時消去し、全件の再計算は非同期に委ねる。
+    // launchDanmakuRecompute が旧ジョブ取消と世代更新を行うため、
+    // 削除前の計算結果で対象が復活することはない
     updatePlayerUiState { current ->
-        val remaining = current.comments.filterNot { it.id == comment.id }
-        val render = DanmakuRenderPipeline.filterAndBuild(
-            rawComments = remaining,
-            ngConfig = current.ngConfig,
-            settings = current.danmakuSettings,
-            isPortraitMode = isPortrait,
+        current.copy(
+            comments = current.comments.filterNot { it.id == comment.id },
+            danmakuRenderItems = current.danmakuRenderItems.filterNot { it.comment.id == comment.id },
         )
-        current.copy(comments = remaining, danmakuRenderItems = render)
     }
+    launchDanmakuRecompute()
 
     val job = scope.launch {
         repo.deleteComment(
@@ -249,28 +227,23 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
             if (!isStillCurrent()) return@launch
             danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
             danmakuLayoutGeneration++
+            var needsRecompute = false
             updatePlayerUiState { current ->
                 if (!isStillCurrent()) return@updatePlayerUiState current
                 val latestList = insertRestoredComment(current.comments, comment)
                 val canReuse = latestList == restoredSnapshotList &&
                     current.ngConfig == snapshot.ngConfig &&
                     !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
-                val finalRender = if (canReuse) {
-                    restoredRender
-                } else {
-                    DanmakuRenderPipeline.filterAndBuild(
-                        rawComments = latestList,
-                        ngConfig = current.ngConfig,
-                        settings = current.danmakuSettings,
-                        isPortraitMode = isPortrait,
-                    )
-                }
+                // 事前計算を再利用できない場合はメインスレッドで再計算せず、
+                // リスト反映後に非同期再計算へ委ねる
+                needsRecompute = !canReuse
                 current.copy(
                     comments = latestList,
-                    danmakuRenderItems = finalRender,
+                    danmakuRenderItems = if (canReuse) restoredRender else current.danmakuRenderItems,
                     userFeedbackMessage = "コメント削除失敗: ${error.localizedMessage ?: "エラー"}",
                 )
             }
+            if (needsRecompute && isStillCurrent()) launchDanmakuRecompute()
         }
     }
     commentDeleteJobs.add(job)

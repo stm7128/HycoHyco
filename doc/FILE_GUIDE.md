@@ -65,6 +65,7 @@
 | `HycoHttpClientProvider.kt` | アプリ共通の単一 `OkHttpClient` および Ktor `HttpClient` インスタンスを一元提供（コネクションプール共有・JSON 設定） |
 | `NicoApiCommon.kt` | ニコニコ各 API 共通定数（`NicoApiConstants`）・標準ヘッダー適用ヘルパー・共通 `Json` パーサー |
 | `BoundedResponseBody.kt` | HTTP 応答の申告長と実ストリーム読み取り量を上限バイト数以内に制限する読み取りヘルパー |
+| `ApiResponseSizeLimit.kt` | Ktor 経由の API 応答を展開後 32 MiB までに制限する OkHttp インターセプター |
 | `NicoTrustedUrls.kt` | 公式ドメイン（`nicovideo.jp`・`dmc.nico`・`nimg.jp`）の HTTPS 検証およびコメント API URL ビルダー |
 | `NicoAuthApiClient.kt` | ログイン中のアカウントプロフィール（`/v1/users/me`）取得・セッション検証クライアント |
 | `NicoCloudApiClient.kt` | 公式クラウドライブラリ API（マイリスト一覧・追加/削除・フォロー新着タイムライン）クライアント |
@@ -137,13 +138,14 @@
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
-| `data/backup/BackupNgRegexValidator.kt` | インポート対象 NG 正規表現の文字数上限・静的構造検査（ReDoS 耐性）とコンパイルヘルパー |
+| `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ検証と書き出し用ラッパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
 | `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
+| `data/download/OfflineSegmentFetcher.kt` | 一時的な通信例外に限り HLS セグメントを一度だけ再取得するヘルパー（4xx と取消は再試行しない） |
 | `data/download/OfflineDownloadHttp.kt` | リダイレクト無効・公式 HTTPS 限定・応答サイズ上限および AES-128 鍵長（16 バイト）検証付きオフライン DL HTTP ヘルパー |
 | `data/download/OfflineDownloadManager.kt` | `Mutex` 下での起動時 DL 復旧（空 ID UUID 採番含む）、IO 上でのアカウント識別・予約 ID 付与付き単体・一括予約、サービス起動および同期 3 分類確認を行う |
 | `data/download/OfflineDownloadRecovery.kt` | 起動時 DL 復旧計画、予約一致付き失敗遷移・空 `reservationId` UUID 補完および DL 実行直前のセッション照合ロジック |
@@ -249,6 +251,7 @@
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
 | `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
+| `domain/util/SafeNgRegex.kt` | 設定保存・読込とバックアップ復元で共通の NG 正規表現検証（文字数上限・ReDoS 耐性の静的構造検査とコンパイル） |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
 
 ---
@@ -259,6 +262,7 @@
 | :--- | :--- |
 | `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
 | `NicoPlaybackSourceBuilder.kt` | Domand HLS 再生用 `HlsMediaSource` ビルダー |
+| `NicoHlsHttp.kt` | HLS の全リソース要求を許可済み HTTPS 配信先に限定し、`domand_bid` Cookie を Domand 配信先だけへ送る OkHttp クライアント |
 | `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード |
 | `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |

@@ -138,7 +138,7 @@ internal suspend fun executeReservedDownload(
         mediaSize = result.mediaSizeBytes,
         commentsSize = result.commentsSizeBytes,
     )
-    if (completed) item.title else null
+    if (completed) item.title + if (result.commentsAvailable) "" else "（コメント未保存）" else null
 }
 
 /** 予約識別子が一致する未完了レコードに限り、途中ファイル削除と失敗記録を行い通知用 DB タイトルを返す。 */

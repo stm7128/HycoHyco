@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncScheduler
 import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncSettingsController
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,19 +47,26 @@ class WatchHistoryAutoSyncCoordinator(
             .map { it.generation to (it.session.takeIf { s -> s.isLoggedIn }?.userId ?: 0L) }
             .distinctUntilChanged()
             .onEach { (gen, accountId) ->
-                val oldGeneration = previousGeneration
-                previousGeneration = gen
-                if (oldGeneration != null && oldGeneration != gen) {
-                    syncRepository.cancelSessionSync(oldGeneration)
-                }
-                scheduleMutex.withLock {
-                    val currentId = sessionTracker.currentState.session.takeIf { it.isLoggedIn }?.userId ?: 0L
-                    if (currentId <= 0L || currentId != accountId) {
-                        if (currentId <= 0L) scheduler.cancelPeriodic()
-                    } else {
-                        val state = syncRepository.getSyncState(accountId)
-                        scheduler.schedulePeriodic(accountId, state.autoSyncInterval, state.wifiOnly)
+                try {
+                    val oldGeneration = previousGeneration
+                    previousGeneration = gen
+                    if (oldGeneration != null && oldGeneration != gen) {
+                        syncRepository.cancelSessionSync(oldGeneration)
                     }
+                    scheduleMutex.withLock {
+                        val currentId = sessionTracker.currentState.session.takeIf { it.isLoggedIn }?.userId ?: 0L
+                        if (currentId <= 0L || currentId != accountId) {
+                            if (currentId <= 0L) scheduler.cancelPeriodic()
+                        } else {
+                            val state = syncRepository.getSyncState(accountId)
+                            scheduler.schedulePeriodic(accountId, state.autoSyncInterval, state.wifiOnly)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // 一時的な失敗で収集を止めず、次のアカウント切替にも追随する
+                    safeLogW(TAG, "自動同期の予約整合に失敗しました", e)
                 }
             }
             .launchIn(scope)
@@ -85,7 +93,8 @@ class WatchHistoryAutoSyncCoordinator(
                 syncUseCase.execute(trigger = WatchHistorySyncTrigger.ON_LAUNCH, expectedSession = guard)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                safeLogW(TAG, "起動時同期に失敗しました", e)
             }
         }
     }
@@ -108,5 +117,9 @@ class WatchHistoryAutoSyncCoordinator(
                 scheduler.schedulePeriodic(accountId, interval, wifiOnly)
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "WatchHistoryAutoSync"
     }
 }

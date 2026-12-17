@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.CloudRateLimitGroup
 import com.github.stm7128.hycohyco.data.api.CloudRateLimitTracker
-import com.github.stm7128.hycohyco.data.api.NicoApiException
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
 import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncStateDao
 import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
@@ -20,6 +19,7 @@ import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.util.safeLogW
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -203,6 +203,27 @@ class WatchHistorySyncRepositoryImpl internal constructor(
                 }
             } catch (_: Throwable) { }
             throw e
+        } catch (e: Exception) {
+            // DB 例外など想定外の失敗も、無言で伝播させず失敗として記録・返却する
+            safeLogW(TAG, "視聴履歴の同期に失敗しました", e)
+            val message = "視聴履歴の同期に失敗しました。しばらくしてから再試行してください"
+            try {
+                withContext(ioDispatcher) {
+                    stateWriteMutex.withLock {
+                        if (accountSessionTracker.matches(guard)) {
+                            storage.recordOutcomeWithoutAdvancingSuccess(guard.userId, WatchHistorySyncStatus.FAILED, message)
+                        }
+                    }
+                }
+                stateUpdateSignal.tryEmit(guard.userId)
+            } catch (recordError: CancellationException) { throw recordError
+            } catch (recordError: Exception) {
+                safeLogW(TAG, "同期失敗の記録に失敗しました", recordError)
+            }
+            return WatchHistorySyncSummary(
+                status = WatchHistorySyncStatus.FAILED, message = message,
+                failureReason = WatchHistorySyncFailureReason.TRANSIENT_ERROR,
+            )
         } finally {
             if (activeRun.get() === run) {
                 _syncProgress.value = WatchHistorySyncProgress()
@@ -267,6 +288,7 @@ class WatchHistorySyncRepositoryImpl internal constructor(
         WatchHistorySyncSummary(status = WatchHistorySyncStatus.CANCELLED, message = message, failureReason = reason)
 
     companion object {
+        private const val TAG = "WatchHistorySync"
         const val SYNC_PAGE_SIZE = 50
         const val MAX_SYNC_PAGES = 100
         const val MAX_SYNC_ITEMS = 5000

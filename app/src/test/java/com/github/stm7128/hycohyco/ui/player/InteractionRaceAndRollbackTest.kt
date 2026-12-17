@@ -66,6 +66,8 @@ class InteractionRaceAndRollbackTest {
         interactionRepo.deleteCommentQueue += deleteGate
         vm.deleteComment(comment("c2", 2_000L, "削除予定"))
         assertEquals(listOf("c1"), vm.uiState.value.comments.map { it.id })
+        // 非同期再計算の完了を待たず、削除対象の描画アイテムは即時に消える
+        assertTrue(vm.uiState.value.danmakuRenderItems.none { it.comment.id == "c2" })
 
         // 削除応答待ちの間に新着コメント投稿と NG 設定変更を行う
         interactionRepo.postCommentQueue += CompletableDeferred(Result.success(comment("c3", 3_000L, "新着")))
@@ -76,7 +78,11 @@ class InteractionRaceAndRollbackTest {
         assertEquals(listOf("新着"), vm.uiState.value.danmakuRenderItems.map { it.comment.body })
 
         deleteGate.complete(Result.failure(IllegalStateException("削除失敗")))
-        awaitState(vm.uiState) { it.comments.size == 3 && it.userFeedbackMessage != null }
+        // 復元後の描画は事前計算の再利用・非同期再計算のどちらでも最終的に揃う
+        awaitState(vm.uiState) {
+            it.comments.size == 3 && it.userFeedbackMessage != null &&
+                it.danmakuRenderItems.map { item -> item.comment.body } == listOf("削除予定", "新着")
+        }
 
         assertEquals(listOf("c1", "c2", "c3"), vm.uiState.value.comments.map { it.id })
         assertEquals(listOf("通常"), vm.uiState.value.ngConfig.ngWords)

@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.DeadObjectException
+import android.os.RemoteException
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import androidx.core.content.pm.PackageInfoCompat
@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.File
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 
 /**
@@ -50,6 +51,7 @@ class PrivilegedApkInstaller {
             .version(resolveAppVersionCode(appContext))
 
         return executeViaUserService(
+            context = appContext,
             method = AppInstallMethod.SHIZUKU,
             apkFile = apkFile,
             bind = { conn -> Shizuku.bindUserService(args, conn) },
@@ -93,6 +95,7 @@ class PrivilegedApkInstaller {
             .version(resolveAppVersionCode(appContext))
 
         return executeViaUserService(
+            context = appContext,
             method = AppInstallMethod.SHEVERY,
             apkFile = apkFile,
             bind = { conn -> SheveryPrivilege.bindUserService(args, conn) },
@@ -158,6 +161,7 @@ class PrivilegedApkInstaller {
     }
 
     private suspend fun executeViaUserService(
+        context: Context,
         method: AppInstallMethod,
         apkFile: File,
         bind: (ServiceConnection) -> Unit,
@@ -187,16 +191,34 @@ class PrivilegedApkInstaller {
             val (service, conn) = bound
             connectionRef = conn
             val rawResult = withContext(Dispatchers.IO) {
+                // 権限待ち・接続待ちの間にキャッシュが差し替わる可能性がある。
+                val size = apkFile.length()
+                if (!isValidPrivilegedApkSize(size, size)) return@withContext "ERR: APK サイズが不正です"
+                val hash = MessageDigest.getInstance("SHA-256")
+                apkFile.inputStream().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var remaining = size
+                    while (remaining > 0) {
+                        val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+                        if (read < 0) return@withContext "ERR: APK サイズが変化しました"
+                        hash.update(buffer, 0, read)
+                        remaining -= read
+                    }
+                    if (input.read() != -1) return@withContext "ERR: APK サイズが変化しました"
+                }
+                val verification = ApkPackageVerifier.verifyApkFile(context, apkFile)
+                if (verification is ApkVerificationResult.Invalid) return@withContext "ERR: ${verification.reason}"
                 ParcelFileDescriptor.open(apkFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    service.installApk(pfd, apkFile.length())
+                    service.installApk(pfd, size, hash.digest())
                 }
             }
             return interpretUserServiceResult(method, rawResult)
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: DeadObjectException) {
-            // 自己アップデート確定時に OS がアプリと UserService を終了した場合を含む
-            return ApkInstallOutcome.Completed(method)
+        } catch (_: RemoteException) {
+            // 自己アップデート確定時に OS がアプリと UserService を終了した場合を含む。
+            // commit 後に応答だけ失われた可能性があるため、結果不明として扱う
+            return interruptedInstallOutcome()
         } catch (e: Exception) {
             return ApkInstallOutcome.Failed(
                 message = "${method.displayName} での更新中にエラーが発生しました: ${e.localizedMessage.orEmpty()}"
@@ -236,6 +258,11 @@ class PrivilegedApkInstaller {
         private const val REQUEST_CODE_SHEVERY = 5802
         private const val PERMISSION_TIMEOUT_MS = 60_000L
         private const val BIND_TIMEOUT_MS = 15_000L
+
+        internal fun interruptedInstallOutcome() = ApkInstallOutcome.Failed(
+            message = "接続が切れたため更新結果は不明です。再起動後にアプリ情報でバージョンを確認してください",
+            allowNativeFallback = false,
+        )
 
         internal fun interpretUserServiceResult(
             method: AppInstallMethod,

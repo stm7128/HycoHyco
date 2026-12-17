@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.repository.WatchHistoryAutoSyncPolicy
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
 import com.github.stm7128.hycohyco.util.NetworkHelper
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,12 +72,14 @@ class WatchHistorySyncWorker(
             decidePeriodicWorkResult(summary, runAttemptCount)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            safeLogW(TAG, "定期同期に失敗しました", e)
             retryOrFinish(runAttemptCount)
         }
     }
 
     companion object {
+        private const val TAG = "WatchHistorySyncWorker"
         const val MAX_PERIODIC_ATTEMPTS = 3
 
         /** 周期内の再試行上限に達したら次回周期に委ねる。 */

@@ -31,4 +31,8 @@
 
 ## 確認
 
+`OfflinePlaybackResolver.resolve` は suspend API として DB・ファイル確認・コメント JSON 読み込みを IO dispatcher 上で行う。呼び出し側は待機後に再生要求世代を照合する。コメント読込失敗時は再生可能なメディアを返し、`commentsAvailable=false` をプレイヤーで通知する。保存時のコメント取得失敗も動画保存自体は完了扱いとし、完了通知に「コメント未保存」を付ける。
+
+HLS セグメント取得は 4xx を除く IOException に限り 400 ms 後に一度だけ再試行する。保存先ディレクトリを作成できない場合は通信開始前に失敗する。暗号化・復号セグメントを同時にメモリ保持するため、64 MiB 上限のセグメントでは一時メモリ使用量が大きい。ストリーミング復号は別途検討する。
+
 [OfflineDownloadReservationExecTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadReservationExecTest.kt)、[OfflineDownloadQueueSyncTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadQueueSyncTest.kt)、[OfflineDownloadRecoveryTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadRecoveryTest.kt)、[OfflineDownloadBatchDeleteTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/download/OfflineDownloadBatchDeleteTest.kt) で旧予約の応答、同期、復旧、削除を追う。実機では保存中断後の起動、削除直後の再予約、通知と実際のオフライン再生を確認する。

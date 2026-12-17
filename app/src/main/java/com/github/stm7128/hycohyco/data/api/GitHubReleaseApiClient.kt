@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.data.api
 
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseDto
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
@@ -28,7 +27,9 @@ class GitHubReleaseApiClient(
             if (!response.status.isSuccess()) {
                 return Result.failure(IllegalStateException("GitHub API error: HTTP ${response.status.value}"))
             }
-            Result.success(response.body<GitHubReleaseDto>())
+            // リリースノートとアセット一覧を含むため、小さい API より広めに取る
+            val body = response.bodyAsBoundedText(RELEASE_RESPONSE_MAX_BYTES)
+            Result.success(NicoApiConstants.sharedJsonParser.decodeFromString<GitHubReleaseDto>(body))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -43,5 +44,6 @@ class GitHubReleaseApiClient(
         private const val GITHUB_API_VERSION_HEADER = "X-GitHub-Api-Version"
         private const val GITHUB_API_VERSION_VALUE = "2022-11-28"
         private const val USER_AGENT_VALUE = "HycoHyco-Android"
+        private const val RELEASE_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
     }
 }

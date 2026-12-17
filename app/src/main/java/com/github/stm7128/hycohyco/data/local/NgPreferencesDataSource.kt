@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
+import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -46,9 +47,7 @@ class NgPreferencesDataSource(
             val userIds = preferences[PreferencesKeys.KEY_NG_USER_IDS].orEmpty().toList()
             val words = preferences[PreferencesKeys.KEY_NG_WORDS].orEmpty().toList()
             val regexStrings = preferences[PreferencesKeys.KEY_NG_REGEX_PATTERNS].orEmpty().toList()
-            val regexes = regexStrings.mapNotNull { pattern ->
-                runCatching { Regex(pattern) }.getOrNull()
-            }
+            val regexes = regexStrings.mapNotNull(::compileSafeNgRegex)
 
             CommentNgConfig(
                 minScoreThreshold = minScore,
@@ -68,7 +67,11 @@ class NgPreferencesDataSource(
             preferences[PreferencesKeys.KEY_MIN_SCORE] = config.minScoreThreshold
             preferences[PreferencesKeys.KEY_NG_USER_IDS] = config.ngUserIds.toSet()
             preferences[PreferencesKeys.KEY_NG_WORDS] = config.ngWords.toSet()
-            preferences[PreferencesKeys.KEY_NG_REGEX_PATTERNS] = config.ngRegexes.map { it.pattern }.toSet()
+            preferences[PreferencesKeys.KEY_NG_REGEX_PATTERNS] = config.ngRegexes
+                .map { it.pattern }
+                .distinct()
+                .filter { compileSafeNgRegex(it) != null }
+                .toSet()
         }
     }
 

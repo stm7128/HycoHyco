@@ -93,6 +93,18 @@ class BackupImportValidationTest {
     }
 
     @Test
+    fun `画像接続先と文字列長とシーク秒数を適用前に補正する`() {
+        val longTitle = "題".repeat(MAX_BACKUP_TITLE_LENGTH + 1)
+        val longUrl = "https://nicovideo.jp/" + "a".repeat(MAX_BACKUP_THUMBNAIL_URL_LENGTH)
+        val root = read(
+            """{"playerSettings":{"doubleTapSeekSeconds":999},"playlists":[{"items":[{"videoId":"sm1","title":"$longTitle","thumbnailUrl":"https://example.test/a"},{"videoId":"sm2","thumbnailUrl":"$longUrl"}]}]}""",
+        )
+        assertEquals(MAX_BACKUP_TITLE_LENGTH, root.playlists.single().items.first().title.length)
+        assertTrue(root.playlists.single().items.all { it.thumbnailUrl.isEmpty() })
+        assertEquals(60, root.playerSettings.doubleTapSeekSeconds)
+    }
+
+    @Test
     fun `選択項目限定の除外補正サマリと有効NG正規表現合算と確認行モデルが整合する`() {
         val rawJson =
             """
@@ -145,6 +157,53 @@ class BackupImportValidationTest {
         assertEquals(listOf("広告"), prepared.root.ngConfig.ngWords)
         assertEquals(listOf("abc"), prepared.root.ngConfig.ngRegexPatterns)
         assertEquals(3, preview.ngWordCount)
+    }
+
+    @Test
+    fun `サムネイルURLは443番ポート以外を除去する`() {
+        val root = read(
+            """{"playlists":[{"items":[{"videoId":"sm1","thumbnailUrl":"https://nicovideo.cdn.nimg.jp:8443/a.jpg"},{"videoId":"sm2","thumbnailUrl":"https://nicovideo.cdn.nimg.jp:443/a.jpg"}]}]}""",
+        )
+        val items = root.playlists.single().items
+        assertEquals("", items[0].thumbnailUrl)
+        assertEquals("https://nicovideo.cdn.nimg.jp:443/a.jpg", items[1].thumbnailUrl)
+    }
+
+    @Test
+    fun `長すぎるNGワードとユーザーIDを除外しレポートに集計する`() {
+        val longWord = "あ".repeat(MAX_BACKUP_NG_WORD_LENGTH + 1)
+        val longUserId = "1".repeat(MAX_BACKUP_NG_USER_ID_LENGTH + 1)
+        val rawJson = """{"ngConfig":{"ngWords":["広告","$longWord"],"ngUserIds":["u1","$longUserId"]}}"""
+        val prepared = decodePreparedBackupForImport(json, rawJson.length.toLong()) { rawJson.byteInputStream() }
+        assertEquals(listOf("広告"), prepared.root.ngConfig.ngWords)
+        assertEquals(listOf("u1"), prepared.root.ngConfig.ngUserIds)
+        assertEquals(2, prepared.sectionReports.ngConfig.excludedItemCount)
+        assertTrue(prepared.sectionReports.ngConfig.exclusionReasons.any { it.contains("NGワード") })
+    }
+
+    @Test
+    fun `数値項目を妥当な範囲へ補正する`() {
+        val root = read(
+            """
+            {
+              "ngConfig": {"minScoreThreshold": -999999999},
+              "playlists": [{"createdAt": -1, "items": [{"videoId": "sm1", "durationMs": -5, "orderIndex": -1, "viewCounter": -3}]}],
+              "watchHistory": [{"videoId": "sm2", "durationMs": 60000, "lastPositionMs": 999999, "lastWatchedAt": 99999999999999, "likeCounter": -1}],
+              "searchHistory": [{"keyword": "検索", "searchedAt": -100}]
+            }
+            """.trimIndent(),
+        )
+        assertEquals(-1_000_000, root.ngConfig.minScoreThreshold)
+        assertEquals(0L, root.playlists.single().createdAt)
+        val item = root.playlists.single().items.single()
+        assertEquals(0L, item.durationMs)
+        assertEquals(0, item.orderIndex)
+        assertEquals(0, item.viewCounter)
+        val history = root.watchHistory.single()
+        assertEquals(60_000L, history.lastPositionMs)
+        assertTrue(history.lastWatchedAt in 0L..4_102_444_800_000L)
+        assertEquals(0, history.likeCounter)
+        assertEquals(0L, root.searchHistory.single().searchedAt)
     }
 
     private fun read(value: String): BackupRootDto {

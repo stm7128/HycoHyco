@@ -24,7 +24,15 @@ object HycoHttpClientProvider {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .build()
+    }
+
+    private val apiOkHttpClient: OkHttpClient by lazy {
+        sharedOkHttpClient.newBuilder()
+            .addInterceptor(ApiResponseSizeLimit())
             .build()
     }
 
@@ -34,8 +42,9 @@ object HycoHttpClientProvider {
      */
     val sharedKtorClient: HttpClient by lazy {
         HttpClient(OkHttp) {
+            followRedirects = false
             engine {
-                preconfigured = sharedOkHttpClient
+                preconfigured = apiOkHttpClient
             }
             install(ContentNegotiation) {
                 json(

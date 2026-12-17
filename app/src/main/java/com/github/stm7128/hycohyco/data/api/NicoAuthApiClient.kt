@@ -6,7 +6,6 @@ import com.github.stm7128.hycohyco.domain.model.NicoUserProfile
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 
 private const val TAG = "NicoAuthApiClient"
 
@@ -30,7 +29,7 @@ class NicoAuthApiClient(
             }
             response.ensureSuccess("NicoAuthApiClient.fetchMe")
 
-            val rawBody = response.bodyAsText()
+            val rawBody = response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES)
             val dto: UsersMeResponseDto = try {
                 NicoApiConstants.sharedJsonParser.decodeFromString(rawBody)
             } catch (e: Exception) {

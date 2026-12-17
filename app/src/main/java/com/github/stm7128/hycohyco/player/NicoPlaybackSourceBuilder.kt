@@ -6,9 +6,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
+import com.github.stm7128.hycohyco.data.api.parseNicoServiceUrl
+import com.github.stm7128.hycohyco.data.api.requireNicoVideoId
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
 
@@ -27,13 +29,14 @@ internal object NicoPlaybackSourceBuilder {
         thumbnailUrl: String?,
         artworkData: ByteArray?,
     ): HlsMediaSource {
+        requireNicoVideoId(session.videoId)
+        requireNotNull(parseNicoServiceUrl(session.masterPlaylistUrl)) { "HLS 配信 URL の接続先を許可できません" }
         val requestHeaders = mutableMapOf<String, String>()
         if (session.domandBidCookie.isNotEmpty()) requestHeaders["Cookie"] = session.domandBidCookie
 
-        val httpDataSource = DefaultHttpDataSource.Factory()
+        val httpDataSource = OkHttpDataSource.Factory(NicoHlsHttp.client)
             .setUserAgent(USER_AGENT)
             .setDefaultRequestProperties(requestHeaders)
-            .setAllowCrossProtocolRedirects(true)
 
         val metadataBuilder = MediaMetadata.Builder()
             .setTitle(title)

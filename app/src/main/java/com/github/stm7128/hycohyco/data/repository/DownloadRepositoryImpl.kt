@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadEnqueueResult
 import com.github.stm7128.hycohyco.domain.model.DownloadStatus
 import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
+import com.github.stm7128.hycohyco.domain.repository.LocalCommentsLoadResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -152,6 +153,9 @@ class DownloadRepositoryImpl(
 
     override fun loadLocalComments(commentsFilePath: String?): List<CommentItem> =
         loadSanitizedLocalCommentsFile(commentsFilePath, commentJsonParser)
+
+    override fun loadLocalCommentsResult(commentsFilePath: String?): LocalCommentsLoadResult =
+        loadSanitizedLocalCommentsFileResult(commentsFilePath, commentJsonParser)
 }
 
 internal fun loadSanitizedLocalCommentsFile(
@@ -161,15 +165,26 @@ internal fun loadSanitizedLocalCommentsFile(
         isLenient = true
     },
 ): List<CommentItem> {
-    if (commentsFilePath.isNullOrBlank()) return emptyList()
+    return loadSanitizedLocalCommentsFileResult(commentsFilePath, json).comments
+}
+
+internal fun loadSanitizedLocalCommentsFileResult(
+    commentsFilePath: String?,
+    json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
+): LocalCommentsLoadResult {
+    if (commentsFilePath.isNullOrBlank()) return LocalCommentsLoadResult(emptyList(), false)
     val file = File(commentsFilePath)
-    if (!file.exists()) return emptyList()
+    if (!file.exists()) return LocalCommentsLoadResult(emptyList(), false)
 
     return try {
         val content = file.readText()
         val rootDto = json.decodeFromString<NvCommentResponseRootDto>(content)
-        rootDto.toDomainComments().map { it.clearAccountOwnership() }
+        // 旧形式の取得失敗マーカー {} やエラー応答は「コメントなし」と区別する
+        if (rootDto.meta?.status !in 200..299 || rootDto.data == null) {
+            return LocalCommentsLoadResult(emptyList(), false)
+        }
+        LocalCommentsLoadResult(rootDto.toDomainComments().map { it.clearAccountOwnership() }, true)
     } catch (_: Exception) {
-        emptyList()
+        LocalCommentsLoadResult(emptyList(), false)
     }
 }

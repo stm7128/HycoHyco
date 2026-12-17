@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.util.safeLogW
 
 internal data class WatchHistoryPageFetchResult(
     val candidates: List<ImportedWatchHistoryRecord> = emptyList(),
@@ -79,10 +80,16 @@ internal suspend fun fetchAllWatchHistoryPages(
                 apiEx == null || apiEx.statusCode >= 500 -> WatchHistorySyncFailureReason.TRANSIENT_ERROR
                 else -> WatchHistorySyncFailureReason.INVALID_RESPONSE_OR_CURSOR
             }
-            val message = when {
-                requiresRelogin -> "セッションの有効期限が切れました。再ログインしてください"
-                apiEx?.statusCode == 429 -> apiEx.message ?: "レート制限中です。しばらく待ってから再試行してください"
-                else -> err.localizedMessage ?: "視聴履歴の取得に失敗しました"
+            // 生の例外メッセージは表示・永続化せず、理由ごとの固定文言にする
+            safeLogW("WatchHistorySync", "視聴履歴ページの取得に失敗しました", err)
+            val message = when (reason) {
+                WatchHistorySyncFailureReason.AUTH_REQUIRED ->
+                    "セッションの有効期限が切れました。再ログインしてください"
+                WatchHistorySyncFailureReason.RATE_LIMITED ->
+                    "レート制限中です。しばらく待ってから再試行してください"
+                WatchHistorySyncFailureReason.TRANSIENT_ERROR ->
+                    "通信エラーが発生しました。しばらくしてから再試行してください"
+                else -> "視聴履歴の取得に失敗しました"
             }
             return WatchHistoryPageFetchResult(
                 failureSummary = WatchHistorySyncSummary(

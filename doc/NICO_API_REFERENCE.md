@@ -48,10 +48,15 @@
   - `https://account.nicovideo.jp/login` でユーザーがログインを完了した後、`android.webkit.CookieManager` から `user_session` (`user_session_XXXXX`) を抽出し、DataStore に永続化。WebView は即破棄します。
 - **リクエスト時の送信形式**:
   - `Cookie: user_session=user_session_XXXXX`
+- 共通 Ktor / OkHttp クライアントは自動リダイレクトを無効化する。認証 Cookie を含む API が 3xx を返した場合、別ホストへ追従せず応答をエラーとして処理する。新たなリダイレクト対応を追加する場合は、遷移先 URL と送信ヘッダーを個別に検証する。
+- Ktor 共通 API 通信は展開後 32 MiB を上限とし、申告長またはストリーム実読み取り量が超過した場合は本文読み込みを失敗させる。Watch v3 は API 個別上限としてさらに 8 MiB に制限する。
+- URL パスへ展開する動画 ID は `sm` / `nm` / `so` / `ss` と数字の形式に限定する。不透明なニコる ID は英数字・`_`・`-` のみ、1〜128 文字に制限し、パス区切り等を拒否する。
 
 ---
 
 ## 2. Watch API & Domand HLS (動画再生基盤)
+
+アプリ実装では Watch API の動画 ID を `sm` / `nm` / `so` / `ss` + 数字に制限し、応答本文は展開後 8 MiB 以下に制限する。Domand マスター URL と各 HLS リソース URL は HTTPS・443 番ポート・`nicovideo.jp` / `dmc.nico` / `nimg.jp` のいずれかのホストに限定する。再生用専用 OkHttp クライアントは自動リダイレクトを無効化し、`domand_bid` Cookie は `*.domand.nicovideo.jp` の要求にのみ送信する。
 
 ニコニコ動画は 2024 年現在、従来の DMC 配信から **Domand (HLS)** 配信へ完全移行しています。動画を再生するには **2段階のリクエスト** が必要です。
 

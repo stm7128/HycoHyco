@@ -46,6 +46,20 @@ class NicoTagApiClientTest {
     }
 
     @Test
+    fun `不正な動画IDではタグ変更リクエストを送信しない`() = runBlocking {
+        val transport = TagTestTransport()
+        transport.client.use { client ->
+            val api = NicoTagApiClient(client)
+            for (watchId in listOf("../sm9", "sm9/tags", "sm9?x=1", "sm9&memo=x")) {
+                assertTrue(api.addTag(watchId, "タグ", "edit-key", "test-session").isFailure)
+                assertTrue(api.deleteTag(watchId, "タグ", "edit-key", "test-session").isFailure)
+                assertTrue(api.setTagLock(watchId, "タグ", true, "edit-key", "test-session").isFailure)
+            }
+            assertTrue(transport.requests.isEmpty())
+        }
+    }
+
+    @Test
     fun `期限切れとロック失敗を日本語のエラーに変換する`() = runBlocking {
         val transport = TagTestTransport(
             200 to """{"meta":{"status":403,"errorCode":"KEY_EXPIRED"}}""",

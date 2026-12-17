@@ -81,7 +81,11 @@ object PlayerOfflinePlaybackHelper {
         isStillCurrent: () -> Boolean = { true },
         onPrepared: () -> Unit = {},
     ) {
-        val cleanedComments = offline.comments.map { it.clearAccountOwnership() }
+        // コメント数が多い場合に備え、所有情報の除去もメインスレッド外で行う
+        val cleanedComments = withContext(Dispatchers.Default) {
+            offline.comments.map { it.clearAccountOwnership() }
+        }
+        if (!isStillCurrent()) return
         val sanitizedOffline = offline.copy(comments = cleanedComments)
         val fakeDetail = createOfflineVideoDetail(sanitizedOffline)
         val ngSnapshot = viewModel.uiState.value.ngConfig
@@ -91,28 +95,24 @@ object PlayerOfflinePlaybackHelper {
         viewModel.tagMutationJob?.cancel()
         viewModel.danmakuRecomputeJob?.cancel(); viewModel.danmakuRecomputeJob = null
         viewModel.danmakuLayoutGeneration++
+        var needsRecompute = false
         viewModel.updatePlayerUiState { current ->
-            val finalRenderItems = if (current.ngConfig == ngSnapshot &&
+            val canReuse = current.ngConfig == ngSnapshot &&
                 !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
-            ) {
-                renderItems
-            } else {
-                DanmakuRenderPipeline.filterAndBuild(
-                    rawComments = cleanedComments,
-                    ngConfig = current.ngConfig,
-                    settings = current.danmakuSettings,
-                    isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
-                )
-            }
+            // 構築中に設定が変わった場合はメインスレッドで再計算せず、
+            // 状態反映後に非同期再計算へ委ねる
+            needsRecompute = !canReuse
             current.copy(
                 videoDetail = fakeDetail,
                 isOfflineMode = true,
                 tagEditState = VideoTagEditState(),
                 comments = cleanedComments,
-                danmakuRenderItems = finalRenderItems,
+                // 再計算完了までは前動画の弾幕を残さない
+                danmakuRenderItems = if (canReuse) renderItems else emptyList(),
                 isCommentLoading = false,
             )
         }
+        if (needsRecompute && isStillCurrent()) viewModel.launchDanmakuRecompute()
         val prepared = startOfflinePlayback(viewModel.playbackManager, offline, transitionToken)
         if (!prepared) {
             if (isStillCurrent()) {
@@ -140,7 +140,13 @@ object PlayerOfflinePlaybackHelper {
             canSeek = isStillCurrent,
         )
         if (isStillCurrent()) {
-            viewModel.updatePlayerUiState { it.copy(isLoading = false) }
+            viewModel.updatePlayerUiState {
+                it.copy(
+                    isLoading = false,
+                    userFeedbackMessage = if (offline.commentsAvailable) it.userFeedbackMessage
+                    else "動画を再生しています。保存時にコメントを取得できませんでした",
+                )
+            }
         }
     }
 }

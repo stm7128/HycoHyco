@@ -22,7 +22,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.json.Json
@@ -38,18 +37,20 @@ class NicoInteractionApiClient(
 
     /** 動画に「いいね！」を送信する */
     suspend fun likeVideo(videoId: String, userSessionCookie: String): Result<LikeResult> = suspendRunCatching {
+        requireNicoVideoId(videoId)
         val response = httpClient.post("https://nvapi.nicovideo.jp/v1/users/me/likes/items") {
             applyNicoHeaders(userSessionCookie)
             header("Referer", "https://www.nicovideo.jp/watch/$videoId")
             parameter("videoId", videoId)
         }
         response.ensureSuccess("likeVideo")
-        val dto = json.decodeFromString<LikeResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<LikeResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         LikeResult(isLiked = true, thanksMessage = dto.data?.thanksMessage?.takeIf { it.isNotBlank() })
     }
 
     /** 動画の「いいね！」を解除する */
     suspend fun unlikeVideo(videoId: String, userSessionCookie: String): Result<Unit> = suspendRunCatching {
+        requireNicoVideoId(videoId)
         val response = httpClient.delete("https://nvapi.nicovideo.jp/v1/users/me/likes/items") {
             applyNicoHeaders(userSessionCookie)
             header("Referer", "https://www.nicovideo.jp/watch/$videoId")
@@ -86,7 +87,7 @@ class NicoInteractionApiClient(
             parameter("targetIds", userId)
         }
         response.ensureSuccess("checkIsFollowing")
-        val dto = json.decodeFromString<UserFolloweesBulkResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<UserFolloweesBulkResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         dto.data?.followees?.get(userId.toString())?.following ?: false
     }
 
@@ -97,7 +98,7 @@ class NicoInteractionApiClient(
             parameter("threadId", threadId)
         }
         response.ensureSuccess("getPostKey")
-        val dto = json.decodeFromString<PostKeyResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<PostKeyResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         dto.data?.postKey ?: throw IllegalStateException("postKeyが含まれていません")
     }
 
@@ -120,7 +121,7 @@ class NicoInteractionApiClient(
             setBody(payload)
         }
         response.ensureSuccess("postComment")
-        val dto = json.decodeFromString<PostCommentResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<PostCommentResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         val data = dto.data
         val parsed = CommentCommandParser.parse(commands)
         CommentItem(
@@ -146,7 +147,7 @@ class NicoInteractionApiClient(
             parameter("threadId", threadId)
         }
         response.ensureSuccess("getDeleteKey")
-        val dto = json.decodeFromString<PostKeyResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<PostKeyResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         dto.data?.postKey ?: throw IllegalStateException("deleteKeyが含まれていません")
     }
 
@@ -186,7 +187,7 @@ class NicoInteractionApiClient(
             parameter("fork", fork)
         }
         response.ensureSuccess("getNicoruKey")
-        val dto = json.decodeFromString<NicoruKeyResponseDto>(response.bodyAsText())
+        val dto = json.decodeFromString<NicoruKeyResponseDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         dto.data?.nicoruKey?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("nicoruKeyが含まれていません")
     }
 
@@ -217,7 +218,7 @@ class NicoInteractionApiClient(
             setBody(jsonPayload)
         }
         response.ensureSuccess("postNicoru")
-        val dto = json.decodeFromString<NicoruResponseRootDto>(response.bodyAsText())
+        val dto = json.decodeFromString<NicoruResponseRootDto>(response.bodyAsBoundedText(SMALL_API_RESPONSE_MAX_BYTES))
         val data = dto.data ?: throw IllegalStateException("ニコるレスポンスデータが空です")
         Pair(data.nicoruId, data.nicoruCount)
     }
@@ -227,7 +228,8 @@ class NicoInteractionApiClient(
         nicoruId: String,
         userSessionCookie: String
     ): Result<Unit> = suspendRunCatching {
-        val url = "https://nvapi.nicovideo.jp/v1/users/me/nicoru/send/$nicoruId"
+        val safeId = requireSafePathSegment(nicoruId)
+        val url = "https://nvapi.nicovideo.jp/v1/users/me/nicoru/send/$safeId"
         val response = httpClient.delete(url) {
             applyNicoHeaders(userSessionCookie, referer = "https://www.nicovideo.jp/")
         }

@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncSummary
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncTrigger
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -52,12 +53,13 @@ fun LibraryViewModel.importCloudWatchHistory(fullReimport: Boolean = false) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            safeLogW("WatchHistorySync", "視聴履歴の取り込みに失敗しました", e)
             if (!isSessionCurrent(guard)) return@launch
             updateUiState {
                 it.copy(
                     watchHistorySyncSummary = WatchHistorySyncSummary(
                         status = WatchHistorySyncStatus.FAILED,
-                        message = e.localizedMessage ?: "視聴履歴の取り込みに失敗しました",
+                        message = "視聴履歴の取り込みに失敗しました。しばらくしてから再試行してください",
                     )
                 )
             }

@@ -21,6 +21,8 @@
 
 通常再生の読み込みは [PlayerSessionOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerSessionOperations.kt)、ショートのフィードや一覧は [ShortsSessionOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/shorts/ShortsSessionOperations.kt) も追う。表示を閉じる処理だけでは、既に開始した通信や遅れて返る結果を防げない。
 
+復元データや設定入力の検証も各反映経路で共通化する。[SafeNgRegex](../../app/src/main/java/com/github/stm7128/hycohyco/domain/util/SafeNgRegex.kt) は設定保存・読込とバックアップ復元で同じ長さ/構造検証を使い、検証を通らないパターンは読込・保存・復元の各経路で除外する（設定画面に正規表現の入力欄はない）。バックアップの動画サムネイル URL は許可ドメイン配下の HTTPS に限定する。
+
 ## 確認
 
 [AccountSessionRepositoryGuardTest](../../app/src/test/java/com/github/stm7128/hycohyco/domain/session/AccountSessionRepositoryGuardTest.kt) で送信前の拒否、[AccountSessionViewModelIsolationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/session/AccountSessionViewModelIsolationTest.kt) で画面状態、[LibraryCloudSessionConfirmationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSessionConfirmationTest.kt) で別アカウントと同一利用者の再認証を確認する。実機ではログインを中断した場合の表示と、再認証時に古い確認画面が残らないことを確認する。
