@@ -21,10 +21,10 @@
 | 時点 | 制御 |
 | --- | --- |
 | 検索結果タップ | 最初の選択のみ受理。フォーカス解除後に `pendingNavigation` を保持して `visible=false` にし、閉鎖アニメ中は検索語と結果を保持する。閉鎖中の再オープンは `reopenAfterDismiss` で直列化する |
-| 閉鎖完了 | `onDismissFinished(expectedRequestId: Long)` を非null必須化し、閉鎖開始時に束縛した要求IDに対して一度だけ消費する。古い通知・重複通知は無視し、移動直前に `resolveExecutableTarget` を再確認する |
-| 座標待機・スクロール | `awaitStableSettingsAnchorSnapshot` が連続2フレーム安定で早期終了（上限20フレーム）。受付・待機終了・初回開始直前・初回完了後・補正開始直前・最終到着確定時の全6時点で表示条件・登録・`token`・`isAttached`・表示領域可視性を検証する |
-| 中断・外部競合・切替 | `DragInteraction.Start`（手動ドラッグ）、`externalOverlayActive`（展開プレイヤー・ショート・詳細シート、`MINI` は除外）、`updateUiState.activeRelease != null`、`rememberHasOtherActiveOverlay(excludingTag)`（検索シート自身をタグ同一性で除外した他オーバーレイ）、画面離脱、`userSession.userId` または `sessionGeneration` の変化で破棄する |
-| 移動完了通知 | 対象行の Role・状態・文言を上書きしない `1.dp` の宣言的 `LiveRegionMode.Polite` 専用ノードをハイライト期間中（約1.5秒）保持し、`SettingsSearchAnnouncement(requestId, target, message)` で重複抑止と再検索時の再通知を両立する（失敗・取消時は非表示） |
+| 閉鎖完了 | `onDismissFinished(expectedRequestId: Long)` を非null必須化し、閉鎖要求ごとに合成時生成する不変IDトークン（`ClosingDismissCallback`）で一度だけ消費する。古い通知・重複通知は無視し、移動直前に `resolveExecutableTarget` を再確認する |
+| 座標待機・スクロール | `awaitStableSettingsAnchorSnapshot` が連続2フレーム安定で早期終了（上限20フレーム）。`canContinueSettingsSearchScroll` / `executeSettingsSearchScroll` により受付・待機終了・初回開始直前・初回完了後・補正開始直前・最終到着確定時の全6時点で要求ID・競合なし・表示条件・登録・`token`・`isAttached`・表示領域可視性を検証する |
+| 中断・外部競合・切替 | `DragInteraction.Start`（手動ドラッグ）、`externalOverlayActive`（展開プレイヤー・ショート・詳細シート、`MINI` は除外）、`updateUiState.activeRelease != null`、`rememberHasOtherActiveOverlay(excludingTag)`（検索シート自身をタグ同一性で除外した他オーバーレイ）、画面離脱、`userSession.userId` または `sessionGeneration` の変化で破棄する。競合継続中に届いた新要求も保留せず破棄し、解消後に旧要求を再起動しない |
+| 移動完了通知 | 対象行の Role・状態・文言を上書きしない `1.dp` の宣言的 `LiveRegionMode.Polite` 専用ノードをハイライト期間中（約1.5秒・非競合時のみ）保持し、`SettingsSearchAnnouncement(requestId, target, message)` で重複抑止と再検索時の再通知を両立する（失敗・取消・競合時は非表示） |
 
 ## 設定項目を追加するときの手順
 
@@ -38,6 +38,9 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 
 ## 検証先と実機未確認事項
 
-- 単体テスト: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
-- AndroidTest（コンパイル・APK 組み立てまで、端末未実行）: `SettingsSearchSheetTest`、`SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全12副作用0回＋陽性対照・HyperOS/Material You × ログイン/ゲストの全48項目到達確認・`LiveRegionMode.Polite` Semantics 検証）
-- 実機確認待ち（自動 Semantics 検証と TalkBack 実読み上げは区別する）: HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。
+- 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
+- AndroidTest（コンパイル・APK 組み立てまで、端末未実行）:
+  - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示）
+  - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全48項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表4項目［Shizuku・不具合・キャッシュ削除・復元］の検索〜移動確認、12種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
+  - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約］の検索〜移動と副作用非発生検証）
+- 実機確認待ち（全48項目の個別スクロール試験や TalkBack 実読み上げ・AndroidTest の端末合格は自動検証と区別する）: HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・分割画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。
