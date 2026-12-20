@@ -204,7 +204,11 @@ class SettingsSearchStateHolder(
             else current.copy(
                 activeScrollRequest = null,
                 highlightedTarget = SettingsHighlightState(requestId, target),
-                announcement = "「$label」へ移動しました",
+                announcement = SettingsSearchAnnouncement(
+                    requestId = requestId,
+                    target = target,
+                    message = "「$label」へ移動しました",
+                ),
             )
         }
     }
@@ -220,25 +224,19 @@ class SettingsSearchStateHolder(
     }
 
     /**
-     * 一時ハイライト表示の終了を通知する。
+     * 一時ハイライト表示と移動完了通知の保持期間終了を処理する。
      */
     fun onHighlightFinished(requestId: Long) {
         _uiState.update { current ->
-            if (current.highlightedTarget?.requestId != requestId) current
-            else current.copy(highlightedTarget = null)
-        }
-    }
-
-    /**
-     * アクセシビリティ読み上げ案内の消費を通知する。
-     */
-    fun onAnnouncementConsumed(requestId: Long) {
-        _uiState.update { current ->
-            if (current.announcement == null) current
-            else if (current.highlightedTarget?.requestId == requestId || current.highlightedTarget == null) {
-                current.copy(announcement = null)
-            } else {
+            if (current.highlightedTarget?.requestId != requestId &&
+                current.announcement?.requestId != requestId
+            ) {
                 current
+            } else {
+                current.copy(
+                    highlightedTarget = current.highlightedTarget?.takeIf { it.requestId != requestId },
+                    announcement = current.announcement?.takeIf { it.requestId != requestId },
+                )
             }
         }
     }

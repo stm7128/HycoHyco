@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -191,22 +193,19 @@ internal fun SettingsSearchNavigationEffect(
         stateHolder.onHighlightFinished(highlight.requestId)
     }
 
+    // 対象行の Role/状態/文言を上書きしない宣言的 LiveRegion ノード（ハイライト期間中保持し欠落を防ぐ）
     val announcement = uiState.announcement
     if (announcement != null) {
-        Box(
-            modifier = Modifier
-                .size(0.dp)
-                .semantics {
-                    liveRegion = LiveRegionMode.Polite
-                    contentDescription = announcement
-                },
-        )
-        LaunchedEffect(announcement, uiState.highlightedTarget?.requestId) {
-            val reqId = uiState.highlightedTarget?.requestId
-            delay(500L)
-            if (reqId != null) {
-                stateHolder.onAnnouncementConsumed(reqId)
-            }
+        key(announcement.requestId) {
+            Box(
+                modifier = Modifier
+                    .size(1.dp)
+                    .testTag("settings_search_announcement")
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = announcement.message
+                    },
+            )
         }
     }
 }

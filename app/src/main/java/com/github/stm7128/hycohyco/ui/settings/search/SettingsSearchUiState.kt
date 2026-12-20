@@ -25,6 +25,16 @@ data class SettingsHighlightState(
 )
 
 /**
+ * 到着後のアクセシビリティ通知状態。
+ * [requestId] で同一要求の重複通知を防ぎ、同一項目の再検索時は再通知する。
+ */
+data class SettingsSearchAnnouncement(
+    val requestId: Long,
+    val target: SettingsSearchTarget,
+    val message: String,
+)
+
+/**
  * 設定検索のUI状態。Coordinate・Activity・CoroutineScope は一切保持しない。
  */
 data class SettingsSearchUiState(
@@ -37,5 +47,5 @@ data class SettingsSearchUiState(
     val activeScrollRequest: SettingsScrollRequest? = null,
     val highlightedTarget: SettingsHighlightState? = null,
     val results: List<SettingsSearchResult> = emptyList(),
-    val announcement: String? = null,
+    val announcement: SettingsSearchAnnouncement? = null,
 )
