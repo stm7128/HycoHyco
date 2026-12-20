@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -149,6 +150,7 @@ fun HycoModalBottomSheet(
                     initialValue = SheetValue.Hidden,
                     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
                 )
+                val latestVisible by rememberUpdatedState(visible)
                 var showModalSheet by remember { mutableStateOf(visible) }
                 // hide() アニメーション完了までオーバーレイ存在フラグを維持する（P2-7）
                 TrackOverlayPresence(visible = visible || showModalSheet, tag = overlayTag)
@@ -169,8 +171,9 @@ fun HycoModalBottomSheet(
                             showModalSheet = false
                             onDismissFinished()
                         } catch (e: CancellationException) {
-                            // visible=true へのキャンセル復帰時はアンマウント・終了通知を抑止する
-                            if (!visible) {
+                            // visible=true へのキャンセル復帰時はアンマウント・終了通知を抑止し、
+                            // テーマ切替等の非表示取消時は閉鎖完了通知で要求ID残留を防ぐ
+                            if (!latestVisible) {
                                 showModalSheet = false
                                 onDismissFinished()
                             }

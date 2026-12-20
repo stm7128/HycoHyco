@@ -11,11 +11,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -31,8 +29,28 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
+ * 閉鎖要求ごとの完了通知を不変の要求IDへ束縛し、1回限りで受理するディスパッチャ。
+ * 共有の可変状態を介さないため、要求Aの重複・遅延通知が要求Bを消費できない。
+ */
+internal class ClosingDismissCallback(
+    val requestId: Long,
+) {
+    private var consumed = false
+
+    fun dispatchOnce(
+        activeClosingRequestId: Long?,
+        onFinished: (Long) -> Unit,
+    ): Boolean {
+        if (consumed || activeClosingRequestId != requestId) return false
+        consumed = true
+        onFinished(requestId)
+        return true
+    }
+}
+
+/**
  * 設定検索用の常駐ボトムシート。
- * `HycoModalBottomSheet` の常設 `visible` 契約を守り、閉鎖開始時に固定した要求IDでのみ完了通知を消費する。
+ * `HycoModalBottomSheet` の常設 `visible` 契約を守り、閉鎖要求ごとに生成した不変IDトークンでのみ完了通知を消費する。
  */
 @Composable
 fun SettingsSearchSheet(
@@ -51,15 +69,11 @@ fun SettingsSearchSheet(
     val configuration = LocalConfiguration.current
     val maxListHeight = (configuration.screenHeightDp * 0.52f).dp.coerceIn(180.dp, 460.dp)
 
-    // 閉鎖開始時の要求IDを固定し、別要求で上書きされないようにする
-    var boundClosingRequestId by remember { mutableStateOf<Long?>(null) }
-    val activeClosingId = uiState.closingRequestId
-    SideEffect {
-        if (activeClosingId != null && boundClosingRequestId == null) {
-            boundClosingRequestId = activeClosingId
-        } else if (activeClosingId == null && uiState.isSheetVisible) {
-            boundClosingRequestId = null
-        }
+    // 閉鎖要求ごとに不変の要求IDトークンを合成時に生成し、SideEffect 遅延や要求間の上書きを排除する
+    val latestClosingRequestId by rememberUpdatedState(uiState.closingRequestId)
+    val latestOnDismissFinished by rememberUpdatedState(onDismissFinished)
+    val closingCallback = remember(uiState.closingRequestId) {
+        uiState.closingRequestId?.let(::ClosingDismissCallback)
     }
 
     LaunchedEffect(uiState.query, uiState.isSheetVisible) {
@@ -84,11 +98,10 @@ fun SettingsSearchSheet(
             onDismissRequest()
         },
         onDismissFinished = {
-            val finishedId = boundClosingRequestId
-            boundClosingRequestId = null
-            if (finishedId != null) {
-                onDismissFinished(finishedId)
-            }
+            closingCallback?.dispatchOnce(
+                activeClosingRequestId = latestClosingRequestId,
+                onFinished = latestOnDismissFinished,
+            )
         },
         modifier = modifier,
     ) {

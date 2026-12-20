@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 internal const val SETTINGS_HIGHLIGHT_DURATION_MS = 1_500L
@@ -88,6 +87,100 @@ internal fun resolveValidAnchorSnapshot(
 }
 
 /**
+ * 現在のスクロール要求が継続可能か（要求ID一致・競合オーバーレイなし・最新条件で有効）を判定する。
+ */
+internal fun canContinueSettingsSearchScroll(
+    requestId: Long,
+    activeRequestId: Long?,
+    hasCompetingOverlay: Boolean,
+    target: SettingsSearchTarget,
+    context: SettingsAvailabilityContext,
+): Boolean =
+    activeRequestId == requestId &&
+        !hasCompetingOverlay &&
+        resolveExecutableTarget(target, context) != null
+
+/**
+ * 設定検索のスクロール実行・1回限り補正・到着確定までを全6時点の有効性・競合検査付きで行う。
+ * 取消時は [onCancelled] を1回だけ呼び出し、`CancellationException` は再送出する。
+ */
+internal suspend fun executeSettingsSearchScroll(
+    request: SettingsScrollRequest,
+    getActiveRequestId: () -> Long?,
+    hasCompetingOverlay: () -> Boolean,
+    getContext: () -> SettingsAvailabilityContext,
+    resolveSnapshot: (SettingsSearchTarget, Any?) -> SettingsAnchorSnapshot?,
+    resolveContainerHeightPx: () -> Float?,
+    getMaxScrollPx: () -> Int,
+    getScrollValuePx: () -> Int,
+    getViewportSizePx: () -> Int,
+    awaitFrame: suspend () -> Unit = { withFrameNanos { } },
+    animateScrollTo: suspend (Int) -> Unit,
+    onArrived: (Long, SettingsSearchTarget) -> Unit,
+    onCancelled: (Long) -> Unit,
+): Boolean {
+    val isStillValid = {
+        canContinueSettingsSearchScroll(
+            requestId = request.requestId,
+            activeRequestId = getActiveRequestId(),
+            hasCompetingOverlay = hasCompetingOverlay(),
+            target = request.target,
+            context = getContext(),
+        )
+    }
+    var arrived = false
+    try {
+        // 1. 受付時の有効性・競合確認
+        if (!isStillValid()) return false
+
+        // 2. 座標待機（安定2フレームで早期終了、最大20フレーム）
+        val stabilized = awaitStableSettingsAnchorSnapshot(
+            awaitFrame = awaitFrame,
+            isStillValid = isStillValid,
+            resolveSnapshot = { resolveSnapshot(request.target, null) },
+        ) ?: return false
+
+        // 3. 初回スクロール開始直前の再確認
+        if (!isStillValid()) return false
+        val beforeInitial = resolveSnapshot(request.target, stabilized.token) ?: return false
+
+        val initialTargetPx = computeSettingsScrollTargetPx(beforeInitial.yPx, getMaxScrollPx())
+        animateScrollTo(initialTargetPx)
+
+        // 4. 初回スクロール完了後の再確認（消失・差し替え・手動中断・競合なら即終了）
+        awaitFrame()
+        if (!isStillValid()) return false
+        val afterInitial = resolveSnapshot(request.target, beforeInitial.token) ?: return false
+
+        // 5. 補正スクロール開始直前の再確認（最大1回のみ）
+        val correctedTargetPx = computeSettingsScrollTargetPx(afterInitial.yPx, getMaxScrollPx())
+        if (shouldApplyCorrectionPass(initialTargetPx, correctedTargetPx)) {
+            animateScrollTo(correctedTargetPx)
+            awaitFrame()
+            if (!isStillValid()) return false
+        }
+
+        // 6. 最終到着確定時の再確認と可視性確認
+        if (!isStillValid()) return false
+        val finalSnapshot = resolveSnapshot(request.target, beforeInitial.token) ?: return false
+
+        val containerHeightPx = resolveContainerHeightPx() ?: getViewportSizePx().toFloat()
+        val viewportHeightPx = getViewportSizePx().takeIf { it > 0 } ?: containerHeightPx.toInt()
+        if (!isAnchorVisibleInViewport(finalSnapshot.yPx, finalSnapshot.heightPx, getScrollValuePx(), viewportHeightPx)) {
+            return false
+        }
+
+        onArrived(request.requestId, request.target)
+        arrived = true
+        return true
+    } finally {
+        if (!arrived) {
+            onCancelled(request.requestId)
+        }
+    }
+}
+
+/**
  * 設定検索のスクロール実行・1回限りの位置補正・手動スクロール競合抑止・強調時間管理を行う副作用コンポーザブル。
  * 固定 delay によるタイミング調整は行わず、フレーム単位で座標安定を待機する。
  */
@@ -102,6 +195,7 @@ internal fun SettingsSearchNavigationEffect(
 ) {
     val latestContext by rememberUpdatedState(availabilityContext)
     val latestState by rememberUpdatedState(uiState)
+    val latestHasCompetingOverlay by rememberUpdatedState(hasCompetingOverlay)
 
     LaunchedEffect(hasCompetingOverlay) {
         if (hasCompetingOverlay) {
@@ -118,73 +212,25 @@ internal fun SettingsSearchNavigationEffect(
         }
     }
 
+    // 競合解消時に旧要求を再起動しないよう hasCompetingOverlay はキーに含めず最新値を参照する
     LaunchedEffect(uiState.activeScrollRequest) {
         val request = uiState.activeScrollRequest ?: return@LaunchedEffect
-        val isRequestActive = { latestState.activeScrollRequest?.requestId == request.requestId }
-        var arrived = false
-        try {
-            // 1. 受付時の有効性確認
-            if (resolveExecutableTarget(request.target, latestContext) == null) return@LaunchedEffect
-
-            // 2. 座標待機（安定2フレームで早期終了、最大20フレーム）
-            val stabilized = awaitStableSettingsAnchorSnapshot(
-                isStillValid = { isRequestActive() && resolveExecutableTarget(request.target, latestContext) != null },
-                resolveSnapshot = { anchorRegistry.resolveSnapshot(request.target) },
-            ) ?: return@LaunchedEffect
-
-            // 3. 初回スクロール開始直前の再確認
-            val beforeInitial = resolveValidAnchorSnapshot(
-                target = request.target,
-                context = latestContext,
-                anchorRegistry = anchorRegistry,
-                expectedToken = stabilized.token,
-            ) ?: return@LaunchedEffect
-
-            val initialTargetPx = computeSettingsScrollTargetPx(beforeInitial.yPx, scrollState.maxValue)
-            scrollState.animateScrollTo(initialTargetPx)
-
-            // 4. 初回スクロール完了後の再確認（消失・差し替え・手動中断なら即終了）
-            withFrameNanos { }
-            if (!isRequestActive()) return@LaunchedEffect
-            val afterInitial = resolveValidAnchorSnapshot(
-                target = request.target,
-                context = latestContext,
-                anchorRegistry = anchorRegistry,
-                expectedToken = beforeInitial.token,
-            ) ?: return@LaunchedEffect
-
-            // 5. 補正スクロール開始直前の再確認（最大1回のみ）
-            val correctedTargetPx = computeSettingsScrollTargetPx(afterInitial.yPx, scrollState.maxValue)
-            if (shouldApplyCorrectionPass(initialTargetPx, correctedTargetPx)) {
-                scrollState.animateScrollTo(correctedTargetPx)
-                withFrameNanos { }
-                if (!isRequestActive()) return@LaunchedEffect
-            }
-
-            // 6. 最終到着確定時の再確認と可視性確認
-            val finalSnapshot = resolveValidAnchorSnapshot(
-                target = request.target,
-                context = latestContext,
-                anchorRegistry = anchorRegistry,
-                expectedToken = beforeInitial.token,
-            ) ?: return@LaunchedEffect
-
-            val containerHeightPx = anchorRegistry.resolveContainerHeightPx() ?: scrollState.viewportSize.toFloat()
-            val viewportHeightPx = scrollState.viewportSize.takeIf { it > 0 } ?: containerHeightPx.toInt()
-            if (!isAnchorVisibleInViewport(finalSnapshot.yPx, finalSnapshot.heightPx, scrollState.value, viewportHeightPx)) {
-                return@LaunchedEffect
-            }
-
-            stateHolder.onScrollArrived(request.requestId, request.target)
-            arrived = true
-        } catch (e: CancellationException) {
-            stateHolder.onScrollCancelled(request.requestId)
-            throw e
-        } finally {
-            if (!arrived) {
-                stateHolder.onScrollCancelled(request.requestId)
-            }
-        }
+        executeSettingsSearchScroll(
+            request = request,
+            getActiveRequestId = { latestState.activeScrollRequest?.requestId },
+            hasCompetingOverlay = { latestHasCompetingOverlay },
+            getContext = { latestContext },
+            resolveSnapshot = { target, expectedToken ->
+                resolveValidAnchorSnapshot(target, latestContext, anchorRegistry, expectedToken)
+            },
+            resolveContainerHeightPx = anchorRegistry::resolveContainerHeightPx,
+            getMaxScrollPx = { scrollState.maxValue },
+            getScrollValuePx = { scrollState.value },
+            getViewportSizePx = { scrollState.viewportSize },
+            animateScrollTo = { targetPx -> scrollState.animateScrollTo(targetPx) },
+            onArrived = stateHolder::onScrollArrived,
+            onCancelled = stateHolder::onScrollCancelled,
+        )
     }
 
     LaunchedEffect(uiState.highlightedTarget) {
@@ -195,7 +241,7 @@ internal fun SettingsSearchNavigationEffect(
 
     // 対象行の Role/状態/文言を上書きしない宣言的 LiveRegion ノード（ハイライト期間中保持し欠落を防ぐ）
     val announcement = uiState.announcement
-    if (announcement != null) {
+    if (announcement != null && !hasCompetingOverlay) {
         key(announcement.requestId) {
             Box(
                 modifier = Modifier
