@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.ui.home.HomeViewModel
 import com.github.stm7128.hycohyco.ui.library.LibraryViewModel
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
+import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import com.github.stm7128.hycohyco.util.NetworkHelper
@@ -81,6 +82,12 @@ val viewModelModule = module {
             settingsController = get(),
             progressStore = get(),
             accountSessionTracker = get(),
+        )
+    }
+
+    viewModel {
+        HomeTabEditorViewModel(
+            themeRepository = get(),
         )
     }
 

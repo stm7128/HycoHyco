@@ -64,6 +64,9 @@ internal fun SettingsSectionsColumn(
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onProfileClick: (Long) -> Unit,
+    onOpenHomeTabEditor: (() -> Unit)? = null,
+    homeTabEditorViewModel: HomeTabEditorViewModel? = null,
+    canOpenHomeTabEditor: () -> Boolean = { true },
     leadingContent: @Composable () -> Unit = {},
     watchHistorySyncSlot: (@Composable () -> Unit)? = null,
     backupSlot: (@Composable () -> Unit)? = null,
@@ -101,7 +104,14 @@ internal fun SettingsSectionsColumn(
 
         // 3. ホーム画面設定
         SettingsHomeSection(
-            defaultHomeMode = themeSettings.defaultHomeMode,
+            homeTabLayout = themeSettings.homeTabLayout,
+            onOpenHomeTabEditor = {
+                if (onOpenHomeTabEditor != null) {
+                    onOpenHomeTabEditor()
+                } else if (canOpenHomeTabEditor()) {
+                    homeTabEditorViewModel?.openEditor()
+                }
+            },
             onDefaultHomeModeChanged = onDefaultHomeModeChanged,
             showShortsBottomTab = showShortsBottomTab,
             onShowShortsBottomTabChanged = onShowShortsBottomTabChanged,
@@ -204,5 +214,9 @@ internal fun SettingsSectionsColumn(
         } else {
             SettingsAppInfoSection(themeSettings = themeSettings)
         }
+    }
+
+    if (homeTabEditorViewModel != null) {
+        HomeTabEditorOverlay(viewModel = homeTabEditorViewModel)
     }
 }

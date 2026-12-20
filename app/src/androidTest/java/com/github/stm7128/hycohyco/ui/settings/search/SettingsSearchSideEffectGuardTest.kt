@@ -95,4 +95,20 @@ class SettingsSearchSideEffectGuardTest {
         assertEquals(0, harness.spy.login)
         assertEquals(0, harness.spy.total())
     }
+
+    @Test
+    fun homeTabSearchNavigatesWithoutOpeningEditorOrChangingSettings() {
+        val harness = setUpSettingsSearchNavigationHarness(
+            composeRule = composeRule,
+            themeMode = AppThemeMode.HYPER_OS,
+            isLoggedIn = true,
+        )
+        harness.searchSelectAndAwaitArrival(
+            query = "ホームタブ",
+            resultKey = "item:${SettingId.HOME_TAB_LAYOUT.name}",
+            expectedTarget = SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT),
+        )
+        assertEquals(0, harness.spy.homeTabEditor)
+        assertEquals(0, harness.spy.total())
+    }
 }

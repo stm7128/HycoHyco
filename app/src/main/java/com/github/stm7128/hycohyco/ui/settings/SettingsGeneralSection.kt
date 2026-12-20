@@ -3,7 +3,9 @@ package com.github.stm7128.hycohyco.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
@@ -20,25 +22,34 @@ private val DOUBLE_TAP_SEEK_OPTIONS = listOf(5, 10, 15, 30, 60)
  */
 @Composable
 fun SettingsHomeSection(
-    defaultHomeMode: HomeMode,
+    homeTabLayout: HomeTabLayout,
+    onOpenHomeTabEditor: () -> Unit,
     onDefaultHomeModeChanged: (HomeMode) -> Unit,
     showShortsBottomTab: Boolean,
     onShowShortsBottomTabChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val homeModeIndex = HomeMode.entries.indexOf(defaultHomeMode).coerceAtLeast(0)
+    val visibleModes = homeTabLayout.visibleModes
+    val homeModeIndex = visibleModes.indexOf(homeTabLayout.defaultHomeMode).coerceAtLeast(0)
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.HOME),
         modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.HOME)),
     ) {
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.HOME_TAB_LAYOUT),
+            summary = buildHomeTabLayoutSummary(homeTabLayout),
+            onClick = onOpenHomeTabEditor,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT)),
+        )
+
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.DEFAULT_HOME_MODE),
             summary = "アプリ起動時に最初に開くホーム画面を選択します",
-            items = HomeMode.entries.map { it.title },
+            items = visibleModes.map { it.title },
             selectedIndex = homeModeIndex,
             onSelectedIndexChange = { index ->
-                HomeMode.entries.getOrNull(index)?.let(onDefaultHomeModeChanged)
+                visibleModes.getOrNull(index)?.let(onDefaultHomeModeChanged)
             },
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DEFAULT_HOME_MODE)),
         )
@@ -50,6 +61,15 @@ fun SettingsHomeSection(
             onCheckedChange = onShowShortsBottomTabChanged,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SHOW_SHORTS_BOTTOM_TAB)),
         )
+    }
+}
+
+private fun buildHomeTabLayoutSummary(layout: HomeTabLayout): String {
+    val visibleText = layout.visibleModes.joinToString("・") { it.title }
+    return if (layout.hiddenModes.isEmpty()) {
+        "表示順: $visibleText"
+    } else {
+        "表示: $visibleText（非表示 ${layout.hiddenModes.size}件）"
     }
 }
 

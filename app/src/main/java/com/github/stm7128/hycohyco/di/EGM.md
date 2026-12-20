@@ -6,7 +6,7 @@
 ## Interface
 - `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`BackupManager`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
 - `[PlaybackModule.kt:playbackModule]`: 再生キューと `MediaSession` 連携用の `PlaybackQueueBridge` シングルトンを提供する Koin モジュール。
-- `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
+- `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
 
 ## Invariants
 - `[AppModule.kt:PREFERENCES_NAME]`: テーマ・プレイヤー・NG 設定の各 DataStore で単一の `"hycohyco_preferences"` インスタンスを共有し、認証情報のみ暗号化専用ストアへ隔離する。

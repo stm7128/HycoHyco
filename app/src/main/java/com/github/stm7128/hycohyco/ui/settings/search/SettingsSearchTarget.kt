@@ -21,7 +21,7 @@ enum class SettingsCategoryId(val title: String) {
 }
 
 /**
- * 検索および自動スクロール移動先の安定設定項目 ID（基本48項目）。
+ * 検索および自動スクロール移動先の安定設定項目 ID（基本49項目）。
  * 列挙順を保存値や座標計算へ使ってはならない。
  */
 enum class SettingId {
@@ -35,7 +35,8 @@ enum class SettingId {
     AMOLED_BLACK,
     CHROME_BLUR,
 
-    // 3. ホーム画面設定 (2)
+    // 3. ホーム画面設定 (3)
+    HOME_TAB_LAYOUT,
     DEFAULT_HOME_MODE,
     SHOW_SHORTS_BOTTOM_TAB,
 

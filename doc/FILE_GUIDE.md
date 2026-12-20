@@ -598,7 +598,12 @@
 | `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（Cookie 抽出後即破棄・2FA/reCAPTCHA 対応） |
 | `ui/settings/NicoWebLoginNavigation.kt` | ログイン WebView の許可 HTTPS 遷移先・サブリソーススキーム・公式 Cookie 抽出オリジン定義 |
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
-| `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定・プレイヤー操作/再生設定・共有設定の個別セクション群 |
+| `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定（タブ編集入口・表示順連動起動先・下部ショート）・プレイヤー操作/再生設定・共有設定の個別セクション群 |
+| `ui/settings/HomeTabEditorViewModel.kt` | ホーム上部タブ編集シートの下書き状態管理・競合検証保存・強制破棄制御 |
+| `ui/settings/HomeTabDragState.kt` | ホーム上部タブ編集のドラッグ＆ドロップ一時座標・プレビュー位置・端スクロール計算 |
+| `ui/settings/HomeTabEditorRow.kt` | ドラッグハンドル・上下ボタン・表示スイッチ・起動先表示・狭幅折り返しを備えるタブ行 UI |
+| `ui/settings/HomeTabEditorControls.kt` | タブ行の縦ドラッグハンドル・上下/スイッチ操作部・読込/エラーフッター部品 |
+| `ui/settings/HomeTabEditorSheet.kt` | 編集下書きの保存/破棄・起動先変更予告・自動スクロールを備えた編集ボトムシート |
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsNgTagEditorBlock.kt` | NG ワード・NG ユーザー ID のタグ追加／削除エディタブロック |
@@ -611,7 +616,7 @@
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新状態監視（ON_RESUME）・アップデート欄およびサポート導線の統括セクション |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本48項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本49項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |

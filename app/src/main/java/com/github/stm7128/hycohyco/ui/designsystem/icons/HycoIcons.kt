@@ -36,6 +36,7 @@ object HycoIcons {
     val ContentCopy: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.contentCopy, HycoMaterialIconMap.contentCopy)
     val Delete: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.delete, HycoMaterialIconMap.delete)
     val DeleteOutline: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.deleteOutline, HycoMaterialIconMap.deleteOutline)
+    val DragHandle: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.dragHandle
     val Edit: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.edit, HycoMaterialIconMap.edit)
     val Info: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.info, HycoMaterialIconMap.info)
     val Lock: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.lock, HycoMaterialIconMap.lock)

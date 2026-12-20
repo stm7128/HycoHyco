@@ -49,6 +49,15 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
 
     // 3. ホーム画面設定
     catalogEntry(
+        id = SettingId.HOME_TAB_LAYOUT,
+        category = SettingsCategoryId.HOME,
+        title = "ホームのタブを編集",
+        aliases = listOf(
+            "並べ替え", "並び替え", "非表示", "ホームタブ", "タブ編集",
+            "表示切り替え", "タブ順", "おすすめ", "ランキング", "フォロー新着", "ショート",
+        ),
+    ),
+    catalogEntry(
         id = SettingId.DEFAULT_HOME_MODE,
         category = SettingsCategoryId.HOME,
         title = "起動時の表示タブ",

@@ -78,6 +78,7 @@ fun SettingsScreen(
     ngPreferencesDataSource: NgPreferencesDataSource = koinInject(),
     appUpdateController: AppUpdateController = koinInject(),
     syncViewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
+    homeTabEditorViewModel: HomeTabEditorViewModel = koinViewModel(),
 ) {
     val userSession by authRepository.userSession.collectAsState(initial = UserSession())
     val syncUiState by syncViewModel.uiState.collectAsState()
@@ -125,6 +126,7 @@ fun SettingsScreen(
     val anchorRegistry = remember { SettingsAnchorRegistry() }
     val searchStateHolder = remember { SettingsSearchStateHolder(initialContext = availabilityContext) }
     val searchUiState by searchStateHolder.uiState.collectAsState()
+    val editorUiState by homeTabEditorViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(availabilityContext) {
         searchStateHolder.updateAvailabilityContext(availabilityContext)
@@ -138,6 +140,9 @@ fun SettingsScreen(
     DisposableEffect(searchStateHolder) {
         onDispose { searchStateHolder.cancelNavigation() }
     }
+    DisposableEffect(homeTabEditorViewModel) {
+        onDispose { homeTabEditorViewModel.forceResetOnDispose() }
+    }
 
     val searchOverlayTag = remember { Any() }
     val hasOtherOverlay = rememberHasOtherActiveOverlay(excludingTag = searchOverlayTag)
@@ -146,6 +151,7 @@ fun SettingsScreen(
         isLoginSheetVisible ||
         profileUserId != null ||
         activeQualitySheet != null ||
+        editorUiState.isVisible ||
         hasOtherOverlay
 
     SettingsSearchNavigationEffect(
@@ -211,8 +217,16 @@ fun SettingsScreen(
                 onLoginClick = { isLoginSheetVisible = true },
                 onLogoutClick = { scope.launch { authRepository.logout() } },
                 onProfileClick = { userId -> profileUserId = userId },
+                homeTabEditorViewModel = homeTabEditorViewModel,
+                canOpenHomeTabEditor = { !searchUiState.isSheetVisible && !hasCompetingOverlay },
                 leadingContent = {
-                    SettingsSearchEntryRow(onClick = searchStateHolder::openSheet)
+                    SettingsSearchEntryRow(
+                        onClick = {
+                            if (!editorUiState.isVisible && !hasOtherOverlay) {
+                                searchStateHolder.openSheet()
+                            }
+                        },
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
                 },
             )

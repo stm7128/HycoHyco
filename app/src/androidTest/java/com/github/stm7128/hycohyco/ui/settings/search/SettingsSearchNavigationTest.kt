@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * 本番の [com.github.stm7128.hycohyco.ui.settings.SettingsSectionsColumn] に対する
- * 全48項目・14カテゴリのアンカー登録確認、代表4項目の検索・移動・12種副作用非発生、
+ * 全49項目・14カテゴリのアンカー登録確認、代表項目の検索・移動・副作用非発生、
  * および外部オーバーレイ表示継続中の移動抑止検証（AndroidTest、端末未実行）。
  */
 class SettingsSearchNavigationTest {
@@ -36,6 +36,24 @@ class SettingsSearchNavigationTest {
     @Test
     fun materialYouGuestRegistersAllAnchorsAndNavigatesBackupImport() {
         verifyBaseline(AppThemeMode.MATERIAL_YOU, isLoggedIn = false, query = "復元", target = SettingId.BACKUP_IMPORT)
+    }
+
+    @Test
+    fun homeTabEditSearchNavigatesWithoutOpeningEditorInBothThemes() {
+        for (theme in listOf(AppThemeMode.HYPER_OS, AppThemeMode.MATERIAL_YOU)) {
+            val harness = setUpSettingsSearchNavigationHarness(
+                composeRule = composeRule,
+                themeMode = theme,
+                isLoggedIn = true,
+            )
+            harness.searchSelectAndAwaitArrival(
+                query = "並べ替え",
+                resultKey = "item:${SettingId.HOME_TAB_LAYOUT.name}",
+                expectedTarget = SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT),
+            )
+            assertEquals(0, harness.spy.homeTabEditor)
+            assertEquals(0, harness.spy.total())
+        }
     }
 
     @Test

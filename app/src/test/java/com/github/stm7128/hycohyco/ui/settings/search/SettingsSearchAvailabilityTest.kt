@@ -118,6 +118,10 @@ class SettingsSearchAvailabilityTest {
             resolveExecutableTarget(SettingsSearchTarget.Item(SettingId.CHROME_BLUR), hyperOs),
         )
         assertEquals(
+            SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT),
+            resolveExecutableTarget(SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT), hyperOs),
+        )
+        assertEquals(
             SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC),
             resolveExecutableTarget(SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC), hyperOs),
         )

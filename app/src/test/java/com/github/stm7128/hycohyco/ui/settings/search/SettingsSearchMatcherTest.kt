@@ -41,6 +41,10 @@ class SettingsSearchMatcherTest {
         assertTrue(matcher.search("１８４", defaultContext).any { it.sourceId == SettingId.NG_HIDE_184 })
         assertTrue(matcher.search("不具合", defaultContext).any { it.sourceId == SettingId.SUPPORT_BUG_REPORT })
         assertTrue(matcher.search("NG ユーザー", defaultContext).firstOrNull()?.sourceId == SettingId.NG_USER_IDS)
+        assertTrue(matcher.search("並べ替え", defaultContext).any { it.sourceId == SettingId.HOME_TAB_LAYOUT })
+        assertTrue(matcher.search("非表示", defaultContext).any { it.sourceId == SettingId.HOME_TAB_LAYOUT })
+        assertTrue(matcher.search("ホームタブ", defaultContext).any { it.sourceId == SettingId.HOME_TAB_LAYOUT })
+        assertEquals(SettingId.HOME_TAB_LAYOUT, matcher.search("ホームのタブを編集", defaultContext).firstOrNull()?.sourceId)
     }
 
     @Test

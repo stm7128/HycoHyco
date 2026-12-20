@@ -52,6 +52,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param startAction タイトル左側のアクション（null かつ title != null & showCloseButton 時、既定の閉じるボタンを表示）
  * @param endAction タイトル右側のアクション
  * @param showCloseButton title != null かつ startAction == null のとき自動で閉じるボタンを置くか
+ * @param allowDismiss スワイプ・外側タップ・閉じるボタン等による閉鎖を許可するか
  * @param content シート内部コンテンツ
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,15 +67,26 @@ fun HycoModalBottomSheet(
     startAction: (@Composable () -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = true,
+    allowDismiss: Boolean = true,
     overlayTag: Any? = null,
     content: @Composable () -> Unit
 ) {
+    val latestAllowDismiss by rememberUpdatedState(allowDismiss)
+    val guardedDismissRequest: () -> Unit = {
+        if (latestAllowDismiss) {
+            onDismissRequest()
+        }
+    }
+
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
             TrackOverlayPresence(visible = visible, tag = overlayTag)
             val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
                 {
-                    MiuixIconButton(onClick = onDismissRequest) {
+                    MiuixIconButton(
+                        onClick = guardedDismissRequest,
+                        enabled = allowDismiss,
+                    ) {
                         MiuixIcon(
                             imageVector = MiuixIcons.Close,
                             contentDescription = "閉じる",
@@ -87,7 +99,7 @@ fun HycoModalBottomSheet(
             if (allowPartialExpand) {
                 HyperOsTwoStageBottomSheet(
                     visible = visible,
-                    onDismissRequest = onDismissRequest,
+                    onDismissRequest = guardedDismissRequest,
                     onDismissFinished = onDismissFinished,
                     modifier = modifier,
                     title = title,
@@ -102,8 +114,9 @@ fun HycoModalBottomSheet(
                     title = title,
                     startAction = resolvedStartAction,
                     endAction = endAction,
-                    onDismissRequest = onDismissRequest,
+                    onDismissRequest = guardedDismissRequest,
                     onDismissFinished = onDismissFinished,
+                    allowDismiss = allowDismiss,
                     defaultWindowInsetsPadding = false,
                     renderInRootScaffold = true
                 ) {
@@ -124,7 +137,10 @@ fun HycoModalBottomSheet(
         AppThemeMode.MATERIAL_YOU -> {
             val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
                 {
-                    MaterialIconButton(onClick = onDismissRequest) {
+                    MaterialIconButton(
+                        onClick = guardedDismissRequest,
+                        enabled = allowDismiss,
+                    ) {
                         MaterialIcon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "閉じる"
@@ -137,7 +153,7 @@ fun HycoModalBottomSheet(
                 TrackOverlayPresence(visible = visible, tag = overlayTag)
                 MaterialTwoStageBottomSheet(
                     visible = visible,
-                    onDismissRequest = onDismissRequest,
+                    onDismissRequest = guardedDismissRequest,
                     onDismissFinished = onDismissFinished,
                     modifier = modifier,
                     title = title,
@@ -148,7 +164,10 @@ fun HycoModalBottomSheet(
             } else {
                 val sheetState = rememberBottomSheetState(
                     initialValue = SheetValue.Hidden,
-                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                    confirmValueChange = { targetValue ->
+                        latestAllowDismiss || targetValue != SheetValue.Hidden
+                    }
                 )
                 val latestVisible by rememberUpdatedState(visible)
                 var showModalSheet by remember { mutableStateOf(visible) }
@@ -185,9 +204,10 @@ fun HycoModalBottomSheet(
                 if (showModalSheet) {
                     val containerColor = BottomSheetDefaults.ContainerColor
                     ModalBottomSheet(
-                        onDismissRequest = onDismissRequest,
+                        onDismissRequest = guardedDismissRequest,
                         sheetState = sheetState,
                         modifier = modifier,
+                        sheetGesturesEnabled = allowDismiss,
                         containerColor = containerColor,
                         contentColor = contentColorFor(containerColor),
                         scrimColor = BottomSheetDefaults.ScrimColor

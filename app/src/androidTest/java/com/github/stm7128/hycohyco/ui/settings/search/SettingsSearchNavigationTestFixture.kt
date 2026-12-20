@@ -66,10 +66,11 @@ internal class SettingsSearchSideEffectSpy {
     var updateCheckOrInstall = 0
     var externalLink = 0
     var copyDiagnostics = 0
+    var homeTabEditor = 0
 
     fun total(): Int = login + profile + logout + theme + playbackOrQuality + ng +
         backupExport + backupImport + syncNow + clearImported + clearCache +
-        updateCheckOrInstall + externalLink + copyDiagnostics
+        updateCheckOrInstall + externalLink + copyDiagnostics + homeTabEditor
 }
 
 /**
@@ -211,6 +212,7 @@ internal fun setUpSettingsSearchNavigationHarness(
                                 ngConfig = CommentNgConfig(ngWords = listOf("word1")), onUpdateNgConfig = { spy.ng++ },
                                 useNicovideoGay = false, onUseNicovideoGayChanged = { spy.playbackOrQuality++ },
                                 onLoginClick = { spy.login++ }, onLogoutClick = { spy.logout++ }, onProfileClick = { spy.profile++ },
+                                onOpenHomeTabEditor = { spy.homeTabEditor++ },
                                 leadingContent = { SettingsSearchEntryRow(onClick = holder::openSheet) },
                                 watchHistorySyncSlot = {
                                     SettingsWatchHistorySyncSectionContent(

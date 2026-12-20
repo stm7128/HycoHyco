@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -119,6 +120,7 @@ internal object HycoMaterialIconMap {
     val deleteOutline: ImageVector get() = Icons.Default.Delete
     val download: ImageVector get() = Icons.Default.Download
     val downloadDone: ImageVector get() = Icons.Default.DownloadDone
+    val dragHandle: ImageVector get() = Icons.Default.DragHandle
     val edit: ImageVector get() = Icons.Default.Edit
     val fastForward: ImageVector get() = Icons.Default.FastForward
     val fastRewind: ImageVector get() = Icons.Default.FastRewind

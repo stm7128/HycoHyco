@@ -2,7 +2,7 @@
 
 [依頼別の案内](../00_overview.md) ｜ [担当モジュール](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)
 
-設定画面は縦一列の14カテゴリ・基本48項目で構成する。検索機能は元の設定行をアンマウントせず、検索シートから該当行へ移動して約1.5秒間ハイライトする。設定変更や副作用は必ず元の行で利用者が明示操作する。
+設定画面は縦一列の14カテゴリ・基本49項目で構成する。検索機能は元の設定行をアンマウントせず、検索シートから該当行へ移動して約1.5秒間ハイライトする。設定変更や副作用は必ず元の行で利用者が明示操作する。
 
 ## 画面構成と所有者
 
@@ -41,6 +41,6 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 - 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
 - AndroidTest（コンパイル・APK 組み立てまで、端末未実行）:
   - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示、HyperOS での逐次連続入力・クリア・再オープン時のリセット）
-  - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全48項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表4項目［Shizuku・不具合・キャッシュ削除・復元］の検索〜移動確認、12種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
-  - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約］の検索〜移動と副作用非発生検証）
-- 実機確認待ち（全48項目の個別スクロール試験や TalkBack 実読み上げ・AndroidTest の端末合格は自動検証と区別する）: HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・分割画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。
+  - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全49項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表項目［Shizuku・不具合・キャッシュ削除・復元・ホームタブ並べ替え］の検索〜移動確認、13種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
+  - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約・ホームタブ検索］の検索〜移動と副作用非発生検証）
+- 実機確認待ち（全49項目の個別スクロール試験や TalkBack 実読み上げ・AndroidTest の端末合格は自動検証と区別する）：HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・分割画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。
