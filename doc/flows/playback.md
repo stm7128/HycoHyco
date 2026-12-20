@@ -24,3 +24,7 @@
 - [PlayerFinalStabilizationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerFinalStabilizationTest.kt) で READY 前の誤保存、外部停止直前の位置、初回画質変更中のアカウント切替を確認する。
 - [QueueAwareSessionPlayerVirtualDiffTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/service/QueueAwareSessionPlayerVirtualDiffTest.kt) と [HycoWidgetUpdaterTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/widget/HycoWidgetUpdaterTest.kt) で通知の差分とウィジェット同期を確認する。
 - [HycoPlaybackServiceMediaControllerAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) は端末用。NEXT が有効になってから要求し、実際のコールバックを待つ。通知、ロック画面、PiP、Bluetooth、HyperOS の表示と連続操作は別途実機で確認する。
+
+## ショートの端末履歴
+
+`ShortsQueueOperations.saveHistoryIfNeeded` は保存に失敗しても再生を続け、動画 ID や例外の内容を含まない警告を記録する。キャンセルはログに残さず再送出する。`ShortsHistoryFailureTest` で両経路を確認する。

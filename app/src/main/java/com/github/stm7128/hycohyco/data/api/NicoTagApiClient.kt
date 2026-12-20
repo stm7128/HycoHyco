@@ -5,11 +5,11 @@ import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.post
-import io.ktor.client.request.put
+import io.ktor.client.request.prepareDelete
+import io.ktor.client.request.preparePost
+import io.ktor.client.request.preparePut
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import kotlinx.serialization.SerializationException
@@ -42,11 +42,12 @@ class NicoTagApiClient(
         val safeWatchId = requireNicoVideoId(watchId)
         val trimmedTag = tag.trim()
         require(trimmedTag.isNotEmpty()) { "追加するタグ名を入力してください" }
-        val response = httpClient.post("$BASE_URL/$safeWatchId/tags") {
+        httpClient.preparePost("$BASE_URL/$safeWatchId/tags") {
             parameter("tag", trimmedTag)
             applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
+        }.execute { response ->
+            parseTagMutationResponse(response, trimmedTag, "追加")
         }
-        parseTagMutationResponse(response, trimmedTag, "追加")
     }
 
     /**
@@ -61,11 +62,12 @@ class NicoTagApiClient(
         val safeWatchId = requireNicoVideoId(watchId)
         val trimmedTag = tag.trim()
         require(trimmedTag.isNotEmpty()) { "削除するタグが指定されていません" }
-        val response = httpClient.delete("$BASE_URL/$safeWatchId/tags") {
+        httpClient.prepareDelete("$BASE_URL/$safeWatchId/tags") {
             parameter("tag", trimmedTag)
             applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
+        }.execute { response ->
+            parseTagMutationResponse(response, trimmedTag, "削除")
         }
-        parseTagMutationResponse(response, trimmedTag, "削除")
     }
 
     /** 投稿者本人がタグをロックまたは解除する */
@@ -80,12 +82,13 @@ class NicoTagApiClient(
         val trimmedTag = tag.trim()
         val action = if (isLocked) "ロック" else "ロック解除"
         require(trimmedTag.isNotEmpty()) { "${action}するタグが指定されていません" }
-        val response = httpClient.put("$BASE_URL/$safeWatchId/tags/lock") {
+        httpClient.preparePut("$BASE_URL/$safeWatchId/tags/lock") {
             parameter("tag", trimmedTag)
             parameter("isLocked", isLocked.toString())
             applyTagEditHeaders(safeWatchId, userSessionCookie, tagEditKey)
+        }.execute { response ->
+            parseTagMutationResponse(response, trimmedTag, action)
         }
-        parseTagMutationResponse(response, trimmedTag, action)
     }
 
     private fun HttpRequestBuilder.applyTagEditHeaders(watchId: String, cookie: String, editKey: String) {

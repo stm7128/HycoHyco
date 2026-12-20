@@ -99,6 +99,7 @@ private fun sanitizeBackupPayload(
     var adjustedPlayerSettings = 0
 
     val sanitizedPlaylists = root.playlists.map { playlist ->
+        require(playlist.id.length <= MAX_BACKUP_ID_LENGTH) { "プレイリストIDが長すぎます" }
         val validItems = ArrayList<BackupPlaylistItemDto>(playlist.items.size)
         for (item in playlist.items) {
             if (!isStoredNicoVideoId(item.videoId)) {
@@ -123,7 +124,6 @@ private fun sanitizeBackupPayload(
             validItems.add(safeItem)
         }
         val safePlaylist = playlist.copy(
-            id = playlist.id.take(MAX_BACKUP_ID_LENGTH),
             title = playlist.title.take(MAX_BACKUP_TITLE_LENGTH),
             createdAt = validatedTimestamp(playlist.createdAt),
             updatedAt = validatedTimestamp(playlist.updatedAt),

@@ -44,3 +44,5 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 
 ## Verification
 - Run: `./gradlew assembleDebug`
+
+セグメント取得は HTTP ステータス専用例外で 4xx を即時失敗とし、通信例外とその他の HTTP 失敗を一度だけ再試行する。キャンセルは再送出する。OfflineSegmentFetcherTest で検証する。

@@ -1,18 +1,16 @@
 # domain.usecase
 
-## Overview
-Domain use cases encapsulating cross-repository or filesystem-backed business logic. Currently provides offline playback asset resolution for downloaded videos and comments.
+## 役割
+保存済み動画の再生に必要なデータをリポジトリとファイルから取得する。
 
-## Interface
-- `[OfflinePlaybackResolver.kt:OfflinePlaybackData]` - Resolved offline playback bundle containing video/audio/playlist file paths, loaded comments, duration, and `isAudioOnly` flag.
-- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver]` - `DownloadRepository` backed suspend use case exposing `resolve(videoId: String): OfflinePlaybackData?` on IO dispatcher.
+## 公開する型と処理
+- `[OfflinePlaybackResolver.kt:OfflinePlaybackData]` は映像・音声・再生リストのパス、再生時間、コメント、音声専用かどうかとコメント復元の成否を保持する。
+- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver]` の `resolve(videoId: String)` は再生可能なときに `OfflinePlaybackData` を返す。
 
-## Invariants
-- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver.resolve]`: Returns `null` unless a `DownloadStatus.COMPLETED` entry exists in `DownloadRepository` with a non-null `mediaFilePath` parent directory containing at least one existing non-empty file among `video.mp4`, `audio.m4a`, or `master.m3u8`.
-- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver.resolve]`: Sets `isAudioOnly = true` whenever `downloadType == DownloadType.AUDIO_ONLY_AND_DANMAKU` or `video.mp4` is absent/empty.
+## 判定条件と副作用
+- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver.resolve]` は `DownloadRepository` のレコードが `COMPLETED` で、保存先の親ディレクトリに空でない `video.mp4`、`audio.m4a`、`master.m3u8` のいずれかがあることを確認する。条件を満たさなければ `null` を返す。
+- 音声専用の保存、または映像ファイルが存在しないか空の場合は `isAudioOnly=true` とする。
+- DB 照会、ファイル確認、コメント解析は `Dispatchers.IO` で行う。コメントの復元に失敗してもメディアは再生でき、`commentsAvailable=false` で呼び出し元へ伝える。
 
-## Side Effects
-- `[OfflinePlaybackResolver.kt:OfflinePlaybackResolver.resolve]`: `suspend` API; DB lookup, media existence checks and local comment JSON parsing run on `Dispatchers.IO`. Comment read failure is exposed as `commentsAvailable=false` while playable media remains usable.
-
-## Verification
-- Run: `./gradlew :app:assembleDebug`
+## 検証
+- `OfflinePlaybackResolverTest` と `LocalCommentsLoadResultTest` で再生可否とコメントの復元結果を確認する。

@@ -42,3 +42,5 @@ HycoHyco 向けの全画面縦スワイプニコニコショート視聴プレ�
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
+
+- ショート履歴保存失敗は動画ID・例外詳細を含めず `safeLogW` で記録し、キャンセルは再送出する。

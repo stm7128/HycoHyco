@@ -36,7 +36,7 @@
 | `.github/workflows/docs-ci.yml` | Gradle を使わずに文書の相対リンク、本体 Kotlin 索引、デザインシステム隔離、検査スクリプトと外部依存の固定を検証 |
 | `.github/scripts/check_documentation.py` | Git 管理ファイルと文書の対応を確認する。[実行手順](development/verification.md) を参照 |
 | `.github/scripts/test_check_documentation.py` | リンクと索引検査の回帰テスト |
-| `.github/workflows/release.yml` | GitHub Actions Release（`v*` タグ Push 時の隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
+| `.github/workflows/release.yml` | GitHub Actions Release（タグ Push・手動指定の両方で、ワークフローのコミットから検証スクリプトを取得し、指定タグの隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
 | `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
 
 ---
@@ -161,7 +161,7 @@
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
 | `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
 | `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |
-| `data/update/ShizukuInstallUserService.kt` | 権限付きプロセスで APK を転送・確定し、未確定の `pm` セッションを破棄する AIDL UserService |
+| `data/update/ShizukuInstallUserService.kt` | 呼び出し元 UID が現在のビルドのパッケージだけに対応することを確認し、権限付きプロセスで APK を転送・確定し、未確定の `pm` セッションを破棄する AIDL UserService |
 
 ### 3.4 Repository 実装 & マッパー (`data/repository/`)
 

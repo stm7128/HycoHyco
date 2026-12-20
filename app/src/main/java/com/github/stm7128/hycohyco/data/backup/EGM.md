@@ -30,3 +30,5 @@
 
 ## Verification
 - Run: `./gradlew assembleDebug`
+
+- プレイリストIDが256文字を超える入力は、切り詰めによるID衝突を防ぐため反映前に拒否する。

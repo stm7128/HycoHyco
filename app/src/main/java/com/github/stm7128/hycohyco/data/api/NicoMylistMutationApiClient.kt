@@ -5,12 +5,12 @@ import com.github.stm7128.hycohyco.data.model.MylistDetailRootDto
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import io.ktor.client.HttpClient
-import io.ktor.client.request.delete
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.request
+import io.ktor.client.request.prepareDelete
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -59,17 +59,18 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
     }
 
     suspend fun deleteMylist(cookie: String, mylistId: Long): Result<Unit> = suspendRunCatching {
-        val response = httpClient.delete("$MYLISTS_URL/$mylistId") {
+        httpClient.prepareDelete("$MYLISTS_URL/$mylistId") {
             applyNicoHeaders(cookie, referer = MYLIST_REFERER)
+        }.execute { response ->
+            decodeMutation(response)
         }
-        decodeMutation(response)
     }
 
     /** 公式 Web クライアント準拠の application/x-www-form-urlencoded 形式で作成・更新を送信する */
     private suspend fun submit(
         cookie: String, verb: HttpMethod, url: String, input: MylistMutationParams
     ): MylistMutationResponseDto {
-        val response = httpClient.request(url) {
+        return httpClient.prepareRequest(url) {
             method = verb
             applyNicoHeaders(cookie, referer = MYLIST_REFERER)
             header(HttpHeaders.Accept, "application/json;charset=utf-8")
@@ -80,8 +81,9 @@ class NicoMylistMutationApiClient(private val httpClient: HttpClient) {
                 append("defaultSortKey", input.defaultSortKey)
                 append("defaultSortOrder", input.defaultSortOrder)
             }))
+        }.execute { response ->
+            decodeMutation(response)
         }
-        return decodeMutation(response)
     }
 
     private suspend fun decodeMutation(response: HttpResponse): MylistMutationResponseDto {

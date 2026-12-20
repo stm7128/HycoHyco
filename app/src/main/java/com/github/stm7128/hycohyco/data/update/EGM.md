@@ -22,3 +22,5 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
+
+- 特権サービスは呼び出しUIDから取得したパッケージがこのビルドの `BuildConfig.APPLICATION_ID` と一致する場合だけ許可する。

@@ -12,6 +12,8 @@ internal const val OFFLINE_SEGMENT_MAX_BYTES = 64 * 1024 * 1024
 internal const val OFFLINE_THUMBNAIL_MAX_BYTES = 8 * 1024 * 1024
 private const val OFFLINE_PLAYLIST_MAX_BYTES = 2 * 1024 * 1024
 
+internal class OfflineHttpStatusException(val statusCode: Int) : IOException("保存用通信で HTTP $statusCode を受信しました")
+
 internal class OfflineDownloadHttp(baseClient: OkHttpClient) {
     private val client = baseClient.newBuilder()
         .followRedirects(false)
@@ -35,7 +37,7 @@ internal class OfflineDownloadHttp(baseClient: OkHttpClient) {
             header("User-Agent", "HycoHyco/1.0")
         }.build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("保存用通信で HTTP ${response.code} を受信しました")
+            if (!response.isSuccessful) throw OfflineHttpStatusException(response.code)
             val body = response.body
             val stream = body.byteStream()
             return readBoundedResponse(body.contentLength(), maxBytes) { buffer, count ->

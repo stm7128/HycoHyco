@@ -26,3 +26,8 @@
 ## 確認
 
 [AccountSessionRepositoryGuardTest](../../app/src/test/java/com/github/stm7128/hycohyco/domain/session/AccountSessionRepositoryGuardTest.kt) で送信前の拒否、[AccountSessionViewModelIsolationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/session/AccountSessionViewModelIsolationTest.kt) で画面状態、[LibraryCloudSessionConfirmationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/library/LibraryCloudSessionConfirmationTest.kt) で別アカウントと同一利用者の再認証を確認する。実機ではログインを中断した場合の表示と、再認証時に古い確認画面が残らないことを確認する。
+
+## 復元と更新の境界
+
+- `BackupImportValidation` はプレイリスト ID が 256 文字を超える場合、先頭が一致する別のリストを統合しないよう、DB に反映する前にバックアップ全体を拒否する。書き出しにも同じ検証を適用する。`BackupImportValidationTest` で境界値と共通の接頭辞を持つ ID を検証する。
+- Shizuku・Shevery の `ShizukuInstallUserService` は、Binder 呼び出し元 UID に対応するパッケージが現在の `BuildConfig.APPLICATION_ID` だけの場合に処理する。異なるビルド、他パッケージとの UID 共有、照会失敗は拒否する。`ApkInstallerLogicTest` がこの判定を扱う。配布 APK の署名検証はアプリ側の `ApkPackageVerifier` が担う。

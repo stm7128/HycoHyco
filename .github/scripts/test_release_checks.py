@@ -9,6 +9,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_過去タグに検証スクリプトがなくてもワークフローの版で照合する(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text("utf-8")
+        source = "contents/.github/scripts/check_release_apk.py?ref=$GITHUB_WORKFLOW_SHA"
+        self.assertLess(workflow.index(source), workflow.index("uses: actions/checkout@"))
+        self.assertIn('> "$RUNNER_TEMP/check_release_apk.py"', workflow)
+        self.assertIn('python3 -I "$RUNNER_TEMP/check_release_apk.py" "$TAG"', workflow)
+        self.assertNotIn("python3 .github/scripts/check_release_apk.py", workflow)
+
     def test_タグと実際の配布対象を比較する(self):
         output = dict(versionCode=21, versionName="1.9.0", outputFile="app-release.apk")
         metadata = dict(applicationId=PACKAGE, variantName="release", elements=[output])

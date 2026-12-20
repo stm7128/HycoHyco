@@ -44,6 +44,15 @@ jobs:
           fi
           printf 'tag=%s\nref=refs/tags/%s\n' "$TAG" "$TAG" >> "$GITHUB_OUTPUT"
 
+      - name: ワークフローと同じコミットの APK 検証スクリプトを取得
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/scripts/check_release_apk.py?ref=$GITHUB_WORKFLOW_SHA" \
+            > "$RUNNER_TEMP/check_release_apk.py"
+          test -s "$RUNNER_TEMP/check_release_apk.py"
+
       - name: 検証済みのタグをチェックアウト
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -145,7 +154,7 @@ jobs:
           TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$TOOLS/apksigner" verify "$APK"
           "$TOOLS/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
-          python3 .github/scripts/check_release_apk.py "$TAG" "$RUNNER_TEMP/badging.txt"
+          python3 -I "$RUNNER_TEMP/check_release_apk.py" "$TAG" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$RUNNER_TEMP/bundle"
           cp "$APK" "$RUNNER_TEMP/bundle/app-release.apk"
           echo "digest=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"

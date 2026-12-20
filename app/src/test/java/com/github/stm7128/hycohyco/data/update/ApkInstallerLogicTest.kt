@@ -74,8 +74,12 @@ class ApkInstallerLogicTest {
             package:com.github.stm7128.hycohyco.debug uid:10201
         """.trimIndent()
         assertEquals(listOf("com.github.stm7128.hycohyco"), parsePackagesForUid(output, 10200))
-        assertTrue(isAllowedInstallerCaller(parsePackagesForUid(output, 10200)))
-        assertTrue(isAllowedInstallerCaller(parsePackagesForUid(output, 10201)))
+        val release = parsePackagesForUid(output, 10200)
+        val debug = parsePackagesForUid(output, 10201)
+        val isDebug = com.github.stm7128.hycohyco.BuildConfig.DEBUG
+        assertTrue(isAllowedInstallerCaller(if (isDebug) debug else release))
+        assertFalse(isAllowedInstallerCaller(if (isDebug) release else debug))
+        assertFalse(isAllowedInstallerCaller(release + debug))
         assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 10100)))
         assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 2000)))
         assertFalse(isAllowedInstallerCaller(emptyList()))

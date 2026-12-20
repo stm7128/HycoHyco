@@ -2,8 +2,8 @@ package com.github.stm7128.hycohyco.data.api
 
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseDto
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -19,17 +19,18 @@ class GitHubReleaseApiClient(
      */
     suspend fun fetchLatestRelease(): Result<GitHubReleaseDto> {
         return try {
-            val response = httpClient.get(LATEST_RELEASE_API_URL) {
+            httpClient.prepareGet(LATEST_RELEASE_API_URL) {
                 header(HttpHeaders.Accept, GITHUB_ACCEPT_HEADER)
                 header(GITHUB_API_VERSION_HEADER, GITHUB_API_VERSION_VALUE)
                 header(HttpHeaders.UserAgent, USER_AGENT_VALUE)
+            }.execute { response ->
+                if (!response.status.isSuccess()) {
+                    return@execute Result.failure(IllegalStateException("GitHub API error: HTTP ${response.status.value}"))
+                }
+                // リリースノートとアセット一覧を含むため、小さい API より広めに取る
+                val body = response.bodyAsBoundedText(RELEASE_RESPONSE_MAX_BYTES)
+                Result.success(NicoApiConstants.sharedJsonParser.decodeFromString<GitHubReleaseDto>(body))
             }
-            if (!response.status.isSuccess()) {
-                return Result.failure(IllegalStateException("GitHub API error: HTTP ${response.status.value}"))
-            }
-            // リリースノートとアセット一覧を含むため、小さい API より広めに取る
-            val body = response.bodyAsBoundedText(RELEASE_RESPONSE_MAX_BYTES)
-            Result.success(NicoApiConstants.sharedJsonParser.decodeFromString<GitHubReleaseDto>(body))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

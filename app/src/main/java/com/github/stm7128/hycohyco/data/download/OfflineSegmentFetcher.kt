@@ -22,13 +22,10 @@ internal suspend fun fetchOfflineSegmentWithRetry(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: IOException) {
-            val httpCode = HTTP_CODE_REGEX.find(error.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
-            if (httpCode != null && httpCode in 400..499) throw error
+            if (error is OfflineHttpStatusException && error.statusCode in 400..499) throw error
             if (attempt == SEGMENT_RETRY_COUNT - 1) throw error
             delay(SEGMENT_RETRY_DELAY_MS)
         }
     }
     error("到達しない")
 }
-
-private val HTTP_CODE_REGEX = Regex("HTTP (\\d{3})")

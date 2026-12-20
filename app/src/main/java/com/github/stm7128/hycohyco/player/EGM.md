@@ -39,3 +39,5 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 
 ## 検証
 - 実行コマンド: `.\gradlew.bat :app:assembleDebug`
+
+HLS の子プレイリスト・セグメント・鍵は NicoHlsHttp で要求ごとに接続先と Cookie を検査する。`NicoHlsHttpRouteTest` で要求の許可・拒否、Cookie の絞り込み、転送の無効化設定を検証する。

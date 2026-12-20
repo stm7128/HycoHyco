@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.update
 
 import android.os.Binder
 import android.os.ParcelFileDescriptor
+import com.github.stm7128.hycohyco.BuildConfig
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -20,7 +21,7 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
         if (isAllowedCaller()) exitProcess(0)
     }
 
-    /** 呼び出し元 UID が自アプリ（debug ビルド含む）のものかを確認する。 */
+    /** 呼び出し元 UID がこのビルドの自アプリのものかを確認する。 */
     private fun isAllowedCaller(): Boolean = try {
         val result = runPmCommand(listOf("pm", "list", "packages", "-U"))
         result.exitCode == 0 &&
@@ -166,14 +167,9 @@ internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declare
     return hash.digest()
 }
 
-private val ALLOWED_INSTALLER_CALLER_PACKAGES = setOf(
-    "com.github.stm7128.hycohyco",
-    "com.github.stm7128.hycohyco.debug",
-)
-
 /** 特権インストールを依頼できるのは自アプリだけに限る。 */
 internal fun isAllowedInstallerCaller(packages: Collection<String>): Boolean =
-    packages.isNotEmpty() && packages.all { it in ALLOWED_INSTALLER_CALLER_PACKAGES }
+    packages.isNotEmpty() && packages.all { it == BuildConfig.APPLICATION_ID }
 
 /** `pm list packages -U` の出力から指定 UID のパッケージ名を取り出す。 */
 internal fun parsePackagesForUid(output: String, uid: Int): List<String> =

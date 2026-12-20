@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRecomputeTarget
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.player.PlayerQualityResolver
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -159,7 +160,7 @@ internal fun ShortsViewModel.extendQueueFromSeed(seedVideoId: String) {
 
 internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
     scope.launch {
-        try {
+        saveShortHistorySafely {
             if (libraryRepository is com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore) {
                 libraryRepository.saveWatchProgressWithType(
                     videoId = detail.id,
@@ -180,9 +181,7 @@ internal fun ShortsViewModel.saveHistoryIfNeeded(detail: VideoDetail) {
                     ownerName = detail.ownerName,
                 )
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {}
+        }
     }
 }
 
@@ -281,3 +280,14 @@ internal fun createPlaceholderSummary(videoId: String) = VideoSummary(
     startTime = "",
     contentType = "short"
 )
+
+/** 履歴保存の失敗は固定文言だけで記録し、キャンセルは呼び出し側へ伝える。 */
+internal suspend fun saveShortHistorySafely(save: suspend () -> Unit) {
+    try {
+        save()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        safeLogW("ShortsQueueOperations", "ショートの視聴履歴を保存できませんでした")
+    }
+}

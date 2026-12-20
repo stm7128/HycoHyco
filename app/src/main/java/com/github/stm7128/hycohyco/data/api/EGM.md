@@ -53,3 +53,5 @@
 
 ## Verification
 - Run: `./gradlew assembleDebug`
+
+- 個別本文上限を持つ Watch・認証・キー取得・変更系・GitHub Releases は `prepareGet` / `preparePost` 等の `execute` 内で検証と解析を完了する。通常の `get` / `post` による全量キャッシュを先行させず、例外・取消時も execute の応答破棄に委ねる。`BoundedStreamingApiTest` は実クライアント経路で上限超過時に全量受信せずに失敗することを検証する。

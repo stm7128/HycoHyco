@@ -9,6 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackupImportValidationTest {
+    @Test
+    fun `同じ接頭辞を持つ長すぎるプレイリストIDは拒否する`() {
+        val prefix = "a".repeat(MAX_BACKUP_ID_LENGTH)
+        val valid = read("""{"version":1,"playlists":[{"id":"$prefix","title":"境界値"}]}""")
+        assertEquals(prefix, valid.playlists.single().id)
+        assertThrows(IllegalArgumentException::class.java) {
+            read("""{"version":1,"playlists":[{"id":"${prefix}1","title":"a"},{"id":"${prefix}2","title":"b"}]}""")
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
