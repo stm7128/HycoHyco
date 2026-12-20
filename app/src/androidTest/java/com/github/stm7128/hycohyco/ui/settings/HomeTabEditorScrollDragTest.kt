@@ -213,36 +213,32 @@ class HomeTabEditorScrollDragTest {
         composeRule.waitForIdle()
         assertEquals(draftBeforeCancel, vm.uiState.value.draftLayout.orderedModes)
 
-        // 5. 取消直後の再ドラッグ（隣行が可視なら実測座標の単発高速 MOVE、非可視なら下端自動スクロール）
+        // 5. 取消直後に下端へ再ドラッグし、部分表示でも行全体の中心で通過を判定する
         composeRule.scrollToModeRow(HomeMode.RECOMMEND)
-        if (listState.isModeVisible(HomeMode.RANKING)) {
-            val rankBounds = composeRule.rowBoundsInRoot(HomeMode.RANKING)
-            val redragDelta = (rankBounds.center.y - composeRule.rowCenterY(HomeMode.RECOMMEND)) + rankBounds.height * 0.25f
-            composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = redragDelta)
-        } else {
-            val redragStart = composeRule.handleOffsetInList(HomeMode.RECOMMEND)
-            val redragListHeight = composeRule.listBoundsInRoot().height
-            val redragBottomY = (redragListHeight * 0.95f).coerceAtMost(redragListHeight - 4f)
-            val redragScrollBefore = listState.scrollPositionKey()
-            composeRule.withManualClock {
-                composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput {
-                    down(redragStart)
-                    moveTo(Offset(redragStart.x, redragBottomY))
-                }
-                composeRule.advanceClockUntil(
-                    failureMessage = { "取消直後の再ドラッグで RANKING 中心を通過できなかった" },
-                ) {
-                    val info = listState.layoutInfo
-                    val rankItem = info.visibleItemsInfo.firstOrNull { resolveHomeModeKey(it.key) == HomeMode.RANKING }
-                    val passedRank = rankItem != null &&
-                        itemCenterInContainerY(rankItem, info.viewportStartOffset) < redragBottomY - rankItem.size * 0.25f
-                    listState.scrollPositionKey() > redragScrollBefore && (passedRank || !listState.canScrollForward)
-                }
-                composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput { up() }
+        val redragStart = composeRule.handleOffsetInList(HomeMode.RECOMMEND)
+        val redragListHeight = composeRule.listBoundsInRoot().height
+        val redragBottomY = (redragListHeight * 0.95f).coerceAtMost(redragListHeight - 4f)
+        val redragScrollBefore = listState.scrollPositionKey()
+        composeRule.withManualClock {
+            composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput {
+                down(redragStart)
+                moveTo(Offset(redragStart.x, redragBottomY))
             }
-            composeRule.waitForIdle()
+            composeRule.advanceClockUntil(
+                failureMessage = { "取消直後の再ドラッグで RANKING 中心を通過できなかった" },
+            ) {
+                val info = listState.layoutInfo
+                val rankItem = info.visibleItemsInfo.firstOrNull { resolveHomeModeKey(it.key) == HomeMode.RANKING }
+                val passedRank = rankItem != null &&
+                    itemCenterInContainerY(rankItem, info.viewportStartOffset) < redragBottomY - rankItem.size * 0.25f
+                listState.scrollPositionKey() > redragScrollBefore && (passedRank || !listState.canScrollForward)
+            }
+            composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput { up() }
         }
-        assertTrue(vm.uiState.value.draftLayout.orderedModes.first() != HomeMode.RECOMMEND)
+        composeRule.waitForIdle()
+        val afterRedrag = vm.uiState.value.draftLayout.orderedModes
+        assertEquals(HomeMode.RANKING, afterRedrag.first())
+        assertEquals(draftBeforeCancel.drop(1), afterRedrag.filterNot { it == HomeMode.RECOMMEND })
 
         // 6. 上下ボタン・スイッチ操作復帰 → 保存して Fake Repository の実配置と閉鎖を確認
         composeRule.scrollToModeRow(HomeMode.FOLLOW)
@@ -250,10 +246,11 @@ class HomeTabEditorScrollDragTest {
         composeRule.waitForIdle()
 
         composeRule.scrollToModeRow(HomeMode.RANKING)
-        composeRule.onNodeWithTag(HomeTabEditorTags.moveUp(HomeMode.RANKING)).assertIsEnabled().performClick()
+        composeRule.onNodeWithTag(HomeTabEditorTags.moveDown(HomeMode.RANKING)).assertIsEnabled().performClick()
         composeRule.waitForIdle()
 
         val expectedSaved = vm.uiState.value.draftLayout
+        assertEquals(listOf(afterRedrag[1], HomeMode.RANKING) + afterRedrag.drop(2), expectedSaved.orderedModes)
         composeRule.onNodeWithTag(HomeTabEditorTags.SAVE_BUTTON).assertIsEnabled().performClick()
         composeRule.waitForIdle()
         assertFalse(vm.uiState.value.isVisible)
