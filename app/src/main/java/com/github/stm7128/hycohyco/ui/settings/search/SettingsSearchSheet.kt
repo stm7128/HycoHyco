@@ -2,10 +2,13 @@ package com.github.stm7128.hycohyco.ui.settings.search
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,9 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -66,8 +70,19 @@ fun SettingsSearchSheet(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val configuration = LocalConfiguration.current
-    val maxListHeight = (configuration.screenHeightDp * 0.52f).dp.coerceIn(180.dp, 460.dp)
+    val density = LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
+    val imeInsets = WindowInsets.ime
+    val systemBarInsets = WindowInsets.systemBars
+    // 既存シート側の imePadding/navigationBarsPadding と重複適用せず、上限高の算出のみに参照する
+    val maxListHeight = with(density) {
+        computeSettingsSearchMaxListHeightDp(
+            windowHeightDp = windowInfo.containerSize.height.toDp().value,
+            imeBottomDp = imeInsets.getBottom(this).toDp().value,
+            systemBarsVerticalDp = (systemBarInsets.getTop(this) + systemBarInsets.getBottom(this)).toDp().value,
+            fontScale = fontScale,
+        ).dp
+    }
 
     // 閉鎖要求ごとに不変の要求IDトークンを合成時に生成し、SideEffect 遅延や要求間の上書きを排除する
     val latestClosingRequestId by rememberUpdatedState(uiState.closingRequestId)
