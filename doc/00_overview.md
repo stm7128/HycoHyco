@@ -31,6 +31,7 @@
 | 投稿者・シリーズ・動画一覧 | [投稿者](../app/src/main/java/com/github/stm7128/hycohyco/ui/user/EGM.md)・[シリーズ](../app/src/main/java/com/github/stm7128/hycohyco/ui/series/EGM.md) | [索引 6.8](FILE_GUIDE.md#68-ユーザーシリーズ設定ウィジェット-uiuser-uiseries-uisettings-uiwidget)・[ユーザー API](NICO_API_REFERENCE.md#8-ユーザーシリーズレコメンド検索-api) | [キューの組み立て](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackQueueBuilderTest.kt) |
 | バックアップ・復元 | [入出力](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/EGM.md)・[DB](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/EGM.md) | [索引 3.3](FILE_GUIDE.md#33-ローカル保存dbバックアップオフライン-dl-datalocal-databackup-datadownload) | [復元失敗時の扱い](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt) |
 | 設定画面・設定内検索 | [設定 UI](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)・[横断仕様](flows/settings.md) | [索引 6.8](FILE_GUIDE.md#68-ユーザーシリーズ設定ウィジェット-uiuser-uiseries-uisettings-uiwidget) | [検索状態・移動先](../app/src/test/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchStateTest.kt) |
+| 初回セットアップ・操作ガイド | [初回画面](../app/src/main/java/com/github/stm7128/hycohyco/ui/setup/EGM.md)・[操作ガイド](../app/src/main/java/com/github/stm7128/hycohyco/ui/guide/EGM.md) | [索引 6.1](FILE_GUIDE.md#61-アクティビティメインシェル共通-ui-uimain-uicommon-uisetup) | [初回状態](../app/src/test/java/com/github/stm7128/hycohyco/ui/setup/FirstLaunchStateTest.kt)・[ガイド再生制御](../app/src/test/java/com/github/stm7128/hycohyco/ui/guide/GuideDemoPlaybackControllerTest.kt) |
 | アプリ内更新 | [APK検証](../app/src/main/java/com/github/stm7128/hycohyco/data/update/EGM.md)・[更新画面](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/EGM.md) | [索引 6.1](FILE_GUIDE.md#61-アクティビティメインシェル共通-ui-uimain-uicommon-uisetup) | [更新ファイル](../app/src/test/java/com/github/stm7128/hycohyco/data/update/ApkUpdateVerificationTest.kt) |
 
 たとえば「ショートで追加した動画が一覧に出ない」場合は、追加元の `ShortsPlaylistOperations`、成功時の `cloudMutations`、一覧側の `LibraryCloudReloadOperations` を順に確認する。アカウント切替と、別の削除操作中に通知が届く場合も確認する。
@@ -129,7 +130,8 @@ app/src/main/java/com/github/stm7128/hycohyco/
  │    ├── search/               # 動画/タグ/ユーザー検索・履歴・直接ジャンプ
  │    ├── series/               # 単体シリーズ詳細シート
  │    ├── settings/             # アカウント認証・テーマ・グローバル再生/弾幕/NG・バックアップ設定
- │    ├── setup/                # 初回起動テーマ選択画面
+ │    ├── guide/                 # 初回・設定共通のアニメーション付き操作ガイド
+ │    ├── setup/                 # 初回起動テーマ選択画面・読込エラー再試行・ホームタブ編集/ガイド入口
  │    ├── shorts/               # VerticalPager 縦スワイプ連続視聴ショートプレイヤー
  │    ├── user/                 # ユーザー詳細シート（投稿動画/シリーズ/マイリスト/フォロー）
  │    └── widget/               # Jetpack Compose Glance ホーム画面再生ウィジェット

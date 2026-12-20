@@ -108,6 +108,7 @@ class BackupRoundTripAndRollbackTest {
         assertEquals(false, playerPrefs.autoplayEnabled.first())
         assertEquals(listOf("荒らし"), ngPrefs.ngConfig.first().ngWords)
         assertEquals("1.5.0", store.data.first()[unrelatedKey])
+        assertEquals(true, store.data.first()[firstLaunchKey])
 
         snapshot.rollback()
 
