@@ -28,4 +28,18 @@ class SettingsSearchPositionTest {
         assertTrue(shouldApplyCorrectionPass(initialTargetPx = 500, currentTargetPx = 503))
         assertTrue(shouldApplyCorrectionPass(initialTargetPx = 500, currentTargetPx = 450))
     }
+
+    @Test
+    fun viewportVisibilityHandlesEndItemsAndOversizedBlocks() {
+        // 先頭・中央・末尾の一部可視
+        assertTrue(isAnchorVisibleInViewport(anchorTopPx = 0f, anchorHeightPx = 100f, scrollPx = 0, viewportHeightPx = 800))
+        assertTrue(isAnchorVisibleInViewport(anchorTopPx = 750f, anchorHeightPx = 120f, scrollPx = 0, viewportHeightPx = 800))
+        // 画面より高い NG 編集ブロックが画面全体を跨ぐ場合
+        assertTrue(isAnchorVisibleInViewport(anchorTopPx = 200f, anchorHeightPx = 1600f, scrollPx = 500, viewportHeightPx = 800))
+        // 完全に画面外
+        assertFalse(isAnchorVisibleInViewport(anchorTopPx = 0f, anchorHeightPx = 100f, scrollPx = 200, viewportHeightPx = 800))
+        assertFalse(isAnchorVisibleInViewport(anchorTopPx = 1200f, anchorHeightPx = 100f, scrollPx = 0, viewportHeightPx = 800))
+        assertFalse(isAnchorVisibleInViewport(anchorTopPx = Float.NaN, anchorHeightPx = 100f, scrollPx = 0, viewportHeightPx = 800))
+        assertFalse(isAnchorVisibleInViewport(anchorTopPx = 100f, anchorHeightPx = 100f, scrollPx = 0, viewportHeightPx = 0))
+    }
 }

@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.ui.settings.search
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -21,6 +20,16 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/**
+ * 座標解決時点のアンカー識別トークン・相対 Y・高さを束ねるスナップショット。
+ * 差し替え後の古い座標を誤って使わないよう [token] で照合する。
+ */
+data class SettingsAnchorSnapshot(
+    val token: Any,
+    val yPx: Float,
+    val heightPx: Float,
+)
 
 /**
  * スクロール対象コンテナ先頭からの相対 Y 座標を `0..maxScrollPx` に安全に丸める純粋関数。
@@ -43,8 +52,26 @@ internal fun shouldApplyCorrectionPass(
 ): Boolean = abs(currentTargetPx - initialTargetPx) > tolerancePx
 
 /**
+ * 対象行またはその先頭が現在のビューポート表示領域と交差しているかを判定する純粋関数。
+ * 末尾項目や画面より高い NG 編集ブロックでも一部が見えていれば可視と判定する。
+ */
+internal fun isAnchorVisibleInViewport(
+    anchorTopPx: Float,
+    anchorHeightPx: Float,
+    scrollPx: Int,
+    viewportHeightPx: Int,
+): Boolean {
+    if (!anchorTopPx.isFinite() || !anchorHeightPx.isFinite() || viewportHeightPx <= 0) return false
+    val safeHeight = anchorHeightPx.coerceAtLeast(1f)
+    val viewportTop = scrollPx.toFloat()
+    val viewportBottom = viewportTop + viewportHeightPx.toFloat()
+    val anchorBottom = anchorTopPx + safeHeight
+    return anchorBottom > viewportTop && anchorTopPx < viewportBottom
+}
+
+/**
  * 設定画面の非スクロール基準コンテナと各設定項目の座標を保持するレジストリ。
- * スクロール中に StateFlow を更新せず、移動時のみ相対 Y 座標を解決する。
+ * スクロール中に StateFlow を更新せず、移動時のみ相対 Y 座標と高さを解決する。
  */
 class SettingsAnchorRegistry {
     private class Registration(
@@ -82,11 +109,23 @@ class SettingsAnchorRegistry {
     fun hasAnchor(target: SettingsSearchTarget): Boolean =
         registrations[target]?.coordinates?.isAttached == true
 
-    fun resolveTargetYPx(target: SettingsSearchTarget): Float? {
+    fun resolveSnapshot(target: SettingsSearchTarget): SettingsAnchorSnapshot? {
         val container = containerRegistration?.coordinates ?: return null
-        val targetCoords = registrations[target]?.coordinates ?: return null
-        if (!container.isAttached || !targetCoords.isAttached) return null
-        return container.localPositionOf(targetCoords, Offset.Zero).y
+        val reg = registrations[target] ?: return null
+        if (!container.isAttached || !reg.coordinates.isAttached) return null
+        val y = container.localPositionOf(reg.coordinates, Offset.Zero).y
+        val height = reg.coordinates.size.height.toFloat()
+        if (!y.isFinite() || !height.isFinite()) return null
+        return SettingsAnchorSnapshot(token = reg.token, yPx = y, heightPx = height)
+    }
+
+    fun resolveTargetYPx(target: SettingsSearchTarget): Float? =
+        resolveSnapshot(target)?.yPx
+
+    fun resolveContainerHeightPx(): Float? {
+        val container = containerRegistration?.coordinates ?: return null
+        if (!container.isAttached) return null
+        return container.size.height.toFloat().takeIf { it.isFinite() && it > 0f }
     }
 }
 
