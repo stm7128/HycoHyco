@@ -6,46 +6,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * シート閉鎖アニメーション完了後に実行予定の移動要求。
- */
-data class SettingsPendingNavigation(
-    val requestId: Long,
-    val target: SettingsSearchTarget,
-)
-
-/**
- * 実行中の自動スクロール要求。
- */
-data class SettingsScrollRequest(
-    val requestId: Long,
-    val target: SettingsSearchTarget,
-)
-
-/**
- * 到着後の一時ハイライト状態。
- */
-data class SettingsHighlightState(
-    val requestId: Long,
-    val target: SettingsSearchTarget,
-)
-
-/**
- * 設定検索のUI状態。Coordinate・Activity・CoroutineScope は一切保持しない。
- */
-data class SettingsSearchUiState(
-    val isSheetVisible: Boolean = false,
-    val query: String = "",
-    val requestId: Long = 0L,
-    val closingRequestId: Long? = null,
-    val pendingNavigation: SettingsPendingNavigation? = null,
-    val activeScrollRequest: SettingsScrollRequest? = null,
-    val highlightedTarget: SettingsHighlightState? = null,
-    val results: List<SettingsSearchResult> = emptyList(),
-    val announcement: String? = null,
-)
-
-/**
  * 設定画面の合成期間に限定して利用する純 Kotlin 検索状態ホルダー。
+ * 閉鎖アニメーション中の再オープンは [SettingsSearchUiState.reopenAfterDismiss] で直列化し、
+ * 古い閉鎖通知と新しい要求のID交錯を構造的に排除する。
  */
 class SettingsSearchStateHolder(
     private val matcher: SettingsSearchMatcher = SettingsSearchMatcher(),
@@ -74,7 +37,7 @@ class SettingsSearchStateHolder(
     }
 
     /**
-     * アカウント ID またはセッション世代の変化時に検索・予約移動・強調をすべて破棄する。
+     * アカウント ID またはセッション世代の変化時に検索・予約移動・再オープン予約・強調をすべて破棄する。
      * 同一アカウントの再認証（generation のみ更新）も含めて安全に初期化する。
      */
     fun onAccountSessionChanged(accountId: Long, sessionGeneration: Long) {
@@ -92,15 +55,33 @@ class SettingsSearchStateHolder(
 
     /**
      * 検索シートを開き、進行中の旧移動要求や強調を中止する。
+     * 閉鎖アニメーション中なら旧移動予約のみ即破棄し、閉鎖完了後に新規要求として開く。
      */
     fun openSheet() {
+        val state = _uiState.value
+        if (state.isSheetVisible) return
+
+        if (state.closingRequestId != null) {
+            _uiState.update { current ->
+                if (current.closingRequestId == null) current
+                else current.copy(
+                    pendingNavigation = null,
+                    activeScrollRequest = null,
+                    highlightedTarget = null,
+                    announcement = null,
+                    reopenAfterDismiss = true,
+                )
+            }
+            return
+        }
+
         lastQuery = ""
         lastResultContext = null
-        _uiState.update { state ->
+        _uiState.update { current ->
             SettingsSearchUiState(
                 isSheetVisible = true,
                 query = "",
-                requestId = state.requestId + 1L,
+                requestId = current.requestId + 1L,
             )
         }
     }
@@ -147,6 +128,7 @@ class SettingsSearchStateHolder(
             else current.copy(
                 isSheetVisible = false,
                 closingRequestId = closingId,
+                reopenAfterDismiss = false,
                 pendingNavigation = executable?.let { SettingsPendingNavigation(closingId, it) },
             )
         }
@@ -164,23 +146,35 @@ class SettingsSearchStateHolder(
             else current.copy(
                 isSheetVisible = false,
                 closingRequestId = closingId,
+                reopenAfterDismiss = false,
                 pendingNavigation = null,
             )
         }
     }
 
     /**
-     * シート閉鎖アニメーション完了通知を現在の閉鎖要求に対して一度だけ消費する。
-     * 古い閉鎖通知（新規にシートを開き直した後など）は無視する。
+     * シート閉鎖アニメーション完了通知を [expectedRequestId] と厳密照合して一度だけ消費する。
+     * null による検証迂回を許さず、古い通知・重複通知は無視する。
      */
-    fun onSheetDismissFinished(expectedRequestId: Long? = null) {
+    fun onSheetDismissFinished(expectedRequestId: Long) {
         val state = _uiState.value
         val closingId = state.closingRequestId ?: return
-        if (state.isSheetVisible) return
-        if (expectedRequestId != null && expectedRequestId != closingId) return
+        if (state.isSheetVisible || expectedRequestId != closingId) return
 
         lastQuery = ""
         lastResultContext = null
+
+        if (state.reopenAfterDismiss) {
+            _uiState.update { current ->
+                if (current.closingRequestId != closingId || current.isSheetVisible) current
+                else SettingsSearchUiState(
+                    isSheetVisible = true,
+                    query = "",
+                    requestId = current.requestId + 1L,
+                )
+            }
+            return
+        }
 
         val pending = state.pendingNavigation?.takeIf { it.requestId == closingId }
         val executable = pending?.let { resolveExecutableTarget(it.target, currentContext) }
@@ -190,6 +184,7 @@ class SettingsSearchStateHolder(
                 query = "",
                 results = emptyList(),
                 closingRequestId = null,
+                reopenAfterDismiss = false,
                 pendingNavigation = null,
                 activeScrollRequest = executable?.let { SettingsScrollRequest(closingId, it) },
             )
@@ -249,11 +244,12 @@ class SettingsSearchStateHolder(
     }
 
     /**
-     * 外部オーバーレイ表示、画面離脱、手動スクロール時に予約移動・スクロール・強調を中止する。
+     * 外部オーバーレイ表示、画面離脱、手動スクロール時に予約移動・スクロール・再オープン予約・強調を中止する。
      */
     fun cancelNavigation() {
         _uiState.update { current ->
-            if (current.pendingNavigation == null &&
+            if (!current.reopenAfterDismiss &&
+                current.pendingNavigation == null &&
                 current.activeScrollRequest == null &&
                 current.highlightedTarget == null &&
                 current.announcement == null
@@ -261,6 +257,7 @@ class SettingsSearchStateHolder(
                 current
             } else {
                 current.copy(
+                    reopenAfterDismiss = false,
                     pendingNavigation = null,
                     activeScrollRequest = null,
                     highlightedTarget = null,

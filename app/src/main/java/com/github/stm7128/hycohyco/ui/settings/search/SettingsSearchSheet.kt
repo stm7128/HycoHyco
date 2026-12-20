@@ -11,8 +11,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -29,7 +32,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
 /**
  * 設定検索用の常駐ボトムシート。
- * `HycoModalBottomSheet` の常設 `visible` 契約を守り、選択時は閉鎖完了後に移動を開始する。
+ * `HycoModalBottomSheet` の常設 `visible` 契約を守り、閉鎖開始時に固定した要求IDでのみ完了通知を消費する。
  */
 @Composable
 fun SettingsSearchSheet(
@@ -38,15 +41,26 @@ fun SettingsSearchSheet(
     onClearQuery: () -> Unit,
     onSelectTarget: (SettingsSearchTarget) -> Unit,
     onDismissRequest: () -> Unit,
-    onDismissFinished: (Long?) -> Unit,
+    onDismissFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    overlayTag: Any? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val latestClosingId by rememberUpdatedState(uiState.closingRequestId)
     val configuration = LocalConfiguration.current
     val maxListHeight = (configuration.screenHeightDp * 0.52f).dp.coerceIn(180.dp, 460.dp)
+
+    // 閉鎖開始時の要求IDを固定し、別要求で上書きされないようにする
+    var boundClosingRequestId by remember { mutableStateOf<Long?>(null) }
+    val activeClosingId = uiState.closingRequestId
+    SideEffect {
+        if (activeClosingId != null && boundClosingRequestId == null) {
+            boundClosingRequestId = activeClosingId
+        } else if (activeClosingId == null && uiState.isSheetVisible) {
+            boundClosingRequestId = null
+        }
+    }
 
     LaunchedEffect(uiState.query, uiState.isSheetVisible) {
         if (uiState.isSheetVisible) {
@@ -63,12 +77,19 @@ fun SettingsSearchSheet(
     HycoModalBottomSheet(
         visible = uiState.isSheetVisible,
         title = "設定を検索",
+        overlayTag = overlayTag,
         onDismissRequest = {
             focusManager.clearFocus()
             keyboardController?.hide()
             onDismissRequest()
         },
-        onDismissFinished = { onDismissFinished(latestClosingId) },
+        onDismissFinished = {
+            val finishedId = boundClosingRequestId
+            boundClosingRequestId = null
+            if (finishedId != null) {
+                onDismissFinished(finishedId)
+            }
+        },
         modifier = modifier,
     ) {
         Column(

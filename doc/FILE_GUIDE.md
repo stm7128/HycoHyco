@@ -612,7 +612,8 @@
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
 | `ui/settings/search/SettingsSearchMatcher.kt` | NFKC・かな統一・英数字ハイフン除去による AND 検索・関連度順・重複排除ロジック |
-| `ui/settings/search/SettingsSearchState.kt` | 設定検索の純 Kotlin 状態ホルダー（閉鎖完了消費・二重選択防止・アカウント世代破棄） |
+| `ui/settings/search/SettingsSearchUiState.kt` | 設定検索の UI 状態・移動予約・強調状態データ定義 |
+| `ui/settings/search/SettingsSearchState.kt` | 設定検索の純 Kotlin 状態ホルダー（閉鎖完了厳密照合・直列再表示・アカウント世代破棄） |
 | `ui/settings/search/SettingsSearchAnchors.kt` | 非スクロール基準コンテナと安定 ID アンカー登録・相対座標解決・一時強調修飾子 |
 | `ui/settings/search/SettingsSearchScrollEffect.kt` | 自動スクロール・1回限り位置補正・手動スクロール競合抑止・強調時間・読み上げ案内 |
 | `ui/settings/search/SettingsSearchResults.kt` | 検索入口ボタン・未入力カテゴリ一覧・結果一覧・0件案内 UI 部品 |

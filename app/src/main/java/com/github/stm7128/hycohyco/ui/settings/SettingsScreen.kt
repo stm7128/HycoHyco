@@ -39,6 +39,7 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHasOtherActiveOverlay
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsHighlightTarget
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
@@ -70,6 +71,7 @@ fun SettingsScreen(
     onGestureModeChanged: (PlayerGestureMode) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
+    externalOverlayActive: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     authRepository: AuthRepository = koinInject(),
     playerPreferencesDataSource: PlayerPreferencesDataSource = koinInject(),
@@ -137,13 +139,22 @@ fun SettingsScreen(
         onDispose { searchStateHolder.cancelNavigation() }
     }
 
+    val searchOverlayTag = remember { Any() }
+    val hasOtherOverlay = rememberHasOtherActiveOverlay(excludingTag = searchOverlayTag)
+    val hasCompetingOverlay = externalOverlayActive ||
+        updateUiState.activeRelease != null ||
+        isLoginSheetVisible ||
+        profileUserId != null ||
+        activeQualitySheet != null ||
+        hasOtherOverlay
+
     SettingsSearchNavigationEffect(
         stateHolder = searchStateHolder,
         uiState = searchUiState,
         scrollState = scrollState,
         anchorRegistry = anchorRegistry,
         availabilityContext = availabilityContext,
-        hasCompetingOverlay = isLoginSheetVisible || profileUserId != null || activeQualitySheet != null,
+        hasCompetingOverlay = hasCompetingOverlay,
     )
 
     CompositionLocalProvider(
@@ -215,6 +226,7 @@ fun SettingsScreen(
         onSelectTarget = searchStateHolder::selectTarget,
         onDismissRequest = searchStateHolder::dismissSheet,
         onDismissFinished = searchStateHolder::onSheetDismissFinished,
+        overlayTag = searchOverlayTag,
     )
 
     SettingsAccountOverlays(

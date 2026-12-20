@@ -241,6 +241,11 @@ fun MainShellScreen(
                             onGestureModeChanged = onGestureModeChanged,
                             onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
                             onOpenShort = actions.openShort,
+                            externalOverlayActive = playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
+                                shortsUiState.isActiveOverlay ||
+                                openedUserId != null ||
+                                openedMylistId != null ||
+                                openedSeriesId != null,
                             contentPadding = innerPadding
                         )
                     }

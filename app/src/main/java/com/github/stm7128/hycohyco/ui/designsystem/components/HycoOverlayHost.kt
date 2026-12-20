@@ -10,6 +10,7 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,8 +26,33 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
+internal class OverlayPresenceRegistry {
+    private val counts = mutableStateMapOf<Any, Int>()
+
+    fun register(tag: Any) {
+        counts[tag] = (counts[tag] ?: 0) + 1
+    }
+
+    fun unregister(tag: Any) {
+        val next = (counts[tag] ?: 0) - 1
+        if (next <= 0) counts.remove(tag) else counts[tag] = next
+    }
+
+    fun hasOtherThan(excludingTag: Any): Boolean =
+        counts.any { (tag, count) -> tag !== excludingTag && count > 0 }
+}
+
 internal val LocalOverlayCount = staticCompositionLocalOf<MutableIntState?> { null }
+internal val LocalOverlayPresenceRegistry = staticCompositionLocalOf<OverlayPresenceRegistry?> { null }
 internal val LocalInOverlaySheet = staticCompositionLocalOf { false }
+
+/**
+ * 指定した [excludingTag] 以外のオーバーレイが現在表示中（または閉鎖アニメ中）かを返す。
+ * 件数の引き算ではなくタグの同一性で自分自身を除外する。
+ */
+@Composable
+fun rememberHasOtherActiveOverlay(excludingTag: Any): Boolean =
+    LocalOverlayPresenceRegistry.current?.hasOtherThan(excludingTag) == true
 
 /**
  * Activity 単一ウィンドウ上で全シート・ダイアログをルート描画するオーバーレイホスト。
@@ -50,9 +76,13 @@ fun HycoOverlayHost(
     content: @Composable (hasActiveOverlay: Boolean) -> Unit
 ) {
     val overlayCount = remember { mutableIntStateOf(0) }
+    val overlayRegistry = remember { OverlayPresenceRegistry() }
     val hasActiveOverlay = overlayCount.intValue > 0
 
-    CompositionLocalProvider(LocalOverlayCount provides overlayCount) {
+    CompositionLocalProvider(
+        LocalOverlayCount provides overlayCount,
+        LocalOverlayPresenceRegistry provides overlayRegistry,
+    ) {
         MiuixScaffold(
             modifier = modifier,
             containerColor = Color.Transparent,
@@ -127,15 +157,20 @@ fun <T : Any> HycoAnimatedOverlaySlot(
 }
 
 @Composable
-internal fun TrackOverlayPresence(visible: Boolean) {
+internal fun TrackOverlayPresence(visible: Boolean, tag: Any? = null) {
     val counter = LocalOverlayCount.current
-    DisposableEffect(counter, visible) {
-        if (visible && counter != null) {
-            counter.intValue += 1
+    val registry = LocalOverlayPresenceRegistry.current
+    val fallbackTag = remember { Any() }
+    val resolvedTag = tag ?: fallbackTag
+    DisposableEffect(counter, registry, visible, resolvedTag) {
+        if (visible) {
+            counter?.let { it.intValue += 1 }
+            registry?.register(resolvedTag)
         }
         onDispose {
-            if (visible && counter != null) {
-                counter.intValue = (counter.intValue - 1).coerceAtLeast(0)
+            if (visible) {
+                counter?.let { it.intValue = (it.intValue - 1).coerceAtLeast(0) }
+                registry?.unregister(resolvedTag)
             }
         }
     }

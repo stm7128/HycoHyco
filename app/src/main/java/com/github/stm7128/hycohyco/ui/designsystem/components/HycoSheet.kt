@@ -65,11 +65,12 @@ fun HycoModalBottomSheet(
     startAction: (@Composable () -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = true,
+    overlayTag: Any? = null,
     content: @Composable () -> Unit
 ) {
     when (LocalAppThemeMode.current) {
         AppThemeMode.HYPER_OS -> {
-            TrackOverlayPresence(visible = visible)
+            TrackOverlayPresence(visible = visible, tag = overlayTag)
             val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: if (title != null && showCloseButton) {
                 {
                     MiuixIconButton(onClick = onDismissRequest) {
@@ -132,7 +133,7 @@ fun HycoModalBottomSheet(
             } else null
 
             if (allowPartialExpand) {
-                TrackOverlayPresence(visible = visible)
+                TrackOverlayPresence(visible = visible, tag = overlayTag)
                 MaterialTwoStageBottomSheet(
                     visible = visible,
                     onDismissRequest = onDismissRequest,
@@ -150,7 +151,7 @@ fun HycoModalBottomSheet(
                 )
                 var showModalSheet by remember { mutableStateOf(visible) }
                 // hide() アニメーション完了までオーバーレイ存在フラグを維持する（P2-7）
-                TrackOverlayPresence(visible = visible || showModalSheet)
+                TrackOverlayPresence(visible = visible || showModalSheet, tag = overlayTag)
 
                 LaunchedEffect(visible) {
                     if (visible) {
