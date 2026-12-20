@@ -3,11 +3,13 @@ package com.github.stm7128.hycohyco.ui.settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,9 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag as semanticsTestTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.github.stm7128.hycohyco.domain.model.HomeMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
@@ -29,6 +32,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 internal object HomeTabEditorTags {
     const val SHEET_CONTENT = "home_tab_editor_sheet"
     const val LIST = "home_tab_editor_list"
+    const val DRAG_OVERLAY = "home_tab_editor_drag_overlay"
     const val STARTUP_NOTICE = "home_tab_editor_startup_notice"
     const val RESET_BUTTON = "home_tab_editor_reset_button"
     const val CANCEL_BUTTON = "home_tab_editor_cancel_button"
@@ -46,8 +50,8 @@ internal object HomeTabEditorTags {
 /**
  * ホームタブ編集シート内の1タブ行コンポーザブル。
  *
- * 専用ドラッグハンドル・上へ/下へボタン・表示切替スイッチ・起動タブ表示を併設し、
- * 狭い画面や大きい文字サイズでは操作部を折り返して崩れを防ぐ。
+ * ドラッグ中は元のスロットに同一高さのプレースホルダーだけを残し、
+ * 移動表示は親コンテナ上の [HomeTabDraggedOverlayCard] が独立描画する。
  */
 @Composable
 internal fun HomeTabEditorRow(
@@ -61,33 +65,43 @@ internal fun HomeTabEditorRow(
     canEdit: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
-    isDragged: Boolean,
-    dragOffsetY: Float,
+    isDraggedPlaceholder: Boolean,
+    draggedSlotHeightPx: Float,
     previewDisplacementY: Float,
     dragEnabled: Boolean,
-    onDragStart: (HomeMode) -> Unit,
-    onDragDelta: (Float) -> Unit,
-    onDragEnd: () -> Unit,
-    onDragCancel: () -> Unit,
+    handleBoundsRegistry: HomeTabHandleBoundsRegistry,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onVisibilityChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HycoTheme.colors
+    val density = LocalDensity.current
+
+    if (isDraggedPlaceholder) {
+        val placeholderHeight = with(density) { draggedSlotHeightPx.toDp() }.coerceAtLeast(56.dp)
+        HycoSurface(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(placeholderHeight)
+                .clearAndSetSemantics { semanticsTestTag = HomeTabEditorTags.row(mode) },
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surface.copy(alpha = 0.5f),
+            contentColor = colors.onSurfaceVariant,
+            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+            shadowElevation = 0.dp,
+        ) {
+            Box(modifier = Modifier.fillMaxWidth())
+        }
+        return
+    }
+
     val animatedPreviewY by animateFloatAsState(
-        targetValue = if (isDragged) 0f else previewDisplacementY,
+        targetValue = previewDisplacementY,
         label = "homeTabPreviewOffset",
     )
-    val effectiveTranslationY = if (isDragged) dragOffsetY else animatedPreviewY
-
-    val containerColor = when {
-        isDragged -> colors.surfaceContainer
-        !isVisible -> colors.surface
-        else -> colors.surfaceContainer
-    }
+    val containerColor = if (!isVisible) colors.surface else colors.surfaceContainer
     val border = when {
-        isDragged -> BorderStroke(2.dp, colors.primary)
         isEffectiveStartup -> BorderStroke(1.5.dp, colors.primary.copy(alpha = 0.65f))
         !isVisible -> BorderStroke(1.dp, colors.outline)
         else -> null
@@ -96,37 +110,27 @@ internal fun HomeTabEditorRow(
     HycoSurface(
         modifier = modifier
             .fillMaxWidth()
-            .zIndex(if (isDragged) 1f else 0f)
-            .graphicsLayer {
-                translationY = effectiveTranslationY
-                if (isDragged) {
-                    scaleX = 1.02f
-                    scaleY = 1.02f
-                }
-            }
+            .graphicsLayer { translationY = animatedPreviewY }
             .testTag(HomeTabEditorTags.row(mode)),
         shape = RoundedCornerShape(12.dp),
         color = containerColor,
         contentColor = colors.onSurface,
         border = border,
-        shadowElevation = if (isDragged) 6.dp else 0.dp,
+        shadowElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            val fontScale = LocalDensity.current.fontScale
+            val fontScale = density.fontScale
             val useStackedActions = maxWidth < 340.dp || fontScale >= 1.3f
 
             val handleBlock: @Composable () -> Unit = {
                 HomeTabDragHandle(
                     mode = mode,
                     dragEnabled = dragEnabled,
-                    onDragStart = onDragStart,
-                    onDragDelta = onDragDelta,
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragCancel,
+                    handleBoundsRegistry = handleBoundsRegistry,
                 )
             }
             val titleBlock: @Composable (Modifier) -> Unit = { colModifier ->
@@ -190,7 +194,7 @@ internal fun HomeTabEditorRow(
 }
 
 @Composable
-private fun TabTitleAndStatusColumn(
+internal fun TabTitleAndStatusColumn(
     mode: HomeMode,
     positionIndex: Int,
     totalCount: Int,

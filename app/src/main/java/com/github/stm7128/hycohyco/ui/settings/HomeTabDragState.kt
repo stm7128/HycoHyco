@@ -1,92 +1,34 @@
 package com.github.stm7128.hycohyco.ui.settings
 
-import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.stm7128.hycohyco.domain.model.HomeMode
 
 /**
- * ドラッグ開始時の順序と各行の実測中心座標から挿入先の添字を決定する純粋関数。
- *
- * ビューポートから上へスクロールアウトした行は通過済み（先頭側）、下へ外れた行は未通過として扱う。
- */
-internal fun resolveDropTargetIndex(
-    startOrder: List<HomeMode>,
-    draggedMode: HomeMode,
-    draggedCenterY: Float,
-    visibleItems: List<LazyListItemInfo>,
-): Int {
-    val remaining = startOrder.filterNot { it == draggedMode }
-    if (remaining.isEmpty()) return 0
-
-    val centerByMode = HashMap<HomeMode, Float>(visibleItems.size)
-    val visibleRemainingIndices = ArrayList<Int>(visibleItems.size)
-    for (item in visibleItems) {
-        val mode = resolveHomeModeKey(item.key) ?: continue
-        if (mode != draggedMode) {
-            centerByMode[mode] = item.offset + item.size / 2f
-            val remIdx = remaining.indexOf(mode)
-            if (remIdx >= 0) visibleRemainingIndices.add(remIdx)
-        }
-    }
-    if (visibleRemainingIndices.isEmpty()) {
-        return startOrder.indexOf(draggedMode).coerceIn(0, remaining.size)
-    }
-
-    val firstVisibleRemIdx = visibleRemainingIndices.min()
-    var insertIndex = 0
-    for ((index, other) in remaining.withIndex()) {
-        val center = centerByMode[other]
-        val passed = when {
-            center != null -> draggedCenterY > center
-            index < firstVisibleRemIdx -> true
-            else -> false
-        }
-        if (passed) insertIndex++
-    }
-    return insertIndex.coerceIn(0, remaining.size)
-}
-
-/**
- * ドラッグ対象行のビューポート内中心位置から端の自動スクロール量（px/frame）を算出する。
- */
-internal fun computeHomeTabEdgeScrollDelta(
-    draggedCenterY: Float?,
-    viewportStart: Int,
-    viewportEnd: Int,
-    edgeZonePx: Float,
-    maxStepPx: Float,
-): Float {
-    val center = draggedCenterY ?: return 0f
-    if (edgeZonePx <= 0f || maxStepPx <= 0f || viewportEnd <= viewportStart) return 0f
-    val topThreshold = viewportStart + edgeZonePx
-    val bottomThreshold = viewportEnd - edgeZonePx
-    return when {
-        center < topThreshold -> {
-            val ratio = ((topThreshold - center) / edgeZonePx).coerceIn(0f, 1f)
-            -maxStepPx * ratio
-        }
-        center > bottomThreshold -> {
-            val ratio = ((center - bottomThreshold) / edgeZonePx).coerceIn(0f, 1f)
-            maxStepPx * ratio
-        }
-        else -> 0f
-    }
-}
-
-/**
  * [HomeTabEditorSheet] 内のドラッグ＆ドロップ一時状態を保持するコントローラー。
  *
- * 開始時の並び順を固定したまま視覚オフセットと挿入予定添字を更新し、
- * 確定時のみ [finishDrag] で下書きへ反映、取消時は [cancelDrag] で直前の下書きへ戻す。
+ * 座標はすべて親リストコンテナ上端基準の絶対座標（`containerY`）で統一し、
+ * 自動スクロール量を指座標へ加算しない。操作ごとにセッショントークンを発行し、
+ * 戻る取消・二重終了・古い終了通知による状態破壊を構造的に防ぐ。
  */
 @Stable
 internal class HomeTabDragState {
+    companion object {
+        const val NO_SESSION_ID: Long = 0L
+    }
+
+    private var nextSessionId: Long = 0L
+    private var grabOffsetFromTopPx: Float = 0f
+
+    var activeSessionId by mutableLongStateOf(NO_SESSION_ID)
+        private set
+
     var draggedMode by mutableStateOf<HomeMode?>(null)
         private set
 
@@ -96,62 +38,101 @@ internal class HomeTabDragState {
     var targetIndex by mutableIntStateOf(0)
         private set
 
-    var visualDragOffsetY by mutableFloatStateOf(0f)
-        private set
-
     var draggedSlotHeightPx by mutableFloatStateOf(0f)
         private set
 
-    var draggedCenterInViewportY by mutableStateOf<Float?>(null)
+    var pointerInContainerY by mutableStateOf<Float?>(null)
         private set
 
-    private var lastKnownSlotCenterY: Float? = null
+    var overlayTopInContainerY by mutableFloatStateOf(0f)
+        private set
+
+    var draggedCenterInContainerY by mutableStateOf<Float?>(null)
+        private set
 
     val isDragging: Boolean
-        get() = draggedMode != null
+        get() = activeSessionId != NO_SESSION_ID && draggedMode != null
 
-    val startIndex: Int
-        get() {
-            val mode = draggedMode ?: return -1
-            return startOrder.indexOf(mode)
-        }
+    fun isActiveSession(sessionId: Long): Boolean =
+        sessionId != NO_SESSION_ID && sessionId == activeSessionId
 
+    /**
+     * ドラッグを開始して固有のセッショントークンを返す。
+     * 対象行が可視でない場合や既に無効な順序の場合は [NO_SESSION_ID] を返す。
+     */
     fun startDrag(
         mode: HomeMode,
         currentOrder: List<HomeMode>,
         layoutInfo: LazyListLayoutInfo,
-    ) {
+        pointerYInContainer: Float,
+    ): Long {
         val index = currentOrder.indexOf(mode)
-        if (index < 0) return
+        if (index < 0) return NO_SESSION_ID
         val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { resolveHomeModeKey(it.key) == mode }
+            ?: return NO_SESSION_ID
+
+        val itemHeight = itemInfo.size.toFloat().coerceAtLeast(0f)
+        val itemTop = itemTopInContainerY(itemInfo, layoutInfo.viewportStartOffset)
+        val grabOffset = (pointerYInContainer - itemTop).coerceIn(0f, itemHeight)
+        val sessionId = ++nextSessionId
+
+        activeSessionId = sessionId
         draggedMode = mode
         startOrder = currentOrder
         targetIndex = index
-        visualDragOffsetY = 0f
-        draggedSlotHeightPx = itemInfo?.size?.toFloat() ?: 0f
-        val center = itemInfo?.let { it.offset + it.size / 2f }
-        lastKnownSlotCenterY = center
-        draggedCenterInViewportY = center
+        draggedSlotHeightPx = itemHeight
+        grabOffsetFromTopPx = grabOffset
+        applyPointerPosition(pointerYInContainer = pointerYInContainer, layoutInfo = layoutInfo, mode = mode)
+        return sessionId
     }
 
-    fun updateDrag(deltaY: Float, layoutInfo: LazyListLayoutInfo) {
+    /**
+     * 現在の指の絶対位置（コンテナ座標系）を反映して表示位置と挿入位置を更新する。
+     */
+    fun updatePointer(
+        sessionId: Long,
+        pointerYInContainer: Float,
+        layoutInfo: LazyListLayoutInfo,
+    ) {
+        if (!isActiveSession(sessionId)) return
         val mode = draggedMode ?: return
-        visualDragOffsetY += deltaY
-        recomputeTarget(mode = mode, layoutInfo = layoutInfo)
+        applyPointerPosition(pointerYInContainer = pointerYInContainer, layoutInfo = layoutInfo, mode = mode)
     }
 
-    fun onViewportScrolled(consumedY: Float, layoutInfo: LazyListLayoutInfo) {
+    /**
+     * スクロールやレイアウト更新後に、指位置を変更せず最新の可視行から挿入位置のみを再計算する。
+     */
+    fun onViewportLayoutChanged(
+        sessionId: Long,
+        layoutInfo: LazyListLayoutInfo,
+    ) {
+        if (!isActiveSession(sessionId)) return
         val mode = draggedMode ?: return
-        if (consumedY == 0f) return
-        // スクロールでリスト全体が -consumedY 動く分、視覚位置を指の下へ保つ
-        visualDragOffsetY += consumedY
-        recomputeTarget(mode = mode, layoutInfo = layoutInfo)
+        val center = draggedCenterInContainerY ?: return
+        targetIndex = resolveDropTargetIndex(
+            startOrder = startOrder,
+            draggedMode = mode,
+            draggedCenterY = center,
+            visibleItems = layoutInfo.visibleItemsInfo,
+            viewportStartOffset = layoutInfo.viewportStartOffset,
+        )
+    }
+
+    /**
+     * オーバーレイ描画時のコンテナ内上端 Y 座標（px）を返す。
+     */
+    fun clampedOverlayTopY(containerHeightPx: Float): Float {
+        if (containerHeightPx <= 0f) return overlayTopInContainerY
+        val maxTop = (containerHeightPx - draggedSlotHeightPx).coerceAtLeast(0f)
+        return overlayTopInContainerY.coerceIn(0f, maxTop)
     }
 
     /**
      * ドラッグ確定時の `(移動対象, 確定先添字)` を返し、一時状態をリセットする。
+     * トークンが一致しない場合（取消済み・二重終了・古い操作）は `null` を返す。
      */
-    fun finishDrag(): Pair<HomeMode, Int>? {
+    fun finishDrag(sessionId: Long): Pair<HomeMode, Int>? {
+        if (!isActiveSession(sessionId)) return null
         val mode = draggedMode ?: return null
         val resolvedTarget = targetIndex
         reset()
@@ -160,8 +141,12 @@ internal class HomeTabDragState {
 
     /**
      * ドラッグを取り消し、一時状態だけを破棄する。
+     *
+     * @param sessionId 指定時は一致するセッションのみ取り消す。`null` の場合は現在のアクティブ操作を取り消す。
      */
-    fun cancelDrag() {
+    fun cancelDrag(sessionId: Long? = null) {
+        if (sessionId != null && !isActiveSession(sessionId)) return
+        if (activeSessionId == NO_SESSION_ID && draggedMode == null) return
         reset()
     }
 
@@ -181,40 +166,34 @@ internal class HomeTabDragState {
         }
     }
 
-    private fun recomputeTarget(mode: HomeMode, layoutInfo: LazyListLayoutInfo) {
-        val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { resolveHomeModeKey(it.key) == mode }
-        val slotCenter = if (visibleItem != null) {
-            if (draggedSlotHeightPx <= 0f) {
-                draggedSlotHeightPx = visibleItem.size.toFloat()
-            }
-            (visibleItem.offset + visibleItem.size / 2f).also { lastKnownSlotCenterY = it }
-        } else {
-            lastKnownSlotCenterY
-        } ?: return
-
-        val draggedCenter = slotCenter + visualDragOffsetY
-        draggedCenterInViewportY = draggedCenter
+    private fun applyPointerPosition(
+        pointerYInContainer: Float,
+        layoutInfo: LazyListLayoutInfo,
+        mode: HomeMode,
+    ) {
+        val overlayTop = pointerYInContainer - grabOffsetFromTopPx
+        val center = overlayTop + draggedSlotHeightPx / 2f
+        pointerInContainerY = pointerYInContainer
+        overlayTopInContainerY = overlayTop
+        draggedCenterInContainerY = center
         targetIndex = resolveDropTargetIndex(
             startOrder = startOrder,
             draggedMode = mode,
-            draggedCenterY = draggedCenter,
+            draggedCenterY = center,
             visibleItems = layoutInfo.visibleItemsInfo,
+            viewportStartOffset = layoutInfo.viewportStartOffset,
         )
     }
 
     private fun reset() {
+        activeSessionId = NO_SESSION_ID
         draggedMode = null
         startOrder = emptyList()
         targetIndex = 0
-        visualDragOffsetY = 0f
         draggedSlotHeightPx = 0f
-        draggedCenterInViewportY = null
-        lastKnownSlotCenterY = null
+        grabOffsetFromTopPx = 0f
+        pointerInContainerY = null
+        overlayTopInContainerY = 0f
+        draggedCenterInContainerY = null
     }
-}
-
-private fun resolveHomeModeKey(key: Any?): HomeMode? = when (key) {
-    is HomeMode -> key
-    is String -> HomeMode.fromNameOrNull(key)
-    else -> null
 }

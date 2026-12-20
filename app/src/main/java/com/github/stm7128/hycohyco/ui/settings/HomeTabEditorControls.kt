@@ -1,9 +1,5 @@
 package com.github.stm7128.hycohyco.ui.settings
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,68 +31,39 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
-import kotlinx.coroutines.CancellationException
 
 /**
- * 長押し不要で縦方向のタッチスロップ超過から即座に開始する専用ドラッグハンドル。
+ * 専用ドラッグハンドルの視覚表示と親コンテナへの当たり判定座標登録を担う。
+ *
+ * ジェスチャー所有者は `LazyColumn` 外の親コンテナ（[homeTabDragContainer]）に置くため、
+ * 行が画面外へスクロールして破棄されてもドラッグは中断されない。
  */
 @Composable
 internal fun HomeTabDragHandle(
     mode: HomeMode,
     dragEnabled: Boolean,
-    onDragStart: (HomeMode) -> Unit,
-    onDragDelta: (Float) -> Unit,
-    onDragEnd: () -> Unit,
-    onDragCancel: () -> Unit,
+    handleBoundsRegistry: HomeTabHandleBoundsRegistry,
 ) {
-    val latestOnDragStart by rememberUpdatedState(onDragStart)
-    val latestOnDragDelta by rememberUpdatedState(onDragDelta)
-    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
-    val latestOnDragCancel by rememberUpdatedState(onDragCancel)
     val colors = HycoTheme.colors
+
+    DisposableEffect(mode, dragEnabled, handleBoundsRegistry) {
+        if (!dragEnabled) {
+            handleBoundsRegistry.remove(mode)
+        }
+        onDispose {
+            handleBoundsRegistry.remove(mode)
+        }
+    }
 
     Box(
         modifier = Modifier
             .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
             .semantics { contentDescription = "${mode.title}の並び替えハンドル" }
-            .pointerInput(mode, dragEnabled) {
-                if (!dragEnabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var started = false
-                    try {
-                        val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                            change.consume()
-                            started = true
-                            latestOnDragStart(mode)
-                            latestOnDragDelta(overSlop)
-                        }
-                        if (drag != null) {
-                            if (!started) {
-                                started = true
-                                latestOnDragStart(mode)
-                            }
-                            val finished = verticalDrag(drag.id) { change ->
-                                val dy = change.positionChange().y
-                                change.consume()
-                                if (dy != 0f) {
-                                    latestOnDragDelta(dy)
-                                }
-                            }
-                            if (finished) {
-                                latestOnDragEnd()
-                            } else {
-                                latestOnDragCancel()
-                            }
-                        } else if (started) {
-                            latestOnDragCancel()
-                        }
-                    } catch (ce: CancellationException) {
-                        if (started) {
-                            latestOnDragCancel()
-                        }
-                        throw ce
-                    }
+            .onGloballyPositioned { coordinates ->
+                if (dragEnabled) {
+                    handleBoundsRegistry.register(mode, coordinates)
+                } else {
+                    handleBoundsRegistry.remove(mode)
                 }
             }
             .testTag(HomeTabEditorTags.dragHandle(mode)),

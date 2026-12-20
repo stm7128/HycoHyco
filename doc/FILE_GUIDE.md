@@ -600,7 +600,10 @@
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
 | `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定（タブ編集入口・表示順連動起動先・下部ショート）・プレイヤー操作/再生設定・共有設定の個別セクション群 |
 | `ui/settings/HomeTabEditorViewModel.kt` | ホーム上部タブ編集シートの下書き状態管理・競合検証保存・強制破棄制御 |
-| `ui/settings/HomeTabDragState.kt` | ホーム上部タブ編集のドラッグ＆ドロップ一時座標・プレビュー位置・端スクロール計算 |
+| `ui/settings/HomeTabDragMath.kt` | コンテナ座標系変換・挿入位置判定・経過時間ベース端自動スクロール量の純粋計算 |
+| `ui/settings/HomeTabDragState.kt` | ホーム上部タブ編集の絶対座標系ドラッグ状態・セッショントークン・プレビュー変位管理 |
+| `ui/settings/HomeTabDragGesture.kt` | 親コンテナ所有のドラッグジェスチャー検出・ハンドル座標レジストリ・自動スクロール効果 |
+| `ui/settings/HomeTabDragOverlay.kt` | ドラッグ中に親コンテナ上へ独立描画するオーバーレイカード |
 | `ui/settings/HomeTabEditorRow.kt` | ドラッグハンドル・上下ボタン・表示スイッチ・起動先表示・狭幅折り返しを備えるタブ行 UI |
 | `ui/settings/HomeTabEditorControls.kt` | タブ行の縦ドラッグハンドル・上下/スイッチ操作部・読込/エラーフッター部品 |
 | `ui/settings/HomeTabEditorSheet.kt` | 編集下書きの保存/破棄・起動先変更予告・自動スクロールを備えた編集ボトムシート |

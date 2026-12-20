@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,38 +81,34 @@ fun HomeTabEditorSheet(
     overlayTag: Any? = null,
 ) {
     val dragState = remember { HomeTabDragState() }
+    val handleBoundsRegistry = remember { HomeTabHandleBoundsRegistry() }
     val lazyListState = rememberLazyListState()
     val density = LocalDensity.current
     val itemSpacingPx = with(density) { ROW_ITEM_SPACING.toPx() }
+    var containerHeightPx by remember { mutableFloatStateOf(0f) }
 
-    // 閉鎖またはコンポジション破棄時にドラッグ・自動スクロール状態を必ず解除する
+    // 閉鎖・編集不可遷移・コンポジション破棄時にドラッグ・自動スクロール状態を必ず解除する
     DisposableEffect(uiState.isVisible) {
-        if (!uiState.isVisible) dragState.cancelDrag()
-        onDispose { dragState.cancelDrag() }
-    }
-
-    LaunchedEffect(dragState.isDragging) {
-        if (!dragState.isDragging) return@LaunchedEffect
-        val edgeZonePx = with(density) { 48.dp.toPx() }
-        val maxStepPx = with(density) { 12.dp.toPx() }
-        while (dragState.isDragging) {
-            withFrameNanos { }
-            val layoutInfo = lazyListState.layoutInfo
-            val delta = computeHomeTabEdgeScrollDelta(
-                draggedCenterY = dragState.draggedCenterInViewportY,
-                viewportStart = layoutInfo.viewportStartOffset,
-                viewportEnd = layoutInfo.viewportEndOffset,
-                edgeZonePx = edgeZonePx,
-                maxStepPx = maxStepPx,
-            )
-            if (delta != 0f) {
-                val consumed = lazyListState.scrollBy(delta)
-                if (consumed != 0f) {
-                    dragState.onViewportScrolled(consumed, lazyListState.layoutInfo)
-                }
-            }
+        if (!uiState.isVisible) {
+            dragState.cancelDrag()
+            handleBoundsRegistry.clear()
+        }
+        onDispose {
+            dragState.cancelDrag()
+            handleBoundsRegistry.clear()
         }
     }
+    LaunchedEffect(uiState.canEdit) {
+        if (!uiState.canEdit) {
+            dragState.cancelDrag()
+        }
+    }
+
+    HomeTabAutoScrollEffect(
+        dragState = dragState,
+        lazyListState = lazyListState,
+        containerHeightPx = containerHeightPx,
+    )
 
     val isAllowDismiss = !dragState.isDragging && !uiState.isSaving
 
@@ -184,46 +183,81 @@ fun HomeTabEditorSheet(
                     }
                 }
 
-                LazyColumn(
-                    state = lazyListState,
-                    userScrollEnabled = !dragState.isDragging,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .testTag(HomeTabEditorTags.LIST),
-                    contentPadding = PaddingValues(vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(ROW_ITEM_SPACING),
+                        .clipToBounds()
+                        .onSizeChanged { size ->
+                            containerHeightPx = size.height.toFloat()
+                            val activeId = dragState.activeSessionId
+                            if (activeId != HomeTabDragState.NO_SESSION_ID) {
+                                dragState.onViewportLayoutChanged(activeId, lazyListState.layoutInfo)
+                            }
+                        }
+                        .onGloballyPositioned { coordinates ->
+                            handleBoundsRegistry.setContainerCoordinates(coordinates)
+                        }
+                        .homeTabDragContainer(
+                            dragState = dragState,
+                            handleBoundsRegistry = handleBoundsRegistry,
+                            canEdit = uiState.canEdit,
+                            currentOrder = uiState.draftLayout.orderedModes,
+                            layoutInfoProvider = { lazyListState.layoutInfo },
+                            onCommitMove = onMoveMode,
+                        ),
                 ) {
-                    itemsIndexed(items = baseOrder, key = { _, mode -> mode.name }) { _, mode ->
-                        val isDragged = dragState.draggedMode == mode
-                        val stepPx = dragState.draggedSlotHeightPx + itemSpacingPx
-                        val previewPos = previewOrder.indexOf(mode).coerceAtLeast(0)
-                        val isVisible = uiState.draftLayout.isVisible(mode)
+                    LazyColumn(
+                        state = lazyListState,
+                        userScrollEnabled = !dragState.isDragging,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(HomeTabEditorTags.LIST),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(ROW_ITEM_SPACING),
+                    ) {
+                        itemsIndexed(items = baseOrder, key = { _, mode -> mode.name }) { _, mode ->
+                            val isDragged = dragState.draggedMode == mode
+                            val stepPx = dragState.draggedSlotHeightPx + itemSpacingPx
+                            val previewPos = previewOrder.indexOf(mode).coerceAtLeast(0)
+                            val isVisible = uiState.draftLayout.isVisible(mode)
 
-                        HomeTabEditorRow(
-                            mode = mode,
-                            positionIndex = previewPos,
+                            HomeTabEditorRow(
+                                mode = mode,
+                                positionIndex = previewPos,
+                                totalCount = baseOrder.size,
+                                isVisible = isVisible,
+                                canHide = uiState.draftLayout.canHide(mode),
+                                isEffectiveStartup = previewLayout.defaultHomeMode == mode,
+                                isOriginalStartupHidden = !isVisible && uiState.baseLayout?.defaultHomeMode == mode,
+                                canEdit = canOperateRows,
+                                canMoveUp = uiState.draftLayout.canMoveUp(mode),
+                                canMoveDown = uiState.draftLayout.canMoveDown(mode),
+                                isDraggedPlaceholder = isDragged,
+                                draggedSlotHeightPx = dragState.draggedSlotHeightPx,
+                                previewDisplacementY = dragState.previewDisplacementFor(mode, stepPx),
+                                dragEnabled = uiState.canEdit && !dragState.isDragging,
+                                handleBoundsRegistry = handleBoundsRegistry,
+                                onMoveUp = { onMoveUp(mode) },
+                                onMoveDown = { onMoveDown(mode) },
+                                onVisibilityChange = { visible -> onSetModeVisible(mode, visible) },
+                            )
+                        }
+                    }
+
+                    val draggedMode = dragState.draggedMode
+                    if (draggedMode != null && dragState.isDragging) {
+                        val isDraggedVisible = uiState.draftLayout.isVisible(draggedMode)
+                        HomeTabDraggedOverlayCard(
+                            mode = draggedMode,
+                            positionIndex = previewOrder.indexOf(draggedMode).coerceAtLeast(0),
                             totalCount = baseOrder.size,
-                            isVisible = isVisible,
-                            canHide = uiState.draftLayout.canHide(mode),
-                            isEffectiveStartup = previewLayout.defaultHomeMode == mode,
-                            isOriginalStartupHidden = !isVisible && uiState.baseLayout?.defaultHomeMode == mode,
-                            canEdit = canOperateRows,
-                            canMoveUp = uiState.draftLayout.canMoveUp(mode),
-                            canMoveDown = uiState.draftLayout.canMoveDown(mode),
-                            isDragged = isDragged,
-                            dragOffsetY = if (isDragged) dragState.visualDragOffsetY else 0f,
-                            previewDisplacementY = dragState.previewDisplacementFor(mode, stepPx),
-                            dragEnabled = uiState.canEdit && (!dragState.isDragging || isDragged),
-                            onDragStart = { target ->
-                                dragState.startDrag(target, uiState.draftLayout.orderedModes, lazyListState.layoutInfo)
-                            },
-                            onDragDelta = { dy -> dragState.updateDrag(dy, lazyListState.layoutInfo) },
-                            onDragEnd = { dragState.finishDrag()?.let { onMoveMode(it.first, it.second) } },
-                            onDragCancel = { dragState.cancelDrag() },
-                            onMoveUp = { onMoveUp(mode) },
-                            onMoveDown = { onMoveDown(mode) },
-                            onVisibilityChange = { visible -> onSetModeVisible(mode, visible) },
+                            isVisible = isDraggedVisible,
+                            canHide = uiState.draftLayout.canHide(draggedMode),
+                            isEffectiveStartup = previewLayout.defaultHomeMode == draggedMode,
+                            isOriginalStartupHidden = !isDraggedVisible && uiState.baseLayout?.defaultHomeMode == draggedMode,
+                            overlayTopY = dragState.clampedOverlayTopY(containerHeightPx),
+                            slotHeightPx = dragState.draggedSlotHeightPx,
                         )
                     }
                 }
