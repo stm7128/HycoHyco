@@ -210,7 +210,8 @@
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
 | `DownloadType.kt` | 保存種別 Enum（動画＋弾幕 / 音声＋弾幕） |
 | `DownloadedVideoItem.kt` | 保存済みダウンロード項目のメタデータ・容量モデル |
-| `HomeMode.kt` | ホーム画面タブ種別（おすすめ / ランキング / フォロー新着 / ショート） |
+| `HomeMode.kt` | ホーム画面タブ種別（おすすめ / ランキング / フォロー新着 / ショート）と厳密識別子解決 |
+| `HomeTabLayout.kt` | ホーム上部タブの表示順・非表示集合・有効起動先の正規化、共通移動規則、ストレージ形式変換 |
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |

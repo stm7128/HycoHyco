@@ -15,7 +15,7 @@
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット・`ownerAccountKey`・`reservationId` 予約識別子および `ACCOUNT_KEY_GUEST`/`ACCOUNT_KEY_UNKNOWN` 判定付き）。
 - `[DownloadDeleteModels.kt:DownloadDeleteTarget]`, `[DownloadDeleteModels.kt:DownloadDeleteOutcome]`, `[DownloadDeleteModels.kt:BatchDownloadDeleteResult]` - 予約識別子付きのダウンロード削除対象、単体判定結果（`DELETED`/`OBSOLETE`/`ALREADY_DELETING`/`FAILED`）、一括削除結果集計。
 - `[DownloadEnqueueResult.kt:DownloadEnqueueResult]`, `[DownloadEnqueueResult.kt:feedbackMessage]` - オフライン保存予約結果（`Enqueued`, `AlreadyRegistered`, `DeletingInProgress`, `ServiceStartFailed`, `Failed`）および共通日本語メッセージ整形。
-- `[HomeMode.kt:HomeMode]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（`fromName`）およびパーソナライズ推薦フィードモデル。
+- `[HomeMode.kt:HomeMode]`, `[HomeTabLayout.kt:HomeTabLayout]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（厳密解決 `fromNameOrNull` / 既定付き `fromName`）、タブ並び順・非表示集合・有効起動先の純粋正規化モデル、およびパーソナライズ推薦フィードモデル。
 - `[InteractionModels.kt:LikeResult]` - いいね操作結果および投稿者お礼メッセージモデル。
 - `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - 端末視聴履歴・ローカルプレイリスト・検索履歴エンティティ。
 - `[NicoAccountModels.kt:UserSession]`, `[NicoAccountModels.kt:NicoUserProfile]`, `[NicoAccountModels.kt:AuthStepResult]`, `[NicoAccountModels.kt:OwnerProfile]`, `[NicoAccountModels.kt:formatRegisteredVersionLabel]`, `[NicoAccountModels.kt:UserVideoPage]`, `[NicoAccountModels.kt:UserSearchPage]`, `[NicoAccountModels.kt:CloudMylist]`, `[NicoAccountModels.kt:UserSeries]` - アカウントセッション、二段階認証結果、投稿者プロフィール（`isPremium: Boolean?`, `registeredVersion: String` および `(...)` 正規化ヘルパー付き）、投稿者動画/ショートページ（`totalCount: Int? = null` と変換前生件数 `rawItemCount` により欠損・0 件・除外消費件数を区別）、ユーザー検索ページ、公式マイリスト・シリーズモデル。
@@ -39,7 +39,8 @@
 - `[VideoDetail.kt:mergeNicodicMetadataFrom]`: 新タグの `isNicodicArticleExists == false` かつ名前が一致する場合に限り、旧タグの大百科フラグ・URL・要約を引き継ぐ。
 - `VideoDetail.isOwner` は現在の視聴者が投稿者本人かを示す。投稿者判定が得られない場合の既定値は `false`。
 - `[LibraryModels.kt:WatchHistoryItem.progressRatio]` および `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: 動画長が `<= 0` の場合は `0f`、それ以外は `0f..1f` にクランプする。
-- Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。
+- Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。一方 `HomeMode.fromNameOrNull` は未知値を `null` のまま返し、`HomeTabLayout` のリスト・集合解析で未知値が `RANKING` に化けるのを防ぐ。
+- `[HomeTabLayout.kt:HomeTabLayout]`: 全4タブの重複なし並び順、全4件同時非表示の禁止（全非表示時は全表示へ回復）、表示先頭への起動先自動補正、およびドラッグ・上下ボタン共通の `reorderModes` を純粋関数で保証する。
 
 ## Side Effects
 - なし（純粋 Kotlin モデル・演算のみ）

@@ -10,8 +10,15 @@ enum class HomeMode(val title: String) {
     SHORTS("ショート");
 
     companion object {
+        /**
+         * 識別子名から厳密に [HomeMode] を解決し、未知値や null の場合は null を返す。
+         */
+        fun fromNameOrNull(name: String?): HomeMode? {
+            return entries.firstOrNull { it.name == name }
+        }
+
         fun fromName(name: String?): HomeMode {
-            return entries.firstOrNull { it.name == name } ?: RANKING
+            return fromNameOrNull(name) ?: RANKING
         }
     }
 }
