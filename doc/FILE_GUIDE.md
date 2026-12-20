@@ -615,6 +615,8 @@
 | `ui/settings/search/SettingsSearchState.kt` | 設定検索の純 Kotlin 状態ホルダー（閉鎖完了消費・二重選択防止・アカウント世代破棄） |
 | `ui/settings/search/SettingsSearchAnchors.kt` | 非スクロール基準コンテナと安定 ID アンカー登録・相対座標解決・一時強調修飾子 |
 | `ui/settings/search/SettingsSearchScrollEffect.kt` | 自動スクロール・1回限り位置補正・手動スクロール競合抑止・強調時間・読み上げ案内 |
+| `ui/settings/search/SettingsSearchResults.kt` | 検索入口ボタン・未入力カテゴリ一覧・結果一覧・0件案内 UI 部品 |
+| `ui/settings/search/SettingsSearchSheet.kt` | 常駐 `HycoModalBottomSheet` による設定検索シート UI |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |

@@ -24,6 +24,7 @@
 - `[search/SettingsSearchTarget.kt:SettingsCategoryId]`, `[search/SettingsSearchTarget.kt:SettingId]`, `[search/SettingsCatalog.kt:SettingsCatalog]`, `[search/SettingsCatalogCoreEntries.kt:settingsCoreCatalogEntries]`, `[search/SettingsCatalogSystemEntries.kt:settingsSystemCatalogEntries]` - 14カテゴリ・基本48項目の静的表示名と別名・条件を管理する検索カタログ（個人データ・現在値・入力内容は含めない）。
 - `[search/SettingsSearchAvailability.kt:resolveSettingsAvailability]`, `[search/SettingsSearchMatcher.kt:SettingsSearchMatcher]` - 純 Kotlin の正規化・複数語 AND 検索・関連度順・条件別案内解決（API 閾値定数を `SettingsThemeSection` と共有）。
 - `[search/SettingsSearchState.kt:SettingsSearchStateHolder]`, `[search/SettingsSearchAnchors.kt:SettingsAnchorRegistry]`, `[search/SettingsSearchScrollEffect.kt:SettingsSearchNavigationEffect]` - 合成期間限定の検索状態ホルダー、token ガード付き座標レジストリ（スクロール中に StateFlow へ書き戻さない）、フレーム待機・1回補正・手動スクロール競合抑止・強調時間管理。
+- `[search/SettingsSearchResults.kt:SettingsSearchEntryRow]`, `[search/SettingsSearchSheet.kt:SettingsSearchSheet]` - 設定画面先頭の検索入口ボタンと常駐 `HycoModalBottomSheet` 検索シート（未入力時はカテゴリ一覧、選択時は閉鎖完了後に移動・副作用実行なし）。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants

@@ -1,0 +1,143 @@
+package com.github.stm7128.hycohyco.ui.settings.search
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+
+/**
+ * 設定検索用の常駐ボトムシート。
+ * `HycoModalBottomSheet` の常設 `visible` 契約を守り、選択時は閉鎖完了後に移動を開始する。
+ */
+@Composable
+fun SettingsSearchSheet(
+    uiState: SettingsSearchUiState,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onSelectTarget: (SettingsSearchTarget) -> Unit,
+    onDismissRequest: () -> Unit,
+    onDismissFinished: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    val latestClosingId by rememberUpdatedState(uiState.closingRequestId)
+    val configuration = LocalConfiguration.current
+    val maxListHeight = (configuration.screenHeightDp * 0.52f).dp.coerceIn(180.dp, 460.dp)
+
+    LaunchedEffect(uiState.query, uiState.isSheetVisible) {
+        if (uiState.isSheetVisible) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    val handleSelect: (SettingsSearchTarget) -> Unit = { target ->
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        onSelectTarget(target)
+    }
+
+    HycoModalBottomSheet(
+        visible = uiState.isSheetVisible,
+        title = "設定を検索",
+        onDismissRequest = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            onDismissRequest()
+        },
+        onDismissFinished = { onDismissFinished(latestClosingId) },
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp),
+        ) {
+            HycoTextField(
+                value = uiState.query,
+                onValueChange = onQueryChange,
+                placeholder = "項目名やキーワードを入力",
+                singleLine = true,
+                leadingIcon = {
+                    HycoIcon(
+                        imageVector = HycoIcons.Search,
+                        contentDescription = null,
+                        tint = HycoTheme.colors.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = if (uiState.query.isNotEmpty()) {
+                    {
+                        HycoIconButton(
+                            onClick = onClearQuery,
+                            modifier = Modifier.testTag("settings_search_clear"),
+                        ) {
+                            HycoIcon(
+                                imageVector = HycoIcons.Clear,
+                                contentDescription = "検索語を消去",
+                                tint = HycoTheme.colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                ),
+                modifier = Modifier.testTag("settings_search_input"),
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when {
+                uiState.query.isBlank() -> SettingsSearchCategoryList(
+                    categories = SettingsCatalog.categories,
+                    listState = listState,
+                    onSelectCategory = { category ->
+                        handleSelect(SettingsSearchTarget.Category(category))
+                    },
+                    modifier = Modifier.heightIn(max = maxListHeight),
+                )
+
+                uiState.results.isEmpty() -> SettingsSearchEmptyState(
+                    onClearQuery = onClearQuery,
+                )
+
+                else -> SettingsSearchResultsList(
+                    results = uiState.results,
+                    listState = listState,
+                    onSelectResult = { result -> handleSelect(result.target) },
+                    modifier = Modifier.heightIn(max = maxListHeight),
+                )
+            }
+        }
+    }
+}

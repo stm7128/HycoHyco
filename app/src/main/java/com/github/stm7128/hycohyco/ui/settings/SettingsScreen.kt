@@ -3,9 +3,11 @@ package com.github.stm7128.hycohyco.ui.settings
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +43,9 @@ import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsAnchorRegistr
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsHighlightTarget
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAvailabilityContext
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchEntryRow
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchNavigationEffect
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchSheet
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchStateHolder
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -196,9 +200,22 @@ fun SettingsScreen(
                 onLoginClick = { isLoginSheetVisible = true },
                 onLogoutClick = { scope.launch { authRepository.logout() } },
                 onProfileClick = { userId -> profileUserId = userId },
+                leadingContent = {
+                    SettingsSearchEntryRow(onClick = searchStateHolder::openSheet)
+                    Spacer(modifier = Modifier.height(16.dp))
+                },
             )
         }
     }
+
+    SettingsSearchSheet(
+        uiState = searchUiState,
+        onQueryChange = searchStateHolder::updateQuery,
+        onClearQuery = searchStateHolder::clearQuery,
+        onSelectTarget = searchStateHolder::selectTarget,
+        onDismissRequest = searchStateHolder::dismissSheet,
+        onDismissFinished = searchStateHolder::onSheetDismissFinished,
+    )
 
     SettingsAccountOverlays(
         isLoginSheetVisible = isLoginSheetVisible,
