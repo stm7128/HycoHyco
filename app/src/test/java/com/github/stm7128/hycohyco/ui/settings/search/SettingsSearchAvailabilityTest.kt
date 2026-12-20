@@ -125,5 +125,9 @@ class SettingsSearchAvailabilityTest {
             SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC),
             resolveExecutableTarget(SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC), hyperOs),
         )
+        assertEquals(
+            SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE),
+            resolveExecutableTarget(SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE), hyperOs),
+        )
     }
 }

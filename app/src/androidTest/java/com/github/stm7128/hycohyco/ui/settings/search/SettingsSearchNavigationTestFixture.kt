@@ -67,10 +67,11 @@ internal class SettingsSearchSideEffectSpy {
     var externalLink = 0
     var copyDiagnostics = 0
     var homeTabEditor = 0
+    var operationGuide = 0
 
     fun total(): Int = login + profile + logout + theme + playbackOrQuality + ng +
         backupExport + backupImport + syncNow + clearImported + clearCache +
-        updateCheckOrInstall + externalLink + copyDiagnostics + homeTabEditor
+        updateCheckOrInstall + externalLink + copyDiagnostics + homeTabEditor + operationGuide
 }
 
 /**
@@ -255,6 +256,7 @@ internal fun setUpSettingsSearchNavigationHarness(
                                         onShowDebugSample = { spy.updateCheckOrInstall++ },
                                         onOpenExternalUrl = { spy.externalLink++ },
                                         onCopyDiagnostics = { spy.copyDiagnostics++ },
+                                        onOpenOperationGuide = { spy.operationGuide++ },
                                     )
                                 },
                             )

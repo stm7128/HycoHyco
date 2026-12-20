@@ -21,7 +21,7 @@ enum class SettingsCategoryId(val title: String) {
 }
 
 /**
- * 検索および自動スクロール移動先の安定設定項目 ID（基本49項目）。
+ * 検索および自動スクロール移動先の安定設定項目 ID（基本50項目）。
  * 列挙順を保存値や座標計算へ使ってはならない。
  */
 enum class SettingId {
@@ -96,7 +96,8 @@ enum class SettingId {
     UPDATE_INSTALL_METHOD,
     UPDATE_CHECK_NOW,
 
-    // 14. サポート・フィードバック (4)
+    // 14. サポート・フィードバック (5)
+    SUPPORT_OPERATION_GUIDE,
     SUPPORT_BUG_REPORT,
     SUPPORT_FEATURE_REQUEST,
     SUPPORT_COPY_DIAGNOSTICS,

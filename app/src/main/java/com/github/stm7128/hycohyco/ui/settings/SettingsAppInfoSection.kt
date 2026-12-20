@@ -44,6 +44,7 @@ import org.koin.compose.koinInject
 fun SettingsAppInfoSection(
     themeSettings: ThemeSettings,
     modifier: Modifier = Modifier,
+    onOpenOperationGuide: () -> Unit = {},
     appUpdateController: AppUpdateController = koinInject(),
 ) {
     val context = LocalContext.current
@@ -87,6 +88,7 @@ fun SettingsAppInfoSection(
         onCopyDiagnostics = { text ->
             HycoShareUtils.copyToClipboard(context = context, label = "環境情報", text = text)
         },
+        onOpenOperationGuide = onOpenOperationGuide,
         modifier = modifier,
     )
 }
@@ -105,6 +107,7 @@ internal fun SettingsAppInfoAndSupportContent(
     onOpenExternalUrl: (String) -> Unit,
     onCopyDiagnostics: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenOperationGuide: () -> Unit = {},
 ) {
     Column(modifier = modifier) {
         HycoPreferenceSection(
@@ -151,6 +154,12 @@ internal fun SettingsAppInfoAndSupportContent(
             title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT),
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.SUPPORT)),
         ) {
+            HycoArrowPreference(
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPERATION_GUIDE),
+                summary = "ホーム編集・長押し・全画面・キュー・オフライン保存・検索の操作例を見られます",
+                onClick = onOpenOperationGuide,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE)),
+            )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",

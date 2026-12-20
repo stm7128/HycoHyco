@@ -111,4 +111,20 @@ class SettingsSearchSideEffectGuardTest {
         assertEquals(0, harness.spy.homeTabEditor)
         assertEquals(0, harness.spy.total())
     }
+
+    @Test
+    fun operationGuideSearchNavigatesWithoutOpeningGuideSheet() {
+        val harness = setUpSettingsSearchNavigationHarness(
+            composeRule = composeRule,
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            isLoggedIn = false,
+        )
+        harness.searchSelectAndAwaitArrival(
+            query = "操作ガイド",
+            resultKey = "item:${SettingId.SUPPORT_OPERATION_GUIDE.name}",
+            expectedTarget = SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE),
+        )
+        assertEquals(0, harness.spy.operationGuide)
+        assertEquals(0, harness.spy.total())
+    }
 }

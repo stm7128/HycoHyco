@@ -131,6 +131,12 @@ internal val settingsSystemCatalogEntries: List<SettingsSearchEntry> = listOf(
 
     // 14. サポート・フィードバック
     catalogEntry(
+        id = SettingId.SUPPORT_OPERATION_GUIDE,
+        category = SettingsCategoryId.SUPPORT,
+        title = "操作ガイド",
+        aliases = listOf("使い方", "チュートリアル", "初めて", "操作方法", "ヘルプ", "ガイド", "アニメーション"),
+    ),
+    catalogEntry(
         id = SettingId.SUPPORT_BUG_REPORT,
         category = SettingsCategoryId.SUPPORT,
         title = "不具合を報告 (GitHub Issues)",

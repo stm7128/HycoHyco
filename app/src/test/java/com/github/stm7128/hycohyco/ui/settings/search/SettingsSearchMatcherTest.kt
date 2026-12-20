@@ -45,6 +45,11 @@ class SettingsSearchMatcherTest {
         assertTrue(matcher.search("非表示", defaultContext).any { it.sourceId == SettingId.HOME_TAB_LAYOUT })
         assertTrue(matcher.search("ホームタブ", defaultContext).any { it.sourceId == SettingId.HOME_TAB_LAYOUT })
         assertEquals(SettingId.HOME_TAB_LAYOUT, matcher.search("ホームのタブを編集", defaultContext).firstOrNull()?.sourceId)
+        assertEquals(SettingId.SUPPORT_OPERATION_GUIDE, matcher.search("操作ガイド", defaultContext).firstOrNull()?.sourceId)
+        assertTrue(matcher.search("使い方", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
+        assertTrue(matcher.search("チュートリアル", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
+        assertTrue(matcher.search("初めて", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
+        assertTrue(matcher.search("操作方法", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
     }
 
     @Test

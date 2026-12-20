@@ -65,6 +65,7 @@ internal fun SettingsSectionsColumn(
     onLogoutClick: () -> Unit,
     onProfileClick: (Long) -> Unit,
     onOpenHomeTabEditor: (() -> Unit)? = null,
+    onOpenOperationGuide: () -> Unit = {},
     homeTabEditorViewModel: HomeTabEditorViewModel? = null,
     canOpenHomeTabEditor: () -> Boolean = { true },
     leadingContent: @Composable () -> Unit = {},
@@ -209,10 +210,14 @@ internal fun SettingsSectionsColumn(
         } else if (appUpdateController != null) {
             SettingsAppInfoSection(
                 themeSettings = themeSettings,
+                onOpenOperationGuide = onOpenOperationGuide,
                 appUpdateController = appUpdateController,
             )
         } else {
-            SettingsAppInfoSection(themeSettings = themeSettings)
+            SettingsAppInfoSection(
+                themeSettings = themeSettings,
+                onOpenOperationGuide = onOpenOperationGuide,
+            )
         }
     }
 

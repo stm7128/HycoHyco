@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.ui.settings.search
 
 /**
- * 設定画面の14カテゴリと基本49項目の静的定義カタログ。
+ * 設定画面の14カテゴリと基本50項目の静的定義カタログ。
  * 個人データ・現在値・入力内容・ログは一切含めない。
  */
 object SettingsCatalog {

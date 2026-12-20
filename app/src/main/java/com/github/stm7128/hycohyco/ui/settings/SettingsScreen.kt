@@ -40,6 +40,8 @@ import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHasOtherActiveOverlay
+import com.github.stm7128.hycohyco.ui.guide.GuideEntryContext
+import com.github.stm7128.hycohyco.ui.guide.OperationGuideSheet
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsHighlightTarget
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
@@ -97,6 +99,8 @@ fun SettingsScreen(
 
     var activeQualitySheet by remember { mutableStateOf<QualitySheetTarget?>(null) }
     var isLoginSheetVisible by remember { mutableStateOf(false) }
+    var isGuideVisible by remember { mutableStateOf(false) }
+    var isGuideDismissing by remember { mutableStateOf(false) }
     var profileUserId by remember { mutableStateOf<Long?>(null) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -145,14 +149,15 @@ fun SettingsScreen(
     }
 
     val searchOverlayTag = remember { Any() }
+    val guideOverlayTag = remember { Any() }
     val hasOtherOverlay = rememberHasOtherActiveOverlay(excludingTag = searchOverlayTag)
-    val hasCompetingOverlay = externalOverlayActive ||
-        updateUiState.activeRelease != null ||
-        isLoginSheetVisible ||
-        profileUserId != null ||
-        activeQualitySheet != null ||
-        editorUiState.isVisible ||
-        hasOtherOverlay
+    val hasCompetingOverlay = externalOverlayActive || updateUiState.activeRelease != null ||
+        isLoginSheetVisible || isGuideVisible || isGuideDismissing ||
+        profileUserId != null || activeQualitySheet != null || editorUiState.isVisible || hasOtherOverlay
+
+    LaunchedEffect(externalOverlayActive, updateUiState.activeRelease) {
+        if (externalOverlayActive || updateUiState.activeRelease != null) isGuideVisible = false
+    }
 
     SettingsSearchNavigationEffect(
         stateHolder = searchStateHolder,
@@ -218,11 +223,16 @@ fun SettingsScreen(
                 onLogoutClick = { scope.launch { authRepository.logout() } },
                 onProfileClick = { userId -> profileUserId = userId },
                 homeTabEditorViewModel = homeTabEditorViewModel,
+                onOpenOperationGuide = {
+                    if (!searchUiState.isSheetVisible && !hasCompetingOverlay && !isGuideDismissing) {
+                        isGuideVisible = true
+                    }
+                },
                 canOpenHomeTabEditor = { !searchUiState.isSheetVisible && !hasCompetingOverlay },
                 leadingContent = {
                     SettingsSearchEntryRow(
                         onClick = {
-                            if (!editorUiState.isVisible && !hasOtherOverlay) {
+                            if (!editorUiState.isVisible && !isGuideVisible && !isGuideDismissing && !hasOtherOverlay) {
                                 searchStateHolder.openSheet()
                             }
                         },
@@ -241,6 +251,12 @@ fun SettingsScreen(
         onDismissRequest = searchStateHolder::dismissSheet,
         onDismissFinished = searchStateHolder::onSheetDismissFinished,
         overlayTag = searchOverlayTag,
+    )
+
+    OperationGuideSheet(
+        visible = isGuideVisible, entryContext = GuideEntryContext.SETTINGS, gestureMode = gestureMode,
+        onDismissRequest = { isGuideDismissing = true; isGuideVisible = false },
+        onDismissFinished = { isGuideDismissing = false }, overlayTag = guideOverlayTag,
     )
 
     SettingsAccountOverlays(
