@@ -18,7 +18,7 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 - Subdirectories: None.
 
 ## Invariants
-- `[HomeViewModel.kt:HomeViewModel.init]` - `themeRepository?.themeSettings` の `homeTabLayout` を継続監視し、初回設定到着前（`isLayoutReady == false`）は暫定ランキング取得や手動切替を行わない。設定変更時は閲覧中タブが残っていれば維持して再取得せず、消えた場合のみ有効な起動先へ移る。非表示タブ ID への手動選択や設定監視失敗後の暫定復帰にも対応し、`themeRepository == null` 構成は既定値で開始する。
+- `[HomeViewModel.kt:HomeViewModel.init]` - 失敗を伝播する専用 `themeRepository?.homeTabLayout` を世代管理付きで継続監視し、初回設定到着前（`isLayoutReady == false`）は暫定ランキング取得や手動切替を行わない。初回失敗時は既定配置と固定エラー文言で再試行可能にし（保存処理・生例外露出なし）、再試行成功時は手動選択が無ければ保存済み起動先を適用、手動選択済みなら表示中に限り維持する。正常取得後の失敗時は直近配置と選択タブを維持し、再試行連打による多重購読を防ぎ `CancellationException` は再送出する。設定変更時は閲覧中タブが残っていれば維持して再取得せず、消えた場合のみ有効な起動先へ移る。`themeRepository == null` 構成は既定値で開始する。
 - `[HomeViewModel.kt:HomeViewModel.selectGenre]` / `[HomeViewModel.kt:HomeViewModel.selectTerm]` - Skip network reloads when the requested genre/term is already selected and `uiState` is `HomeRankingUiState.Success`.
 - `[HomeViewModel.kt:HomeViewModel.loadRanking]` / `[HomeViewModel.kt:HomeViewModel.loadRecommendFeed]` / `[HomeViewModel.kt:HomeViewModel.loadShortsFeed]` / `[HomeViewModel.kt:HomeViewModel.loadFollowFeed]` - Cancel any prior in-flight `Job` (`rankingJob`, `recommendJob`, `shortsJob`, `followJob`) before launching a new fetch; `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` similarly cancels `enrichJob`.
 - `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` - Requests `videoRepository.getVideoSummaries` only for items with `viewCounter <= 0` absent from `videoSummaryCache`, and `[HomeViewModel.kt:HomeViewModel.mergeFollowSummary]` preserves non-blank, non-`ID:` owner names.

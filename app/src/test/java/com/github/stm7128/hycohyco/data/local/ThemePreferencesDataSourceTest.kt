@@ -108,10 +108,13 @@ class ThemePreferencesDataSourceTest {
         val faultStore = FaultInjectingDataStore(realStore)
         val faultRepository = ThemeRepositoryImpl(ThemePreferencesDataSource(faultStore))
 
-        // 読込 IOException 時：Flow は既定値を流すが loadHomeTabLayout は失敗し、暫定値での保存は競合で弾かれる
+        // 読込 IOException 時：themeSettings は既存契約どおり既定値へフォールバックし、
+        // homeTabLayout と loadHomeTabLayout は IOException をそのまま通知する
         faultStore.failRead = IOException("disk read error")
         val transientDefault = faultRepository.themeSettings.first().homeTabLayout
         assertEquals(HomeTabLayout(), transientDefault)
+        val layoutFlowError = runCatching { faultRepository.homeTabLayout.first() }.exceptionOrNull()
+        assertTrue(layoutFlowError is IOException)
         assertTrue(faultRepository.loadHomeTabLayout().isFailure)
 
         faultStore.failRead = null
@@ -143,6 +146,39 @@ class ThemePreferencesDataSourceTest {
             cancelled = true
         }
         assertTrue(cancelled)
+    }
+
+    @Test
+    fun `homeTabLayoutはIOExceptionを伝播しつつthemeSettingsの既存フォールバック契約を維持する`() = runBlocking<Unit> {
+        val realStore = InMemoryPreferencesDataStore()
+        val customLayout = HomeTabLayout.resolve(
+            orderedModes = listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING),
+            hiddenModes = setOf(HomeMode.RANKING),
+            defaultHomeMode = HomeMode.SHORTS,
+        )
+        val dataSource = ThemePreferencesDataSource(realStore)
+        val repository = ThemeRepositoryImpl(dataSource)
+        repository.setThemeMode(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU)
+        repository.setDarkThemeConfig(com.github.stm7128.hycohyco.domain.model.DarkThemeConfig.DARK)
+        assertTrue(repository.saveHomeTabLayout(customLayout).isSuccess)
+
+        val faultStore = FaultInjectingDataStore(realStore)
+        val faultRepo = ThemeRepositoryImpl(ThemePreferencesDataSource(faultStore))
+        faultStore.failRead = IOException("simulated read failure")
+
+        // 既存 themeSettings のフォールバック契約は維持される
+        val fallbackTheme = faultRepo.themeSettings.first()
+        assertEquals(com.github.stm7128.hycohyco.domain.model.AppThemeMode.HYPER_OS, fallbackTheme.themeMode)
+        assertEquals(com.github.stm7128.hycohyco.domain.model.DarkThemeConfig.FOLLOW_SYSTEM, fallbackTheme.darkThemeConfig)
+        assertEquals(HomeTabLayout(), fallbackTheme.homeTabLayout)
+
+        // 専用 homeTabLayout は IOException をそのまま伝播する
+        val error = runCatching { faultRepo.homeTabLayout.first() }.exceptionOrNull()
+        assertTrue(error is IOException)
+
+        // 復旧後はカスタム配置が再び流れる
+        faultStore.failRead = null
+        assertEquals(customLayout, faultRepo.homeTabLayout.first())
     }
 
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {

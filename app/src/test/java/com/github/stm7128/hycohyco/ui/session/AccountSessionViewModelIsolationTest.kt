@@ -35,6 +35,7 @@ import com.github.stm7128.hycohyco.ui.shorts.togglePlaylistSheet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -243,6 +244,7 @@ class AccountSessionViewModelIsolationTest {
         )
         val themeRepo = object : ThemeRepository {
             override val themeSettings = themeFlow
+            override val homeTabLayout = themeFlow.map { it.homeTabLayout }
             override suspend fun setThemeMode(mode: com.github.stm7128.hycohyco.domain.model.AppThemeMode) = Unit
             override suspend fun setDarkThemeConfig(config: com.github.stm7128.hycohyco.domain.model.DarkThemeConfig) = Unit
             override suspend fun setDynamicColor(enabled: Boolean) = Unit

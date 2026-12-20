@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 internal class FakeAndroidTestThemeRepository(
     initial: HomeTabLayout = HomeTabLayout(),
@@ -25,6 +26,7 @@ internal class FakeAndroidTestThemeRepository(
         )
     )
     override val themeSettings: Flow<ThemeSettings> = settingsFlow
+    override val homeTabLayout: Flow<HomeTabLayout> = settingsFlow.map { it.homeTabLayout }
 
     override suspend fun setThemeMode(mode: AppThemeMode) = Unit
     override suspend fun setDarkThemeConfig(config: DarkThemeConfig) = Unit

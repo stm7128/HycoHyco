@@ -34,6 +34,7 @@ import com.github.stm7128.hycohyco.ui.settings.SettingsHomeSection
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -146,6 +147,7 @@ class HomeTabsDisplayTest {
         private val flow: MutableStateFlow<ThemeSettings>,
     ) : ThemeRepository {
         override val themeSettings: Flow<ThemeSettings> = flow
+        override val homeTabLayout: Flow<HomeTabLayout> = flow.map { it.homeTabLayout }
         override suspend fun setThemeMode(mode: AppThemeMode) = Unit
         override suspend fun setDarkThemeConfig(config: DarkThemeConfig) = Unit
         override suspend fun setDynamicColor(enabled: Boolean) = Unit

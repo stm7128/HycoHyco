@@ -16,6 +16,7 @@ import com.github.stm7128.hycohyco.domain.repository.HomeTabLayoutConflictExcept
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
@@ -82,6 +83,16 @@ class ThemePreferencesDataSource(
                 hiddenHomeTabs = layout.hiddenModes,
             )
         }
+
+    /**
+     * ホーム上部タブ配置の変更を監視する専用 Flow。
+     *
+     * 既存の [themeSettings] とは異なり、DataStore 読込時の [IOException] を
+     * 既定値で握りつぶさず呼び出し元へ伝播する。
+     */
+    val homeTabLayout: Flow<HomeTabLayout> = dataStore.data
+        .map(::readHomeTabLayout)
+        .distinctUntilChanged()
 
     /**
      * テーマモード（HyperOS / Material You）を保存する

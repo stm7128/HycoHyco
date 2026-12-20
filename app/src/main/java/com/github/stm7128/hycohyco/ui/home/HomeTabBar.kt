@@ -57,8 +57,9 @@ internal fun HomeTabBar(
                         modifier = Modifier.weight(1f),
                     )
                     HycoTextButton(
-                        text = "再試行",
+                        text = if (tabsState.isLayoutRetrying) "再試行中" else "再試行",
                         onClick = onRetryLayout,
+                        enabled = !tabsState.isLayoutRetrying,
                         modifier = Modifier.testTag(HomeScreenTags.LAYOUT_RETRY_BUTTON),
                     )
                 }

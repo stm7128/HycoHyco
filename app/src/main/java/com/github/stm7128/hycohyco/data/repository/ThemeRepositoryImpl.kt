@@ -20,6 +20,8 @@ class ThemeRepositoryImpl(
 
     override val themeSettings: Flow<ThemeSettings> = preferencesDataSource.themeSettings
 
+    override val homeTabLayout: Flow<HomeTabLayout> = preferencesDataSource.homeTabLayout
+
     override suspend fun setThemeMode(mode: AppThemeMode) {
         preferencesDataSource.setThemeMode(mode)
     }

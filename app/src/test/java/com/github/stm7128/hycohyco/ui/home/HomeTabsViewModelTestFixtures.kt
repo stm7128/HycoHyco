@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import org.junit.Assert.fail
 
 internal fun testHomeSummary(id: String): VideoSummary = VideoSummary(
@@ -57,6 +58,8 @@ internal class FakeHomeThemeRepository : ThemeRepository {
         }
         settingsFlow.collect { emit(it) }
     }
+
+    override val homeTabLayout: Flow<HomeTabLayout> = themeSettings.map { it.homeTabLayout }
 
     suspend fun emitLayout(layout: HomeTabLayout) {
         settingsFlow.emit(

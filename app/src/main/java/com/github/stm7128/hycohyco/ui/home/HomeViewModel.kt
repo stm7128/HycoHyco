@@ -94,9 +94,13 @@ class HomeViewModel(
     val shortsError: StateFlow<String?> = _shortsError.asStateFlow()
 
     internal var hasAppliedInitialMode = false
+    internal var hasLoadedAuthoritativeLayout = false
+    internal var hasUserManuallySelectedMode = false
     internal var lastSessionGeneration: Long? = null
     internal var latestLayout: HomeTabLayout = HomeTabLayout()
     internal var layoutObserveJob: Job? = null
+    internal var layoutObserveGeneration: Long = 0L
+    internal var isLayoutObserveRetrying: Boolean = false
     private var rankingJob: Job? = null
     private var recommendJob: Job? = null
     private var followJob: Job? = null
@@ -121,8 +125,7 @@ class HomeViewModel(
      * 設定監視が失敗した場合にホームタブ設定の再購読を試みる。
      */
     fun retryTabLayoutObservation() {
-        if (themeRepository == null) return
-        observeHomeTabLayoutInternal()
+        observeHomeTabLayoutInternal(isRetry = true)
     }
 
     internal fun commitTabsUiState(nextState: HomeTabsUiState) {
@@ -160,6 +163,7 @@ class HomeViewModel(
     fun selectHomeMode(mode: HomeMode) {
         val currentTabs = _tabsUiState.value
         if (!currentTabs.isLayoutReady || mode !in currentTabs.visibleModes) return
+        hasUserManuallySelectedMode = true
         commitTabsUiState(currentTabs.copy(selectedMode = mode))
         ensureFeedLoadedForMode(mode)
     }

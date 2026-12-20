@@ -18,8 +18,15 @@ class HomeTabLayoutConflictException(
  * テーマ設定の取得・更新を司るリポジトリインターフェース
  */
 interface ThemeRepository {
-    /** テーマ設定の監視 Flow */
+    /** テーマ設定の監視 Flow（読込失敗時は既定値へフォールバック） */
     val themeSettings: Flow<ThemeSettings>
+
+    /**
+     * ホーム上部タブ配置専用の監視 Flow。
+     *
+     * DataStore 読込失敗（`IOException` 等）を既定値で吸収せず、監視側へそのまま通知する。
+     */
+    val homeTabLayout: Flow<HomeTabLayout>
 
     /**
      * テーマモード（HyperOS / Material You）を変更する
