@@ -1,0 +1,42 @@
+# 設定画面と設定内検索
+
+[依頼別の案内](../00_overview.md) ｜ [担当モジュール](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)
+
+設定画面は縦一列の14カテゴリ・基本48項目で構成する。検索機能は元の設定行をアンマウントせず、検索シートから該当行へ移動して約1.5秒間ハイライトする。設定変更や副作用は必ず元の行で利用者が明示操作する。
+
+## 画面構成と所有者
+
+1. [SettingsScreen](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsScreen.kt) が認証・再生・NG 設定の購読、保存用 scope、共有の `SettingsWatchHistorySyncViewModel` / `AppUpdateController` 参照、合成期間限定の [SettingsSearchStateHolder](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchState.kt)、および [SettingsAnchorRegistry](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAnchors.kt) を所有する。
+2. [SettingsSectionsColumn](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsSectionsColumn.kt) が先頭の検索入口ボタンと14カテゴリを非スクロール基準コンテナ内に並べる。既存セクションのライフサイクル（`BackupSection` の SAF ランチャー、`StorageSection` の計測、`SettingsAppInfoSection` の単一 `ON_RESUME` 監視、NG 入力草稿、弾幕スライダー値、同期状態）を検索の開閉や入力で破壊しない。
+3. [SettingsSearchSheet](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchSheet.kt) は `HycoModalBottomSheet` の常設 `visible` 契約を使用する。未入力時はカテゴリ一覧（自動フォーカスなし）、入力中は関連度順の一致項目と必要条件、0件時は消去ボタンを表示する。
+
+## 検索ロジックと条件解決
+
+- 静的定義は [SettingsCatalog](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsCatalog.kt)（`SettingsCatalogCoreEntries.kt`・`SettingsCatalogSystemEntries.kt`）に一元化し、各セクションの静的見出し・項目名もここを参照する。個人データ・現在値・入力内容・ログ・検索語は索引にも永続化にも含めない。
+- [SettingsSearchMatcher](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchMatcher.kt) は NFKC → 小文字化 → カタカナからひらがな（長音「ー」は保持）→ 英数字間ハイフン除去 → 空白分割で AND 検索を行い、完全一致・前方一致・部分一致・別名・カテゴリ一致の順（同点は通常表示順）に並べる。
+- [resolveSettingsAvailability](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAvailability.kt) がテーマ違い（`THEME_MODE` へ誘導・OS 条件より優先）、OS バージョン（API 31 / 33）、ライト固定時の AMOLED、ゲスト／準備中の視聴履歴同期（カテゴリ1件へ集約）、更新自動確認オフ時の間隔行を解決する。
+
+## 状態遷移とスクロール競合の防止
+
+| 時点 | 制御 |
+| --- | --- |
+| 検索結果タップ | 最初の選択のみ受理。フォーカス解除後に `pendingNavigation` を保持して `visible=false` にし、閉鎖アニメ中は検索語と結果を保持する |
+| 閉鎖完了 | `onDismissFinished` を現在の `closingRequestId` に対して一度だけ消費。古い通知は無視し、移動直前に `resolveExecutableTarget` を再確認する |
+| スクロール | フレーム単位でアンカー座標を待機し、`localPositionOf` の Y を `0..scrollState.maxValue` に丸めて `animateScrollTo`。レイアウト変化後の補正は最大1回 |
+| 中断・切替 | 手動スクロール、競合オーバーレイ表示、画面離脱、`userSession.userId` または `sessionGeneration` の変化（同一アカウント再認証を含む）で検索・移動・強調を破棄する |
+
+## 設定項目を追加するときの手順
+
+M72 以降で設定項目やカテゴリを追加・変更する場合は、同じ変更で以下を更新する。
+
+1. [SettingsSearchTarget.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchTarget.kt) に安定した `SettingId`（または `SettingsCategoryId`）と必要に応じた `SettingCondition` を追加する。
+2. [SettingsCatalogCoreEntries.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsCatalogCoreEntries.kt) または [SettingsCatalogSystemEntries.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsCatalogSystemEntries.kt) に表示名・関連別名・条件を登録し、表示側の静的タイトルも同じ定義を参照させる。
+3. 条件付き表示項目は [SettingsSearchAvailability.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAvailability.kt) の解決処理と `resolveExecutableTarget` を更新する。
+4. 対象コンポーザブルの先頭に `Modifier.settingsSearchAnchor(...)` を付与する。
+5. `SettingsCatalogTest`・`SettingsSearchMatcherTest`・`SettingsSearchAvailabilityTest` と両テーマの UI テスト（`SettingsSearchSheetTest`・`SettingsSearchNavigationTest`）へ検証ケースを追加し、[ソース索引](../FILE_GUIDE.md)・[ui/settings/EGM.md](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md) を更新する。
+
+## 検証先と実機未確認事項
+
+- 単体テスト: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchPositionTest`
+- AndroidTest（コンパイル・APK 組み立てまで、端末未実行）: `SettingsSearchSheetTest`、`SettingsSearchNavigationTest`
+- 実機確認待ち: HyperOS / Material You での開閉・IME との重なり、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用（復元・削除・更新・コピー・外部遷移）が自動実行されないこと。

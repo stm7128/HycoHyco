@@ -13,7 +13,7 @@
 
 [開発規約](../AGENTS.md) を確認し、該当する行の **責務と影響先** を開く。各フォルダの `EGM.md` は担当範囲と副作用を説明する。実装を探すときは索引の該当節へ進み、関連テストで期待する挙動を確認する。
 
-複数の機能に関わる場合は [クラウド一覧の更新](flows/cloud_library.md)、[再生キューと外部停止](flows/playback.md)、[ダウンロード予約と復旧](flows/downloads.md)、[認証とアカウント切替](flows/session.md)、[弾幕の時刻と配置](flows/danmaku.md) から該当する処理をたどる。
+複数の機能に関わる場合は [クラウド一覧の更新](flows/cloud_library.md)、[再生キューと外部停止](flows/playback.md)、[ダウンロード予約と復旧](flows/downloads.md)、[認証とアカウント切替](flows/session.md)、[弾幕の時刻と配置](flows/danmaku.md)、[設定画面と設定内検索](flows/settings.md) から該当する処理をたどる。
 
 | 依頼・症状 | 責務と影響先 | ファイル・通信仕様 | 関連テストの例 |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@
 | ホーム・検索・ランキング | [ホーム](../app/src/main/java/com/github/stm7128/hycohyco/ui/home/EGM.md)・[検索](../app/src/main/java/com/github/stm7128/hycohyco/ui/search/EGM.md) | [索引 6.4](FILE_GUIDE.md#64-検索画面-uisearch)・[検索 API](NICO_API_REFERENCE.md#4-スナップショット検索-api-v2--ランキング) | [検索状態](../app/src/test/java/com/github/stm7128/hycohyco/ui/search/SearchViewModelTest.kt) |
 | 投稿者・シリーズ・動画一覧 | [投稿者](../app/src/main/java/com/github/stm7128/hycohyco/ui/user/EGM.md)・[シリーズ](../app/src/main/java/com/github/stm7128/hycohyco/ui/series/EGM.md) | [索引 6.8](FILE_GUIDE.md#68-ユーザーシリーズ設定ウィジェット-uiuser-uiseries-uisettings-uiwidget)・[ユーザー API](NICO_API_REFERENCE.md#8-ユーザーシリーズレコメンド検索-api) | [キューの組み立て](../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackQueueBuilderTest.kt) |
 | バックアップ・復元 | [入出力](../app/src/main/java/com/github/stm7128/hycohyco/data/backup/EGM.md)・[DB](../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/EGM.md) | [索引 3.3](FILE_GUIDE.md#33-ローカル保存dbバックアップオフライン-dl-datalocal-databackup-datadownload) | [復元失敗時の扱い](../app/src/test/java/com/github/stm7128/hycohyco/data/backup/BackupRoundTripAndRollbackTest.kt) |
+| 設定画面・設定内検索 | [設定 UI](../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)・[横断仕様](flows/settings.md) | [索引 6.8](FILE_GUIDE.md#68-ユーザーシリーズ設定ウィジェット-uiuser-uiseries-uisettings-uiwidget) | [検索状態・移動先](../app/src/test/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchStateTest.kt) |
 | アプリ内更新 | [APK検証](../app/src/main/java/com/github/stm7128/hycohyco/data/update/EGM.md)・[更新画面](../app/src/main/java/com/github/stm7128/hycohyco/ui/main/EGM.md) | [索引 6.1](FILE_GUIDE.md#61-アクティビティメインシェル共通-ui-uimain-uicommon-uisetup) | [更新ファイル](../app/src/test/java/com/github/stm7128/hycohyco/data/update/ApkUpdateVerificationTest.kt) |
 
 たとえば「ショートで追加した動画が一覧に出ない」場合は、追加元の `ShortsPlaylistOperations`、成功時の `cloudMutations`、一覧側の `LibraryCloudReloadOperations` を順に確認する。アカウント切替と、別の削除操作中に通知が届く場合も確認する。
