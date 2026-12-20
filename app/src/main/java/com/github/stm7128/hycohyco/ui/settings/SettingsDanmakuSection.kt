@@ -16,6 +16,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.resolveFloatOption
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 private val DANMAKU_FONT_SCALES = listOf(0.75f to "小 (75%)", 1.0f to "標準", 1.25f to "大 (125%)")
 private val DANMAKU_SPEED_SCALES = listOf(0.8f to "0.8x", 1.0f to "1.0x (標準)", 1.25f to "1.25x")
@@ -42,7 +44,7 @@ fun SettingsDanmakuSection(
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.DANMAKU),
-        modifier = modifier
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.DANMAKU))
     ) {
         HycoSwitchPreference(
             title = SettingsCatalog.titleOf(SettingId.DANMAKU_ENABLED),
@@ -50,7 +52,8 @@ fun SettingsDanmakuSection(
             checked = danmakuSettings.isEnabled,
             onCheckedChange = { enabled ->
                 onUpdateDanmakuSettings(danmakuSettings.copy(isEnabled = enabled))
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_ENABLED)),
         )
 
         HycoSliderPreference(
@@ -61,7 +64,8 @@ fun SettingsDanmakuSection(
             onValueChange = { alphaDraft = it },
             onValueChangeFinished = {
                 onUpdateDanmakuSettings(danmakuSettings.copy(alpha = alphaDraft))
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_ALPHA)),
         )
 
         HycoDropdownPreference(
@@ -72,7 +76,8 @@ fun SettingsDanmakuSection(
                 DANMAKU_FONT_SCALES.getOrNull(index)?.let { (scale, _) ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(scale = scale))
                 }
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_FONT_SCALE)),
         )
 
         HycoDropdownPreference(
@@ -83,7 +88,8 @@ fun SettingsDanmakuSection(
                 DANMAKU_SPEED_SCALES.getOrNull(index)?.let { (speed, _) ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(speedScale = speed))
                 }
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_SPEED_SCALE)),
         )
 
         HycoDropdownPreference(
@@ -95,7 +101,8 @@ fun SettingsDanmakuSection(
                 DanmakuAreaMode.entries.getOrNull(index)?.let { mode ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(areaMode = mode))
                 }
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_AREA_MODE)),
         )
     }
 }

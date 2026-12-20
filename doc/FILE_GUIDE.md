@@ -585,7 +585,8 @@
 | `ui/user/UserRelationshipTab.kt` | フォロー中・フォロワー一覧タブ（無限スクロール対応） |
 | `ui/user/UserItemDetailView.kt` | ユーザー詳細内の個別シリーズ／マイリスト動画ドリルダウンビュー |
 | `ui/series/SeriesDetailSheet.kt` | Deep Link・検索・概要欄から単体シリーズを直接展開するボトムシート（キュー付き再生対応） |
-| `ui/settings/SettingsScreen.kt` | メイン設定画面本体（14カテゴリ配置・設定購読・各オーバーレイ配線） |
+| `ui/settings/SettingsScreen.kt` | メイン設定画面本体（設定購読・検索状態ホルダー・アンカー接続・オーバーレイ配線） |
+| `ui/settings/SettingsSectionsColumn.kt` | 14カテゴリの設定セクションを縦一列に並べる非スクロール基準コンテナ |
 | `ui/settings/SettingsAccountSection.kt` | ニコニコアカウント設定セクションとログイン／マイプロフィール表示オーバーレイ配線 |
 | `ui/settings/SettingsQualitySection.kt` | 回線別デフォルト画質設定セクションと画質選択シートオーバーレイ配線 |
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
@@ -596,6 +597,7 @@
 | `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定・プレイヤー操作/再生設定・共有設定の個別セクション群 |
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
+| `ui/settings/SettingsNgTagEditorBlock.kt` | NG ワード・NG ユーザー ID のタグ追加／削除エディタブロック |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
 | `ui/settings/SettingsWatchHistorySyncSection.kt` | 設定画面の「視聴履歴の同期」セクション（共通部品・ViewModel 状態購読） |
 | `ui/settings/SettingsWatchHistorySyncUiState.kt` | 設定画面の視聴履歴同期 UI 状態と操作結果メッセージ整形 |
@@ -610,6 +612,9 @@
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
 | `ui/settings/search/SettingsSearchMatcher.kt` | NFKC・かな統一・英数字ハイフン除去による AND 検索・関連度順・重複排除ロジック |
+| `ui/settings/search/SettingsSearchState.kt` | 設定検索の純 Kotlin 状態ホルダー（閉鎖完了消費・二重選択防止・アカウント世代破棄） |
+| `ui/settings/search/SettingsSearchAnchors.kt` | 非スクロール基準コンテナと安定 ID アンカー登録・相対座標解決・一時強調修飾子 |
+| `ui/settings/search/SettingsSearchScrollEffect.kt` | 自動スクロール・1回限り位置補正・手動スクロール競合抑止・強調時間・読み上げ案内 |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |

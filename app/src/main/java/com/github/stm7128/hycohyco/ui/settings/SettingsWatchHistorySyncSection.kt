@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
@@ -15,6 +16,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreferen
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -24,12 +27,17 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun SettingsWatchHistorySyncSection(
     userSession: UserSession,
+    modifier: Modifier = Modifier,
     viewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
+    externalUiState: SettingsWatchHistorySyncUiState? = null,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState = externalUiState ?: viewModel.uiState.collectAsState().value
     val isLoggedIn = uiState.isLoggedIn && userSession.isLoggedIn
 
-    HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC)) {
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC)),
+    ) {
         if (!isLoggedIn) {
             HycoInfoPreference(
                 title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
@@ -50,6 +58,7 @@ internal fun SettingsWatchHistorySyncSection(
             title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SYNC_NOW),
             summary = syncSummary,
             onClick = { viewModel.syncNow() },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_NOW)),
         )
 
         uiState.lastOperationFeedback?.let { feedback ->
@@ -69,6 +78,7 @@ internal fun SettingsWatchHistorySyncSection(
             onSelectedIndexChange = { idx ->
                 intervals.getOrNull(idx)?.let { viewModel.selectAutoSyncInterval(it) }
             },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_AUTO_SYNC_INTERVAL)),
         )
 
         HycoSwitchPreference(
@@ -76,6 +86,7 @@ internal fun SettingsWatchHistorySyncSection(
             summary = "モバイルデータ通信時や接続判定不能時は同期を送信しません",
             checked = uiState.syncState.wifiOnly,
             onCheckedChange = { checked -> viewModel.toggleWifiOnly(checked) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_WIFI_ONLY)),
         )
 
         val lastSuccessText = when {
@@ -87,6 +98,7 @@ internal fun SettingsWatchHistorySyncSection(
         HycoInfoPreference(
             title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_LAST_SYNC_AT),
             summary = lastSuccessText,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_LAST_SYNC_AT)),
         )
 
         val savedResultSummary = when {
@@ -97,12 +109,14 @@ internal fun SettingsWatchHistorySyncSection(
         HycoInfoPreference(
             title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SAVED_RESULT),
             summary = savedResultSummary,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SAVED_RESULT)),
         )
 
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_CLEAR_IMPORTED),
             summary = "端末の共通再生履歴は残し、クラウドから取り込んだ分だけを削除します",
             onClick = { viewModel.requestClearImported() },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_CLEAR_IMPORTED)),
         )
     }
 

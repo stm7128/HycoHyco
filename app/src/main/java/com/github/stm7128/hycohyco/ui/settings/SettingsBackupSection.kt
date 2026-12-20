@@ -28,6 +28,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 /**
  * 設定画面のデータ管理・バックアップセクション
@@ -93,7 +95,7 @@ fun SettingsBackupSection(
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.BACKUP),
-        modifier = modifier,
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.BACKUP)),
         trailingAction = if (isProcessing) {
             {
                 HycoProgressIndicator(
@@ -114,6 +116,7 @@ fun SettingsBackupSection(
                 val dateStr = DateTimeFormatters.formatCurrentForBackup()
                 exportLauncher.launch("hycohyco_backup_$dateStr.json")
             },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_EXPORT)),
             trailing = {
                 HycoIcon(
                     imageVector = HycoIcons.FileUpload,
@@ -130,6 +133,7 @@ fun SettingsBackupSection(
             onClick = {
                 importLauncher.launch(arrayOf("application/json", "*/*"))
             },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_IMPORT)),
             trailing = {
                 HycoIcon(
                     imageVector = HycoIcons.FileDownload,

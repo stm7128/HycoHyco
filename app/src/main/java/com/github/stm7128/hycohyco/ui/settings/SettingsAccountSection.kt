@@ -7,8 +7,11 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 
 /**
@@ -24,7 +27,7 @@ internal fun SettingsAccountSection(
 ) {
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.ACCOUNT),
-        modifier = modifier,
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.ACCOUNT)),
     ) {
         NicoAccountCard(
             userSession = userSession,
@@ -32,6 +35,7 @@ internal fun SettingsAccountSection(
             onLoginClick = onLoginClick,
             onLogoutClick = onLogoutClick,
             onProfileClick = onProfileClick,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.ACCOUNT_CARD)),
         )
     }
 }

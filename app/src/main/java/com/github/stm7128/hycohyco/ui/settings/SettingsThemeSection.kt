@@ -15,6 +15,8 @@ import com.github.stm7128.hycohyco.ui.settings.search.DYNAMIC_COLOR_MIN_SDK
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 private val DARK_THEME_LABELS = listOf("システム設定に従う", "ライトテーマ", "ダークテーマ")
 
@@ -63,7 +65,7 @@ fun SettingsThemeSection(
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.THEME),
-        modifier = modifier
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.THEME))
     ) {
         HycoSwitchPreference(
             title = SettingsCatalog.titleOf(SettingId.THEME_MODE),
@@ -75,7 +77,8 @@ fun SettingsThemeSection(
             checked = themeSettings.themeMode == AppThemeMode.HYPER_OS,
             onCheckedChange = { isChecked ->
                 onThemeModeChanged(if (isChecked) AppThemeMode.HYPER_OS else AppThemeMode.MATERIAL_YOU)
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.THEME_MODE)),
         )
 
         // Dynamic Color (壁紙連動 Monet) - Material You デザイン時のみ表示
@@ -87,6 +90,7 @@ fun SettingsThemeSection(
                 checked = dynamicUi.checked,
                 onCheckedChange = onDynamicColorChanged,
                 enabled = dynamicUi.enabled,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DYNAMIC_COLOR)),
             )
         }
 
@@ -96,7 +100,8 @@ fun SettingsThemeSection(
             selectedIndex = darkConfigIndex,
             onSelectedIndexChange = { index ->
                 DarkThemeConfig.entries.getOrNull(index)?.let(onDarkThemeConfigChanged)
-            }
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DARK_THEME_CONFIG)),
         )
 
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU) {
@@ -105,7 +110,8 @@ fun SettingsThemeSection(
                 summary = "ダークモード時に背景を完全な漆黒 (#000000) にします",
                 checked = themeSettings.isAmoledBlack,
                 onCheckedChange = onAmoledBlackChanged,
-                enabled = themeSettings.darkThemeConfig != DarkThemeConfig.LIGHT
+                enabled = themeSettings.darkThemeConfig != DarkThemeConfig.LIGHT,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.AMOLED_BLACK)),
             )
         }
 
@@ -121,7 +127,8 @@ fun SettingsThemeSection(
                 },
                 checked = if (isBlurSupported) themeSettings.isBlurEnabled else false,
                 onCheckedChange = onBlurEnabledChanged,
-                enabled = isBlurSupported
+                enabled = isBlurSupported,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.CHROME_BLUR)),
             )
         }
     }

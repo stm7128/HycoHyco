@@ -14,6 +14,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreferen
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 /**
  * 設定画面のアップデートセクション。
@@ -34,13 +36,14 @@ internal fun SettingsUpdateSection(
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.UPDATE),
-        modifier = modifier,
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.UPDATE)),
     ) {
         HycoSwitchPreference(
             title = SettingsCatalog.titleOf(SettingId.UPDATE_AUTO_CHECK),
             summary = "有効時は ${updateState.checkInterval.displayName} ごとに GitHub Releases の最新版を静かに確認します",
             checked = updateState.autoCheckEnabled,
             onCheckedChange = appUpdateController::setAutoCheckEnabled,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_AUTO_CHECK)),
         )
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.UPDATE_CHECK_INTERVAL),
@@ -55,6 +58,7 @@ internal fun SettingsUpdateSection(
             onSelectedIndexChange = { index ->
                 intervalEntries.getOrNull(index)?.let(appUpdateController::setCheckInterval)
             },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHECK_INTERVAL)),
         )
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.UPDATE_INSTALL_METHOD),
@@ -70,6 +74,7 @@ internal fun SettingsUpdateSection(
                     appUpdateController.setInstallMethod(method, context)
                 }
             },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_INSTALL_METHOD)),
         )
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.UPDATE_CHECK_NOW),
@@ -80,6 +85,7 @@ internal fun SettingsUpdateSection(
             },
             enabled = !updateState.isChecking,
             onClick = { appUpdateController.checkManually(context) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHECK_NOW)),
         )
         if (isDebuggable) {
             HycoArrowPreference(

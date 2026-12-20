@@ -30,6 +30,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import org.koin.compose.koinInject
 
 /**
@@ -69,14 +71,19 @@ fun SettingsAppInfoSection(
     }
 
     Column(modifier = modifier) {
-        HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO)) {
+        HycoPreferenceSection(
+            title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO),
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.APP_INFO)),
+        ) {
             HycoInfoPreference(
                 title = SettingsCatalog.titleOf(SettingId.APP_INFO_NAME),
                 summary = "${stringResource(R.string.app_name)} (ハイコハイコ)",
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_NAME)),
             )
             HycoInfoPreference(
                 title = SettingsCatalog.titleOf(SettingId.APP_INFO_VERSION),
                 summary = diagnosticInfo.appVersion,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_VERSION)),
             )
             HycoInfoPreference(
                 title = SettingsCatalog.titleOf(SettingId.APP_INFO_DESIGN_SYSTEM),
@@ -85,6 +92,7 @@ fun SettingsAppInfoSection(
                 } else {
                     "Material You (Material 3)"
                 },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_DESIGN_SYSTEM)),
             )
         }
 
@@ -100,7 +108,10 @@ fun SettingsAppInfoSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT)) {
+        HycoPreferenceSection(
+            title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT),
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.SUPPORT)),
+        ) {
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
@@ -111,6 +122,7 @@ fun SettingsAppInfoSection(
                         url = IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo),
                     )
                 },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_BUG_REPORT)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_FEATURE_REQUEST),
@@ -122,6 +134,7 @@ fun SettingsAppInfoSection(
                         url = IssueFeedbackHelper.FEATURE_REQUEST_URL,
                     )
                 },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_FEATURE_REQUEST)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_COPY_DIAGNOSTICS),
@@ -133,6 +146,7 @@ fun SettingsAppInfoSection(
                         text = IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo),
                     )
                 },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_COPY_DIAGNOSTICS)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPEN_ISSUES),
@@ -144,6 +158,7 @@ fun SettingsAppInfoSection(
                         url = IssueFeedbackHelper.ISSUES_URL,
                     )
                 },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPEN_ISSUES)),
             )
         }
     }

@@ -1,16 +1,18 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -33,14 +36,21 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsAnchorRegistry
+import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsHighlightTarget
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsAvailabilityContext
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchNavigationEffect
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchStateHolder
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * メイン設定画面
  *
- * 14カテゴリ（アカウント・外観・ホーム・プレイヤー・画質・弾幕・NG・共有・履歴同期・バックアップ・
- * ストレージ・アプリ情報・アップデート・サポート）を管理する。
+ * 14カテゴリの購読・保存用 scope・検索状態ホルダー・アンカー移動先と各オーバーレイを管理する。
  */
 @Composable
 fun SettingsScreen(
@@ -60,8 +70,12 @@ fun SettingsScreen(
     authRepository: AuthRepository = koinInject(),
     playerPreferencesDataSource: PlayerPreferencesDataSource = koinInject(),
     ngPreferencesDataSource: NgPreferencesDataSource = koinInject(),
+    appUpdateController: AppUpdateController = koinInject(),
+    syncViewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
 ) {
     val userSession by authRepository.userSession.collectAsState(initial = UserSession())
+    val syncUiState by syncViewModel.uiState.collectAsState()
+    val updateUiState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val useNicovideoGay by playerPreferencesDataSource.useNicovideoGay.collectAsState(initial = false)
     val defaultQualityWifi by playerPreferencesDataSource.defaultQualityWifi.collectAsState(initial = QualityPreference.AUTO)
     val defaultQualityCellular by playerPreferencesDataSource.defaultQualityCellular.collectAsState(initial = QualityPreference.P360)
@@ -81,135 +95,109 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val layoutDirection = LocalLayoutDirection.current
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(
-                start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
-                end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                top = contentPadding.calculateTopPadding() + 16.dp,
-                bottom = contentPadding.calculateBottomPadding() + 16.dp,
-            ),
+    val isSyncReady = syncUiState.isLoggedIn &&
+        userSession.isLoggedIn &&
+        syncUiState.isSyncStateLoaded &&
+        syncUiState.accountId == userSession.userId
+    val availabilityContext = remember(
+        themeSettings.themeMode,
+        themeSettings.darkThemeConfig,
+        userSession.isLoggedIn,
+        isSyncReady,
+        updateUiState.autoCheckEnabled,
     ) {
-        // 1. ニコニコアカウント
-        SettingsAccountSection(
-            userSession = userSession,
-            onLoginClick = { isLoginSheetVisible = true },
-            onLogoutClick = { scope.launch { authRepository.logout() } },
-            onProfileClick = { userId -> profileUserId = userId },
+        SettingsAvailabilityContext(
+            themeMode = themeSettings.themeMode,
+            darkThemeConfig = themeSettings.darkThemeConfig,
+            sdkInt = Build.VERSION.SDK_INT,
+            isLoggedIn = userSession.isLoggedIn,
+            isWatchHistorySyncReady = isSyncReady,
+            isAutoUpdateCheckEnabled = updateUiState.autoCheckEnabled,
         )
+    }
 
-        Spacer(modifier = Modifier.height(16.dp))
+    val anchorRegistry = remember { SettingsAnchorRegistry() }
+    val searchStateHolder = remember { SettingsSearchStateHolder(initialContext = availabilityContext) }
+    val searchUiState by searchStateHolder.uiState.collectAsState()
 
-        // 2. 外観・テーマ設定
-        SettingsThemeSection(
-            themeSettings = themeSettings,
-            onThemeModeChanged = onThemeModeChanged,
-            onDarkThemeConfigChanged = onDarkThemeConfigChanged,
-            onDynamicColorChanged = onDynamicColorChanged,
-            onAmoledBlackChanged = onAmoledBlackChanged,
-            onBlurEnabledChanged = onBlurEnabledChanged,
+    LaunchedEffect(availabilityContext) {
+        searchStateHolder.updateAvailabilityContext(availabilityContext)
+    }
+    LaunchedEffect(userSession.userId, syncUiState.sessionGeneration) {
+        searchStateHolder.onAccountSessionChanged(
+            accountId = userSession.userId,
+            sessionGeneration = syncUiState.sessionGeneration,
         )
+    }
+    DisposableEffect(searchStateHolder) {
+        onDispose { searchStateHolder.cancelNavigation() }
+    }
 
-        Spacer(modifier = Modifier.height(16.dp))
+    SettingsSearchNavigationEffect(
+        stateHolder = searchStateHolder,
+        uiState = searchUiState,
+        scrollState = scrollState,
+        anchorRegistry = anchorRegistry,
+        availabilityContext = availabilityContext,
+        hasCompetingOverlay = isLoginSheetVisible || profileUserId != null || activeQualitySheet != null,
+    )
 
-        // 3. ホーム画面設定
-        SettingsHomeSection(
-            defaultHomeMode = themeSettings.defaultHomeMode,
-            onDefaultHomeModeChanged = onDefaultHomeModeChanged,
-            showShortsBottomTab = showShortsBottomTab,
-            onShowShortsBottomTabChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setShowShortsBottomTab(enabled) }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 4. プレイヤー操作・再生設定
-        SettingsPlayerSection(
-            gestureMode = gestureMode,
-            onGestureModeChanged = onGestureModeChanged,
-            doubleTapSeekSeconds = doubleTapSeekSeconds,
-            onDoubleTapSeekSecondsChanged = { sec ->
-                scope.launch { playerPreferencesDataSource.setDoubleTapSeekSeconds(sec) }
-            },
-            isAutoplayEnabled = isAutoplayEnabled,
-            onAutoplayEnabledChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setAutoplayEnabled(enabled) }
-            },
-            isResumePlaybackEnabled = isResumePlaybackEnabled,
-            onResumePlaybackEnabledChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setResumePlaybackEnabled(enabled) }
-            },
-            isAutoEnterPip = isAutoEnterPip,
-            onAutoEnterPipChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setAutoEnterPip(enabled) }
-            },
-            isCoexistAudio = isCoexistAudio,
-            onCoexistAudioChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setCoexistAudio(enabled) }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 5. デフォルト画質設定
-        SettingsQualitySection(
-            defaultQualityWifi = defaultQualityWifi,
-            defaultQualityCellular = defaultQualityCellular,
-            onOpenQualitySheet = { activeQualitySheet = it },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 6. 弾幕・コメント表示設定
-        SettingsDanmakuSection(
-            danmakuSettings = danmakuSettings,
-            onUpdateDanmakuSettings = { settings ->
-                scope.launch { playerPreferencesDataSource.setDanmakuSettings(settings) }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 7. コメント NG フィルター
-        SettingsNgFilterSection(
-            ngConfig = ngConfig,
-            onUpdateNgConfig = { config ->
-                scope.launch { ngPreferencesDataSource.saveNgConfig(config) }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 8. 共有設定
-        SettingsShareSection(
-            useNicovideoGay = useNicovideoGay,
-            onUseNicovideoGayChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setUseNicovideoGay(enabled) }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 9. 視聴履歴の同期
-        SettingsWatchHistorySyncSection(userSession = userSession)
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 10. データ管理・バックアップ
-        SettingsBackupSection()
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 11. ストレージ
-        SettingsStorageSection()
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 12. アプリ情報・13. アップデート・14. サポート・フィードバック
-        SettingsAppInfoSection(themeSettings = themeSettings)
+    CompositionLocalProvider(
+        LocalSettingsAnchorRegistry provides anchorRegistry,
+        LocalSettingsHighlightTarget provides searchUiState.highlightedTarget?.target,
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                    end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                    top = contentPadding.calculateTopPadding() + 16.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                ),
+        ) {
+            SettingsSectionsColumn(
+                anchorRegistry = anchorRegistry,
+                userSession = userSession,
+                themeSettings = themeSettings,
+                onThemeModeChanged = onThemeModeChanged,
+                onDarkThemeConfigChanged = onDarkThemeConfigChanged,
+                onDynamicColorChanged = onDynamicColorChanged,
+                onAmoledBlackChanged = onAmoledBlackChanged,
+                onBlurEnabledChanged = onBlurEnabledChanged,
+                onDefaultHomeModeChanged = onDefaultHomeModeChanged,
+                showShortsBottomTab = showShortsBottomTab,
+                onShowShortsBottomTabChanged = { scope.launch { playerPreferencesDataSource.setShowShortsBottomTab(it) } },
+                gestureMode = gestureMode,
+                onGestureModeChanged = onGestureModeChanged,
+                doubleTapSeekSeconds = doubleTapSeekSeconds,
+                onDoubleTapSeekSecondsChanged = { scope.launch { playerPreferencesDataSource.setDoubleTapSeekSeconds(it) } },
+                isAutoplayEnabled = isAutoplayEnabled,
+                onAutoplayEnabledChanged = { scope.launch { playerPreferencesDataSource.setAutoplayEnabled(it) } },
+                isResumePlaybackEnabled = isResumePlaybackEnabled,
+                onResumePlaybackEnabledChanged = { scope.launch { playerPreferencesDataSource.setResumePlaybackEnabled(it) } },
+                isAutoEnterPip = isAutoEnterPip,
+                onAutoEnterPipChanged = { scope.launch { playerPreferencesDataSource.setAutoEnterPip(it) } },
+                isCoexistAudio = isCoexistAudio,
+                onCoexistAudioChanged = { scope.launch { playerPreferencesDataSource.setCoexistAudio(it) } },
+                defaultQualityWifi = defaultQualityWifi,
+                defaultQualityCellular = defaultQualityCellular,
+                onOpenQualitySheet = { activeQualitySheet = it },
+                danmakuSettings = danmakuSettings,
+                onUpdateDanmakuSettings = { scope.launch { playerPreferencesDataSource.setDanmakuSettings(it) } },
+                ngConfig = ngConfig,
+                onUpdateNgConfig = { scope.launch { ngPreferencesDataSource.saveNgConfig(it) } },
+                useNicovideoGay = useNicovideoGay,
+                onUseNicovideoGayChanged = { scope.launch { playerPreferencesDataSource.setUseNicovideoGay(it) } },
+                syncViewModel = syncViewModel,
+                syncUiState = syncUiState,
+                appUpdateController = appUpdateController,
+                onLoginClick = { isLoginSheetVisible = true },
+                onLogoutClick = { scope.launch { authRepository.logout() } },
+                onProfileClick = { userId -> profileUserId = userId },
+            )
+        }
     }
 
     SettingsAccountOverlays(

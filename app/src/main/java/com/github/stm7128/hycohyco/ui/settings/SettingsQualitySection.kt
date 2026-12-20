@@ -9,6 +9,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 /**
  * 画質選択シートの対象回線。
@@ -30,17 +32,19 @@ internal fun SettingsQualitySection(
 ) {
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.QUALITY),
-        modifier = modifier,
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.QUALITY)),
     ) {
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.DEFAULT_QUALITY_WIFI),
             summary = defaultQualityWifi.label,
             onClick = { onOpenQualitySheet(QualitySheetTarget.WIFI) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DEFAULT_QUALITY_WIFI)),
         )
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.DEFAULT_QUALITY_CELLULAR),
             summary = defaultQualityCellular.label,
             onClick = { onOpenQualitySheet(QualitySheetTarget.CELLULAR) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DEFAULT_QUALITY_CELLULAR)),
         )
     }
 }

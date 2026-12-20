@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.StorageUsage
@@ -24,6 +25,8 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -49,21 +52,27 @@ internal fun SettingsStorageSection(
     }
 
     val unavailable = if (isProcessing) "計測中" else "容量を取得できませんでした"
-    HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.STORAGE)) {
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.STORAGE),
+        modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.STORAGE)),
+    ) {
         HycoInfoPreference(
             title = SettingsCatalog.titleOf(SettingId.STORAGE_OFFLINE_DOWNLOADS),
-            summary = usage?.let { formatFileSize(it.offlineDownloadBytes) } ?: unavailable
+            summary = usage?.let { formatFileSize(it.offlineDownloadBytes) } ?: unavailable,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_OFFLINE_DOWNLOADS)),
         )
         HycoInfoPreference(
             title = SettingsCatalog.titleOf(SettingId.STORAGE_TEMPORARY_CACHE),
             summary = usage?.let {
                 "一時ファイル ${formatFileSize(it.temporaryFileBytes)} ／ サムネイルメモリ ${formatFileSize(it.thumbnailMemoryBytes)}"
-            } ?: unavailable
+            } ?: unavailable,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_TEMPORARY_CACHE)),
         )
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.STORAGE_CLEAR_CACHE),
             onClick = { showConfirmation = true },
-            enabled = !isProcessing
+            enabled = !isProcessing,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_CLEAR_CACHE)),
         )
     }
 
