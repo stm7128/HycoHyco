@@ -51,30 +51,11 @@ internal fun SettingsStorageSection(
         isProcessing = false
     }
 
-    val unavailable = if (isProcessing) "計測中" else "容量を取得できませんでした"
-    HycoPreferenceSection(
-        title = SettingsCatalog.titleOf(SettingsCategoryId.STORAGE),
-        modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.STORAGE)),
-    ) {
-        HycoInfoPreference(
-            title = SettingsCatalog.titleOf(SettingId.STORAGE_OFFLINE_DOWNLOADS),
-            summary = usage?.let { formatFileSize(it.offlineDownloadBytes) } ?: unavailable,
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_OFFLINE_DOWNLOADS)),
-        )
-        HycoInfoPreference(
-            title = SettingsCatalog.titleOf(SettingId.STORAGE_TEMPORARY_CACHE),
-            summary = usage?.let {
-                "一時ファイル ${formatFileSize(it.temporaryFileBytes)} ／ サムネイルメモリ ${formatFileSize(it.thumbnailMemoryBytes)}"
-            } ?: unavailable,
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_TEMPORARY_CACHE)),
-        )
-        HycoArrowPreference(
-            title = SettingsCatalog.titleOf(SettingId.STORAGE_CLEAR_CACHE),
-            onClick = { showConfirmation = true },
-            enabled = !isProcessing,
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_CLEAR_CACHE)),
-        )
-    }
+    SettingsStorageSectionContent(
+        usage = usage,
+        isProcessing = isProcessing,
+        onClearCacheClick = { showConfirmation = true },
+    )
 
     HycoAlertDialog(
         visible = showConfirmation,
@@ -107,4 +88,37 @@ internal fun SettingsStorageSection(
             }
         }
     )
+}
+
+@Composable
+internal fun SettingsStorageSectionContent(
+    usage: StorageUsage?,
+    isProcessing: Boolean,
+    onClearCacheClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val unavailable = if (isProcessing) "計測中" else "容量を取得できませんでした"
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.STORAGE),
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.STORAGE)),
+    ) {
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_OFFLINE_DOWNLOADS),
+            summary = usage?.let { formatFileSize(it.offlineDownloadBytes) } ?: unavailable,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_OFFLINE_DOWNLOADS)),
+        )
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_TEMPORARY_CACHE),
+            summary = usage?.let {
+                "一時ファイル ${formatFileSize(it.temporaryFileBytes)} ／ サムネイルメモリ ${formatFileSize(it.thumbnailMemoryBytes)}"
+            } ?: unavailable,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_TEMPORARY_CACHE)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_CLEAR_CACHE),
+            onClick = onClearCacheClick,
+            enabled = !isProcessing,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.STORAGE_CLEAR_CACHE)),
+        )
+    }
 }

@@ -58,13 +58,17 @@ internal fun SettingsSectionsColumn(
     onUpdateNgConfig: (CommentNgConfig) -> Unit,
     useNicovideoGay: Boolean,
     onUseNicovideoGayChanged: (Boolean) -> Unit,
-    syncViewModel: SettingsWatchHistorySyncViewModel,
-    syncUiState: SettingsWatchHistorySyncUiState,
-    appUpdateController: AppUpdateController,
+    syncViewModel: SettingsWatchHistorySyncViewModel? = null,
+    syncUiState: SettingsWatchHistorySyncUiState? = null,
+    appUpdateController: AppUpdateController? = null,
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onProfileClick: (Long) -> Unit,
     leadingContent: @Composable () -> Unit = {},
+    watchHistorySyncSlot: (@Composable () -> Unit)? = null,
+    backupSlot: (@Composable () -> Unit)? = null,
+    storageSlot: (@Composable () -> Unit)? = null,
+    appInfoSlot: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -157,28 +161,48 @@ internal fun SettingsSectionsColumn(
         Spacer(modifier = Modifier.height(16.dp))
 
         // 9. 視聴履歴の同期
-        SettingsWatchHistorySyncSection(
-            userSession = userSession,
-            viewModel = syncViewModel,
-            externalUiState = syncUiState,
-        )
+        if (watchHistorySyncSlot != null) {
+            watchHistorySyncSlot()
+        } else if (syncViewModel != null) {
+            SettingsWatchHistorySyncSection(
+                userSession = userSession,
+                viewModel = syncViewModel,
+                externalUiState = syncUiState,
+            )
+        } else {
+            SettingsWatchHistorySyncSection(userSession = userSession)
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // 10. データ管理・バックアップ
-        SettingsBackupSection()
+        if (backupSlot != null) {
+            backupSlot()
+        } else {
+            SettingsBackupSection()
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // 11. ストレージ
-        SettingsStorageSection()
+        if (storageSlot != null) {
+            storageSlot()
+        } else {
+            SettingsStorageSection()
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // 12. アプリ情報・13. アップデート・14. サポート・フィードバック
-        SettingsAppInfoSection(
-            themeSettings = themeSettings,
-            appUpdateController = appUpdateController,
-        )
+        if (appInfoSlot != null) {
+            appInfoSlot()
+        } else if (appUpdateController != null) {
+            SettingsAppInfoSection(
+                themeSettings = themeSettings,
+                appUpdateController = appUpdateController,
+            )
+        } else {
+            SettingsAppInfoSection(themeSettings = themeSettings)
+        }
     }
 }

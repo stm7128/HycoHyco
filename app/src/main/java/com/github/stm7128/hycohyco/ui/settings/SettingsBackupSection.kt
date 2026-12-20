@@ -93,56 +93,17 @@ fun SettingsBackupSection(
         }
     }
 
-    HycoPreferenceSection(
-        title = SettingsCatalog.titleOf(SettingsCategoryId.BACKUP),
-        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.BACKUP)),
-        trailingAction = if (isProcessing) {
-            {
-                HycoProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = HycoTheme.colors.primary
-                )
-            }
-        } else {
-            null
-        }
-    ) {
-        HycoArrowPreference(
-            title = SettingsCatalog.titleOf(SettingId.BACKUP_EXPORT),
-            summary = "設定、NG、プレイリスト、端末共通の視聴履歴を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
-            enabled = !isProcessing,
-            onClick = {
-                val dateStr = DateTimeFormatters.formatCurrentForBackup()
-                exportLauncher.launch("hycohyco_backup_$dateStr.json")
-            },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_EXPORT)),
-            trailing = {
-                HycoIcon(
-                    imageVector = HycoIcons.FileUpload,
-                    contentDescription = "エクスポート",
-                    tint = HycoTheme.colors.primary
-                )
-            }
-        )
-
-        HycoArrowPreference(
-            title = SettingsCatalog.titleOf(SettingId.BACKUP_IMPORT),
-            summary = "以前書き出した JSON ファイルから復元します（旧形式の視聴履歴の動画種別は不明として復元され、自動同期は有効になりません）",
-            enabled = !isProcessing,
-            onClick = {
-                importLauncher.launch(arrayOf("application/json", "*/*"))
-            },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_IMPORT)),
-            trailing = {
-                HycoIcon(
-                    imageVector = HycoIcons.FileDownload,
-                    contentDescription = "インポート",
-                    tint = HycoTheme.colors.primary
-                )
-            }
-        )
-    }
+    SettingsBackupSectionContent(
+        isProcessing = isProcessing,
+        onExportClick = {
+            val dateStr = DateTimeFormatters.formatCurrentForBackup()
+            exportLauncher.launch("hycohyco_backup_$dateStr.json")
+        },
+        onImportClick = {
+            importLauncher.launch(arrayOf("application/json", "*/*"))
+        },
+        modifier = modifier,
+    )
 
     SettingsBackupConfirmDialog(
         preview = pendingPreview,
@@ -164,6 +125,60 @@ fun SettingsBackupSection(
             }
         },
     )
+}
+
+@Composable
+internal fun SettingsBackupSectionContent(
+    isProcessing: Boolean,
+    onExportClick: () -> Unit,
+    onImportClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.BACKUP),
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.BACKUP)),
+        trailingAction = if (isProcessing) {
+            {
+                HycoProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = HycoTheme.colors.primary,
+                )
+            }
+        } else {
+            null
+        },
+    ) {
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.BACKUP_EXPORT),
+            summary = "設定、NG、プレイリスト、端末共通の視聴履歴を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
+            enabled = !isProcessing,
+            onClick = onExportClick,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_EXPORT)),
+            trailing = {
+                HycoIcon(
+                    imageVector = HycoIcons.FileUpload,
+                    contentDescription = "エクスポート",
+                    tint = HycoTheme.colors.primary,
+                )
+            },
+        )
+
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.BACKUP_IMPORT),
+            summary = "以前書き出した JSON ファイルから復元します（旧形式の視聴履歴の動画種別は不明として復元され、自動同期は有効になりません）",
+            enabled = !isProcessing,
+            onClick = onImportClick,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_IMPORT)),
+            trailing = {
+                HycoIcon(
+                    imageVector = HycoIcons.FileDownload,
+                    contentDescription = "インポート",
+                    tint = HycoTheme.colors.primary,
+                )
+            },
+        )
+    }
 }
 
 private fun formatRestoreSuccessToast(summary: BackupRestoreSummary): String {

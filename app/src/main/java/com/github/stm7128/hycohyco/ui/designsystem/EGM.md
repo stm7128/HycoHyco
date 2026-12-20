@@ -10,7 +10,7 @@
 - `[HycoTheme.kt:LocalAppThemeMode]` / `[HycoTheme.kt:LocalThemeSettings]` / `[HycoTheme.kt:LocalIsDarkTheme]` - `AppThemeMode`（既定 `HYPER_OS`）・`ThemeSettings`・ダークテーマ有無を提供する `staticCompositionLocalOf`。
 - `[HycoTheme.kt:HycoTheme]` / `[HycoTheme.kt:ApplyHycoMaterialTheme]` / `[HycoTheme.kt:rememberInitialSplashBackgroundColor]` / `[HycoThemeSchemes.kt]` - `MiuixTheme` と `MaterialExpressiveTheme`（HyperOS 時 `MaterialTheme`）を単一ツリーでホストするルートラッパー（`createMiuixLightColors`, `createMiuixDarkColors`, `resolveM3BaseScheme`, `createHycoColorScheme`, `createEffectiveM3Scheme`, `createHycoWidgetColorProviders` を分離管理）。
 - `[HycoDarkThemeScope.kt:HycoDarkThemeScope]` - `LocalThemeSettings` を引き継いで `enabled` 時のみダーク配色を局所上書きし、システムバー外観（`isAppearanceLightStatusBars / NavigationBars`）を一時同期・復帰する単一ツリースコープ。
-- `./components/EGM.md` - デュアルテーマ共通 UI コンポーネント／基本プリミティブ／単一ウィンドウオーバーレイホスト群（`HycoOverlayHost`, `HycoScaffold`, `HycoModalBottomSheet`, `HycoAlertDialog`, `HycoDatePickerDialog`, `HycoTabRow`, `HycoProgress`, `HycoSlider`, `HycoButton`, `HycoCard`, `HycoInputs`, `HycoText`, `HycoIcon`, `HycoIconButton`, `HycoDivider`, `HycoSurface`）。
+- `./components/EGM.md` - デュアルテーマ共通 UI コンポーネント／基本プリミティブ／単一ウィンドウオーバーレイホスト群（`HycoOverlayHost` / `rememberHasOtherActiveOverlay`, `HycoScaffold`, `HycoModalBottomSheet`（任意の `overlayTag` 自己識別対応）, `HycoAlertDialog`, `HycoDatePickerDialog`, `HycoTabRow`, `HycoProgress`, `HycoSlider`, `HycoButton`, `HycoCard`, `HycoInputs`, `HycoText`, `HycoIcon`, `HycoIconButton`, `HycoDivider`, `HycoSurface`）。
 - `./icons/HycoIcons.kt` - アプリ全域向け統合アイコンレジストリ（`MiuixIcons` 収録分 + `SkipPrevious` / `SkipNext` 等の内包フォールバック定義）。
 
 ## Invariants

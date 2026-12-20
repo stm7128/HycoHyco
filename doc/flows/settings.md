@@ -20,10 +20,11 @@
 
 | 時点 | 制御 |
 | --- | --- |
-| 検索結果タップ | 最初の選択のみ受理。フォーカス解除後に `pendingNavigation` を保持して `visible=false` にし、閉鎖アニメ中は検索語と結果を保持する |
-| 閉鎖完了 | `onDismissFinished` を現在の `closingRequestId` に対して一度だけ消費。古い通知は無視し、移動直前に `resolveExecutableTarget` を再確認する |
-| スクロール | フレーム単位でアンカー座標を待機し、`localPositionOf` の Y を `0..scrollState.maxValue` に丸めて `animateScrollTo`。レイアウト変化後の補正は最大1回 |
-| 中断・切替 | 手動スクロール、競合オーバーレイ表示、画面離脱、`userSession.userId` または `sessionGeneration` の変化（同一アカウント再認証を含む）で検索・移動・強調を破棄する |
+| 検索結果タップ | 最初の選択のみ受理。フォーカス解除後に `pendingNavigation` を保持して `visible=false` にし、閉鎖アニメ中は検索語と結果を保持する。閉鎖中の再オープンは `reopenAfterDismiss` で直列化する |
+| 閉鎖完了 | `onDismissFinished(expectedRequestId: Long)` を非null必須化し、閉鎖開始時に束縛した要求IDに対して一度だけ消費する。古い通知・重複通知は無視し、移動直前に `resolveExecutableTarget` を再確認する |
+| 座標待機・スクロール | `awaitStableSettingsAnchorSnapshot` が連続2フレーム安定で早期終了（上限20フレーム）。受付・待機終了・初回開始直前・初回完了後・補正開始直前・最終到着確定時の全6時点で表示条件・登録・`token`・`isAttached`・表示領域可視性を検証する |
+| 中断・外部競合・切替 | `DragInteraction.Start`（手動ドラッグ）、`externalOverlayActive`（展開プレイヤー・ショート・詳細シート、`MINI` は除外）、`updateUiState.activeRelease != null`、`rememberHasOtherActiveOverlay(excludingTag)`（検索シート自身をタグ同一性で除外した他オーバーレイ）、画面離脱、`userSession.userId` または `sessionGeneration` の変化で破棄する |
+| 移動完了通知 | 対象行の Role・状態・文言を上書きしない `1.dp` の宣言的 `LiveRegionMode.Polite` 専用ノードをハイライト期間中（約1.5秒）保持し、`SettingsSearchAnnouncement(requestId, target, message)` で重複抑止と再検索時の再通知を両立する（失敗・取消時は非表示） |
 
 ## 設定項目を追加するときの手順
 
@@ -37,6 +38,6 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 
 ## 検証先と実機未確認事項
 
-- 単体テスト: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchPositionTest`
-- AndroidTest（コンパイル・APK 組み立てまで、端末未実行）: `SettingsSearchSheetTest`、`SettingsSearchNavigationTest`
-- 実機確認待ち: HyperOS / Material You での開閉・IME との重なり、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用（復元・削除・更新・コピー・外部遷移）が自動実行されないこと。
+- 単体テスト: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
+- AndroidTest（コンパイル・APK 組み立てまで、端末未実行）: `SettingsSearchSheetTest`、`SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全12副作用0回＋陽性対照・HyperOS/Material You × ログイン/ゲストの全48項目到達確認・`LiveRegionMode.Polite` Semantics 検証）
+- 実機確認待ち（自動 Semantics 検証と TalkBack 実読み上げは区別する）: HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。

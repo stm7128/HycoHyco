@@ -6,7 +6,7 @@
 ## Interface
 - `[MainTab.kt:MainTab]` - 日本語見出しと `HycoNavIcon` ペアを持つトップレベルタブ列挙（`HOME`, `SHORTS`, `SEARCH`, `LIBRARY`, `SETTINGS`）。
 - `[MainShellTopBar.kt:MainShellTopBar]` - `MainTab.HOME` 時はアイコン＋`"HycoHyco"`、他タブ時は `selectedTab.title` を表示するトップバー。
-- `[MainShellScreen.kt:MainShellScreen]` - タブ画面切替・全画面／画面向き同期・`HycoOverlayHost`（`hasActiveOverlay` 伝搬による戻る操作抑止）・`HycoDarkThemeScope(enabled = isFullscreen)` 常駐配置を統括し、`isChromeOccluded` 制御と `innerPadding` の各画面 `contentPadding` 伝搬を担う最上位シェル。
+- `[MainShellScreen.kt:MainShellScreen]` - タブ画面切替・全画面／画面向き同期・`HycoOverlayHost`（`hasActiveOverlay` 伝搬による戻る操作抑止）・`HycoDarkThemeScope(enabled = isFullscreen)` 常駐配置を統括し、`isChromeOccluded` 制御・`SettingsScreen` への外部競合オーバーレイ通知（`MINI` プレイヤーは除外）・`innerPadding` の各画面 `contentPadding` 伝搬を担う最上位シェル。
 - `[MainShellPlaybackActions.kt:MainShellPlaybackActions]`, `[MainShellPlaybackActions.kt:LocalCollectionQueuePlayHandler]` - 通常／ショート／プレイリスト・コレクション（シリーズ・マイリスト・あとで見る）キュー付き再生およびタグ検索の起動アクションを束ねる状態ホルダーと CompositionLocal。
 - `[MainShellOverlayHelpers.kt]` - `launchPlayStandardOrShort`・`launchShortOpenFromShell`・`launchSearchTagFromShell`・`sanitizeSelectedTab`・`releaseShortsForStandardPlayback` を提供する `internal` ヘルパー。
 - `[MainShellAuxiliaryOverlays.kt:MainShellAuxiliaryOverlays]` - `ShortsPagerScreen`（オーバーレイモード＋`hasActiveOverlay` 伝搬）、`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` / `MylistDetailSheet` / `SeriesDetailSheet`・Morphe 風 `AppUpdateSheet` 統合ホスト、および起動時自動アップデートチェック起動を担う。

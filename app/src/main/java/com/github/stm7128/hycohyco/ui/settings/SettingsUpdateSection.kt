@@ -30,6 +30,31 @@ internal fun SettingsUpdateSection(
     appUpdateController: AppUpdateController,
     modifier: Modifier = Modifier,
 ) {
+    SettingsUpdateSectionContent(
+        updateState = updateState,
+        appVersion = appVersion,
+        isDebuggable = isDebuggable,
+        onSetAutoCheckEnabled = appUpdateController::setAutoCheckEnabled,
+        onSetCheckInterval = appUpdateController::setCheckInterval,
+        onSetInstallMethod = { method -> appUpdateController.setInstallMethod(method, context) },
+        onCheckManually = { appUpdateController.checkManually(context) },
+        onShowDebugSample = { appUpdateController.showDebugSampleSheet(context) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsUpdateSectionContent(
+    updateState: AppUpdateUiState,
+    appVersion: String,
+    isDebuggable: Boolean,
+    onSetAutoCheckEnabled: (Boolean) -> Unit,
+    onSetCheckInterval: (AppUpdateCheckInterval) -> Unit,
+    onSetInstallMethod: (AppInstallMethod) -> Unit,
+    onCheckManually: () -> Unit,
+    onShowDebugSample: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val intervalEntries = AppUpdateCheckInterval.entries
     val installMethodEntries = AppInstallMethod.entries
     val selectedAvailability = updateState.availabilityOf(updateState.installMethod)
@@ -42,7 +67,7 @@ internal fun SettingsUpdateSection(
             title = SettingsCatalog.titleOf(SettingId.UPDATE_AUTO_CHECK),
             summary = "有効時は ${updateState.checkInterval.displayName} ごとに GitHub Releases の最新版を静かに確認します",
             checked = updateState.autoCheckEnabled,
-            onCheckedChange = appUpdateController::setAutoCheckEnabled,
+            onCheckedChange = onSetAutoCheckEnabled,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_AUTO_CHECK)),
         )
         HycoDropdownPreference(
@@ -56,7 +81,7 @@ internal fun SettingsUpdateSection(
             selectedIndex = intervalEntries.indexOf(updateState.checkInterval).coerceAtLeast(0),
             enabled = updateState.autoCheckEnabled,
             onSelectedIndexChange = { index ->
-                intervalEntries.getOrNull(index)?.let(appUpdateController::setCheckInterval)
+                intervalEntries.getOrNull(index)?.let(onSetCheckInterval)
             },
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHECK_INTERVAL)),
         )
@@ -70,9 +95,7 @@ internal fun SettingsUpdateSection(
             items = installMethodEntries.map { it.displayName },
             selectedIndex = installMethodEntries.indexOf(updateState.installMethod).coerceAtLeast(0),
             onSelectedIndexChange = { index ->
-                installMethodEntries.getOrNull(index)?.let { method ->
-                    appUpdateController.setInstallMethod(method, context)
-                }
+                installMethodEntries.getOrNull(index)?.let(onSetInstallMethod)
             },
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_INSTALL_METHOD)),
         )
@@ -84,14 +107,14 @@ internal fun SettingsUpdateSection(
                 "現在: $appVersion（タップして最新版を確認）"
             },
             enabled = !updateState.isChecking,
-            onClick = { appUpdateController.checkManually(context) },
+            onClick = onCheckManually,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHECK_NOW)),
         )
         if (isDebuggable) {
             HycoArrowPreference(
                 title = "[Debug] 更新シートをサンプル表示",
                 summary = "Morphe 風タイムライン・折りたたみ表示を確認します",
-                onClick = { appUpdateController.showDebugSampleSheet(context) },
+                onClick = onShowDebugSample,
             )
         }
     }

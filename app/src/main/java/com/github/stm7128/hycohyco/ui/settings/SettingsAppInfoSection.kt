@@ -19,9 +19,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.R
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.common.AppUpdateUiState
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
@@ -70,6 +73,39 @@ fun SettingsAppInfoSection(
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
 
+    SettingsAppInfoAndSupportContent(
+        themeSettings = themeSettings,
+        updateState = updateState,
+        diagnosticInfo = diagnosticInfo,
+        isDebuggable = isDebuggable,
+        onSetAutoCheckEnabled = appUpdateController::setAutoCheckEnabled,
+        onSetCheckInterval = appUpdateController::setCheckInterval,
+        onSetInstallMethod = { method -> appUpdateController.setInstallMethod(method, context) },
+        onCheckManually = { appUpdateController.checkManually(context) },
+        onShowDebugSample = { appUpdateController.showDebugSampleSheet(context) },
+        onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },
+        onCopyDiagnostics = { text ->
+            HycoShareUtils.copyToClipboard(context = context, label = "環境情報", text = text)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsAppInfoAndSupportContent(
+    themeSettings: ThemeSettings,
+    updateState: AppUpdateUiState,
+    diagnosticInfo: DiagnosticInfo,
+    isDebuggable: Boolean,
+    onSetAutoCheckEnabled: (Boolean) -> Unit,
+    onSetCheckInterval: (AppUpdateCheckInterval) -> Unit,
+    onSetInstallMethod: (AppInstallMethod) -> Unit,
+    onCheckManually: () -> Unit,
+    onShowDebugSample: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
+    onCopyDiagnostics: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier) {
         HycoPreferenceSection(
             title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO),
@@ -98,12 +134,15 @@ fun SettingsAppInfoSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        SettingsUpdateSection(
-            context = context,
+        SettingsUpdateSectionContent(
             updateState = updateState,
             appVersion = diagnosticInfo.appVersion,
             isDebuggable = isDebuggable,
-            appUpdateController = appUpdateController,
+            onSetAutoCheckEnabled = onSetAutoCheckEnabled,
+            onSetCheckInterval = onSetCheckInterval,
+            onSetInstallMethod = onSetInstallMethod,
+            onCheckManually = onCheckManually,
+            onShowDebugSample = onShowDebugSample,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -115,49 +154,25 @@ fun SettingsAppInfoSection(
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
-                onClick = {
-                    openExternalWebLink(
-                        context = context,
-                        uriHandler = uriHandler,
-                        url = IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo),
-                    )
-                },
+                onClick = { onOpenExternalUrl(IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo)) },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_BUG_REPORT)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_FEATURE_REQUEST),
                 summary = "新機能や UI 改善のアイデアを提案するフォームを開きます",
-                onClick = {
-                    openExternalWebLink(
-                        context = context,
-                        uriHandler = uriHandler,
-                        url = IssueFeedbackHelper.FEATURE_REQUEST_URL,
-                    )
-                },
+                onClick = { onOpenExternalUrl(IssueFeedbackHelper.FEATURE_REQUEST_URL) },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_FEATURE_REQUEST)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_COPY_DIAGNOSTICS),
                 summary = "バージョン・OS・機種・デザイン設定のみコピーします（個人情報なし）",
-                onClick = {
-                    HycoShareUtils.copyToClipboard(
-                        context = context,
-                        label = "環境情報",
-                        text = IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo),
-                    )
-                },
+                onClick = { onCopyDiagnostics(IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo)) },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_COPY_DIAGNOSTICS)),
             )
             HycoArrowPreference(
                 title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPEN_ISSUES),
                 summary = "既知の不具合や改善要望の一覧を確認します",
-                onClick = {
-                    openExternalWebLink(
-                        context = context,
-                        uriHandler = uriHandler,
-                        url = IssueFeedbackHelper.ISSUES_URL,
-                    )
-                },
+                onClick = { onOpenExternalUrl(IssueFeedbackHelper.ISSUES_URL) },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPEN_ISSUES)),
             )
         }

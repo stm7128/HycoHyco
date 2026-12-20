@@ -32,93 +32,16 @@ internal fun SettingsWatchHistorySyncSection(
     externalUiState: SettingsWatchHistorySyncUiState? = null,
 ) {
     val uiState = externalUiState ?: viewModel.uiState.collectAsState().value
-    val isLoggedIn = uiState.isLoggedIn && userSession.isLoggedIn
 
-    HycoPreferenceSection(
-        title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
-        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC)),
-    ) {
-        if (!isLoggedIn) {
-            HycoInfoPreference(
-                title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
-                summary = "ニコニコアカウントにログインすると、クラウド視聴履歴の取り込みと自動同期を利用できます",
-            )
-            return@HycoPreferenceSection
-        }
-
-        val isReady = uiState.isSyncStateLoaded
-        val syncSummary = when {
-            !isReady -> "同期設定を読み込み中…"
-            uiState.syncProgress.isRunning ->
-                "同期中… (${uiState.syncProgress.pagesFetched} ページ / ${uiState.syncProgress.itemsReceived} 件)"
-            uiState.isSyncSubmitting -> "同期を開始しています…"
-            else -> "クラウド視聴履歴を端末へ一方向で取り込みます"
-        }
-        HycoArrowPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SYNC_NOW),
-            summary = syncSummary,
-            onClick = { viewModel.syncNow() },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_NOW)),
-        )
-
-        uiState.lastOperationFeedback?.let { feedback ->
-            HycoInfoPreference(
-                title = "今回の操作結果",
-                summary = feedback,
-            )
-        }
-
-        val intervals = WatchHistorySyncInterval.entries
-        val currentIdx = intervals.indexOf(uiState.syncState.autoSyncInterval).coerceAtLeast(0)
-        HycoDropdownPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_AUTO_SYNC_INTERVAL),
-            summary = if (isReady) "定期同期は目安であり、端末の省電力制御等で遅れる場合があります" else "読み込み中…",
-            items = intervals.map { it.label },
-            selectedIndex = currentIdx,
-            onSelectedIndexChange = { idx ->
-                intervals.getOrNull(idx)?.let { viewModel.selectAutoSyncInterval(it) }
-            },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_AUTO_SYNC_INTERVAL)),
-        )
-
-        HycoSwitchPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SYNC_WIFI_ONLY),
-            summary = "モバイルデータ通信時や接続判定不能時は同期を送信しません",
-            checked = uiState.syncState.wifiOnly,
-            onCheckedChange = { checked -> viewModel.toggleWifiOnly(checked) },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_WIFI_ONLY)),
-        )
-
-        val lastSuccessText = when {
-            !isReady -> "読み込み中…"
-            uiState.syncState.lastSyncSuccessAt > 0L -> DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm", Locale.ROOT)
-                .format(Instant.ofEpochMilli(uiState.syncState.lastSyncSuccessAt).atZone(ZoneId.systemDefault()))
-            else -> "未同期"
-        }
-        HycoInfoPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_LAST_SYNC_AT),
-            summary = lastSuccessText,
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_LAST_SYNC_AT)),
-        )
-
-        val savedResultSummary = when {
-            !isReady -> "読み込み中…"
-            uiState.syncState.lastSyncStatus == WatchHistorySyncStatus.NEVER -> "まだ同期されていません"
-            else -> uiState.syncState.lastSyncMessage.ifBlank { uiState.syncState.lastSyncStatus.name }
-        }
-        HycoInfoPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SAVED_RESULT),
-            summary = savedResultSummary,
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SAVED_RESULT)),
-        )
-
-        HycoArrowPreference(
-            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_CLEAR_IMPORTED),
-            summary = "端末の共通再生履歴は残し、クラウドから取り込んだ分だけを削除します",
-            onClick = { viewModel.requestClearImported() },
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_CLEAR_IMPORTED)),
-        )
-    }
+    SettingsWatchHistorySyncSectionContent(
+        userSession = userSession,
+        uiState = uiState,
+        onSyncNow = viewModel::syncNow,
+        onSelectAutoSyncInterval = viewModel::selectAutoSyncInterval,
+        onToggleWifiOnly = viewModel::toggleWifiOnly,
+        onRequestClearImported = viewModel::requestClearImported,
+        modifier = modifier,
+    )
 
     HycoAlertDialog(
         visible = uiState.pendingAutoInterval != null,
@@ -151,4 +74,103 @@ internal fun SettingsWatchHistorySyncSection(
         onConfirm = { viewModel.cancelRunningSync() },
         dismissText = "閉じる",
     )
+}
+
+@Composable
+internal fun SettingsWatchHistorySyncSectionContent(
+    userSession: UserSession,
+    uiState: SettingsWatchHistorySyncUiState,
+    onSyncNow: () -> Unit,
+    onSelectAutoSyncInterval: (WatchHistorySyncInterval) -> Unit,
+    onToggleWifiOnly: (Boolean) -> Unit,
+    onRequestClearImported: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isLoggedIn = uiState.isLoggedIn && userSession.isLoggedIn
+
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
+        modifier = modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.WATCH_HISTORY_SYNC)),
+    ) {
+        if (!isLoggedIn) {
+            HycoInfoPreference(
+                title = SettingsCatalog.titleOf(SettingsCategoryId.WATCH_HISTORY_SYNC),
+                summary = "ニコニコアカウントにログインすると、クラウド視聴履歴の取り込みと自動同期を利用できます",
+            )
+            return@HycoPreferenceSection
+        }
+
+        val isReady = uiState.isSyncStateLoaded
+        val syncSummary = when {
+            !isReady -> "同期設定を読み込み中…"
+            uiState.syncProgress.isRunning ->
+                "同期中… (${uiState.syncProgress.pagesFetched} ページ / ${uiState.syncProgress.itemsReceived} 件)"
+            uiState.isSyncSubmitting -> "同期を開始しています…"
+            else -> "クラウド視聴履歴を端末へ一方向で取り込みます"
+        }
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SYNC_NOW),
+            summary = syncSummary,
+            onClick = onSyncNow,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_NOW)),
+        )
+
+        uiState.lastOperationFeedback?.let { feedback ->
+            HycoInfoPreference(
+                title = "今回の操作結果",
+                summary = feedback,
+            )
+        }
+
+        val intervals = WatchHistorySyncInterval.entries
+        val currentIdx = intervals.indexOf(uiState.syncState.autoSyncInterval).coerceAtLeast(0)
+        HycoDropdownPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_AUTO_SYNC_INTERVAL),
+            summary = if (isReady) "定期同期は目安であり、端末の省電力制御等で遅れる場合があります" else "読み込み中…",
+            items = intervals.map { it.label },
+            selectedIndex = currentIdx,
+            onSelectedIndexChange = { idx ->
+                intervals.getOrNull(idx)?.let(onSelectAutoSyncInterval)
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_AUTO_SYNC_INTERVAL)),
+        )
+
+        HycoSwitchPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SYNC_WIFI_ONLY),
+            summary = "モバイルデータ通信時や接続判定不能時は同期を送信しません",
+            checked = uiState.syncState.wifiOnly,
+            onCheckedChange = onToggleWifiOnly,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SYNC_WIFI_ONLY)),
+        )
+
+        val lastSuccessText = when {
+            !isReady -> "読み込み中…"
+            uiState.syncState.lastSyncSuccessAt > 0L -> DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm", Locale.ROOT)
+                .format(Instant.ofEpochMilli(uiState.syncState.lastSyncSuccessAt).atZone(ZoneId.systemDefault()))
+            else -> "未同期"
+        }
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_LAST_SYNC_AT),
+            summary = lastSuccessText,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_LAST_SYNC_AT)),
+        )
+
+        val savedResultSummary = when {
+            !isReady -> "読み込み中…"
+            uiState.syncState.lastSyncStatus == WatchHistorySyncStatus.NEVER -> "まだ同期されていません"
+            else -> uiState.syncState.lastSyncMessage.ifBlank { uiState.syncState.lastSyncStatus.name }
+        }
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_SAVED_RESULT),
+            summary = savedResultSummary,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_SAVED_RESULT)),
+        )
+
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.WATCH_HISTORY_CLEAR_IMPORTED),
+            summary = "端末の共通再生履歴は残し、クラウドから取り込んだ分だけを削除します",
+            onClick = onRequestClearImported,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.WATCH_HISTORY_CLEAR_IMPORTED)),
+        )
+    }
 }
