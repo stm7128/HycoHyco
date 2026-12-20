@@ -47,6 +47,7 @@ private val ROW_ITEM_SPACING = 8.dp
 fun HomeTabEditorOverlay(
     viewModel: HomeTabEditorViewModel,
     overlayTag: Any? = null,
+    headerNote: String? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HomeTabEditorSheet(
@@ -60,6 +61,7 @@ fun HomeTabEditorOverlay(
         onResetToDefault = viewModel::resetToDefault,
         onSave = viewModel::save,
         overlayTag = overlayTag,
+        headerNote = headerNote,
     )
 }
 
@@ -81,6 +83,7 @@ fun HomeTabEditorSheet(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     overlayTag: Any? = null,
+    headerNote: String? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val dragState = remember { HomeTabDragState() }
@@ -174,6 +177,13 @@ fun HomeTabEditorSheet(
                     style = HycoTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
+                if (headerNote != null) {
+                    HycoText(
+                        text = headerNote,
+                        style = HycoTheme.typography.bodySmall,
+                        color = colors.primary,
+                    )
+                }
 
                 val notice = uiState.baseLayout?.let { base ->
                     if (previewLayout.defaultHomeMode != base.defaultHomeMode) {

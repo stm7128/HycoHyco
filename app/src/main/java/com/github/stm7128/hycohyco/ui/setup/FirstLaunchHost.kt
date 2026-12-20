@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
@@ -13,6 +16,9 @@ import com.github.stm7128.hycohyco.ui.FirstLaunchUiState
 import com.github.stm7128.hycohyco.ui.ThemeUiState
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
+import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorOverlay
+import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * 起動時の設定読込・初回セットアップ・メイン画面の切替ゲート。
@@ -83,9 +89,15 @@ fun FirstLaunchHost(
     onSelectDraftThemeMode: (AppThemeMode) -> Unit,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
+    homeTabEditorViewModel: HomeTabEditorViewModel = koinViewModel(),
 ) {
     val previewMode = firstLaunchState.draftThemeMode ?: persistedSettings.themeMode
     val previewSettings = persistedSettings.copy(themeMode = previewMode)
+    val editorUiState by homeTabEditorViewModel.uiState.collectAsStateWithLifecycle()
+
+    DisposableEffect(homeTabEditorViewModel) {
+        onDispose { homeTabEditorViewModel.forceResetOnDispose() }
+    }
 
     HycoTheme(themeSettings = previewSettings) {
         FirstLaunchScreen(
@@ -95,6 +107,19 @@ fun FirstLaunchHost(
             saveError = firstLaunchState.saveError,
             onSelectThemeMode = onSelectDraftThemeMode,
             onConfirm = onConfirm,
+            onOpenHomeTabEditor = {
+                if (!firstLaunchState.isSaving) {
+                    homeTabEditorViewModel.openEditor()
+                }
+            },
+            isHomeTabEditorVisible = editorUiState.isVisible,
+            homeTabEditorOverlay = { overlayTag ->
+                HomeTabEditorOverlay(
+                    viewModel = homeTabEditorViewModel,
+                    overlayTag = overlayTag,
+                    headerNote = "タブ配置の保存は、初回セットアップの完了とは独立して反映されます。",
+                )
+            },
             modifier = modifier,
         )
     }
