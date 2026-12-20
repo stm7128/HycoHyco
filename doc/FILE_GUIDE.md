@@ -333,6 +333,16 @@
 | `ui/guide/OperationGuideModel.kt` | 操作ガイド全6項目の安定 ID・入口区分・ジェスチャー設定別の説明文定義 |
 | `ui/guide/OperationGuideTags.kt` | 操作ガイド画面・シート・デモ制御用の安定 testTag 定数 |
 | `ui/guide/GuideDemoStaticPreview.kt` | 操作ガイドの静止図プレビュー（内部疑似要素はフォーカス対象外） |
+| `ui/guide/GuideDemoPlaybackController.kt` | 単一再生・世代管理・画面外/背景停止・再構成時重複抑止を担う純粋状態機械 |
+| `ui/guide/GuideDemoTimeline.kt` | デモ 1〜3（ホーム編集・長押し 2×・全画面切替）の再生時間と純粋タイムライン計算 |
+| `ui/guide/GuideDemoTimelineSecondary.kt` | デモ 4〜6（再生キュー・オフライン保存・設定検索）の純粋タイムライン計算 |
+| `ui/guide/GuideDemoAnimationScale.kt` | システムアニメーション倍率のライブ監視（倍率 0 以下の静止図切替専用） |
+| `ui/guide/GuideDemoPrimitives.kt` | テーマ連動の架空動画背景・指マーカー・波紋・状態チップ共通描画部品 |
+| `ui/guide/GuideHomeTabDemo.kt` | ホーム上部タブのドラッグ並べ替え・保存操作デモ |
+| `ui/guide/GuidePlayerDemo.kt` | 再生中の長押し 2 倍速（1.25× 復帰）および全画面スワイプ＋モード別補足図デモ |
+| `ui/guide/GuideQueueOfflineDemo.kt` | 再生キュー「次に再生へ移動」およびオフライン保存（操作例）デモ |
+| `ui/guide/GuideSettingsSearchDemo.kt` | 設定検索（IME なし・表示文字列のみ）の操作デモ |
+| `ui/guide/GuideDemoHost.kt` | `Animatable` による 1 回再生・再コンポジション局所化・停止/再実演制御ホスト |
 | `ui/guide/OperationGuideContent.kt` | 初期全閉じ・同時展開1件までの共通操作ガイド一覧 |
 | `ui/guide/OperationGuideSheet.kt` | 初回・設定共通の操作ガイドボトムシート（閉鎖時に展開項目を初期化） |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
