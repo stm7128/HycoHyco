@@ -585,13 +585,15 @@
 | `ui/user/UserRelationshipTab.kt` | フォロー中・フォロワー一覧タブ（無限スクロール対応） |
 | `ui/user/UserItemDetailView.kt` | ユーザー詳細内の個別シリーズ／マイリスト動画ドリルダウンビュー |
 | `ui/series/SeriesDetailSheet.kt` | Deep Link・検索・概要欄から単体シリーズを直接展開するボトムシート（キュー付き再生対応） |
-| `ui/settings/SettingsScreen.kt` | メイン設定画面本体（各設定セクション・画質選択・ログイン/プロフィールシート連携） |
+| `ui/settings/SettingsScreen.kt` | メイン設定画面本体（14カテゴリ配置・設定購読・各オーバーレイ配線） |
+| `ui/settings/SettingsAccountSection.kt` | ニコニコアカウント設定セクションとログイン／マイプロフィール表示オーバーレイ配線 |
+| `ui/settings/SettingsQualitySection.kt` | 回線別デフォルト画質設定セクションと画質選択シートオーバーレイ配線 |
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
 | `ui/settings/LoginSheet.kt` | WebView 自動認証および `user_session` 手動入力を切り替えるログインシート |
 | `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（Cookie 抽出後即破棄・2FA/reCAPTCHA 対応） |
 | `ui/settings/NicoWebLoginNavigation.kt` | ログイン WebView の許可 HTTPS 遷移先・サブリソーススキーム・公式 Cookie 抽出オリジン定義 |
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
-| `ui/settings/SettingsGeneralSection.kt` | 初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・自動再生・レジューム再生・自動 PiP・音声共存・共有設定セクション |
+| `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定・プレイヤー操作/再生設定・共有設定の個別セクション群 |
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
@@ -600,7 +602,8 @@
 | `ui/settings/SettingsWatchHistorySyncViewModel.kt` | 設定画面の視聴履歴同期・自動設定・取り込み履歴削除 ViewModel |
 | `ui/settings/SettingsBackupConfirmDialog.kt` | バックアップ復元前の `HycoCheckbox` 項目選択・除外/補正サマリー確認ダイアログ |
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
-| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新確認設定（自動確認 ON/OFF・間隔選択・適用方式）・サポート＆フィードバック導線セクション |
+| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新状態監視（ON_RESUME）・アップデート欄およびサポート導線の統括セクション |
+| `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・Debug 表示）セクション |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |

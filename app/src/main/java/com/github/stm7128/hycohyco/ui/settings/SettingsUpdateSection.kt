@@ -1,0 +1,89 @@
+package com.github.stm7128.hycohyco.ui.settings
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
+import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
+import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.common.AppUpdateUiState
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+
+/**
+ * 設定画面のアップデートセクション。
+ * ライフサイクル監視（ON_RESUME）とコントローラー購読は親の [SettingsAppInfoSection] で一元管理する。
+ */
+@Composable
+internal fun SettingsUpdateSection(
+    context: Context,
+    updateState: AppUpdateUiState,
+    appVersion: String,
+    isDebuggable: Boolean,
+    appUpdateController: AppUpdateController,
+    modifier: Modifier = Modifier,
+) {
+    val intervalEntries = AppUpdateCheckInterval.entries
+    val installMethodEntries = AppInstallMethod.entries
+    val selectedAvailability = updateState.availabilityOf(updateState.installMethod)
+
+    HycoPreferenceSection(
+        title = "アップデート",
+        modifier = modifier,
+    ) {
+        HycoSwitchPreference(
+            title = "起動時にアップデートを確認",
+            summary = "有効時は ${updateState.checkInterval.displayName} ごとに GitHub Releases の最新版を静かに確認します",
+            checked = updateState.autoCheckEnabled,
+            onCheckedChange = appUpdateController::setAutoCheckEnabled,
+        )
+        HycoDropdownPreference(
+            title = "アップデート確認間隔",
+            summary = if (updateState.autoCheckEnabled) {
+                "自動確認を実行する最短間隔を選択します"
+            } else {
+                "自動確認がオフのため無効です"
+            },
+            items = intervalEntries.map { it.displayName },
+            selectedIndex = intervalEntries.indexOf(updateState.checkInterval).coerceAtLeast(0),
+            enabled = updateState.autoCheckEnabled,
+            onSelectedIndexChange = { index ->
+                intervalEntries.getOrNull(index)?.let(appUpdateController::setCheckInterval)
+            },
+        )
+        HycoDropdownPreference(
+            title = "アップデート適用方式",
+            summary = if (selectedAvailability != null) {
+                "${updateState.installMethod.description}（状態: ${selectedAvailability.statusLabel}）"
+            } else {
+                updateState.installMethod.description
+            },
+            items = installMethodEntries.map { it.displayName },
+            selectedIndex = installMethodEntries.indexOf(updateState.installMethod).coerceAtLeast(0),
+            onSelectedIndexChange = { index ->
+                installMethodEntries.getOrNull(index)?.let { method ->
+                    appUpdateController.setInstallMethod(method, context)
+                }
+            },
+        )
+        HycoArrowPreference(
+            title = "アップデートを確認",
+            summary = if (updateState.isChecking) {
+                "最新リリースを確認しています..."
+            } else {
+                "現在: $appVersion（タップして最新版を確認）"
+            },
+            enabled = !updateState.isChecking,
+            onClick = { appUpdateController.checkManually(context) },
+        )
+        if (isDebuggable) {
+            HycoArrowPreference(
+                title = "[Debug] 更新シートをサンプル表示",
+                summary = "Morphe 風タイムライン・折りたたみ表示を確認します",
+                onClick = { appUpdateController.showDebugSampleSheet(context) },
+            )
+        }
+    }
+}

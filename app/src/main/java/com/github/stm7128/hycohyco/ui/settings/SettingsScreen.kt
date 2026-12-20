@@ -33,22 +33,14 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
-import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-
-private enum class QualitySheetTarget {
-    WIFI,
-    CELLULAR
-}
 
 /**
  * メイン設定画面
  *
- * アカウント、テーマ・外観、グローバルプレイヤー動作、弾幕・NGフィルター、デフォルト画質、バックアップを管理する。
+ * 14カテゴリ（アカウント・外観・ホーム・プレイヤー・画質・弾幕・NG・共有・履歴同期・バックアップ・
+ * ストレージ・アプリ情報・アップデート・サポート）を管理する。
  */
 @Composable
 fun SettingsScreen(
@@ -85,30 +77,28 @@ fun SettingsScreen(
     var activeQualitySheet by remember { mutableStateOf<QualitySheetTarget?>(null) }
     var isLoginSheetVisible by remember { mutableStateOf(false) }
     var profileUserId by remember { mutableStateOf<Long?>(null) }
+    val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val layoutDirection = LocalLayoutDirection.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(
                 start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
                 end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
                 top = contentPadding.calculateTopPadding() + 16.dp,
-                bottom = contentPadding.calculateBottomPadding() + 16.dp
-            )
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            ),
     ) {
-        // 1. ニコニコアカウント設定カード
-        HycoPreferenceSection(title = "ニコニコアカウント") {
-            NicoAccountCard(
-                userSession = userSession,
-                wrapInCard = false,
-                onLoginClick = { isLoginSheetVisible = true },
-                onLogoutClick = { scope.launch { authRepository.logout() } },
-                onProfileClick = { userId -> profileUserId = userId }
-            )
-        }
+        // 1. ニコニコアカウント
+        SettingsAccountSection(
+            userSession = userSession,
+            onLoginClick = { isLoginSheetVisible = true },
+            onLogoutClick = { scope.launch { authRepository.logout() } },
+            onProfileClick = { userId -> profileUserId = userId },
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -119,19 +109,25 @@ fun SettingsScreen(
             onDarkThemeConfigChanged = onDarkThemeConfigChanged,
             onDynamicColorChanged = onDynamicColorChanged,
             onAmoledBlackChanged = onAmoledBlackChanged,
-            onBlurEnabledChanged = onBlurEnabledChanged
+            onBlurEnabledChanged = onBlurEnabledChanged,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 3. ホーム・プレイヤーグローバル・共有設定
-        SettingsGeneralSection(
+        // 3. ホーム画面設定
+        SettingsHomeSection(
             defaultHomeMode = themeSettings.defaultHomeMode,
             onDefaultHomeModeChanged = onDefaultHomeModeChanged,
             showShortsBottomTab = showShortsBottomTab,
             onShowShortsBottomTabChanged = { enabled ->
                 scope.launch { playerPreferencesDataSource.setShowShortsBottomTab(enabled) }
             },
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 4. プレイヤー操作・再生設定
+        SettingsPlayerSection(
             gestureMode = gestureMode,
             onGestureModeChanged = onGestureModeChanged,
             doubleTapSeekSeconds = doubleTapSeekSeconds,
@@ -154,105 +150,92 @@ fun SettingsScreen(
             onCoexistAudioChanged = { enabled ->
                 scope.launch { playerPreferencesDataSource.setCoexistAudio(enabled) }
             },
-            useNicovideoGay = useNicovideoGay,
-            onUseNicovideoGayChanged = { enabled ->
-                scope.launch { playerPreferencesDataSource.setUseNicovideoGay(enabled) }
-            }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 4. 弾幕・コメント表示設定
+        // 5. デフォルト画質設定
+        SettingsQualitySection(
+            defaultQualityWifi = defaultQualityWifi,
+            defaultQualityCellular = defaultQualityCellular,
+            onOpenQualitySheet = { activeQualitySheet = it },
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 6. 弾幕・コメント表示設定
         SettingsDanmakuSection(
             danmakuSettings = danmakuSettings,
             onUpdateDanmakuSettings = { settings ->
                 scope.launch { playerPreferencesDataSource.setDanmakuSettings(settings) }
-            }
+            },
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 5. コメント NG フィルター設定
+        // 7. コメント NG フィルター
         SettingsNgFilterSection(
             ngConfig = ngConfig,
             onUpdateNgConfig = { config ->
                 scope.launch { ngPreferencesDataSource.saveNgConfig(config) }
-            }
+            },
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 6. デフォルト画質設定
-        HycoPreferenceSection(title = "デフォルト画質設定") {
-            HycoArrowPreference(
-                title = "Wi-Fi 接続時の画質",
-                summary = defaultQualityWifi.label,
-                onClick = { activeQualitySheet = QualitySheetTarget.WIFI }
-            )
-            HycoArrowPreference(
-                title = "モバイルデータ通信時の画質",
-                summary = defaultQualityCellular.label,
-                onClick = { activeQualitySheet = QualitySheetTarget.CELLULAR }
-            )
-        }
+        // 8. 共有設定
+        SettingsShareSection(
+            useNicovideoGay = useNicovideoGay,
+            onUseNicovideoGayChanged = { enabled ->
+                scope.launch { playerPreferencesDataSource.setUseNicovideoGay(enabled) }
+            },
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 7. データ管理・バックアップ
+        // 9. 視聴履歴の同期
         SettingsWatchHistorySyncSection(userSession = userSession)
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 10. データ管理・バックアップ
         SettingsBackupSection()
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 11. ストレージ
         SettingsStorageSection()
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 9. アプリ情報
+        // 12. アプリ情報・13. アップデート・14. サポート・フィードバック
         SettingsAppInfoSection(themeSettings = themeSettings)
     }
 
-    LoginSheet(
-        visible = isLoginSheetVisible,
+    SettingsAccountOverlays(
+        isLoginSheetVisible = isLoginSheetVisible,
+        profileUserId = profileUserId,
         authRepository = authRepository,
-        onDismissRequest = { isLoginSheetVisible = false },
-        onLoginSuccess = { isLoginSheetVisible = false }
+        onDismissLoginSheet = { isLoginSheetVisible = false },
+        onLoginSuccess = { isLoginSheetVisible = false },
+        onDismissProfile = { profileUserId = null },
+        onPlayVideo = onPlayVideo,
+        onOpenShort = onOpenShort,
     )
 
-    HycoAnimatedOverlaySlot(targetState = profileUserId) { visible, userId, onDismissFinished ->
-        UserDetailSheet(
-            visible = visible,
-            userId = userId,
-            onDismissRequest = { profileUserId = null },
-            onVideoClick = onPlayVideo,
-            onShortClick = { videoId, queue ->
-                profileUserId = null
-                onOpenShort(videoId, queue)
-            },
-            onDismissFinished = onDismissFinished
-        )
-    }
-
-    HycoAnimatedOverlaySlot(targetState = activeQualitySheet) { visible, target, onDismissFinished ->
-        val isWifi = target == QualitySheetTarget.WIFI
-        QualitySelectorSheet(
-            visible = visible,
-            title = if (isWifi) "Wi-Fi 接続時の画質" else "モバイルデータ通信時の画質",
-            currentQuality = if (isWifi) defaultQualityWifi else defaultQualityCellular,
-            onQualitySelected = { quality ->
-                scope.launch {
-                    if (isWifi) {
-                        playerPreferencesDataSource.setDefaultQualityWifi(quality)
-                    } else {
-                        playerPreferencesDataSource.setDefaultQualityCellular(quality)
-                    }
+    SettingsQualitySheetOverlay(
+        activeTarget = activeQualitySheet,
+        defaultQualityWifi = defaultQualityWifi,
+        defaultQualityCellular = defaultQualityCellular,
+        onSelectQuality = { target, quality ->
+            scope.launch {
+                if (target == QualitySheetTarget.WIFI) {
+                    playerPreferencesDataSource.setDefaultQualityWifi(quality)
+                } else {
+                    playerPreferencesDataSource.setDefaultQualityCellular(quality)
                 }
-            },
-            onDismissRequest = { activeQualitySheet = null },
-            onDismissFinished = onDismissFinished
-        )
-    }
+            }
+        },
+        onDismissRequest = { activeQualitySheet = null },
+    )
 }

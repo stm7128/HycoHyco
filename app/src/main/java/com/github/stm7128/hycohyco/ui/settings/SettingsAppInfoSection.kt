@@ -19,22 +19,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.R
-import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
-import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
 import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
 import org.koin.compose.koinInject
 
 /**
- * 設定画面のアプリ情報およびサポート・フィードバックセクション
+ * 設定画面のアプリ情報・アップデート・サポート＆フィードバックセクション。
  */
 @Composable
 fun SettingsAppInfoSection(
@@ -70,16 +66,14 @@ fun SettingsAppInfoSection(
     }
 
     Column(modifier = modifier) {
-        HycoPreferenceSection(
-            title = "アプリ情報"
-        ) {
+        HycoPreferenceSection(title = "アプリ情報") {
             HycoInfoPreference(
                 title = "アプリ名",
-                summary = "${stringResource(R.string.app_name)} (ハイコハイコ)"
+                summary = "${stringResource(R.string.app_name)} (ハイコハイコ)",
             )
             HycoInfoPreference(
                 title = "バージョン",
-                summary = diagnosticInfo.appVersion
+                summary = diagnosticInfo.appVersion,
             )
             HycoInfoPreference(
                 title = "デザインシステム",
@@ -87,70 +81,23 @@ fun SettingsAppInfoSection(
                     "HyperOS (miuix)"
                 } else {
                     "Material You (Material 3)"
-                }
+                },
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        HycoPreferenceSection(
-            title = "サポート・フィードバック"
-        ) {
-            HycoSwitchPreference(
-                title = "起動時にアップデートを確認",
-                summary = "有効時は ${updateState.checkInterval.displayName} ごとに GitHub Releases の最新版を静かに確認します",
-                checked = updateState.autoCheckEnabled,
-                onCheckedChange = appUpdateController::setAutoCheckEnabled,
-            )
-            val intervalEntries = AppUpdateCheckInterval.entries
-            HycoDropdownPreference(
-                title = "アップデート確認間隔",
-                summary = if (updateState.autoCheckEnabled) {
-                    "自動確認を実行する最短間隔を選択します"
-                } else {
-                    "自動確認がオフのため無効です"
-                },
-                items = intervalEntries.map { it.displayName },
-                selectedIndex = intervalEntries.indexOf(updateState.checkInterval).coerceAtLeast(0),
-                enabled = updateState.autoCheckEnabled,
-                onSelectedIndexChange = { index ->
-                    intervalEntries.getOrNull(index)?.let(appUpdateController::setCheckInterval)
-                },
-            )
-            val installMethodEntries = AppInstallMethod.entries
-            val selectedAvailability = updateState.availabilityOf(updateState.installMethod)
-            HycoDropdownPreference(
-                title = "アップデート適用方式",
-                summary = if (selectedAvailability != null) {
-                    "${updateState.installMethod.description}（状態: ${selectedAvailability.statusLabel}）"
-                } else {
-                    updateState.installMethod.description
-                },
-                items = installMethodEntries.map { it.displayName },
-                selectedIndex = installMethodEntries.indexOf(updateState.installMethod).coerceAtLeast(0),
-                onSelectedIndexChange = { index ->
-                    installMethodEntries.getOrNull(index)?.let { method ->
-                        appUpdateController.setInstallMethod(method, context)
-                    }
-                },
-            )
-            HycoArrowPreference(
-                title = "アップデートを確認",
-                summary = if (updateState.isChecking) {
-                    "最新リリースを確認しています..."
-                } else {
-                    "現在: ${diagnosticInfo.appVersion}（タップして最新版を確認）"
-                },
-                enabled = !updateState.isChecking,
-                onClick = { appUpdateController.checkManually(context) }
-            )
-            if (isDebuggable) {
-                HycoArrowPreference(
-                    title = "[Debug] 更新シートをサンプル表示",
-                    summary = "Morphe 風タイムライン・折りたたみ表示を確認します",
-                    onClick = { appUpdateController.showDebugSampleSheet(context) }
-                )
-            }
+        SettingsUpdateSection(
+            context = context,
+            updateState = updateState,
+            appVersion = diagnosticInfo.appVersion,
+            isDebuggable = isDebuggable,
+            appUpdateController = appUpdateController,
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        HycoPreferenceSection(title = "サポート・フィードバック") {
             HycoArrowPreference(
                 title = "不具合を報告 (GitHub Issues)",
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
@@ -160,7 +107,7 @@ fun SettingsAppInfoSection(
                         uriHandler = uriHandler,
                         url = IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo),
                     )
-                }
+                },
             )
             HycoArrowPreference(
                 title = "機能要望・改善提案 (GitHub Issues)",
@@ -171,7 +118,7 @@ fun SettingsAppInfoSection(
                         uriHandler = uriHandler,
                         url = IssueFeedbackHelper.FEATURE_REQUEST_URL,
                     )
-                }
+                },
             )
             HycoArrowPreference(
                 title = "報告用の環境情報をコピー",
@@ -182,7 +129,7 @@ fun SettingsAppInfoSection(
                         label = "環境情報",
                         text = IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo),
                     )
-                }
+                },
             )
             HycoArrowPreference(
                 title = "GitHub Issues 一覧を開く",
@@ -193,7 +140,7 @@ fun SettingsAppInfoSection(
                         uriHandler = uriHandler,
                         url = IssueFeedbackHelper.ISSUES_URL,
                     )
-                }
+                },
             )
         }
     }

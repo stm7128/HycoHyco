@@ -4,20 +4,22 @@
 ニコニコアカウント認証（一時 WebView ログイン／Cookie 手動入力）、デュアルテーマ・ダーク・AMOLED 設定、プレイヤー／ホーム／共有の基本挙動、弾幕表示、NG フィルター、回線別既定画質、JSON バックアップ／復元、アプリ情報を管理する設定画面 UI。
 
 ## Interface
-- `[SettingsScreen.kt:SettingsScreen]` - `AuthRepository`・`PlayerPreferencesDataSource`・`NgPreferencesDataSource` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet`・`QualitySelectorSheet`、および `HycoPreferenceSection` / `HycoArrowPreference` を配線する設定ルート画面。
+- `[SettingsScreen.kt:SettingsScreen]` - `AuthRepository`・`PlayerPreferencesDataSource`・`NgPreferencesDataSource` の購読と保存用 scope を所有し、14カテゴリの設定セクションとアカウント／画質オーバーレイを配線する設定ルート画面。
+- `[SettingsAccountSection.kt:SettingsAccountSection]`, `[SettingsAccountSection.kt:SettingsAccountOverlays]` - ニコニコアカウント見出し・`NicoAccountCard` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` 配線。
+- `[SettingsQualitySection.kt:SettingsQualitySection]`, `[SettingsQualitySection.kt:SettingsQualitySheetOverlay]` - Wi-Fi／モバイル回線別デフォルト画質セクションと `HycoAnimatedOverlaySlot` 経由の `QualitySelectorSheet` 配線。
 - `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード（`wrapInCard` でグループカード内カスタムスロット切替対応）。
 - `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付を切り替えるログインシート。
 - `[NicoWebLoginView.kt:NicoWebLoginView]` - `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
 - `[NicoWebLoginNavigation.kt:isNicoLoginNavigationAllowed]` - ログイン WebView のトップレベル遷移とリソース読み込み、Cookie 抽出先の各規則を提供する。
 - `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` - `HycoPreferenceSection`・`HycoSwitchPreference`・`HycoDropdownPreference` による `AppThemeMode` / Dynamic Color / `DarkThemeConfig` / AMOLED / クロームブラー (Blur) 設定セクション。
-- `[SettingsGeneralSection.kt:SettingsGeneralSection]` - `HycoPreferenceSection`・`HycoDropdownPreference`・`HycoSwitchPreference` による初期ホームタブ・ショートタブ・ジェスチャー・スキップ秒数・再生挙動・`nicovideo.gay` 共有設定セクション。
+- `[SettingsGeneralSection.kt:SettingsHomeSection]`, `[SettingsGeneralSection.kt:SettingsPlayerSection]`, `[SettingsGeneralSection.kt:SettingsShareSection]` - 初期ホームタブ・ショートタブ、プレイヤー操作・再生挙動、`nicovideo.gay` 共有設定の各セクション。
 - `[SettingsDanmakuSection.kt:SettingsDanmakuSection]` - `HycoSwitchPreference`・`HycoSliderPreference`・`HycoDropdownPreference` による弾幕設定セクション。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` - `HycoSwitchPreference`・`HycoDropdownPreference`・`HycoPreferenceDivider`・`NgTagEditorBlock` カスタムスロットによる NG フィルター管理セクション。NG正規表現は共通安全検証を保存前に行い、不正・危険・重複パターンは入力欄の直下にエラー表示する。
 - `[SettingsBackupSection.kt:SettingsBackupSection]`, `[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` - `HycoPreferenceSection(trailingAction)` と `HycoArrowPreference` による SAF JSON バックアップ入出力セクション、および共有 `buildBackupImportConfirmRows` / `HycoCheckbox` 項目選択付きインポート確認ダイアログ。
 - `[SettingsStorageSection.kt:SettingsStorageSection]` - 一時ファイル、サムネイルメモリ、オフライン保存の使用量を表示し、確認後に一時キャッシュだけを削除して再計測する。適用中や再試行待ちの更新 APK は保持する。
 - `[SettingsWatchHistorySyncSection.kt:SettingsWatchHistorySyncSection]`, `[SettingsWatchHistorySyncViewModel.kt:SettingsWatchHistorySyncViewModel]`, `[SettingsWatchHistorySyncUiState.kt:SettingsWatchHistorySyncUiState]` - `SyncWatchHistoryUseCase`・`WatchHistorySyncSettingsController`・`WatchHistoryLocalProgressStore`・`AccountSessionTracker` を介して手動同期、自動同期設定、取り込み済みクラウド履歴削除、今回の操作結果と保存済み最終成功日時の区別表示を行う。
-- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` - `HycoInfoPreference`・`HycoSwitchPreference`・`HycoDropdownPreference`・`HycoArrowPreference` によるアプリ情報、起動時アップデート自動確認 ON/OFF・確認間隔選択（6h〜7日）・適用方式選択・手動確認（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）、およびサポート・フィードバック導線セクション。
+- `[SettingsAppInfoSection.kt:SettingsAppInfoSection]`, `[SettingsUpdateSection.kt:SettingsUpdateSection]` - `AppUpdateController` の可用性監視（初回および `ON_RESUME` の単一監視）と診断情報収集を統括し、アプリ情報・アップデート・サポート＆フィードバックの各見出しを描画するセクション（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants
