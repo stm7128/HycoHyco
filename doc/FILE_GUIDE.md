@@ -301,7 +301,8 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
-| `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ・ジェスチャー・ショートタブ設定管理 |
+| `ui/ThemeStartupState.kt` | 起動時のテーマ読込状態（`Loading` / `LoadError` / `Success`）・初回専用草稿状態・固定エラー文言定義 |
+| `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ厳格監視・初回確定・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
@@ -325,6 +326,8 @@
 | `ui/common/video/VideoTagActions.kt` | タグ操作コールバックと送信・進捗・結果の状態モデル |
 | `ui/common/video/VideoTagEditSheet.kt` | 改行区切りの連続追加、行単位操作、複数選択の一括操作と結果を表示する編集シート |
 | `ui/common/video/VideoTagEditOperations.kt` | 通常・ショート共通の権限チェックと順次編集の進捗・部分成功の表示文言 |
+| `ui/setup/FirstLaunchHost.kt` | 起動時の読込エラー／初回／メイン切替ゲート（`ThemeStartupGate`）と初回専用ライブプレビュー境界（`FirstLaunchHost`） |
+| `ui/setup/ThemeSetupLoadErrorScreen.kt` | 起動時の設定読込失敗時に暫定値を保存せず再試行を案内する画面 |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |

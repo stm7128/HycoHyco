@@ -5,9 +5,9 @@
 
 ## Interface
 - `[MainActivity.kt:LocalIsInPipMode]`: 現在の Picture-in-Picture モード状態を子 Composable へ供給する `staticCompositionLocalOf { false }`。
-- `[MainActivity.kt:MainActivity]`: Edge-to-Edge 描画、再生・保存導線向けの機能別説明付き `POST_NOTIFICATIONS` 権限確認（`LocalNotificationPermissionRequester`）、`NicoUrlParser` を用いた Deep Link / `ACTION_SEND` 解析、初回テーマ選択とメインシェルの切替、API `< 31` `onUserLeaveHint` 経路と API 31+ `PipAutoEnterCoordinator`（`LocalPipSourceRectReporter` 供給）による自動 PiP 制御、PiP 終了時クリーンアップを担う `ComponentActivity`。
-- `[MainViewModel.kt:ThemeUiState]`: テーマ初期化状態（`Loading` / `Success(settings: ThemeSettings)`）。
-- `[MainViewModel.kt:MainViewModel]`: `uiState: StateFlow<ThemeUiState>`, `selectedTab: StateFlow<MainTab>`, `openedUserId`, `openedMylistId`, `openedSeriesId`, `gestureMode`, `showShortsBottomTab` と設定更新を管理する共有 `ViewModel`。
+- `[MainActivity.kt:MainActivity]`: Edge-to-Edge 描画、再生・保存導線向けの機能別説明付き `POST_NOTIFICATIONS` 権限確認（`LocalNotificationPermissionRequester`）、`NicoUrlParser` を用いた Deep Link / `ACTION_SEND` 解析、`ThemeStartupGate` を介した初回読込エラー／初回テーマ選択／メインシェルの切替、API `< 31` `onUserLeaveHint` 経路と API 31+ `PipAutoEnterCoordinator`（`LocalPipSourceRectReporter` 供給）による自動 PiP 制御、PiP 終了時クリーンアップを担う `ComponentActivity`。
+- `[ThemeStartupState.kt:ThemeUiState]`, `[ThemeStartupState.kt:FirstLaunchUiState]`: テーマ初期化状態（`Loading` / `LoadError` / `Success(settings: ThemeSettings)`）、初回専用草稿・保存状態、固定日本語エラー文言定数。
+- `[MainViewModel.kt:MainViewModel]`: `uiState: StateFlow<ThemeUiState>`, `firstLaunchState: StateFlow<FirstLaunchUiState>`, `selectedTab: StateFlow<MainTab>`, `openedUserId`, `openedMylistId`, `openedSeriesId`, `gestureMode`, `showShortsBottomTab` と設定更新・厳格監視・初回確定を管理する共有 `ViewModel`。
 - `./common/EGM.md`: 共有 URL シート、`HycoAsyncImage`、画像ガード、権限・アプリ更新コントローラー、動画共通 UI 部品（`./common/video/EGM.md`）。
 - `./designsystem/EGM.md`: デュアルデザインシステム（`HycoTheme`, `HycoDarkThemeScope`, `HycoColorScheme`, `./designsystem/components/EGM.md`）。
 - `./home/EGM.md`: ホームフィード（おすすめ・ランキング・フォロー新着・ショート）。
@@ -17,7 +17,7 @@
 - `./search/EGM.md`: 動画・タグ・ショート・ユーザー検索、詳細条件絞り込み、並び替え、直接遷移カード。
 - `./series/EGM.md`: 単体シリーズ詳細シート `SeriesDetailSheet`。
 - `./settings/EGM.md`: アカウント認証（一時 WebView / 手動 Cookie）、テーマ・再生・弾幕・NG・画質・バックアップ・ストレージ・アプリ更新設定。
-- `./setup/EGM.md`: 初回起動時の `ThemeSetupScreen`。
+- `./setup/EGM.md`: 起動時の読込エラー表示・`ThemeStartupGate`・`FirstLaunchHost`・初回起動時の `ThemeSetupScreen`。
 - `./shorts/EGM.md`: 全画面縦スワイプ `VerticalPager` ショート視聴画面（`ShortsPagerScreen`, `ShortsViewModel`）。
 - `./user/EGM.md`: 投稿者詳細シート `UserDetailSheet`（投稿動画・シリーズ・公開マイリスト・フォロー関係タブ）。
 - `./widget/EGM.md`: Jetpack Glance ホーム画面ウィジェット（`HycoPlayerWidget`, `HycoWidgetUpdater`, `HycoWidgetPlaybackAction`）。
@@ -26,6 +26,7 @@
 - `[MainActivity.kt:MainActivity]`: API 31+ では `PipAutoEnterCoordinator`（`LocalPipSourceRectReporter` 供給）に OS 側の自動 PiP パラメータ同期を集約し、`onUserLeaveHint` 内の `PipHelper.enterPip` は `Build.VERSION.SDK_INT < Build.VERSION_CODES.S` に限定して二重発火を防ぐ。両経路とも共通の `PipHelper.shouldAutoEnterPip(...)` で発火可否を判定する。
 - `[MainActivity.kt:MainActivity.onStop]`: 画面消灯中（`!(powerManager?.isInteractive ?: true)`）はバックグラウンド再生を維持し、画面点灯のまま PiP が閉じられた場合のみ `handlePipDismissed()`（`isPipDismissed` ガード付き）で停止処理を行う。
 - `[MainActivity.kt:MainActivity.handleIncomingIntent]`: 通常再生とショート再生の排他を維持し、一方が開く前に他方を閉じる（`shortsViewModel.closeOverlay()` / `playerViewModel.closePlayer()`）。
+- `[MainViewModel.kt:MainViewModel]`: `themeRepository.themeSettingsStrict` を世代管理付きで監視し、初回読込失敗時は空設定を書き込まず `ThemeUiState.LoadError` へ遷移する。正常取得後の失敗では直近の `Success` 画面を維持し、完了済み状態は画面上で `false` へ巻き戻さない。`confirmFirstLaunch()` は永続値の反映（`isFirstLaunchCompleted == true`）を確認するまで遷移しない。
 - `[MainViewModel.kt:MainViewModel.init]`: `showShortsBottomTab` が `false` になると `MainTab.SHORTS` 選択状態を自動的に `MainTab.HOME` へ戻す。
 - `[MainViewModel.kt:openUserPage]` / `openMylist` / `openSeries`: 非正 ID（`<= 0L`）を無視する。
 

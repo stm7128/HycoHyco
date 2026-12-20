@@ -10,26 +10,16 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.ui.main.MainTab
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/**
- * テーマおよびアプリ共通の UI 状態
- */
-sealed interface ThemeUiState {
-    /** DataStore 読み込み中 */
-    data object Loading : ThemeUiState
-
-    /** 読み込み完了 */
-    data class Success(val settings: ThemeSettings) : ThemeUiState
-}
 
 /**
  * アプリ全体およびメイン画面の ViewModel
@@ -75,6 +65,18 @@ class MainViewModel(
             initialValue = true
         )
 
+    /** テーマ状態の StateFlow */
+    private val _uiState = MutableStateFlow<ThemeUiState>(ThemeUiState.Loading)
+    val uiState: StateFlow<ThemeUiState> = _uiState.asStateFlow()
+
+    /** 初回セットアップ画面専用の草稿・保存状態 */
+    private val _firstLaunchState = MutableStateFlow(FirstLaunchUiState())
+    val firstLaunchState: StateFlow<FirstLaunchUiState> = _firstLaunchState.asStateFlow()
+
+    private var themeObservationJob: Job? = null
+    private var observationGeneration = 0L
+    private var hasReceivedThemeSettings = false
+
     init {
         playerPreferencesDataSource?.showShortsBottomTab
             ?.onEach { visible ->
@@ -83,16 +85,57 @@ class MainViewModel(
                 }
             }
             ?.launchIn(viewModelScope)
+        startThemeObservation()
     }
 
-    /** テーマ状態の StateFlow */
-    val uiState: StateFlow<ThemeUiState> = themeRepository.themeSettings
-        .map { ThemeUiState.Success(it) as ThemeUiState }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ThemeUiState.Loading
-        )
+    private fun startThemeObservation() {
+        val generation = ++observationGeneration
+        themeObservationJob?.cancel()
+        themeObservationJob = viewModelScope.launch {
+            try {
+                themeRepository.themeSettingsStrict.collect { settings ->
+                    if (generation != observationGeneration) return@collect
+                    val current = (_uiState.value as? ThemeUiState.Success)?.settings
+                    val effective = if (current?.isFirstLaunchCompleted == true && !settings.isFirstLaunchCompleted) {
+                        // 一度完了済みと確認できた状態を画面上で未完了へ巻き戻さない
+                        settings.copy(isFirstLaunchCompleted = true)
+                    } else {
+                        settings
+                    }
+                    hasReceivedThemeSettings = true
+                    _uiState.value = ThemeUiState.Success(effective)
+                    if (effective.isFirstLaunchCompleted) {
+                        _firstLaunchState.value = FirstLaunchUiState()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                if (generation != observationGeneration) return@launch
+                if (!hasReceivedThemeSettings) {
+                    _uiState.value = ThemeUiState.LoadError(
+                        message = THEME_SETTINGS_LOAD_ERROR_MESSAGE,
+                        isRetrying = false,
+                    )
+                } else if (_firstLaunchState.value.isSaving) {
+                    _firstLaunchState.value = _firstLaunchState.value.copy(
+                        isSaving = false,
+                        saveError = FIRST_LAUNCH_CONFIRM_ERROR_MESSAGE,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 初回読込失敗後にテーマ設定の監視を再試行する
+     */
+    fun retryThemeObservation() {
+        val errorState = _uiState.value as? ThemeUiState.LoadError ?: return
+        if (errorState.isRetrying) return
+        _uiState.value = errorState.copy(isRetrying = true)
+        startThemeObservation()
+    }
 
     /**
      * メイン画面のタブを切り替える
@@ -195,11 +238,43 @@ class MainViewModel(
     }
 
     /**
-     * 初回セットアップ完了状態にする
+     * 初回セットアップ画面でプレビューするテーマ草稿を更新する
      */
-    fun completeFirstLaunch() {
+    fun selectFirstLaunchThemeMode(mode: AppThemeMode) {
+        val currentState = _uiState.value as? ThemeUiState.Success ?: return
+        if (currentState.settings.isFirstLaunchCompleted) return
+        val draftState = _firstLaunchState.value
+        if (draftState.isSaving) return
+        _firstLaunchState.value = draftState.copy(draftThemeMode = mode, saveError = null)
+    }
+
+    /**
+     * 初回セットアップのテーマ選択と完了フラグを単一トランザクションで保存する。
+     *
+     * 永続値の反映（`isFirstLaunchCompleted == true`）が監視 Flow から届くまで画面遷移しない。
+     */
+    fun confirmFirstLaunch() {
+        val currentState = _uiState.value as? ThemeUiState.Success ?: return
+        if (currentState.settings.isFirstLaunchCompleted) return
+        val draftState = _firstLaunchState.value
+        if (draftState.isSaving) return
+        val targetMode = draftState.draftThemeMode ?: currentState.settings.themeMode
+        _firstLaunchState.value = draftState.copy(isSaving = true, saveError = null)
         viewModelScope.launch {
-            themeRepository.setFirstLaunchCompleted()
+            val result = themeRepository.completeFirstLaunch(targetMode)
+            if (result.isFailure) {
+                _firstLaunchState.value = _firstLaunchState.value.copy(
+                    isSaving = false,
+                    saveError = FIRST_LAUNCH_SAVE_ERROR_MESSAGE,
+                )
+                return@launch
+            }
+            val latest = (_uiState.value as? ThemeUiState.Success)?.settings
+            if (latest?.isFirstLaunchCompleted == true) {
+                _firstLaunchState.value = FirstLaunchUiState()
+            } else if (themeObservationJob?.isActive != true) {
+                startThemeObservation()
+            }
         }
     }
 

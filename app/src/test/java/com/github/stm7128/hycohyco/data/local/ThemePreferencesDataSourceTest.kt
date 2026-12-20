@@ -181,13 +181,70 @@ class ThemePreferencesDataSourceTest {
         assertEquals(customLayout, faultRepo.homeTabLayout.first())
     }
 
+    @Test
+    fun `themeSettingsStrictはIOExceptionを伝播しcompleteFirstLaunchは単一editで他設定を維持する`() = runBlocking<Unit> {
+        val realStore = InMemoryPreferencesDataStore()
+        val customLayout = HomeTabLayout.resolve(
+            orderedModes = listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING),
+            hiddenModes = setOf(HomeMode.RANKING),
+            defaultHomeMode = HomeMode.SHORTS,
+        )
+        val repo = ThemeRepositoryImpl(ThemePreferencesDataSource(realStore))
+        assertTrue(repo.saveHomeTabLayout(customLayout).isSuccess)
+
+        val faultStore = FaultInjectingDataStore(realStore)
+        val faultRepo = ThemeRepositoryImpl(ThemePreferencesDataSource(faultStore))
+
+        // 初回読込失敗時は themeSettingsStrict が IOException をそのまま通知し、空設定を書き戻さない
+        val writesBeforeReadError = realStore.writeCount
+        faultStore.failRead = IOException("strict read failed")
+        val strictError = runCatching { faultRepo.themeSettingsStrict.first() }.exceptionOrNull()
+        assertTrue(strictError is IOException)
+        assertEquals(writesBeforeReadError, realStore.writeCount)
+
+        // 書込失敗時は Result.failure を返し、未完了状態のまま保持する
+        faultStore.failRead = null
+        faultStore.failWrite = IOException("strict write failed")
+        val writeFailure = faultRepo.completeFirstLaunch(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU)
+        assertTrue(writeFailure.exceptionOrNull() is IOException)
+        assertEquals(false, repo.themeSettingsStrict.first().isFirstLaunchCompleted)
+
+        // CancellationException は再送出する
+        faultStore.failWrite = CancellationException("cancelled")
+        var cancelled = false
+        try {
+            faultRepo.completeFirstLaunch(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU)
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+
+        // 正常保存時はテーマと完了フラグを単一 edit で保存し、ホーム配置を保持する
+        faultStore.failWrite = null
+        realStore.writeCount = 0
+        assertTrue(repo.completeFirstLaunch(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU).isSuccess)
+        assertEquals(1, realStore.writeCount)
+        val completed = repo.themeSettingsStrict.first()
+        assertEquals(true, completed.isFirstLaunchCompleted)
+        assertEquals(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU, completed.themeMode)
+        assertEquals(customLayout, completed.homeTabLayout)
+
+        // 既に完了済みの場合はテーマを上書きせず、完了フラグも false へ戻さない
+        assertTrue(repo.completeFirstLaunch(com.github.stm7128.hycohyco.domain.model.AppThemeMode.HYPER_OS).isSuccess)
+        val unchanged = repo.themeSettingsStrict.first()
+        assertEquals(true, unchanged.isFirstLaunchCompleted)
+        assertEquals(com.github.stm7128.hycohyco.domain.model.AppThemeMode.MATERIAL_YOU, unchanged.themeMode)
+    }
+
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {
         private val mutex = Mutex()
         private val flow = MutableStateFlow(emptyPreferences())
+        var writeCount = 0
         override val data: Flow<Preferences> = flow
 
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
             return mutex.withLock {
+                writeCount++
                 val updated = transform(flow.value)
                 flow.value = updated
                 updated

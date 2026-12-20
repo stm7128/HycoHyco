@@ -244,13 +244,14 @@ class AccountSessionViewModelIsolationTest {
         )
         val themeRepo = object : ThemeRepository {
             override val themeSettings = themeFlow
+            override val themeSettingsStrict = themeFlow
             override val homeTabLayout = themeFlow.map { it.homeTabLayout }
             override suspend fun setThemeMode(mode: com.github.stm7128.hycohyco.domain.model.AppThemeMode) = Unit
             override suspend fun setDarkThemeConfig(config: com.github.stm7128.hycohyco.domain.model.DarkThemeConfig) = Unit
             override suspend fun setDynamicColor(enabled: Boolean) = Unit
             override suspend fun setAmoledBlack(enabled: Boolean) = Unit
             override suspend fun setBlurEnabled(enabled: Boolean) = Unit
-            override suspend fun setFirstLaunchCompleted() = Unit
+            override suspend fun completeFirstLaunch(themeMode: com.github.stm7128.hycohyco.domain.model.AppThemeMode) = Result.success(Unit)
             override suspend fun setDefaultHomeMode(mode: HomeMode) = Unit
             override suspend fun loadHomeTabLayout() = Result.success(themeFlow.value.homeTabLayout)
             override suspend fun saveHomeTabLayout(layout: HomeTabLayout, expectedBaseLayout: HomeTabLayout?) = Result.success(layout)

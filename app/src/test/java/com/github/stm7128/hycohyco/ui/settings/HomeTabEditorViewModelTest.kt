@@ -200,6 +200,7 @@ class HomeTabEditorViewModelTest {
     ) : ThemeRepository {
         private val flow = MutableStateFlow(ThemeSettings())
         override val themeSettings: Flow<ThemeSettings> = flow
+        override val themeSettingsStrict: Flow<ThemeSettings> = flow
         override val homeTabLayout: Flow<HomeTabLayout> = flow.map { it.homeTabLayout }
 
         var pendingLoad: CompletableDeferred<Result<HomeTabLayout>>? = null
@@ -212,7 +213,7 @@ class HomeTabEditorViewModelTest {
         override suspend fun setDynamicColor(enabled: Boolean) = Unit
         override suspend fun setAmoledBlack(enabled: Boolean) = Unit
         override suspend fun setBlurEnabled(enabled: Boolean) = Unit
-        override suspend fun setFirstLaunchCompleted() = Unit
+        override suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> = Result.success(Unit)
         override suspend fun setDefaultHomeMode(mode: HomeMode) = Unit
 
         override suspend fun loadHomeTabLayout(): Result<HomeTabLayout> {

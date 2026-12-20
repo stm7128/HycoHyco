@@ -11,20 +11,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
@@ -36,15 +28,13 @@ import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
 import com.github.stm7128.hycohyco.ui.common.NotificationPermissionGateState
 import com.github.stm7128.hycohyco.ui.common.NotificationPermissionRationaleDialog
 import com.github.stm7128.hycohyco.ui.common.hasNotificationPermission
-import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
 import com.github.stm7128.hycohyco.ui.main.MainShellScreen
 import com.github.stm7128.hycohyco.ui.player.LocalPipSourceRectReporter
 import com.github.stm7128.hycohyco.ui.player.PipAutoEnterCoordinator
 import com.github.stm7128.hycohyco.ui.player.PipHelper
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
-import com.github.stm7128.hycohyco.ui.setup.ThemeSetupScreen
+import com.github.stm7128.hycohyco.ui.setup.ThemeStartupGate
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -99,6 +89,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by mainViewModel.uiState.collectAsState()
+            val firstLaunchState by mainViewModel.firstLaunchState.collectAsState()
             val selectedTab by mainViewModel.selectedTab.collectAsState()
             val gestureMode by mainViewModel.gestureMode.collectAsState()
             val showShortsBottomTab by mainViewModel.showShortsBottomTab.collectAsState()
@@ -111,69 +102,48 @@ class MainActivity : ComponentActivity() {
                 LocalPipSourceRectReporter provides pipAutoEnterCoordinator::reportSourceRect,
                 LocalNotificationPermissionRequester provides ::requestNotificationPermissionIfNeeded,
             ) {
-                when (val state = uiState) {
-                    is ThemeUiState.Loading -> {
-                        // チラつき防止用の初期ローディング画面
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(rememberInitialSplashBackgroundColor())
-                        )
-                    }
-
-                    is ThemeUiState.Success -> {
-                        // 選択されたテーマ設定をアプリ全体に適用
-                        HycoTheme(themeSettings = state.settings) {
-                            Crossfade(
-                                targetState = state.settings.isFirstLaunchCompleted,
-                                label = "FirstLaunchTransition"
-                            ) { isCompleted ->
-                                if (isCompleted) {
-                                    MainShellScreen(
-                                        selectedTab = selectedTab,
-                                        onSelectTab = mainViewModel::selectTab,
-                                        themeSettings = state.settings,
-                                        onThemeModeChanged = mainViewModel::setThemeMode,
-                                        onDarkThemeConfigChanged = mainViewModel::setDarkThemeConfig,
-                                        onDynamicColorChanged = mainViewModel::setDynamicColor,
-                                        onAmoledBlackChanged = mainViewModel::setAmoledBlack,
-                                        onBlurEnabledChanged = mainViewModel::setBlurEnabled,
-                                        onDefaultHomeModeChanged = mainViewModel::setDefaultHomeMode,
-                                        gestureMode = gestureMode,
-                                        onGestureModeChanged = mainViewModel::setGestureMode,
-                                        showShortsBottomTab = showShortsBottomTab,
-                                        openedUserId = openedUserId,
-                                        onCloseUserPage = mainViewModel::closeUserPage,
-                                        onOpenUserPage = mainViewModel::openUserPage,
-                                        openedMylistId = openedMylistId,
-                                        onCloseMylist = mainViewModel::closeMylist,
-                                        onOpenMylist = mainViewModel::openMylist,
-                                        openedSeriesId = openedSeriesId,
-                                        onCloseSeries = mainViewModel::closeSeries,
-                                        onOpenSeries = mainViewModel::openSeries,
-                                        playerViewModel = playerViewModel,
-                                        shortsViewModel = shortsViewModel,
-                                        searchViewModel = searchViewModel,
-                                    )
-                                } else {
-                                    ThemeSetupScreen(
-                                        themeSettings = state.settings,
-                                        onSelectThemeMode = mainViewModel::setThemeMode,
-                                        onConfirm = mainViewModel::completeFirstLaunch
-                                    )
-                                }
+                ThemeStartupGate(
+                    uiState = uiState,
+                    firstLaunchState = firstLaunchState,
+                    onRetryLoad = mainViewModel::retryThemeObservation,
+                    onSelectDraftThemeMode = mainViewModel::selectFirstLaunchThemeMode,
+                    onConfirmFirstLaunch = mainViewModel::confirmFirstLaunch,
+                ) { settings ->
+                    MainShellScreen(
+                        selectedTab = selectedTab,
+                        onSelectTab = mainViewModel::selectTab,
+                        themeSettings = settings,
+                        onThemeModeChanged = mainViewModel::setThemeMode,
+                        onDarkThemeConfigChanged = mainViewModel::setDarkThemeConfig,
+                        onDynamicColorChanged = mainViewModel::setDynamicColor,
+                        onAmoledBlackChanged = mainViewModel::setAmoledBlack,
+                        onBlurEnabledChanged = mainViewModel::setBlurEnabled,
+                        onDefaultHomeModeChanged = mainViewModel::setDefaultHomeMode,
+                        gestureMode = gestureMode,
+                        onGestureModeChanged = mainViewModel::setGestureMode,
+                        showShortsBottomTab = showShortsBottomTab,
+                        openedUserId = openedUserId,
+                        onCloseUserPage = mainViewModel::closeUserPage,
+                        onOpenUserPage = mainViewModel::openUserPage,
+                        openedMylistId = openedMylistId,
+                        onCloseMylist = mainViewModel::closeMylist,
+                        onOpenMylist = mainViewModel::openMylist,
+                        openedSeriesId = openedSeriesId,
+                        onCloseSeries = mainViewModel::closeSeries,
+                        onOpenSeries = mainViewModel::openSeries,
+                        playerViewModel = playerViewModel,
+                        shortsViewModel = shortsViewModel,
+                        searchViewModel = searchViewModel,
+                    )
+                    NotificationPermissionRationaleDialog(
+                        feature = pendingNotificationFeature,
+                        onDismiss = { pendingNotificationFeature = null },
+                        onConfirmRequest = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
-                            NotificationPermissionRationaleDialog(
-                                feature = pendingNotificationFeature,
-                                onDismiss = { pendingNotificationFeature = null },
-                                onConfirmRequest = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                            )
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }

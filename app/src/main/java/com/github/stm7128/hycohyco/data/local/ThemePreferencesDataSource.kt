@@ -54,35 +54,17 @@ class ThemePreferencesDataSource(
                 throw exception
             }
         }
-        .map { preferences ->
-            val themeModeName = preferences[PreferencesKeys.KEY_THEME_MODE]
-            val themeMode = runCatching {
-                themeModeName?.let { AppThemeMode.valueOf(it) }
-            }.getOrNull() ?: AppThemeMode.HYPER_OS
+        .map(::readThemeSettings)
 
-            val darkConfigName = preferences[PreferencesKeys.KEY_DARK_CONFIG]
-            val darkConfig = runCatching {
-                darkConfigName?.let { DarkThemeConfig.valueOf(it) }
-            }.getOrNull() ?: DarkThemeConfig.FOLLOW_SYSTEM
-
-            val isDynamicColor = preferences[PreferencesKeys.KEY_DYNAMIC_COLOR] ?: true
-            val isAmoledBlack = preferences[PreferencesKeys.KEY_AMOLED_BLACK] ?: false
-            val isBlurEnabled = preferences[PreferencesKeys.KEY_BLUR_ENABLED] ?: true
-            val isFirstLaunchCompleted = preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] ?: false
-            val layout = readHomeTabLayout(preferences)
-
-            ThemeSettings(
-                themeMode = themeMode,
-                darkThemeConfig = darkConfig,
-                isDynamicColor = isDynamicColor,
-                isAmoledBlack = isAmoledBlack,
-                isBlurEnabled = isBlurEnabled,
-                isFirstLaunchCompleted = isFirstLaunchCompleted,
-                defaultHomeMode = layout.defaultHomeMode,
-                homeTabOrder = layout.orderedModes,
-                hiddenHomeTabs = layout.hiddenModes,
-            )
-        }
+    /**
+     * テーマ設定の変更を監視する厳格な Flow。
+     *
+     * 既存の [themeSettings] とは異なり、DataStore 読込時の [IOException] を
+     * 既定値で握りつぶさず呼び出し元へ伝播する。初回セットアップ判定で使用する。
+     */
+    val themeSettingsStrict: Flow<ThemeSettings> = dataStore.data
+        .map(::readThemeSettings)
+        .distinctUntilChanged()
 
     /**
      * ホーム上部タブ配置の変更を監視する専用 Flow。
@@ -140,10 +122,17 @@ class ThemePreferencesDataSource(
     }
 
     /**
-     * 初回セットアップ完了状態を保存する
+     * 選択されたテーマモードと初回セットアップ完了フラグを単一トランザクションで保存する。
+     *
+     * すでに完了済みの場合はテーマモードを上書きせず、完了フラグを false へ戻さない。
+     * ホームタブ配置などの他設定キーには触れない。
      */
-    suspend fun setFirstLaunchCompleted() {
+    suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> = suspendRunCatching {
         dataStore.edit { preferences ->
+            if (preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] == true) {
+                return@edit
+            }
+            preferences[PreferencesKeys.KEY_THEME_MODE] = themeMode.name
             preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] = true
         }
     }
@@ -196,6 +185,36 @@ class ThemePreferencesDataSource(
             savedLayout = normalized
         }
         savedLayout
+    }
+
+    private fun readThemeSettings(preferences: Preferences): ThemeSettings {
+        val themeModeName = preferences[PreferencesKeys.KEY_THEME_MODE]
+        val themeMode = runCatching {
+            themeModeName?.let { AppThemeMode.valueOf(it) }
+        }.getOrNull() ?: AppThemeMode.HYPER_OS
+
+        val darkConfigName = preferences[PreferencesKeys.KEY_DARK_CONFIG]
+        val darkConfig = runCatching {
+            darkConfigName?.let { DarkThemeConfig.valueOf(it) }
+        }.getOrNull() ?: DarkThemeConfig.FOLLOW_SYSTEM
+
+        val isDynamicColor = preferences[PreferencesKeys.KEY_DYNAMIC_COLOR] ?: true
+        val isAmoledBlack = preferences[PreferencesKeys.KEY_AMOLED_BLACK] ?: false
+        val isBlurEnabled = preferences[PreferencesKeys.KEY_BLUR_ENABLED] ?: true
+        val isFirstLaunchCompleted = preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] ?: false
+        val layout = readHomeTabLayout(preferences)
+
+        return ThemeSettings(
+            themeMode = themeMode,
+            darkThemeConfig = darkConfig,
+            isDynamicColor = isDynamicColor,
+            isAmoledBlack = isAmoledBlack,
+            isBlurEnabled = isBlurEnabled,
+            isFirstLaunchCompleted = isFirstLaunchCompleted,
+            defaultHomeMode = layout.defaultHomeMode,
+            homeTabOrder = layout.orderedModes,
+            hiddenHomeTabs = layout.hiddenModes,
+        )
     }
 
     private fun readHomeTabLayout(preferences: Preferences): HomeTabLayout {

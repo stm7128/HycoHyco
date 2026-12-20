@@ -56,7 +56,9 @@ fun ThemeSetupScreen(
     themeSettings: ThemeSettings,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onConfirm: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSaving: Boolean = false,
+    saveError: String? = null,
 ) {
     HycoSurface(
         modifier = modifier.fillMaxSize(),
@@ -101,6 +103,7 @@ fun ThemeSetupScreen(
                         subtitle = "Xiaomi HyperOS 風のスクワークル角丸と\nすりガラス質感のモダンなデザイン",
                         icon = HycoIcons.PhoneAndroid,
                         isSelected = themeSettings.themeMode == AppThemeMode.HYPER_OS,
+                        enabled = !isSaving,
                         onClick = { onSelectThemeMode(AppThemeMode.HYPER_OS) }
                     )
 
@@ -112,6 +115,7 @@ fun ThemeSetupScreen(
                         subtitle = "壁紙と連動する Dynamic Color と\nGoogle Pixel ライクなフラットデザイン",
                         icon = HycoIcons.ColorLens,
                         isSelected = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU,
+                        enabled = !isSaving,
                         onClick = { onSelectThemeMode(AppThemeMode.MATERIAL_YOU) }
                     )
                 }
@@ -125,11 +129,24 @@ fun ThemeSetupScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 24.dp)
+                    .padding(top = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (saveError != null) {
+                    HycoText(
+                        text = saveError,
+                        style = HycoTheme.typography.bodySmall,
+                        color = HycoTheme.colors.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                    )
+                }
                 HycoButton(
-                    text = "このスタイルで始める",
+                    text = if (isSaving) "保存中..." else "このスタイルで始める",
                     onClick = onConfirm,
+                    enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -148,6 +165,7 @@ private fun ThemeOptionCard(
     subtitle: String,
     icon: ImageVector,
     isSelected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     val borderColor = if (isSelected) {
@@ -167,6 +185,7 @@ private fun ThemeOptionCard(
             )
             .selectable(
                 selected = isSelected,
+                enabled = enabled,
                 onClick = onClick,
                 role = Role.RadioButton
             )

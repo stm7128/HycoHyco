@@ -22,6 +22,13 @@ interface ThemeRepository {
     val themeSettings: Flow<ThemeSettings>
 
     /**
+     * テーマ設定の厳格な監視 Flow。
+     *
+     * DataStore 読込失敗（`IOException` 等）を既定値で吸収せず、監視側へそのまま通知する。
+     */
+    val themeSettingsStrict: Flow<ThemeSettings>
+
+    /**
      * ホーム上部タブ配置専用の監視 Flow。
      *
      * DataStore 読込失敗（`IOException` 等）を既定値で吸収せず、監視側へそのまま通知する。
@@ -64,9 +71,11 @@ interface ThemeRepository {
     suspend fun setBlurEnabled(enabled: Boolean)
 
     /**
-     * 初回起動セットアップ完了フラグを更新する
+     * 選択されたテーマモードと初回起動セットアップ完了フラグを単一トランザクションで保存する。
+     *
+     * すでに完了済みの場合は上書きせず、失敗時は [Result.failure] を返す（キャンセルは再送出）。
      */
-    suspend fun setFirstLaunchCompleted()
+    suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit>
 
     /**
      * 起動時のデフォルトホーム画面モードを変更する

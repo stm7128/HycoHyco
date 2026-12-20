@@ -147,13 +147,14 @@ class HomeTabsDisplayTest {
         private val flow: MutableStateFlow<ThemeSettings>,
     ) : ThemeRepository {
         override val themeSettings: Flow<ThemeSettings> = flow
+        override val themeSettingsStrict: Flow<ThemeSettings> = flow
         override val homeTabLayout: Flow<HomeTabLayout> = flow.map { it.homeTabLayout }
         override suspend fun setThemeMode(mode: AppThemeMode) = Unit
         override suspend fun setDarkThemeConfig(config: DarkThemeConfig) = Unit
         override suspend fun setDynamicColor(enabled: Boolean) = Unit
         override suspend fun setAmoledBlack(enabled: Boolean) = Unit
         override suspend fun setBlurEnabled(enabled: Boolean) = Unit
-        override suspend fun setFirstLaunchCompleted() = Unit
+        override suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> = Result.success(Unit)
         override suspend fun setDefaultHomeMode(mode: HomeMode) = Unit
         override suspend fun loadHomeTabLayout() = Result.success(flow.value.homeTabLayout)
         override suspend fun saveHomeTabLayout(layout: HomeTabLayout, expectedBaseLayout: HomeTabLayout?) =

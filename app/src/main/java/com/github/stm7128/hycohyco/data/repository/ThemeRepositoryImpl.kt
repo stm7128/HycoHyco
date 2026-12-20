@@ -20,6 +20,8 @@ class ThemeRepositoryImpl(
 
     override val themeSettings: Flow<ThemeSettings> = preferencesDataSource.themeSettings
 
+    override val themeSettingsStrict: Flow<ThemeSettings> = preferencesDataSource.themeSettingsStrict
+
     override val homeTabLayout: Flow<HomeTabLayout> = preferencesDataSource.homeTabLayout
 
     override suspend fun setThemeMode(mode: AppThemeMode) {
@@ -42,8 +44,8 @@ class ThemeRepositoryImpl(
         preferencesDataSource.setBlurEnabled(enabled)
     }
 
-    override suspend fun setFirstLaunchCompleted() {
-        preferencesDataSource.setFirstLaunchCompleted()
+    override suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> {
+        return preferencesDataSource.completeFirstLaunch(themeMode)
     }
 
     override suspend fun setDefaultHomeMode(mode: HomeMode) {

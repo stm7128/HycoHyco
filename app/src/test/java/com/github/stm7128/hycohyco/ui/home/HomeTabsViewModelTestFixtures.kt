@@ -59,6 +59,8 @@ internal class FakeHomeThemeRepository : ThemeRepository {
         settingsFlow.collect { emit(it) }
     }
 
+    override val themeSettingsStrict: Flow<ThemeSettings> = settingsFlow
+
     override val homeTabLayout: Flow<HomeTabLayout> = themeSettings.map { it.homeTabLayout }
 
     suspend fun emitLayout(layout: HomeTabLayout) {
@@ -76,7 +78,7 @@ internal class FakeHomeThemeRepository : ThemeRepository {
     override suspend fun setDynamicColor(enabled: Boolean) = Unit
     override suspend fun setAmoledBlack(enabled: Boolean) = Unit
     override suspend fun setBlurEnabled(enabled: Boolean) = Unit
-    override suspend fun setFirstLaunchCompleted() = Unit
+    override suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> = Result.success(Unit)
     override suspend fun setDefaultHomeMode(mode: HomeMode) = Unit
     override suspend fun loadHomeTabLayout(): Result<HomeTabLayout> = Result.success(HomeTabLayout())
     override suspend fun saveHomeTabLayout(layout: HomeTabLayout, expectedBaseLayout: HomeTabLayout?): Result<HomeTabLayout> =

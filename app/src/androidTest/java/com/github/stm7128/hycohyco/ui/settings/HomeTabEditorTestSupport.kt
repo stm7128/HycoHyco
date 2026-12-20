@@ -30,6 +30,7 @@ internal class FakeAndroidTestThemeRepository(
         )
     )
     override val themeSettings: Flow<ThemeSettings> = settingsFlow
+    override val themeSettingsStrict: Flow<ThemeSettings> = settingsFlow
     override val homeTabLayout: Flow<HomeTabLayout> = settingsFlow.map { it.homeTabLayout }
 
     override suspend fun setThemeMode(mode: AppThemeMode) = Unit
@@ -37,7 +38,7 @@ internal class FakeAndroidTestThemeRepository(
     override suspend fun setDynamicColor(enabled: Boolean) = Unit
     override suspend fun setAmoledBlack(enabled: Boolean) = Unit
     override suspend fun setBlurEnabled(enabled: Boolean) = Unit
-    override suspend fun setFirstLaunchCompleted() = Unit
+    override suspend fun completeFirstLaunch(themeMode: AppThemeMode): Result<Unit> = Result.success(Unit)
     override suspend fun setDefaultHomeMode(mode: HomeMode) {
         val next = HomeTabLayout.resolve(storedLayout.orderedModes, storedLayout.hiddenModes, mode)
         storedLayout = next
