@@ -43,6 +43,8 @@ data class BackupThemeDto(
     val isAmoledBlack: Boolean = false,
     val isBlurEnabled: Boolean = true,
     val defaultHomeMode: String? = null,
+    val homeTabOrder: List<String>? = null,
+    val hiddenHomeTabs: List<String>? = null,
 )
 
 @Serializable

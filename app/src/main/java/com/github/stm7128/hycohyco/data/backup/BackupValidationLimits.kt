@@ -21,6 +21,19 @@ internal const val MIN_BACKUP_DOUBLE_TAP_SEEK_SECONDS = 5
 internal const val MAX_BACKUP_DOUBLE_TAP_SEEK_SECONDS = 60
 internal const val MIN_BACKUP_NG_SCORE_THRESHOLD = -1_000_000
 internal const val MAX_BACKUP_NG_SCORE_THRESHOLD = 1_000_000
+internal const val MAX_BACKUP_HOME_TAB_ITEMS = 64
+internal const val MAX_BACKUP_HOME_TAB_ID_LENGTH = 64
+
+internal fun validateBackupThemeTabFields(theme: BackupThemeDto) {
+    theme.homeTabOrder?.let { order ->
+        require(order.size <= MAX_BACKUP_HOME_TAB_ITEMS) { "ホームタブ順序の項目数が上限を超えています" }
+        require(order.all { it.length <= MAX_BACKUP_HOME_TAB_ID_LENGTH }) { "ホームタブ識別子が長すぎます" }
+    }
+    theme.hiddenHomeTabs?.let { hidden ->
+        require(hidden.size <= MAX_BACKUP_HOME_TAB_ITEMS) { "非表示ホームタブの項目数が上限を超えています" }
+        require(hidden.all { it.length <= MAX_BACKUP_HOME_TAB_ID_LENGTH }) { "非表示ホームタブ識別子が長すぎます" }
+    }
+}
 
 // 動画長・再生位置の上限（7日）。通常の動画を切り捨てない広い範囲にする
 internal const val MAX_BACKUP_DURATION_MS = 7L * 24 * 60 * 60 * 1_000

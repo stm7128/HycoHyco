@@ -15,7 +15,7 @@ import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
-import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import kotlinx.coroutines.flow.first
@@ -27,6 +27,8 @@ private object BackupPreferenceKeys {
     val AMOLED_BLACK = booleanPreferencesKey("is_amoled_black")
     val BLUR_ENABLED = booleanPreferencesKey("is_blur_enabled")
     val DEFAULT_HOME_MODE = stringPreferencesKey("default_home_mode")
+    val HOME_TAB_ORDER = stringPreferencesKey("home_tab_order")
+    val HOME_TAB_HIDDEN = stringSetPreferencesKey("home_tab_hidden")
 
     val GESTURE_MODE = stringPreferencesKey("player_gesture_mode")
     val AUTOPLAY_ENABLED = booleanPreferencesKey("is_autoplay_enabled")
@@ -52,7 +54,8 @@ private object BackupPreferenceKeys {
     val NG_REGEX_PATTERNS = stringSetPreferencesKey("ng_regex_patterns")
 
     val ALL_THEME_KEYS: List<Preferences.Key<*>> = listOf(
-        THEME_MODE, DARK_CONFIG, DYNAMIC_COLOR, AMOLED_BLACK, BLUR_ENABLED, DEFAULT_HOME_MODE
+        THEME_MODE, DARK_CONFIG, DYNAMIC_COLOR, AMOLED_BLACK, BLUR_ENABLED,
+        DEFAULT_HOME_MODE, HOME_TAB_ORDER, HOME_TAB_HIDDEN,
     )
     val ALL_PLAYER_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
         GESTURE_MODE, AUTOPLAY_ENABLED, DOUBLE_TAP_SEEK_SECONDS, USE_NICOVIDEO_GAY,
@@ -112,8 +115,28 @@ internal object BackupPreferencesCoordinator {
                 prefs[BackupPreferenceKeys.DYNAMIC_COLOR] = root.themeSettings.isDynamicColor
                 prefs[BackupPreferenceKeys.AMOLED_BLACK] = root.themeSettings.isAmoledBlack
                 prefs[BackupPreferenceKeys.BLUR_ENABLED] = root.themeSettings.isBlurEnabled
-                root.themeSettings.defaultHomeMode?.let {
-                    prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = HomeMode.fromName(it).name
+                val incomingOrder = root.themeSettings.homeTabOrder
+                val incomingHidden = root.themeSettings.hiddenHomeTabs
+                val incomingDefault = root.themeSettings.defaultHomeMode
+                if (incomingOrder != null && incomingHidden != null) {
+                    val baseDefault = incomingDefault ?: prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE]
+                    val resolved = HomeTabLayout.resolveFromIds(
+                        orderedModeNames = incomingOrder,
+                        hiddenModeNames = incomingHidden.toSet(),
+                        defaultHomeModeName = baseDefault,
+                    )
+                    prefs[BackupPreferenceKeys.HOME_TAB_ORDER] = resolved.encodeOrder()
+                    prefs[BackupPreferenceKeys.HOME_TAB_HIDDEN] = resolved.encodeHiddenModes()
+                    if (incomingDefault != null || prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] != resolved.defaultHomeMode.name) {
+                        prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
+                    }
+                } else if (incomingDefault != null) {
+                    val resolved = HomeTabLayout.resolveFromStorage(
+                        orderedModeNames = prefs[BackupPreferenceKeys.HOME_TAB_ORDER],
+                        hiddenModeNames = prefs[BackupPreferenceKeys.HOME_TAB_HIDDEN],
+                        defaultHomeModeName = incomingDefault,
+                    )
+                    prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
                 }
             }
         }

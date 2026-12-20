@@ -221,6 +221,7 @@ class BackupManager(
             )
         }
 
+        val layout = theme.homeTabLayout
         return BackupRootDto(
             version = 1,
             exportedAt = System.currentTimeMillis(),
@@ -230,7 +231,9 @@ class BackupManager(
                 isDynamicColor = theme.isDynamicColor,
                 isAmoledBlack = theme.isAmoledBlack,
                 isBlurEnabled = theme.isBlurEnabled,
-                defaultHomeMode = theme.defaultHomeMode.name,
+                defaultHomeMode = layout.defaultHomeMode.name,
+                homeTabOrder = layout.orderedModes.map { it.name },
+                hiddenHomeTabs = layout.hiddenModes.map { it.name },
             ),
             playerSettings = BackupPlayerDto(
                 gestureMode = gesture.name,

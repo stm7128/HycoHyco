@@ -4,6 +4,7 @@ import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import kotlinx.coroutines.flow.Flow
@@ -45,5 +46,19 @@ class ThemeRepositoryImpl(
 
     override suspend fun setDefaultHomeMode(mode: HomeMode) {
         preferencesDataSource.setDefaultHomeMode(mode)
+    }
+
+    override suspend fun loadHomeTabLayout(): Result<HomeTabLayout> {
+        return preferencesDataSource.loadHomeTabLayout()
+    }
+
+    override suspend fun saveHomeTabLayout(
+        layout: HomeTabLayout,
+        expectedBaseLayout: HomeTabLayout?,
+    ): Result<HomeTabLayout> {
+        return preferencesDataSource.saveHomeTabLayout(
+            layout = layout,
+            expectedBaseLayout = expectedBaseLayout,
+        )
     }
 }

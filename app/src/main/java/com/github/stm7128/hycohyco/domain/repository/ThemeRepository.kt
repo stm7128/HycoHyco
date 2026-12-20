@@ -3,8 +3,16 @@ package com.github.stm7128.hycohyco.domain.repository
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * ホームタブ配置の保存時に、編集開始時の基準状態から他の操作により設定が変更されていたことを表す競合例外。
+ */
+class HomeTabLayoutConflictException(
+    message: String = "ホームタブ設定が他の操作により変更されました。最新の設定を再読込してください",
+) : IllegalStateException(message)
 
 /**
  * テーマ設定の取得・更新を司るリポジトリインターフェース
@@ -55,6 +63,26 @@ interface ThemeRepository {
 
     /**
      * 起動時のデフォルトホーム画面モードを変更する
+     *
+     * 現在のホームタブ表示設定に基づき、非表示タブが指定された場合は表示順先頭へ補正する。
      */
     suspend fun setDefaultHomeMode(mode: HomeMode)
+
+    /**
+     * 永続化ストレージから現在の正規化済みホームタブ配置を直接読み込む。
+     *
+     * 読込失敗時は暫定値を返さず失敗の [Result] を返す。
+     */
+    suspend fun loadHomeTabLayout(): Result<HomeTabLayout>
+
+    /**
+     * ホームタブの並び順・非表示設定・起動先を検証のうえ単一トランザクションで保存する。
+     *
+     * [expectedBaseLayout] が非 null の場合、保存直前の設定値が一致するか照合し、
+     * 競合時は上書きせず [HomeTabLayoutConflictException] を含む失敗の [Result] を返す。
+     */
+    suspend fun saveHomeTabLayout(
+        layout: HomeTabLayout,
+        expectedBaseLayout: HomeTabLayout? = null,
+    ): Result<HomeTabLayout>
 }

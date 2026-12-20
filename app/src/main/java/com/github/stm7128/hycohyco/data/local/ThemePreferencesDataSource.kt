@@ -6,12 +6,17 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.domain.repository.HomeTabLayoutConflictException
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -33,6 +38,8 @@ class ThemePreferencesDataSource(
         val KEY_BLUR_ENABLED = booleanPreferencesKey("is_blur_enabled")
         val KEY_FIRST_LAUNCH_COMPLETED = booleanPreferencesKey("is_first_launch_completed")
         val KEY_DEFAULT_HOME_MODE = stringPreferencesKey("default_home_mode")
+        val KEY_HOME_TAB_ORDER = stringPreferencesKey("home_tab_order")
+        val KEY_HOME_TAB_HIDDEN = stringSetPreferencesKey("home_tab_hidden")
     }
 
     /**
@@ -61,8 +68,7 @@ class ThemePreferencesDataSource(
             val isAmoledBlack = preferences[PreferencesKeys.KEY_AMOLED_BLACK] ?: false
             val isBlurEnabled = preferences[PreferencesKeys.KEY_BLUR_ENABLED] ?: true
             val isFirstLaunchCompleted = preferences[PreferencesKeys.KEY_FIRST_LAUNCH_COMPLETED] ?: false
-            val homeModeName = preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE]
-            val defaultHomeMode = HomeMode.fromName(homeModeName)
+            val layout = readHomeTabLayout(preferences)
 
             ThemeSettings(
                 themeMode = themeMode,
@@ -71,7 +77,9 @@ class ThemePreferencesDataSource(
                 isAmoledBlack = isAmoledBlack,
                 isBlurEnabled = isBlurEnabled,
                 isFirstLaunchCompleted = isFirstLaunchCompleted,
-                defaultHomeMode = defaultHomeMode
+                defaultHomeMode = layout.defaultHomeMode,
+                homeTabOrder = layout.orderedModes,
+                hiddenHomeTabs = layout.hiddenModes,
             )
         }
 
@@ -130,11 +138,60 @@ class ThemePreferencesDataSource(
     }
 
     /**
-     * 起動時のデフォルトホーム画面モード (ランキング / フォロー新着) を保存する
+     * 起動時のデフォルトホーム画面モードを現在の表示配置に合わせて検証し保存する
      */
     suspend fun setDefaultHomeMode(mode: HomeMode) {
         dataStore.edit { preferences ->
-            preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE] = mode.name
+            val current = readHomeTabLayout(preferences)
+            val resolved = HomeTabLayout.resolve(
+                orderedModes = current.orderedModes,
+                hiddenModes = current.hiddenModes,
+                defaultHomeMode = mode,
+            )
+            preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
         }
+    }
+
+    /**
+     * 永続化ストレージから現在のホームタブ配置を直接読み込む。
+     *
+     * 読込失敗時は暫定値を返さず失敗の [Result] を返す。
+     */
+    suspend fun loadHomeTabLayout(): Result<HomeTabLayout> = suspendRunCatching {
+        readHomeTabLayout(dataStore.data.first())
+    }
+
+    /**
+     * ホームタブの並び順・非表示設定・起動先を検証のうえ単一トランザクションで保存する。
+     */
+    suspend fun saveHomeTabLayout(
+        layout: HomeTabLayout,
+        expectedBaseLayout: HomeTabLayout? = null,
+    ): Result<HomeTabLayout> = suspendRunCatching {
+        lateinit var savedLayout: HomeTabLayout
+        dataStore.edit { preferences ->
+            val current = readHomeTabLayout(preferences)
+            if (expectedBaseLayout != null && current != expectedBaseLayout) {
+                throw HomeTabLayoutConflictException()
+            }
+            val normalized = HomeTabLayout.resolve(
+                orderedModes = layout.orderedModes,
+                hiddenModes = layout.hiddenModes,
+                defaultHomeMode = layout.defaultHomeMode,
+            )
+            preferences[PreferencesKeys.KEY_HOME_TAB_ORDER] = normalized.encodeOrder()
+            preferences[PreferencesKeys.KEY_HOME_TAB_HIDDEN] = normalized.encodeHiddenModes()
+            preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE] = normalized.defaultHomeMode.name
+            savedLayout = normalized
+        }
+        savedLayout
+    }
+
+    private fun readHomeTabLayout(preferences: Preferences): HomeTabLayout {
+        return HomeTabLayout.resolveFromStorage(
+            orderedModeNames = preferences[PreferencesKeys.KEY_HOME_TAB_ORDER],
+            hiddenModeNames = preferences[PreferencesKeys.KEY_HOME_TAB_HIDDEN],
+            defaultHomeModeName = preferences[PreferencesKeys.KEY_DEFAULT_HOME_MODE],
+        )
     }
 }

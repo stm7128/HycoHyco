@@ -34,6 +34,9 @@ enum class DarkThemeConfig {
  * @property isAmoledBlack ダークモード時に完全な漆黒 (#000000) を適用するか
  * @property isBlurEnabled HyperOS モード時にトップ・ボトムバーへ API 33+ すりガラス効果を適用するか
  * @property isFirstLaunchCompleted 初回セットアップ（テーマ選択）が完了しているか
+ * @property defaultHomeMode 起動時に最初に表示するホームタブ
+ * @property homeTabOrder ホーム上部タブの並び順（非表示を含む全4タブ）
+ * @property hiddenHomeTabs 非表示に設定されたホーム上部タブの集合
  */
 data class ThemeSettings(
     val themeMode: AppThemeMode = AppThemeMode.HYPER_OS,
@@ -42,7 +45,9 @@ data class ThemeSettings(
     val isAmoledBlack: Boolean = false,
     val isBlurEnabled: Boolean = true,
     val isFirstLaunchCompleted: Boolean = false,
-    val defaultHomeMode: HomeMode = HomeMode.RANKING
+    val defaultHomeMode: HomeMode = HomeMode.RANKING,
+    val homeTabOrder: List<HomeMode> = HomeTabLayout.DEFAULT_ORDER,
+    val hiddenHomeTabs: Set<HomeMode> = emptySet(),
 ) {
     /**
      * 実際に描画へ適用される Dynamic Color の有効状態。
@@ -50,4 +55,14 @@ data class ThemeSettings(
      */
     val effectiveDynamicColor: Boolean
         get() = themeMode == AppThemeMode.MATERIAL_YOU && isDynamicColor
+
+    /**
+     * 並び順・非表示集合・起動先を正規化したホーム上部タブレイアウトを返す。
+     */
+    val homeTabLayout: HomeTabLayout
+        get() = HomeTabLayout.resolve(
+            orderedModes = homeTabOrder,
+            hiddenModes = hiddenHomeTabs,
+            defaultHomeMode = defaultHomeMode,
+        )
 }

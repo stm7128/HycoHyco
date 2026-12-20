@@ -30,6 +30,7 @@ internal fun prepareValidatedBackup(
     require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴の合計件数が上限を超えています" }
     val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
     require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
+    validateBackupThemeTabFields(root.themeSettings)
     return sanitizeBackupPayload(root, presentSections)
 }
 
