@@ -67,7 +67,7 @@ class HomeTabEditorSheetTest {
         composeRule.onNodeWithContentDescription("ショートを下へ").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("ランキングの並び替えハンドル").assertIsDisplayed()
 
-        // 1. ポインター操作で先頭「おすすめ」を末尾「ショート」の下へドラッグ（誤閉鎖もしない）
+        // 1. ポインター操作（複数 MOVE）で先頭「おすすめ」を末尾「ショート」の下へドラッグ（誤閉鎖もしない）
         val deltaToBottom = (composeRule.rowCenterY(HomeMode.SHORTS) - composeRule.rowCenterY(HomeMode.RECOMMEND)) + 30f
         composeRule.dragHandleVertically(HomeMode.RECOMMEND, totalDeltaY = deltaToBottom)
         assertTrue(vm.uiState.value.isVisible)
@@ -78,7 +78,20 @@ class HomeTabEditorSheetTest {
         composeRule.onNodeWithTag(HomeTabEditorTags.ANNOUNCEMENT)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
 
-        // 2. ポインター操作で末尾へ移った「おすすめ」を再び先頭へ戻す
+        // 1b. 高速な単発 MOVE（R01 回帰）で末尾「おすすめ」を先頭へ一気に戻す
+        val singleMoveBackDelta = (composeRule.rowCenterY(HomeMode.RANKING) - composeRule.rowCenterY(HomeMode.RECOMMEND)) - 30f
+        composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = singleMoveBackDelta)
+        assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
+
+        // 1c. 単発 MOVE で隣の1項目のみ越えて確定できること
+        val singleNeighborDelta = (composeRule.rowCenterY(HomeMode.RANKING) - composeRule.rowCenterY(HomeMode.RECOMMEND)) + 20f
+        composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = singleNeighborDelta)
+        assertEquals(
+            listOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS),
+            vm.uiState.value.draftLayout.orderedModes,
+        )
+
+        // 2. 元に戻す（複数 MOVE）
         val deltaBackToTop = (composeRule.rowCenterY(HomeMode.RANKING) - composeRule.rowCenterY(HomeMode.RECOMMEND)) - 30f
         composeRule.dragHandleVertically(HomeMode.RECOMMEND, totalDeltaY = deltaBackToTop)
         assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
@@ -87,6 +100,11 @@ class HomeTabEditorSheetTest {
         val deltaCancel = composeRule.rowCenterY(HomeMode.FOLLOW) - composeRule.rowCenterY(HomeMode.RECOMMEND)
         composeRule.dragHandleVertically(HomeMode.RECOMMEND, totalDeltaY = deltaCancel, cancel = true)
         assertTrue(vm.uiState.value.isVisible)
+        assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
+
+        // 3b. スロップ未満で離した場合・スロップ到達前にキャンセルした場合も順序を変更しない
+        composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = 4f)
+        composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = 4f, cancel = true)
         assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
 
         // 4. 非表示行（ランキング・フォロー新着）をスイッチで隠し、起動先変更予告を確認
