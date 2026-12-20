@@ -386,8 +386,11 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `HomeViewModel.kt` | おすすめ・ランキング（期間切替）・フォロー新着（カーソル追加読込）・ショートフィードの状態管理 |
+| `HomeTabsUiState.kt` | ホーム上部タブの表示一覧・選択状態モデル、配置継続監視、初回/変更時の遷移解決 |
 | `HomeSessionOperations.kt` | `AccountSessionTracker` によるホーム画面セッション監視・個人化フィード初期化・フォロー補完拡張 |
-| `HomeScreen.kt` | ホーム画面タブ切替・ランキング表示＆各フィードコンテナ |
+| `HomeTabBar.kt` | 表示設定に基づく上部タブ列（1件時は省略）と配置読込失敗時の再試行バナー |
+| `HomeRankingContent.kt` | ホーム「ランキング」タブの動画 ID 直接入力・ジャンル/期間選択・ランキング一覧 UI |
+| `HomeScreen.kt` | ホーム画面タブ状態解決・フィードコンテナ |
 | `HomeRecommendFeedView.kt` | パーソナライズ「おすすめ」フィード（おすすめタグ抽出・理由タグ付きカード） |
 | `HomeFollowFeedView.kt` | フォロー中投稿者の新着動画フィード＆共通ヘッダー更新ボタン `HomeRefreshButton` |
 | `HomeShortsFeedView.kt` | 9:16 縦型 2 列グリッドのショート動画フィード |

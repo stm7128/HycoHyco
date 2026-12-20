@@ -5,9 +5,12 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 
 ## Interface
 - `[HomeViewModel.kt:HomeRankingUiState]` - Sealed UI state (`Loading`, `Success`, `Error`) for the genre ranking tab.
+- `[HomeTabsUiState.kt:HomeTabsUiState]`, `[HomeTabsUiState.kt:resolveHomeTabLayoutTransition]`, `[HomeTabsUiState.kt:observeHomeTabLayoutInternal]` - ホーム上部タブの表示対象列・選択中 ID・配置準備状態をまとめる UI 状態と、設定監視・初回確定/変更遷移・フィード起動制御拡張。
 - `[HomeSessionOperations.kt]` - `AccountSessionTracker` によるセッション監視・切替時フィードリセット・フォロータイムライン詳細補完（`enrichFollowFeedInternal`）拡張。
-- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`（注入可能な `scope` 統一）。
-- `[HomeScreen.kt:HomeScreen]` - Root home composable switching between `HomeMode` tabs and providing direct video ID playback input under `HomeMode.RANKING`.
+- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `tabsUiState`, `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `retryTabLayoutObservation`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`（注入可能な `scope` 統一）。
+- `[HomeTabBar.kt:HomeTabBar]`, `[HomeTabBar.kt:HomeScreenTags]` - 表示タブ数に応じたタブ列表示（1件時は省略）およびタブ配置読込エラー時の再試行バナー。
+- `[HomeRankingContent.kt:HomeRankingContent]` - 人気ランキングヘッダー・動画 ID 直接指定・ジャンル/期間選択・ランキング一覧コンポーザブル。
+- `[HomeScreen.kt:HomeScreen]` - Root home composable resolving tab bar and feed content from `tabsUiState`.
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` - Recommended videos feed with horizontal recommended tag chips and per-item reason tag badges.
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Logged-in follow timeline feed (or login prompt when unauthenticated).
 - `[HomeFollowFeedView.kt:HomeRefreshButton]` - `internal` shared header refresh button displaying a spinner during loading.
@@ -15,16 +18,16 @@ Implements the main Home screen of HycoHyco, presenting four video discovery fee
 - Subdirectories: None.
 
 ## Invariants
-- `[HomeViewModel.kt:HomeViewModel.init]` - Reads `themeRepository?.themeSettings?.first()?.defaultHomeMode` (defaulting to `HomeMode.RANKING`) before dispatching the first feed request, preventing unnecessary ranking fetches when another default tab is configured.
+- `[HomeViewModel.kt:HomeViewModel.init]` - `themeRepository?.themeSettings` の `homeTabLayout` を継続監視し、初回設定到着前（`isLayoutReady == false`）は暫定ランキング取得や手動切替を行わない。設定変更時は閲覧中タブが残っていれば維持して再取得せず、消えた場合のみ有効な起動先へ移る。非表示タブ ID への手動選択や設定監視失敗後の暫定復帰にも対応し、`themeRepository == null` 構成は既定値で開始する。
 - `[HomeViewModel.kt:HomeViewModel.selectGenre]` / `[HomeViewModel.kt:HomeViewModel.selectTerm]` - Skip network reloads when the requested genre/term is already selected and `uiState` is `HomeRankingUiState.Success`.
 - `[HomeViewModel.kt:HomeViewModel.loadRanking]` / `[HomeViewModel.kt:HomeViewModel.loadRecommendFeed]` / `[HomeViewModel.kt:HomeViewModel.loadShortsFeed]` / `[HomeViewModel.kt:HomeViewModel.loadFollowFeed]` - Cancel any prior in-flight `Job` (`rankingJob`, `recommendJob`, `shortsJob`, `followJob`) before launching a new fetch; `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` similarly cancels `enrichJob`.
 - `[HomeViewModel.kt:HomeViewModel.enrichFollowFeed]` - Requests `videoRepository.getVideoSummaries` only for items with `viewCounter <= 0` absent from `videoSummaryCache`, and `[HomeViewModel.kt:HomeViewModel.mergeFollowSummary]` preserves non-blank, non-`ID:` owner names.
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Gates timeline rendering behind `isUserLoggedIn`; when false, renders an actionable login prompt (`LocalLoginLauncher`) instead of feed items.
-- `[HomeScreen.kt]` / `[HomeRecommendFeedView.kt]` / `[HomeFollowFeedView.kt]` / `[HomeShortsFeedView.kt]` - 進捗表示・テキストボタン・配色のすべてに `HycoProgressIndicator`・`HycoTextButton`・`HycoTheme.colors` を使用する（Stage 4 隔離準拠）。
+- `[HomeScreen.kt]` / `[HomeTabBar.kt]` / `[HomeRankingContent.kt]` / `[HomeRecommendFeedView.kt]` / `[HomeFollowFeedView.kt]` / `[HomeShortsFeedView.kt]` - 進捗表示・テキストボタン・配色のすべてに `HycoProgressIndicator`・`HycoTextButton`・`HycoTheme.colors` を使用する（Stage 4 隔離準拠）。
 - `[HomeRecommendFeedView.kt:HomeRecommendFeedView]` / `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Route clicks on short items (`video.isShort`) to `onOpenShort` with the filtered short queue and regular videos to `onPlayVideo`.
 
 ## Side Effects
-- `[HomeViewModel.kt:HomeViewModel]` - Collects `themeRepository?.themeSettings` once and observes `sessionTracker.state` continuously in `scope`（セッション切替時は `recommendFeed` / おすすめタグ / `followFeed` / `shortsFeed` と進行中 Job を即座にクリアしてから必要に応じ再取得し、推奨取得に失敗しても旧アカウントの結果を残さない）。
+- `[HomeViewModel.kt:HomeViewModel]` - `themeRepository?.themeSettings` の `homeTabLayout` 変更を継続監視し、`sessionTracker.state` と協調してセッション切替時は非表示分を含め `recommendFeed` / おすすめタグ / `followFeed` / `shortsFeed` と進行中 Job を即座にクリアしてから必要に応じ再取得する（ランキングのジャンル・期間条件は保持し、推奨取得に失敗しても旧アカウントの結果を残さない）。
 - `[HomeViewModel.kt:HomeViewModel]` - Executes network requests via `videoRepository` (`getHomeRecommendFeed`, `getRecommendedShorts`, `getGenreRanking`, `getVideoSummaries` with `SessionRequestGuard`) and `cloudLibraryRepository` (`getFollowFeed`).
 - `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `[BoundedSummaryCache]` (`maxEntries = 500` LRU, cleared on session switch), mutates `MutableStateFlow` states, and writes logs via `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogE]`.
 

@@ -20,8 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 
 sealed interface HomeRankingUiState {
     data object Loading : HomeRankingUiState
@@ -36,7 +36,7 @@ class HomeViewModel(
     internal val videoRepository: VideoRepository,
     private val authRepository: AuthRepository? = null,
     private val cloudLibraryRepository: CloudLibraryRepository? = null,
-    private val themeRepository: ThemeRepository? = null,
+    internal val themeRepository: ThemeRepository? = null,
     accountSessionTracker: AccountSessionTracker? = null,
     requestScope: CoroutineScope? = null,
 ) : ViewModel() {
@@ -44,6 +44,9 @@ class HomeViewModel(
     internal val scope = requestScope ?: viewModelScope
     internal val sessionTracker: AccountSessionTracker =
         accountSessionTracker ?: AccountSessionTracker(authRepository = authRepository, scope = scope)
+
+    private val _tabsUiState = MutableStateFlow(HomeTabsUiState())
+    val tabsUiState: StateFlow<HomeTabsUiState> = _tabsUiState.asStateFlow()
 
     private val _homeMode = MutableStateFlow(HomeMode.RANKING)
     val homeMode: StateFlow<HomeMode> = _homeMode.asStateFlow()
@@ -92,6 +95,8 @@ class HomeViewModel(
 
     internal var hasAppliedInitialMode = false
     internal var lastSessionGeneration: Long? = null
+    internal var latestLayout: HomeTabLayout = HomeTabLayout()
+    internal var layoutObserveJob: Job? = null
     private var rankingJob: Job? = null
     private var recommendJob: Job? = null
     private var followJob: Job? = null
@@ -104,18 +109,25 @@ class HomeViewModel(
         // 先にセッション購読を開始し、初期タブ判定前にログイン状態を同期する
         observeAccountSession()
 
-        // 設定された初期ホームタブを優先読み込み（ランキング先行通信の無駄を根絶）
-        scope.launch {
-            val initialMode = themeRepository?.themeSettings?.first()?.defaultHomeMode ?: HomeMode.RANKING
-            _homeMode.value = initialMode
-            hasAppliedInitialMode = true
-            when (initialMode) {
-                HomeMode.RANKING -> loadRanking(RankingGenre.ALL, RankingTerm.WEEKLY)
-                HomeMode.RECOMMEND -> loadRecommendFeed()
-                HomeMode.FOLLOW -> if (_isUserLoggedIn.value) loadFollowFeed()
-                HomeMode.SHORTS -> loadShortsFeed()
-            }
+        // タブ配置確定前の暫定ランキング取得を防ぎ、設定変更にも追従する
+        if (themeRepository == null) {
+            applyResolvedTabLayoutInternal(layout = HomeTabLayout(), layoutError = null)
+        } else {
+            observeHomeTabLayoutInternal()
         }
+    }
+
+    /**
+     * 設定監視が失敗した場合にホームタブ設定の再購読を試みる。
+     */
+    fun retryTabLayoutObservation() {
+        if (themeRepository == null) return
+        observeHomeTabLayoutInternal()
+    }
+
+    internal fun commitTabsUiState(nextState: HomeTabsUiState) {
+        _tabsUiState.value = nextState
+        _homeMode.value = nextState.selectedMode
     }
 
     internal fun setLoggedInState(loggedIn: Boolean) {
@@ -143,30 +155,35 @@ class HomeViewModel(
         _shortsError.value = null
     }
 
+    internal fun isRankingRequestActive(): Boolean = rankingJob?.isActive == true
+
     fun selectHomeMode(mode: HomeMode) {
-        _homeMode.value = mode
-        when (mode) {
-            HomeMode.RECOMMEND -> if (_recommendFeed.value.videos.isEmpty()) loadRecommendFeed()
-            HomeMode.FOLLOW -> if (_isUserLoggedIn.value && _followFeed.value.isEmpty()) loadFollowFeed()
-            HomeMode.SHORTS -> if (_shortsFeed.value.isEmpty()) loadShortsFeed()
-            HomeMode.RANKING -> if (_uiState.value !is HomeRankingUiState.Success) loadRanking(_selectedGenre.value, _selectedTerm.value)
-        }
+        val currentTabs = _tabsUiState.value
+        if (!currentTabs.isLayoutReady || mode !in currentTabs.visibleModes) return
+        commitTabsUiState(currentTabs.copy(selectedMode = mode))
+        ensureFeedLoadedForMode(mode)
     }
 
     fun selectGenre(genre: RankingGenre) {
+        val currentTabs = _tabsUiState.value
+        if (!currentTabs.isLayoutReady || HomeMode.RANKING !in currentTabs.visibleModes) return
         if (_selectedGenre.value == genre && _uiState.value is HomeRankingUiState.Success) return
         _selectedGenre.value = genre
         loadRanking(genre, _selectedTerm.value)
     }
 
     fun selectTerm(term: RankingTerm) {
+        val currentTabs = _tabsUiState.value
+        if (!currentTabs.isLayoutReady || HomeMode.RANKING !in currentTabs.visibleModes) return
         if (_selectedTerm.value == term && _uiState.value is HomeRankingUiState.Success) return
         _selectedTerm.value = term
         loadRanking(_selectedGenre.value, term)
     }
 
     fun refresh() {
-        when (_homeMode.value) {
+        val currentTabs = _tabsUiState.value
+        if (!currentTabs.isLayoutReady || currentTabs.selectedMode !in currentTabs.visibleModes) return
+        when (currentTabs.selectedMode) {
             HomeMode.RECOMMEND -> loadRecommendFeed()
             HomeMode.RANKING -> loadRanking(
                 genre = _selectedGenre.value,
@@ -244,7 +261,7 @@ class HomeViewModel(
         }
     }
 
-    private fun loadRanking(
+    internal fun loadRanking(
         genre: RankingGenre,
         term: RankingTerm,
         keepExistingContent: Boolean = false

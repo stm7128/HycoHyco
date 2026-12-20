@@ -6,11 +6,16 @@ import com.github.stm7128.hycohyco.domain.model.CloudHistoryPage
 import com.github.stm7128.hycohyco.domain.model.CloudMylist
 import com.github.stm7128.hycohyco.domain.model.CloudWatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.HomeMode
+import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.LikeResult
 import com.github.stm7128.hycohyco.domain.model.TagBatchMutationResult
 import com.github.stm7128.hycohyco.domain.model.TagMutationOperation
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionMismatchException
+import com.github.stm7128.hycohyco.domain.model.RankingGenre
+import com.github.stm7128.hycohyco.domain.model.RankingTerm
+import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.ui.home.HomeViewModel
 import com.github.stm7128.hycohyco.ui.library.HistorySubTab
 import com.github.stm7128.hycohyco.ui.library.LibrarySubTab
@@ -220,5 +225,62 @@ class AccountSessionViewModelIsolationTest {
         vm.togglePlaylistSheet(true)
         assertEquals(2, cloudRepo.getMylistsCallCount)
         assertEquals("Bのマイリスト", vm.uiState.value.userMylists.single().name)
+    }
+
+    @Test
+    fun `HomeViewModelはカスタムタブ配置でのセッション切替時に非表示分を含め旧データを破棄しランキング条件を保つ`() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val authRepo = MutableAuthRepo(sessionTestUser(1L, "cookieA"))
+        val tracker = AccountSessionTracker(authRepo, scope)
+        val videoRepo = SessionVideoStub()
+        val cloudRepo = SessionCloudStub()
+        val themeFlow = kotlinx.coroutines.flow.MutableStateFlow(
+            ThemeSettings(
+                defaultHomeMode = HomeMode.SHORTS,
+                homeTabOrder = listOf(HomeMode.SHORTS, HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW),
+                hiddenHomeTabs = emptySet(),
+            )
+        )
+        val themeRepo = object : ThemeRepository {
+            override val themeSettings = themeFlow
+            override suspend fun setThemeMode(mode: com.github.stm7128.hycohyco.domain.model.AppThemeMode) = Unit
+            override suspend fun setDarkThemeConfig(config: com.github.stm7128.hycohyco.domain.model.DarkThemeConfig) = Unit
+            override suspend fun setDynamicColor(enabled: Boolean) = Unit
+            override suspend fun setAmoledBlack(enabled: Boolean) = Unit
+            override suspend fun setBlurEnabled(enabled: Boolean) = Unit
+            override suspend fun setFirstLaunchCompleted() = Unit
+            override suspend fun setDefaultHomeMode(mode: HomeMode) = Unit
+            override suspend fun loadHomeTabLayout() = Result.success(themeFlow.value.homeTabLayout)
+            override suspend fun saveHomeTabLayout(layout: HomeTabLayout, expectedBaseLayout: HomeTabLayout?) = Result.success(layout)
+        }
+
+        val vm = HomeViewModel(
+            videoRepository = videoRepo,
+            authRepository = authRepo,
+            cloudLibraryRepository = cloudRepo,
+            themeRepository = themeRepo,
+            accountSessionTracker = tracker,
+            requestScope = scope,
+        )
+
+        vm.selectHomeMode(HomeMode.RECOMMEND)
+        assertEquals(listOf("smRecA"), vm.recommendFeed.value.videos.map { it.video.contentId })
+        vm.selectHomeMode(HomeMode.RANKING)
+        vm.selectGenre(RankingGenre.GAME)
+        vm.selectTerm(RankingTerm.MONTHLY)
+
+        // RECOMMEND を非表示にしてからアカウント B へ切替 → 非表示分の旧データも破棄されランキング条件は維持される
+        themeFlow.value = ThemeSettings(
+            defaultHomeMode = HomeMode.RANKING,
+            homeTabOrder = listOf(HomeMode.SHORTS, HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW),
+            hiddenHomeTabs = setOf(HomeMode.RECOMMEND),
+        )
+        authRepo.session.value = sessionTestUser(2L, "cookieB")
+
+        assertTrue(vm.recommendFeed.value.videos.isEmpty())
+        assertTrue(vm.shortsFeed.value.isEmpty())
+        assertEquals(RankingGenre.GAME, vm.selectedGenre.value)
+        assertEquals(RankingTerm.MONTHLY, vm.selectedTerm.value)
+        assertEquals(HomeMode.RANKING, vm.tabsUiState.value.selectedMode)
     }
 }

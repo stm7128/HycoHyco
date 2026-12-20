@@ -21,14 +21,17 @@ internal fun HomeViewModel.observeAccountSession() {
             setLoggedInState(isLoggedIn)
             if (sessionChanged) {
                 resetSessionPersonalizedFeeds()
-                when (homeMode.value) {
-                    HomeMode.RECOMMEND -> loadRecommendFeed()
-                    HomeMode.SHORTS -> loadShortsFeed()
-                    HomeMode.FOLLOW -> if (isLoggedIn) loadFollowFeed()
-                    HomeMode.RANKING -> Unit
+                if (hasAppliedInitialMode) {
+                    when (homeMode.value) {
+                        HomeMode.RECOMMEND,
+                        HomeMode.SHORTS,
+                        HomeMode.FOLLOW,
+                        -> ensureFeedLoadedForMode(homeMode.value)
+                        HomeMode.RANKING -> Unit
+                    }
                 }
-            } else if (isLoggedIn && hasAppliedInitialMode && homeMode.value == HomeMode.FOLLOW && followFeed.value.isEmpty()) {
-                loadFollowFeed()
+            } else if (isLoggedIn && hasAppliedInitialMode && homeMode.value == HomeMode.FOLLOW) {
+                ensureFeedLoadedForMode(HomeMode.FOLLOW)
             }
         }
         .launchIn(scope)
