@@ -8,7 +8,7 @@
 
 1. [SettingsScreen](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsScreen.kt) が認証・再生・NG 設定の購読、保存用 scope、共有の `SettingsWatchHistorySyncViewModel` / `AppUpdateController` 参照、合成期間限定の [SettingsSearchStateHolder](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchState.kt)、および [SettingsAnchorRegistry](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAnchors.kt) を所有する。
 2. [SettingsSectionsColumn](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsSectionsColumn.kt) が先頭の検索入口ボタンと14カテゴリを非スクロール基準コンテナ内に並べる。既存セクションのライフサイクル（`BackupSection` の SAF ランチャー、`StorageSection` の計測、`SettingsAppInfoSection` の単一 `ON_RESUME` 監視、NG 入力草稿、弾幕スライダー値、同期状態）を検索の開閉や入力で破壊しない。
-3. [SettingsSearchSheet](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchSheet.kt) は `HycoModalBottomSheet` の常設 `visible` 契約を使用する。未入力時はカテゴリ一覧（自動フォーカスなし）、入力中は関連度順の一致項目と必要条件、0件時は消去ボタンを表示する。
+3. [SettingsSearchSheet](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchSheet.kt) は `HycoModalBottomSheet` の常設 `visible` 契約を使用する。未入力時はカテゴリ一覧（自動フォーカスなし）、入力中は関連度順の一致項目と必要条件、0件時は消去ボタンを表示する。Miuix `OverlayBottomSheet` の `SideEffect` ポータル遅延で古い検索語が書き戻されて IME 変換・カーソル位置・BS 長押しが壊れるのを防ぐため、入力草稿はシート内の同期 `MutableState<String>` で保持・更新し、要求ID変化（再オープン・アカウント切替）や完全閉鎖時のみ状態ホルダーの値へリセット同期する（閉鎖アニメーション中は検索語を保持する）。
 
 ## 検索ロジックと条件解決
 
@@ -40,7 +40,7 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 
 - 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
 - AndroidTest（コンパイル・APK 組み立てまで、端末未実行）:
-  - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示）
+  - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示、HyperOS での逐次連続入力・クリア・再オープン時のリセット）
   - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全48項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表4項目［Shizuku・不具合・キャッシュ削除・復元］の検索〜移動確認、12種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
   - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約］の検索〜移動と副作用非発生検証）
 - 実機確認待ち（全48項目の個別スクロール試験や TalkBack 実読み上げ・AndroidTest の端末合格は自動検証と区別する）: HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・分割画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。

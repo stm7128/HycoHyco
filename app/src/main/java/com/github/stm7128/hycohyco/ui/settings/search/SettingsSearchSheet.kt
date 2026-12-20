@@ -15,8 +15,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -87,13 +90,37 @@ fun SettingsSearchSheet(
     // 閉鎖要求ごとに不変の要求IDトークンを合成時に生成し、SideEffect 遅延や要求間の上書きを排除する
     val latestClosingRequestId by rememberUpdatedState(uiState.closingRequestId)
     val latestOnDismissFinished by rememberUpdatedState(onDismissFinished)
+    val latestIsSheetVisible by rememberUpdatedState(uiState.isSheetVisible)
+    val latestQuery by rememberUpdatedState(uiState.query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    val latestOnClearQuery by rememberUpdatedState(onClearQuery)
     val closingCallback = remember(uiState.closingRequestId) {
         uiState.closingRequestId?.let(::ClosingDismissCallback)
+    }
+
+    // Miuix OverlayBottomSheet の SideEffect ポータル経由で古い query が書き戻され、
+    // IME 変換・カーソル位置・BS 長押しが壊れるのを防ぐためシート内同期 MutableState で保持する
+    val inputQueryState = remember { mutableStateOf(uiState.query) }
+    var lastSyncedRequestId by remember { mutableLongStateOf(uiState.requestId) }
+    LaunchedEffect(uiState.requestId, uiState.isSheetVisible, uiState.closingRequestId) {
+        val requestChanged = uiState.requestId != lastSyncedRequestId
+        val fullyClosed = !uiState.isSheetVisible && uiState.closingRequestId == null
+        if (requestChanged || fullyClosed) {
+            lastSyncedRequestId = uiState.requestId
+            inputQueryState.value = latestQuery
+        }
     }
 
     LaunchedEffect(uiState.query, uiState.isSheetVisible) {
         if (uiState.isSheetVisible) {
             listState.scrollToItem(0)
+        }
+    }
+
+    val handleClearQuery: () -> Unit = {
+        if (latestIsSheetVisible) {
+            inputQueryState.value = ""
+            latestOnClearQuery()
         }
     }
 
@@ -127,8 +154,12 @@ fun SettingsSearchSheet(
                 .padding(bottom = 12.dp),
         ) {
             HycoTextField(
-                value = uiState.query,
-                onValueChange = onQueryChange,
+                value = inputQueryState.value,
+                onValueChange = { next ->
+                    if (!latestIsSheetVisible) return@HycoTextField
+                    inputQueryState.value = next
+                    latestOnQueryChange(next)
+                },
                 placeholder = "項目名やキーワードを入力",
                 singleLine = true,
                 leadingIcon = {
@@ -138,10 +169,10 @@ fun SettingsSearchSheet(
                         tint = HycoTheme.colors.onSurfaceVariant,
                     )
                 },
-                trailingIcon = if (uiState.query.isNotEmpty()) {
+                trailingIcon = if (inputQueryState.value.isNotEmpty()) {
                     {
                         HycoIconButton(
-                            onClick = onClearQuery,
+                            onClick = handleClearQuery,
                             modifier = Modifier.testTag("settings_search_clear"),
                         ) {
                             HycoIcon(
@@ -177,7 +208,7 @@ fun SettingsSearchSheet(
                 )
 
                 uiState.results.isEmpty() -> SettingsSearchEmptyState(
-                    onClearQuery = onClearQuery,
+                    onClearQuery = handleClearQuery,
                 )
 
                 else -> SettingsSearchResultsList(
