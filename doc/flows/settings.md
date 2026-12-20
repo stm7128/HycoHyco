@@ -38,9 +38,11 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 
 ## 検証先と実機未確認事項
 
-- 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`
+- 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`、`HomeTabEditorViewModelTest`、`HomeTabDragStateTest`
 - AndroidTest（コンパイル・APK 組み立てまで、端末未実行）:
   - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示、HyperOS での逐次連続入力・クリア・再オープン時のリセット）
   - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全49項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表項目［Shizuku・不具合・キャッシュ削除・復元・ホームタブ並べ替え］の検索〜移動確認、13種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
   - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約・ホームタブ検索］の検索〜移動と副作用非発生検証）
+  - `HomeTabEditorSheetTest`（両テーマでの実ポインター操作によるドラッグ並べ替え・往復・非表示行またぎ・キャンセル・誤閉鎖防止・上下ボタン併用・最後の1件非表示無効・起動先変更予告・保存後再表示・TalkBack ラベル確認）
+- ホームタブ編集シートは設定検索シートと同時表示せず、強制離脱時は編集下書きを破棄して次回保存済み値を読み直す。
 - 実機確認待ち（全49項目の個別スクロール試験や TalkBack 実読み上げ・AndroidTest の端末合格は自動検証と区別する）：HyperOS / Material You での開閉・IME との重なり、TalkBack による実際の読み上げ、各別名からの移動位置とハイライト視認性、NG 大量登録・文字拡大・横画面・小画面・分割画面・ミニプレイヤー表示、アカウント切替・回転・タブ離脱・全画面/PiP 遷移時の破棄、副作用が自動実行されないこと。
