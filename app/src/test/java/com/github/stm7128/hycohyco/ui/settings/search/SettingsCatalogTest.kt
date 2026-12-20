@@ -1,0 +1,78 @@
+package com.github.stm7128.hycohyco.ui.settings.search
+
+import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * [SettingsCatalog] の整合性・一意性・所属・表示順テスト。
+ */
+class SettingsCatalogTest {
+
+    @Test
+    fun allSettingIdsAreUniqueAndCoverEveryEnumValue() {
+        val ids = SettingsCatalog.entries.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(SettingId.entries.toSet(), ids.toSet())
+    }
+
+    @Test
+    fun allCategoriesAreNonEmptyAndMatchDisplayOrder() {
+        val byCategory = SettingsCatalog.entries.groupBy { it.categoryId }
+        assertEquals(SettingsCategoryId.entries.toSet(), byCategory.keys)
+        for (category in SettingsCategoryId.entries) {
+            assertTrue("カテゴリが空: $category", byCategory[category].orEmpty().isNotEmpty())
+        }
+
+        // entries 全体の並びがカテゴリ順と単調一致していることを確認する
+        val categoryOrdinals = SettingsCatalog.entries.map { it.categoryId.ordinal }
+        assertEquals(categoryOrdinals.sorted(), categoryOrdinals)
+        val orderIndices = SettingsCatalog.entries.map { it.orderIndex }
+        assertEquals(SettingsCatalog.entries.indices.toList(), orderIndices)
+    }
+
+    @Test
+    fun titlesAreNonBlankAndCatalogHasNoDuplicateSearchResults() {
+        for (entry in SettingsCatalog.entries) {
+            assertFalse(entry.title.isBlank())
+            assertFalse(entry.categoryTitle.isBlank())
+        }
+
+        val matcher = SettingsSearchMatcher()
+        val loggedInContext = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = true,
+            isWatchHistorySyncReady = true,
+            isAutoUpdateCheckEnabled = true,
+        )
+        val results = matcher.search("設定", loggedInContext)
+        val keys = results.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+    }
+
+    @Test
+    fun conditionalItemsResolveToReachableTargets() {
+        val hyperOsContext = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.HYPER_OS,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+        for (entry in SettingsCatalog.entries) {
+            val resolved = resolveSettingsAvailability(entry, hyperOsContext)
+            if (resolved.collapseKey == null) {
+                val executable = resolveExecutableTarget(resolved.target, hyperOsContext)
+                assertEquals("到達不能な転送先: ${entry.id}", resolved.target, executable)
+            } else {
+                assertTrue(resolved.target is SettingsSearchTarget.Category)
+            }
+        }
+    }
+}

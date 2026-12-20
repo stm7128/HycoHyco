@@ -21,6 +21,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -46,19 +49,19 @@ internal fun SettingsStorageSection(
     }
 
     val unavailable = if (isProcessing) "計測中" else "容量を取得できませんでした"
-    HycoPreferenceSection(title = "ストレージ") {
+    HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.STORAGE)) {
         HycoInfoPreference(
-            title = "オフライン保存データ",
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_OFFLINE_DOWNLOADS),
             summary = usage?.let { formatFileSize(it.offlineDownloadBytes) } ?: unavailable
         )
         HycoInfoPreference(
-            title = "一時キャッシュ・メモリ",
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_TEMPORARY_CACHE),
             summary = usage?.let {
                 "一時ファイル ${formatFileSize(it.temporaryFileBytes)} ／ サムネイルメモリ ${formatFileSize(it.thumbnailMemoryBytes)}"
             } ?: unavailable
         )
         HycoArrowPreference(
-            title = "キャッシュを削除",
+            title = SettingsCatalog.titleOf(SettingId.STORAGE_CLEAR_CACHE),
             onClick = { showConfirmation = true },
             enabled = !isProcessing
         )

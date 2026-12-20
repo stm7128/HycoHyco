@@ -13,6 +13,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSect
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSliderPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.resolveFloatOptionIndex
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 private val DANMAKU_FONT_SCALES = listOf(0.75f to "小 (75%)", 1.0f to "標準", 1.25f to "大 (125%)")
 private val DANMAKU_SPEED_SCALES = listOf(0.8f to "0.8x", 1.0f to "1.0x (標準)", 1.25f to "1.25x")
@@ -38,11 +41,11 @@ fun SettingsDanmakuSection(
     val areaModeIndex = DanmakuAreaMode.entries.indexOf(danmakuSettings.areaMode).coerceAtLeast(0)
 
     HycoPreferenceSection(
-        title = "弾幕・コメント表示設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.DANMAKU),
         modifier = modifier
     ) {
         HycoSwitchPreference(
-            title = "動画上に弾幕を表示",
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_ENABLED),
             summary = "コメントを動画映像の上にオーバーレイ描画します",
             checked = danmakuSettings.isEnabled,
             onCheckedChange = { enabled ->
@@ -51,7 +54,7 @@ fun SettingsDanmakuSection(
         )
 
         HycoSliderPreference(
-            title = "弾幕の不透明度",
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_ALPHA),
             value = alphaDraft,
             valueText = "${(alphaDraft * 100).toInt()}%",
             valueRange = 0.1f..1.0f,
@@ -62,7 +65,7 @@ fun SettingsDanmakuSection(
         )
 
         HycoDropdownPreference(
-            title = "弾幕の文字サイズ",
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_FONT_SCALE),
             items = DANMAKU_FONT_SCALES.map { it.second },
             selectedIndex = fontScaleIndex,
             onSelectedIndexChange = { index ->
@@ -73,7 +76,7 @@ fun SettingsDanmakuSection(
         )
 
         HycoDropdownPreference(
-            title = "流れる速度",
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_SPEED_SCALE),
             items = DANMAKU_SPEED_SCALES.map { it.second },
             selectedIndex = speedScaleIndex,
             onSelectedIndexChange = { index ->
@@ -84,7 +87,7 @@ fun SettingsDanmakuSection(
         )
 
         HycoDropdownPreference(
-            title = "表示領域",
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_AREA_MODE),
             summary = "字幕と重ならない表示範囲などを選べます",
             items = DanmakuAreaMode.entries.map { it.label },
             selectedIndex = areaModeIndex,

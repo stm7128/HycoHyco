@@ -7,6 +7,8 @@ import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 
 /**
@@ -21,7 +23,7 @@ internal fun SettingsAccountSection(
     modifier: Modifier = Modifier,
 ) {
     HycoPreferenceSection(
-        title = "ニコニコアカウント",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.ACCOUNT),
         modifier = modifier,
     ) {
         NicoAccountCard(

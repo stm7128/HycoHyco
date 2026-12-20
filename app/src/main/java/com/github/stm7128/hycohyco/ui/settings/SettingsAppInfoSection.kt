@@ -27,6 +27,9 @@ import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoInfoPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import org.koin.compose.koinInject
 
 /**
@@ -66,17 +69,17 @@ fun SettingsAppInfoSection(
     }
 
     Column(modifier = modifier) {
-        HycoPreferenceSection(title = "アプリ情報") {
+        HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO)) {
             HycoInfoPreference(
-                title = "アプリ名",
+                title = SettingsCatalog.titleOf(SettingId.APP_INFO_NAME),
                 summary = "${stringResource(R.string.app_name)} (ハイコハイコ)",
             )
             HycoInfoPreference(
-                title = "バージョン",
+                title = SettingsCatalog.titleOf(SettingId.APP_INFO_VERSION),
                 summary = diagnosticInfo.appVersion,
             )
             HycoInfoPreference(
-                title = "デザインシステム",
+                title = SettingsCatalog.titleOf(SettingId.APP_INFO_DESIGN_SYSTEM),
                 summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
                     "HyperOS (miuix)"
                 } else {
@@ -97,9 +100,9 @@ fun SettingsAppInfoSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        HycoPreferenceSection(title = "サポート・フィードバック") {
+        HycoPreferenceSection(title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT)) {
             HycoArrowPreference(
-                title = "不具合を報告 (GitHub Issues)",
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
                 summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
                 onClick = {
                     openExternalWebLink(
@@ -110,7 +113,7 @@ fun SettingsAppInfoSection(
                 },
             )
             HycoArrowPreference(
-                title = "機能要望・改善提案 (GitHub Issues)",
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_FEATURE_REQUEST),
                 summary = "新機能や UI 改善のアイデアを提案するフォームを開きます",
                 onClick = {
                     openExternalWebLink(
@@ -121,7 +124,7 @@ fun SettingsAppInfoSection(
                 },
             )
             HycoArrowPreference(
-                title = "報告用の環境情報をコピー",
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_COPY_DIAGNOSTICS),
                 summary = "バージョン・OS・機種・デザイン設定のみコピーします（個人情報なし）",
                 onClick = {
                     HycoShareUtils.copyToClipboard(
@@ -132,7 +135,7 @@ fun SettingsAppInfoSection(
                 },
             )
             HycoArrowPreference(
-                title = "GitHub Issues 一覧を開く",
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPEN_ISSUES),
                 summary = "既知の不具合や改善要望の一覧を確認します",
                 onClick = {
                     openExternalWebLink(

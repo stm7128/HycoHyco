@@ -7,6 +7,9 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 private val DOUBLE_TAP_SEEK_OPTIONS = listOf(5, 10, 15, 30, 60)
 
@@ -24,11 +27,11 @@ fun SettingsHomeSection(
     val homeModeIndex = HomeMode.entries.indexOf(defaultHomeMode).coerceAtLeast(0)
 
     HycoPreferenceSection(
-        title = "ホーム画面設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.HOME),
         modifier = modifier,
     ) {
         HycoDropdownPreference(
-            title = "起動時の表示タブ",
+            title = SettingsCatalog.titleOf(SettingId.DEFAULT_HOME_MODE),
             summary = "アプリ起動時に最初に開くホーム画面を選択します",
             items = HomeMode.entries.map { it.title },
             selectedIndex = homeModeIndex,
@@ -38,7 +41,7 @@ fun SettingsHomeSection(
         )
 
         HycoSwitchPreference(
-            title = "ボトムバーに「ショート」タブを表示",
+            title = SettingsCatalog.titleOf(SettingId.SHOW_SHORTS_BOTTOM_TAB),
             summary = "下部のナビゲーションバーからニコニコショートを直接開けるようにします",
             checked = showShortsBottomTab,
             onCheckedChange = onShowShortsBottomTabChanged,
@@ -69,11 +72,11 @@ fun SettingsPlayerSection(
     val doubleTapIndex = DOUBLE_TAP_SEEK_OPTIONS.indexOf(doubleTapSeekSeconds).coerceAtLeast(0)
 
     HycoPreferenceSection(
-        title = "プレイヤー操作・再生設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.PLAYER),
         modifier = modifier,
     ) {
         HycoDropdownPreference(
-            title = "スライド操作（音量・輝度）",
+            title = SettingsCatalog.titleOf(SettingId.GESTURE_MODE),
             summary = gestureMode.description,
             items = PlayerGestureMode.entries.map { it.label },
             selectedIndex = gestureModeIndex,
@@ -83,7 +86,7 @@ fun SettingsPlayerSection(
         )
 
         HycoDropdownPreference(
-            title = "ダブルタップのスキップ秒数",
+            title = SettingsCatalog.titleOf(SettingId.DOUBLE_TAP_SEEK_SECONDS),
             summary = "画面左右のダブルタップで早送り・巻き戻しする秒数",
             items = DOUBLE_TAP_SEEK_OPTIONS.map { "${it}秒" },
             selectedIndex = doubleTapIndex,
@@ -93,28 +96,28 @@ fun SettingsPlayerSection(
         )
 
         HycoSwitchPreference(
-            title = "次の動画を自動再生",
+            title = SettingsCatalog.titleOf(SettingId.AUTOPLAY_ENABLED),
             summary = "シリーズ動画の再生終了時に次の動画をカウントダウン後に自動再生します",
             checked = isAutoplayEnabled,
             onCheckedChange = onAutoplayEnabledChanged,
         )
 
         HycoSwitchPreference(
-            title = "前回の続きから再生",
+            title = SettingsCatalog.titleOf(SettingId.RESUME_PLAYBACK_ENABLED),
             summary = "動画を開いたときに前回の再生位置から自動で再開します",
             checked = isResumePlaybackEnabled,
             onCheckedChange = onResumePlaybackEnabledChanged,
         )
 
         HycoSwitchPreference(
-            title = "ホーム移動時に自動でPiP小窓化",
+            title = SettingsCatalog.titleOf(SettingId.AUTO_ENTER_PIP),
             summary = "オフにすると小窓を出さずバックグラウンド再生＋スーパー島（通知）へ移行します",
             checked = isAutoEnterPip,
             onCheckedChange = onAutoEnterPipChanged,
         )
 
         HycoSwitchPreference(
-            title = "他アプリの音と同時再生",
+            title = SettingsCatalog.titleOf(SettingId.COEXIST_AUDIO),
             summary = "ゲームや音楽アプリの音を止めずに裏で再生（オーディオフォーカスを要求しない）",
             checked = isCoexistAudio,
             onCheckedChange = onCoexistAudioChanged,
@@ -132,11 +135,11 @@ fun SettingsShareSection(
     modifier: Modifier = Modifier,
 ) {
     HycoPreferenceSection(
-        title = "共有設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.SHARE),
         modifier = modifier,
     ) {
         HycoSwitchPreference(
-            title = "共有URLを nicovideo.gay に置換",
+            title = SettingsCatalog.titleOf(SettingId.USE_NICOVIDEO_GAY),
             summary = "X (Twitter) や Discord でサムネイル・埋め込みが表示されるリンクで共有します",
             checked = useNicovideoGay,
             onCheckedChange = onUseNicovideoGayChanged,

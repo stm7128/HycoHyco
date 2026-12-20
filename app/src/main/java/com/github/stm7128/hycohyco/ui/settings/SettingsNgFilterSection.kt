@@ -39,6 +39,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.hycoPreferenceSegmentSurface
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 private val NG_SCORE_LEVELS = listOf(
     -100 to "強 (-100)",
@@ -80,12 +83,12 @@ fun SettingsNgFilterSection(
         .let { if (it >= 0) it else NG_SCORE_LEVELS.lastIndex }
 
     HycoPreferenceSection(
-        title = "コメント NG フィルター",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.NG_FILTER),
         modifier = modifier
     ) {
         // 1. 184 (匿名) コメント非表示
         HycoSwitchPreference(
-            title = "184 (匿名) コメントを非表示",
+            title = SettingsCatalog.titleOf(SettingId.NG_HIDE_184),
             summary = "コマンド 184 付きの匿名コメントを一括で非表示にします",
             checked = ngConfig.hide184Comments,
             onCheckedChange = { hide ->
@@ -95,7 +98,7 @@ fun SettingsNgFilterSection(
 
         // 2. NG 共有レベル（最小許容スコア閾値）
         HycoDropdownPreference(
-            title = "荒らし対策（NG共有レベル）",
+            title = SettingsCatalog.titleOf(SettingId.NG_SCORE_LEVEL),
             summary = "指定スコア未満の低評価コメントを自動非表示にします",
             items = NG_SCORE_LEVELS.map { it.second },
             selectedIndex = scoreLevelIndex,
@@ -110,7 +113,7 @@ fun SettingsNgFilterSection(
 
         // 3. NG ワード管理（カスタムスロット）
         NgTagEditorBlock(
-            title = "NG ワード (${ngConfig.ngWords.size}件)",
+            title = "${SettingsCatalog.titleOf(SettingId.NG_WORDS)} (${ngConfig.ngWords.size}件)",
             placeholder = "非表示にするワードを入力...",
             emptyLabel = "登録されている NG ワードはありません",
             inputValue = wordInput,
@@ -126,7 +129,7 @@ fun SettingsNgFilterSection(
 
         // 4. NG ユーザー ID 管理（カスタムスロット）
         NgTagEditorBlock(
-            title = "NG ユーザー ID (${ngConfig.ngUserIds.size}件)",
+            title = "${SettingsCatalog.titleOf(SettingId.NG_USER_IDS)} (${ngConfig.ngUserIds.size}件)",
             placeholder = "非表示にするユーザーIDを入力...",
             emptyLabel = "登録されている NG ユーザーはありません（コメント長押しからも追加可能）",
             inputValue = userIdInput,

@@ -604,6 +604,12 @@
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
 | `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新状態監視（ON_RESUME）・アップデート欄およびサポート導線の統括セクション |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・Debug 表示）セクション |
+| `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本48項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
+| `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
+| `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
+| `ui/settings/search/SettingsSearchMatcher.kt` | NFKC・かな統一・英数字ハイフン除去による AND 検索・関連度順・重複排除ロジック |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |

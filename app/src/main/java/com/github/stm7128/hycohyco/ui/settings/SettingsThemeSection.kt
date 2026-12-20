@@ -10,6 +10,11 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+import com.github.stm7128.hycohyco.ui.settings.search.BLUR_MIN_SDK
+import com.github.stm7128.hycohyco.ui.settings.search.DYNAMIC_COLOR_MIN_SDK
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 private val DARK_THEME_LABELS = listOf("システム設定に従う", "ライトテーマ", "ダークテーマ")
 
@@ -28,7 +33,7 @@ internal fun resolveDynamicColorPreferenceUi(
     sdkInt: Int,
     savedDynamicColorEnabled: Boolean,
 ): DynamicColorPreferenceUiState {
-    val supported = sdkInt >= Build.VERSION_CODES.S
+    val supported = sdkInt >= DYNAMIC_COLOR_MIN_SDK
     return DynamicColorPreferenceUiState(
         isSupported = supported,
         checked = if (supported) savedDynamicColorEnabled else false,
@@ -57,11 +62,11 @@ fun SettingsThemeSection(
     val darkConfigIndex = DarkThemeConfig.entries.indexOf(themeSettings.darkThemeConfig).coerceAtLeast(0)
 
     HycoPreferenceSection(
-        title = "外観・テーマ設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.THEME),
         modifier = modifier
     ) {
         HycoSwitchPreference(
-            title = "HyperOS デザイン",
+            title = SettingsCatalog.titleOf(SettingId.THEME_MODE),
             summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
                 "現在 HyperOS スタイルが適用されています"
             } else {
@@ -77,7 +82,7 @@ fun SettingsThemeSection(
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU) {
             val dynamicUi = resolveDynamicColorPreferenceUi(Build.VERSION.SDK_INT, themeSettings.isDynamicColor)
             HycoSwitchPreference(
-                title = "Dynamic Color (壁紙連動 Monet)",
+                title = SettingsCatalog.titleOf(SettingId.DYNAMIC_COLOR),
                 summary = dynamicUi.summary,
                 checked = dynamicUi.checked,
                 onCheckedChange = onDynamicColorChanged,
@@ -86,7 +91,7 @@ fun SettingsThemeSection(
         }
 
         HycoDropdownPreference(
-            title = "ダークモード",
+            title = SettingsCatalog.titleOf(SettingId.DARK_THEME_CONFIG),
             items = DARK_THEME_LABELS,
             selectedIndex = darkConfigIndex,
             onSelectedIndexChange = { index ->
@@ -96,7 +101,7 @@ fun SettingsThemeSection(
 
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.MATERIAL_YOU) {
             HycoSwitchPreference(
-                title = "AMOLED ピュアブラック",
+                title = SettingsCatalog.titleOf(SettingId.AMOLED_BLACK),
                 summary = "ダークモード時に背景を完全な漆黒 (#000000) にします",
                 checked = themeSettings.isAmoledBlack,
                 onCheckedChange = onAmoledBlackChanged,
@@ -106,9 +111,9 @@ fun SettingsThemeSection(
 
         // クロームのすりガラス効果 (Blur) - HyperOS デザイン時のみ表示
         AnimatedVisibility(visible = themeSettings.themeMode == AppThemeMode.HYPER_OS) {
-            val isBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            val isBlurSupported = Build.VERSION.SDK_INT >= BLUR_MIN_SDK
             HycoSwitchPreference(
-                title = "クロームのすりガラス効果 (Blur)",
+                title = SettingsCatalog.titleOf(SettingId.CHROME_BLUR),
                 summary = if (isBlurSupported) {
                     "トップバーとボトムバーの背面にすりガラス効果を適用します"
                 } else {

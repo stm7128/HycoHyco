@@ -11,6 +11,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreferenc
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 /**
  * 設定画面のアップデートセクション。
@@ -30,17 +33,17 @@ internal fun SettingsUpdateSection(
     val selectedAvailability = updateState.availabilityOf(updateState.installMethod)
 
     HycoPreferenceSection(
-        title = "アップデート",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.UPDATE),
         modifier = modifier,
     ) {
         HycoSwitchPreference(
-            title = "起動時にアップデートを確認",
+            title = SettingsCatalog.titleOf(SettingId.UPDATE_AUTO_CHECK),
             summary = "有効時は ${updateState.checkInterval.displayName} ごとに GitHub Releases の最新版を静かに確認します",
             checked = updateState.autoCheckEnabled,
             onCheckedChange = appUpdateController::setAutoCheckEnabled,
         )
         HycoDropdownPreference(
-            title = "アップデート確認間隔",
+            title = SettingsCatalog.titleOf(SettingId.UPDATE_CHECK_INTERVAL),
             summary = if (updateState.autoCheckEnabled) {
                 "自動確認を実行する最短間隔を選択します"
             } else {
@@ -54,7 +57,7 @@ internal fun SettingsUpdateSection(
             },
         )
         HycoDropdownPreference(
-            title = "アップデート適用方式",
+            title = SettingsCatalog.titleOf(SettingId.UPDATE_INSTALL_METHOD),
             summary = if (selectedAvailability != null) {
                 "${updateState.installMethod.description}（状態: ${selectedAvailability.statusLabel}）"
             } else {
@@ -69,7 +72,7 @@ internal fun SettingsUpdateSection(
             },
         )
         HycoArrowPreference(
-            title = "アップデートを確認",
+            title = SettingsCatalog.titleOf(SettingId.UPDATE_CHECK_NOW),
             summary = if (updateState.isChecking) {
                 "最新リリースを確認しています..."
             } else {

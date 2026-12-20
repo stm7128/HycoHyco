@@ -20,6 +20,8 @@
 - `[SettingsStorageSection.kt:SettingsStorageSection]` - 一時ファイル、サムネイルメモリ、オフライン保存の使用量を表示し、確認後に一時キャッシュだけを削除して再計測する。適用中や再試行待ちの更新 APK は保持する。
 - `[SettingsWatchHistorySyncSection.kt:SettingsWatchHistorySyncSection]`, `[SettingsWatchHistorySyncViewModel.kt:SettingsWatchHistorySyncViewModel]`, `[SettingsWatchHistorySyncUiState.kt:SettingsWatchHistorySyncUiState]` - `SyncWatchHistoryUseCase`・`WatchHistorySyncSettingsController`・`WatchHistoryLocalProgressStore`・`AccountSessionTracker` を介して手動同期、自動同期設定、取り込み済みクラウド履歴削除、今回の操作結果と保存済み最終成功日時の区別表示を行う。
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]`, `[SettingsUpdateSection.kt:SettingsUpdateSection]` - `AppUpdateController` の可用性監視（初回および `ON_RESUME` の単一監視）と診断情報収集を統括し、アプリ情報・アップデート・サポート＆フィードバックの各見出しを描画するセクション（Debug 時は `FLAG_DEBUGGABLE` ガード付きサンプルシート表示含む）。
+- `[search/SettingsSearchTarget.kt:SettingsCategoryId]`, `[search/SettingsSearchTarget.kt:SettingId]`, `[search/SettingsCatalog.kt:SettingsCatalog]`, `[search/SettingsCatalogCoreEntries.kt:settingsCoreCatalogEntries]`, `[search/SettingsCatalogSystemEntries.kt:settingsSystemCatalogEntries]` - 14カテゴリ・基本48項目の静的表示名と別名・条件を管理する検索カタログ（個人データ・現在値・入力内容は含めない）。
+- `[search/SettingsSearchAvailability.kt:resolveSettingsAvailability]`, `[search/SettingsSearchMatcher.kt:SettingsSearchMatcher]` - 純 Kotlin の正規化・複数語 AND 検索・関連度順・条件別案内解決（API 閾値定数を `SettingsThemeSection` と共有）。
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants

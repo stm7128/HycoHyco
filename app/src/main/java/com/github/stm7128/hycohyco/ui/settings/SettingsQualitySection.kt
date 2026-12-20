@@ -6,6 +6,9 @@ import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 /**
  * 画質選択シートの対象回線。
@@ -26,16 +29,16 @@ internal fun SettingsQualitySection(
     modifier: Modifier = Modifier,
 ) {
     HycoPreferenceSection(
-        title = "デフォルト画質設定",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.QUALITY),
         modifier = modifier,
     ) {
         HycoArrowPreference(
-            title = "Wi-Fi 接続時の画質",
+            title = SettingsCatalog.titleOf(SettingId.DEFAULT_QUALITY_WIFI),
             summary = defaultQualityWifi.label,
             onClick = { onOpenQualitySheet(QualitySheetTarget.WIFI) },
         )
         HycoArrowPreference(
-            title = "モバイルデータ通信時の画質",
+            title = SettingsCatalog.titleOf(SettingId.DEFAULT_QUALITY_CELLULAR),
             summary = defaultQualityCellular.label,
             onClick = { onOpenQualitySheet(QualitySheetTarget.CELLULAR) },
         )

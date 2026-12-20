@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 
 /**
  * 設定画面のデータ管理・バックアップセクション
@@ -89,7 +92,7 @@ fun SettingsBackupSection(
     }
 
     HycoPreferenceSection(
-        title = "データ管理・バックアップ",
+        title = SettingsCatalog.titleOf(SettingsCategoryId.BACKUP),
         modifier = modifier,
         trailingAction = if (isProcessing) {
             {
@@ -104,7 +107,7 @@ fun SettingsBackupSection(
         }
     ) {
         HycoArrowPreference(
-            title = "バックアップを書き出し (JSON)",
+            title = SettingsCatalog.titleOf(SettingId.BACKUP_EXPORT),
             summary = "設定、NG、プレイリスト、端末共通の視聴履歴を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
             enabled = !isProcessing,
             onClick = {
@@ -121,7 +124,7 @@ fun SettingsBackupSection(
         )
 
         HycoArrowPreference(
-            title = "バックアップから復元 (JSON)",
+            title = SettingsCatalog.titleOf(SettingId.BACKUP_IMPORT),
             summary = "以前書き出した JSON ファイルから復元します（旧形式の視聴履歴の動画種別は不明として復元され、自動同期は有効になりません）",
             enabled = !isProcessing,
             onClick = {
