@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +41,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.ui.guide.OperationGuideTags
 
 /**
  * 初回起動時のテーマ選択画面
@@ -59,6 +61,7 @@ fun ThemeSetupScreen(
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
     saveError: String? = null,
+    secondaryActions: (@Composable () -> Unit)? = null,
 ) {
     HycoSurface(
         modifier = modifier.fillMaxSize(),
@@ -150,7 +153,12 @@ fun ThemeSetupScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .testTag(OperationGuideTags.FIRST_LAUNCH_CONFIRM_BUTTON)
                 )
+                if (secondaryActions != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    secondaryActions()
+                }
             }
         }
     }

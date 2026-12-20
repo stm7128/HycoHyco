@@ -6,6 +6,7 @@ First-launch onboarding screen allowing users to choose between HyperOS and Mate
 ## Interface
 - `[FirstLaunchHost.kt:ThemeStartupGate]` - 起動時の `Loading` / `LoadError` / 初回 / メイン画面の切替ゲート。
 - `[FirstLaunchHost.kt:FirstLaunchHost]` - 初回画面配下だけに草稿テーマを適用するライブプレビュー境界。
+- `[FirstLaunchScreen.kt:FirstLaunchScreen]` - `HycoOverlayHost` 配下にテーマ選択画面と任意入口（ホームタブ編集・操作ガイド）・`OperationGuideSheet` を構成する初回画面。
 - `[ThemeSetupLoadErrorScreen.kt:ThemeSetupLoadErrorScreen]` - 初回設定読込失敗時の再試行専用画面。
 - `[ThemeSetupScreen.kt:ThemeSetupScreen]` - Full-screen onboarding composable accepting `ThemeSettings`, `isSaving`, `saveError`, `onSelectThemeMode`, and `onConfirm` callbacks.
 

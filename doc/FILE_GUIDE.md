@@ -327,8 +327,14 @@
 | `ui/common/video/VideoTagEditSheet.kt` | 改行区切りの連続追加、行単位操作、複数選択の一括操作と結果を表示する編集シート |
 | `ui/common/video/VideoTagEditOperations.kt` | 通常・ショート共通の権限チェックと順次編集の進捗・部分成功の表示文言 |
 | `ui/setup/FirstLaunchHost.kt` | 起動時の読込エラー／初回／メイン切替ゲート（`ThemeStartupGate`）と初回専用ライブプレビュー境界（`FirstLaunchHost`） |
+| `ui/setup/FirstLaunchScreen.kt` | `HycoOverlayHost` を備え、テーマ選択・任意のホームタブ編集・操作ガイド入口を統合する初回画面 |
 | `ui/setup/ThemeSetupLoadErrorScreen.kt` | 起動時の設定読込失敗時に暫定値を保存せず再試行を案内する画面 |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
+| `ui/guide/OperationGuideModel.kt` | 操作ガイド全6項目の安定 ID・入口区分・ジェスチャー設定別の説明文定義 |
+| `ui/guide/OperationGuideTags.kt` | 操作ガイド画面・シート・デモ制御用の安定 testTag 定数 |
+| `ui/guide/GuideDemoStaticPreview.kt` | 操作ガイドの静止図プレビュー（内部疑似要素はフォーカス対象外） |
+| `ui/guide/OperationGuideContent.kt` | 初期全閉じ・同時展開1件までの共通操作ガイド一覧 |
+| `ui/guide/OperationGuideSheet.kt` | 初回・設定共通の操作ガイドボトムシート（閉鎖時に展開項目を初期化） |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
 | `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションおよび動画アクションホスト連携を統括 |

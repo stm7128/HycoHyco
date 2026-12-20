@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 ThemeStartupGate(
                     uiState = uiState,
                     firstLaunchState = firstLaunchState,
+                    gestureMode = gestureMode,
                     onRetryLoad = mainViewModel::retryThemeObservation,
                     onSelectDraftThemeMode = mainViewModel::selectFirstLaunchThemeMode,
                     onConfirmFirstLaunch = mainViewModel::confirmFirstLaunch,

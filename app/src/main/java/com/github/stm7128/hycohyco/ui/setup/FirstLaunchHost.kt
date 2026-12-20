@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.FirstLaunchUiState
 import com.github.stm7128.hycohyco.ui.ThemeUiState
@@ -22,6 +23,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgrou
 fun ThemeStartupGate(
     uiState: ThemeUiState,
     firstLaunchState: FirstLaunchUiState,
+    gestureMode: PlayerGestureMode?,
     onRetryLoad: () -> Unit,
     onSelectDraftThemeMode: (AppThemeMode) -> Unit,
     onConfirmFirstLaunch: () -> Unit,
@@ -57,6 +59,7 @@ fun ThemeStartupGate(
                     FirstLaunchHost(
                         persistedSettings = uiState.settings,
                         firstLaunchState = firstLaunchState,
+                        gestureMode = gestureMode,
                         onSelectDraftThemeMode = onSelectDraftThemeMode,
                         onConfirm = onConfirmFirstLaunch,
                     )
@@ -76,6 +79,7 @@ fun ThemeStartupGate(
 fun FirstLaunchHost(
     persistedSettings: ThemeSettings,
     firstLaunchState: FirstLaunchUiState,
+    gestureMode: PlayerGestureMode?,
     onSelectDraftThemeMode: (AppThemeMode) -> Unit,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,8 +88,9 @@ fun FirstLaunchHost(
     val previewSettings = persistedSettings.copy(themeMode = previewMode)
 
     HycoTheme(themeSettings = previewSettings) {
-        ThemeSetupScreen(
+        FirstLaunchScreen(
             themeSettings = previewSettings,
+            gestureMode = gestureMode,
             isSaving = firstLaunchState.isSaving,
             saveError = firstLaunchState.saveError,
             onSelectThemeMode = onSelectDraftThemeMode,

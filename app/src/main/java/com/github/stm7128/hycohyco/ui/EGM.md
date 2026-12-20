@@ -17,7 +17,8 @@
 - `./search/EGM.md`: 動画・タグ・ショート・ユーザー検索、詳細条件絞り込み、並び替え、直接遷移カード。
 - `./series/EGM.md`: 単体シリーズ詳細シート `SeriesDetailSheet`。
 - `./settings/EGM.md`: アカウント認証（一時 WebView / 手動 Cookie）、テーマ・再生・弾幕・NG・画質・バックアップ・ストレージ・アプリ更新設定。
-- `./setup/EGM.md`: 起動時の読込エラー表示・`ThemeStartupGate`・`FirstLaunchHost`・初回起動時の `ThemeSetupScreen`。
+- `./guide/EGM.md`: 初回画面と設定画面で共通利用するオフライン操作ガイド・操作アニメーション。
+- `./setup/EGM.md`: 起動時の読込エラー表示・`ThemeStartupGate`・`FirstLaunchHost`・初回起動時の `FirstLaunchScreen` / `ThemeSetupScreen`。
 - `./shorts/EGM.md`: 全画面縦スワイプ `VerticalPager` ショート視聴画面（`ShortsPagerScreen`, `ShortsViewModel`）。
 - `./user/EGM.md`: 投稿者詳細シート `UserDetailSheet`（投稿動画・シリーズ・公開マイリスト・フォロー関係タブ）。
 - `./widget/EGM.md`: Jetpack Glance ホーム画面ウィジェット（`HycoPlayerWidget`, `HycoWidgetUpdater`, `HycoWidgetPlaybackAction`）。
