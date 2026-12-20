@@ -30,8 +30,12 @@ internal fun itemCenterInContainerY(
 /**
  * ドラッグ開始時の順序と各行の実測中心座標（コンテナ座標系）から挿入先の添字を決定する純粋関数。
  *
- * ビューポートから上へスクロールアウトした行は通過済み（先頭側）、下へ外れた行は未通過として扱う。
- * ドラッグ元の行が `visibleItems` から消えていても正しく動作する。
+ * - `draggedCenterY` は描画クランプ前の非クランプ中心座標を受け取る（対象行がビューポートより大きい場合や
+ *   端で見切れている場合でも先頭・末尾へ移動できるようにするため）。
+ * - ビューポートから上へスクロールアウトした行は通過済み（先頭側）、下へ外れた行は未通過として扱う。
+ * - ドラッグ元の行が `visibleItems` から消えていても正しく動作する。
+ * - 可視項目が一時的にドラッグ元だけ、または比較可能な他行が存在しないフレームでは
+ *   元位置へジャンプさせず [fallbackTargetIndex] を保持する。
  */
 internal fun resolveDropTargetIndex(
     startOrder: List<HomeMode>,
@@ -39,6 +43,7 @@ internal fun resolveDropTargetIndex(
     draggedCenterY: Float,
     visibleItems: List<LazyListItemInfo>,
     viewportStartOffset: Int = 0,
+    fallbackTargetIndex: Int = startOrder.indexOf(draggedMode),
 ): Int {
     val remaining = startOrder.filterNot { it == draggedMode }
     if (remaining.isEmpty()) return 0
@@ -54,7 +59,7 @@ internal fun resolveDropTargetIndex(
         }
     }
     if (visibleRemainingIndices.isEmpty()) {
-        return startOrder.indexOf(draggedMode).coerceIn(0, remaining.size)
+        return fallbackTargetIndex.coerceIn(0, remaining.size)
     }
 
     val firstVisibleRemIdx = visibleRemainingIndices.min()
@@ -74,8 +79,9 @@ internal fun resolveDropTargetIndex(
 /**
  * 現在の指位置（コンテナ座標系）と経過時間から端の自動スクロール量（px）を算出する。
  *
- * 端末リフレッシュレートに依存しないよう速度（px/sec）× 経過時間（sec）で計算し、
- * 低い横画面ビューポートでも中央の中立帯を保つよう端ゾーン高を上限補正する。
+ * 自動スクロール判定座標はリスト外へ出た場合も `[0f, viewportHeightPx]` にクランプして最大速度扱いとし、
+ * 低い横画面ビューポートでも中央の中立帯（最低 40%）を保つよう端ゾーン高を上限補正する。
+ * 端末リフレッシュレートに依存しないよう速度（px/sec）× 経過時間（sec）で計算する。
  */
 internal fun computeHomeTabEdgeScrollDelta(
     pointerYInContainer: Float?,

@@ -94,6 +94,12 @@ internal fun Modifier.homeTabDragContainer(
 
             val pointerId = down.id
             val downPos = down.position
+            // DOWN 時点で対象行のレイアウトを確定し、掴み位置をスロップ超え時の座標へ吸収させない
+            val downLayoutInfo = latestLayoutInfo()
+            val downItemInfo = downLayoutInfo.visibleItemsInfo.firstOrNull { resolveHomeModeKey(it.key) == hitMode }
+                ?: return@awaitEachGesture
+            val downItemTop = itemTopInContainerY(downItemInfo, downLayoutInfo.viewportStartOffset)
+            val downItemHeight = downItemInfo.size.toFloat().coerceAtLeast(0f)
             var sessionId = HomeTabDragState.NO_SESSION_ID
             var ownedGesture = false
             try {
@@ -122,7 +128,10 @@ internal fun Modifier.homeTabDragContainer(
                                 mode = hitMode,
                                 currentOrder = latestOrder,
                                 layoutInfo = latestLayoutInfo(),
-                                pointerYInContainer = change.position.y,
+                                downPointerYInContainer = downPos.y,
+                                currentPointerYInContainer = change.position.y,
+                                downItemTopInContainerY = downItemTop,
+                                downItemHeightPx = downItemHeight,
                             )
                             if (sessionId == HomeTabDragState.NO_SESSION_ID) break
                             ownedGesture = true
@@ -133,6 +142,12 @@ internal fun Modifier.homeTabDragContainer(
                             val finishedNaturally = !change.isConsumed
                             val stillActive = dragState.isActiveSession(sessionId)
                             if (finishedNaturally && stillActive) {
+                                // UP 座標が直前の MOVE と異なる場合も最終指位置を反映してから確定する
+                                dragState.updatePointer(
+                                    sessionId = sessionId,
+                                    pointerYInContainer = change.position.y,
+                                    layoutInfo = latestLayoutInfo(),
+                                )
                                 dragState.finishDrag(sessionId)?.let { (mode, target) ->
                                     latestOnCommitMove(mode, target)
                                 }

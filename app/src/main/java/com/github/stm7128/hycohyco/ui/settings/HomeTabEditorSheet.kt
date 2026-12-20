@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -78,11 +79,12 @@ fun HomeTabEditorSheet(
     onSetModeVisible: (HomeMode, Boolean) -> Unit,
     onResetToDefault: () -> Unit,
     onSave: () -> Unit,
+    modifier: Modifier = Modifier,
     overlayTag: Any? = null,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val dragState = remember { HomeTabDragState() }
     val handleBoundsRegistry = remember { HomeTabHandleBoundsRegistry() }
-    val lazyListState = rememberLazyListState()
     val density = LocalDensity.current
     val itemSpacingPx = with(density) { ROW_ITEM_SPACING.toPx() }
     var containerHeightPx by remember { mutableFloatStateOf(0f) }
@@ -106,7 +108,7 @@ fun HomeTabEditorSheet(
 
     HomeTabAutoScrollEffect(
         dragState = dragState,
-        lazyListState = lazyListState,
+        lazyListState = listState,
         containerHeightPx = containerHeightPx,
     )
 
@@ -115,6 +117,7 @@ fun HomeTabEditorSheet(
     HycoModalBottomSheet(
         visible = uiState.isVisible,
         onDismissRequest = { if (isAllowDismiss) onDismissRequest() },
+        modifier = modifier,
         title = "ホームのタブを編集",
         allowDismiss = isAllowDismiss,
         overlayTag = overlayTag,
@@ -192,7 +195,7 @@ fun HomeTabEditorSheet(
                             containerHeightPx = size.height.toFloat()
                             val activeId = dragState.activeSessionId
                             if (activeId != HomeTabDragState.NO_SESSION_ID) {
-                                dragState.onViewportLayoutChanged(activeId, lazyListState.layoutInfo)
+                                dragState.onViewportLayoutChanged(activeId, listState.layoutInfo)
                             }
                         }
                         .onGloballyPositioned { coordinates ->
@@ -203,12 +206,12 @@ fun HomeTabEditorSheet(
                             handleBoundsRegistry = handleBoundsRegistry,
                             canEdit = uiState.canEdit,
                             currentOrder = uiState.draftLayout.orderedModes,
-                            layoutInfoProvider = { lazyListState.layoutInfo },
+                            layoutInfoProvider = { listState.layoutInfo },
                             onCommitMove = onMoveMode,
                         ),
                 ) {
                     LazyColumn(
-                        state = lazyListState,
+                        state = listState,
                         userScrollEnabled = !dragState.isDragging,
                         modifier = Modifier
                             .fillMaxWidth()

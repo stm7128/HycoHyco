@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -45,9 +47,14 @@ internal fun HomeTabDragHandle(
     handleBoundsRegistry: HomeTabHandleBoundsRegistry,
 ) {
     val colors = HycoTheme.colors
+    // ドラッグ取消で dragEnabled が復帰した際に onGloballyPositioned が再発火しなくても座標を即再登録する
+    val lastCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     DisposableEffect(mode, dragEnabled, handleBoundsRegistry) {
-        if (!dragEnabled) {
+        val current = lastCoordinates[0]
+        if (dragEnabled && current != null && current.isAttached) {
+            handleBoundsRegistry.register(mode, current)
+        } else {
             handleBoundsRegistry.remove(mode)
         }
         onDispose {
@@ -60,6 +67,7 @@ internal fun HomeTabDragHandle(
             .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
             .semantics { contentDescription = "${mode.title}の並び替えハンドル" }
             .onGloballyPositioned { coordinates ->
+                lastCoordinates[0] = coordinates
                 if (dragEnabled) {
                     handleBoundsRegistry.register(mode, coordinates)
                 } else {
