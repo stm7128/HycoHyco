@@ -23,6 +23,7 @@ internal fun ShortsViewModel.loadPageInternal(
         target.contentId == lastRequestedVideoId &&
         (current.isLoadingCurrentVideo || current.activeDetail?.id == target.contentId)
     if (isAlreadyActive && !forceReload) return
+    playbackQueueBridge?.clearAvailabilityForExternalPlayback()
 
     if (!isShortsSessionActive) {
         prevRepeatOne = playbackManager.isRepeatOne

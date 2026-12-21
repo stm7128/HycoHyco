@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,17 +52,17 @@ internal fun ShortsViewModel.openShortByIdInternal(
 internal fun ShortsViewModel.ensureTabFeedLoadedInternal(context: Context?, forceRefresh: Boolean = false) {
     val guard = currentSessionGuard()
     val current = uiState.value
+    cancelFeedLoad()
     val sameSessionFeed = feedSessionGeneration == guard.generation
     if (!forceRefresh && sameSessionFeed && current.items.isNotEmpty()) {
         onPageSettled(current.currentIndex, context)
         return
     }
-    feedLoadJob?.cancel()
     feedLoadJob = scope.launch {
         updateUiState { it.copy(isLoadingFeed = true, errorMessage = null) }
         videoRepository.getRecommendedShorts(limit = 20, expectedSession = guard)
             .onSuccess { feed ->
-                if (!isSessionCurrent(guard)) return@launch
+                if (!isActive || !isSessionCurrent(guard)) return@launch
                 if (feed.isEmpty()) {
                     updateUiState { it.copy(isLoadingFeed = false, errorMessage = "ショート動画が見つかりませんでした") }
                 } else {
@@ -81,7 +82,7 @@ internal fun ShortsViewModel.ensureTabFeedLoadedInternal(context: Context?, forc
                 }
             }
             .onFailure { error ->
-                if (!isSessionCurrent(guard)) return@launch
+                if (!isActive || !isSessionCurrent(guard)) return@launch
                 updateUiState {
                     it.copy(isLoadingFeed = false, errorMessage = error.localizedMessage ?: "読み込み失敗")
                 }

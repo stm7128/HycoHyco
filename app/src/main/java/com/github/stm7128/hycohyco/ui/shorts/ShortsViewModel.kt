@@ -67,6 +67,13 @@ class ShortsViewModel(
     internal var tagMutationJob: Job? = null
     internal var extendJob: Job? = null
     internal var feedLoadJob: Job? = null
+    private var pagesStopped = false
+
+    internal fun cancelFeedLoad() {
+        feedLoadJob?.cancel()
+        feedLoadJob = null
+        _uiState.update { it.copy(isLoadingFeed = false) }
+    }
     internal var likeJob: Job? = null
     internal var followJob: Job? = null
     internal var followSyncJob: Job? = null
@@ -111,11 +118,14 @@ class ShortsViewModel(
 
     /** 指定したショート動画ID (および任意の初期キュー) からオーバーレイ再生を開始する */
     fun openShortById(videoId: String, context: Context?, initialQueue: List<VideoSummary>? = null) {
+        pagesStopped = false
+        cancelFeedLoad()
         openShortByIdInternal(videoId, context, initialQueue)
     }
 
     /** ボトムバー『ショート』タブ等からフィードをロードして開始する */
     fun ensureTabFeedLoaded(context: Context?, forceRefresh: Boolean = false) {
+        pagesStopped = false
         ensureTabFeedLoadedInternal(context, forceRefresh)
     }
 
@@ -139,7 +149,7 @@ class ShortsViewModel(
     }
 
     internal fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
-        playbackQueueBridge?.clearAvailabilityForExternalPlayback()
+        if (pagesStopped) return
         loadPageInternal(index, context, forceReload)
     }
 
@@ -153,6 +163,8 @@ class ShortsViewModel(
 
     /** ショート再生を停止して ExoPlayer のリピート・速度設定を通常へ戻す */
     fun stopShortsPlayback() {
+        pagesStopped = true
+        cancelFeedLoad()
         if (!isShortsSessionActive && playLoadJob == null) return
         activeShortGeneration++
         isShortsSessionActive = false
@@ -206,6 +218,7 @@ class ShortsViewModel(
     }
 
     private fun handleExternalStop() {
+        cancelFeedLoad()
         if (!isShortsSessionActive && playLoadJob == null) return
         activeShortGeneration++
         playLoadJob?.cancel(); playLoadJob = null

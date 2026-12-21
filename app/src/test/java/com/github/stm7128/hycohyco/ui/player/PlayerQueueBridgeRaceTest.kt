@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,12 +102,15 @@ class PlayerQueueBridgeRaceTest {
 
         // まず通常再生要求を発行（StandardTestDispatcher 上なので playJob は未実行のまま保留される）
         playerVm.playQueueWithPlan(threeItemPlan("sm2"))
+        assertEquals(null, playerVm.uiState.value.activeVideoId)
         // playJob 実行前にショート開始が割り込む
         shortsVm.openShortById("ss1", context = null)
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
 
         // 保留されていた通常 playJob を進めても、旧 epoch のため Bridge は復活しない
-        advanceUntilIdle()
+        runCurrent()
+        assertEquals("sm2", playerVm.uiState.value.activeVideoId)
+        assertEquals(ACTIVE_BOTH, playerVm.computeQueueSkipAvailability())
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
         assertFalse(bridge.requestSkipNext())
         assertFalse(bridge.requestSkipPrevious())
@@ -230,23 +234,23 @@ class PlayerQueueBridgeRaceTest {
         playbackQueueBridge = bridge,
     )
 
-    private class InMemoryStore : DataStore<Preferences> {
+    internal class InMemoryStore : DataStore<Preferences> {
         private val state = MutableStateFlow(emptyPreferences())
         override val data: Flow<Preferences> = state
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
             transform(state.value).also { state.value = it }
     }
 
-    private class RaceAuthRepo(override val userSession: MutableStateFlow<UserSession>) :
+    internal class RaceAuthRepo(override val userSession: MutableStateFlow<UserSession>) :
         AuthRepository by unusedProxy()
 
-    private class RaceLibraryRepo : LibraryRepository by unusedProxy() {
+    internal class RaceLibraryRepo : LibraryRepository by unusedProxy() {
         override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()
         override suspend fun getLastPosition(videoId: String): Long = 0L
         override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
     }
 
-    private class RaceQueueVideoRepo : VideoRepository by unusedProxy() {
+    internal class RaceQueueVideoRepo : VideoRepository by unusedProxy() {
         override suspend fun getVideoDetail(videoId: String, expectedSession: SessionRequestGuard?) =
             Result.success(VideoDetail(videoId, videoId, "", 60L, "", 1L, 0L, 0L, 0L, ownerName = "u"))
         override suspend fun getStreamSession(videoId: String, preferredQualityId: String?, qualityPreference: QualityPreference, expectedSession: SessionRequestGuard?) =
@@ -260,7 +264,7 @@ class PlayerQueueBridgeRaceTest {
         override suspend fun enrichTagsWithNicodic(tags: List<VideoTag>) = tags
     }
 
-    private companion object {
+    internal companion object {
         val ACTIVE_BOTH = QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = true)
         val ACTIVE_PREV_ONLY = QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = false)
         inline fun <reified T> unusedProxy(): T = T::class.java.let { t ->

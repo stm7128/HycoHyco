@@ -150,7 +150,7 @@ internal fun ShortsViewModel.resetSessionBoundState(
     }
 
     if (shouldClearTabFeed && wasActivePlayback) {
-        ensureTabFeedLoadedInternal(null, forceRefresh = true)
+        ensureTabFeedLoaded(null, forceRefresh = true)
     } else if (!shouldClearTabFeed && activeId != null && wasActivePlayback) {
         lastRequestedIndex = -1
         lastRequestedVideoId = null

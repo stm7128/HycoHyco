@@ -29,6 +29,7 @@ import com.github.stm7128.hycohyco.ui.common.NotificationPermissionGateState
 import com.github.stm7128.hycohyco.ui.common.NotificationPermissionRationaleDialog
 import com.github.stm7128.hycohyco.ui.common.hasNotificationPermission
 import com.github.stm7128.hycohyco.ui.main.MainShellScreen
+import com.github.stm7128.hycohyco.ui.main.releaseShortsForStandardPlayback
 import com.github.stm7128.hycohyco.ui.player.LocalPipSourceRectReporter
 import com.github.stm7128.hycohyco.ui.player.PipAutoEnterCoordinator
 import com.github.stm7128.hycohyco.ui.player.PipHelper
@@ -164,7 +165,7 @@ class MainActivity : ComponentActivity() {
         } ?: return
         when (val parsed = NicoUrlParser.parse(text) ?: return) {
             is NicoParsedIntent.PlayVideo -> {
-                shortsViewModel.closeOverlay()
+                releaseShortsForStandardPlayback(shortsViewModel, mainViewModel.selectedTab.value, mainViewModel::selectTab)
                 playerViewModel.playVideo(parsed.videoId, this, initialPositionMs = parsed.startPositionMs.takeIf { it > 0L })
             }
             is NicoParsedIntent.PlayShort -> {
