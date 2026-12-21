@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.diagnostics
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -14,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [FileCrashDiagnosticsStore] と [CrashDiagnosticsUncaughtHandler] の
- * 初期オフ・原子保存・破損削除・再入/並行・委譲回数・世代競合・セッション消去の単体テスト。
+ * 初期オフ・原子保存・削除保留隔離・再起動保護・破損処理・委譲回数・世代競合の単体テスト。
  */
 class CrashDiagnosticsStoreAndHandlerTest {
 
@@ -26,6 +27,7 @@ class CrashDiagnosticsStoreAndHandlerTest {
         val dir = File(tempFolder.root, "diag_init")
         val store = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
         assertFalse(store.isEnabled())
+        assertNull(store.pendingFailure())
         assertEquals(CrashRecordReadResult.Empty, store.readRecord())
 
         dir.mkdirs()
@@ -60,8 +62,10 @@ class CrashDiagnosticsStoreAndHandlerTest {
 
         assertTrue(restarted.setEnabled(false).isSuccess)
         assertFalse(restarted.isEnabled())
+        assertNull(restarted.pendingFailure())
         assertEquals(CrashRecordReadResult.Empty, restarted.readRecord())
         assertFalse(File(dir, FileCrashDiagnosticsStore.ENABLED_FLAG_FILE_NAME).exists())
+        assertFalse(File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).exists())
     }
 
     @Test
@@ -81,6 +85,75 @@ class CrashDiagnosticsStoreAndHandlerTest {
         assertTrue(store.clearOnSessionChange().isSuccess)
         assertTrue(store.isEnabled())
         assertEquals(CrashRecordReadResult.Empty, store.readRecord())
+    }
+
+    @Test
+    fun `削除保留マーカーがある旧記録はストア再生成後も非表示のまま再試行で解消できる`() {
+        val dir = File(tempFolder.root, "diag_pending_restart")
+        val store = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertTrue(store.setEnabled(true).isSuccess)
+        assertTrue(store.writeRecord(createSyntheticCrashDiagnosticSample("1.12.0", 34)).isSuccess)
+
+        // 削除失敗時の永続状態を模擬（実ファイルが残存しつつ delete_pending.flag が session を示す）
+        File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).writeText("session")
+        val restarted = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertEquals(CrashRecordReadResult.PendingDeletion, restarted.readRecord())
+        assertEquals(CrashDiagnosticsPendingFailure.SESSION_DELETE, restarted.pendingFailure())
+        assertTrue(restarted.isEnabled())
+
+        assertTrue(restarted.deleteRecord(CrashRecordDeleteReason.SESSION).isSuccess)
+        assertNull(restarted.pendingFailure())
+        assertEquals(CrashRecordReadResult.Empty, restarted.readRecord())
+        assertFalse(File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).exists())
+    }
+
+    @Test
+    fun `無効化フラグ保存失敗マーカーは再起動後も無効状態を維持し記録削除失敗と区別される`() {
+        val dir = File(tempFolder.root, "diag_disable_flag")
+        val store = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertTrue(store.setEnabled(true).isSuccess)
+
+        // enabled.flag が残存していても disable_flag マーカーがあれば再起動後もオフ扱いになる
+        File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).writeText("disable_flag")
+        val restarted = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertFalse(restarted.isEnabled())
+        assertEquals(CrashDiagnosticsPendingFailure.DISABLE_FLAG_SAVE, restarted.pendingFailure())
+        assertEquals(CrashRecordReadResult.Empty, restarted.readRecord())
+
+        // 破損マーカーは安全側（無効かつ削除待ち）へフェイルクローズされる
+        File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).writeText("unknown_garbage")
+        val corrupted = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertFalse(corrupted.isEnabled())
+        assertEquals(CrashDiagnosticsPendingFailure.DISABLE_FLAG_AND_RECORD, corrupted.pendingFailure())
+        assertEquals(CrashRecordReadResult.PendingDeletion, corrupted.readRecord())
+
+        assertTrue(corrupted.setEnabled(false).isSuccess)
+        assertNull(corrupted.pendingFailure())
+        assertEquals(CrashRecordReadResult.Empty, corrupted.readRecord())
+    }
+
+    @Test
+    fun `削除待ち旧記録を新しい正常記録で原子的置換すると新記録として表示できる`() {
+        val dir = File(tempFolder.root, "diag_new_record_replaces_pending")
+        val store = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertTrue(store.setEnabled(true).isSuccess)
+        assertTrue(store.writeRecord(createSyntheticCrashDiagnosticSample("1.12.0", 34)).isSuccess)
+        File(dir, FileCrashDiagnosticsStore.DELETE_PENDING_FLAG_FILE_NAME).writeText("session")
+
+        val quarantined = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        assertEquals(CrashRecordReadResult.PendingDeletion, quarantined.readRecord())
+
+        val newRecord = CrashDiagnosticRecord(
+            appVersion = "1.12.0",
+            apiLevel = 34,
+            exceptionType = "java.lang.IllegalArgumentException",
+            frames = listOf(CrashDiagnosticFrame("a.b.NewClass", "run", 7)),
+        )
+        assertTrue(quarantined.writeRecord(newRecord).isSuccess)
+        assertNull(quarantined.pendingFailure())
+        val afterRestart = FileCrashDiagnosticsStore(dir, "1.12.0", 34)
+        val loaded = afterRestart.readRecord() as CrashRecordReadResult.Valid
+        assertEquals("java.lang.IllegalArgumentException", loaded.record.exceptionType)
     }
 
     @Test
@@ -117,7 +190,6 @@ class CrashDiagnosticsStoreAndHandlerTest {
             override fun writeRecordDuringCrash(record: CrashDiagnosticRecord, expectedGeneration: Long): Boolean {
                 writeCount.incrementAndGet()
                 entered.countDown()
-                // 同一スレッド再入
                 handler.uncaughtException(Thread.currentThread(), IllegalArgumentException("reentrant"))
                 release.await(2, TimeUnit.SECONDS)
                 return true
@@ -148,20 +220,12 @@ class CrashDiagnosticsStoreAndHandlerTest {
 
         val oldGen = store.currentGeneration()
         assertTrue(store.deleteRecord().isSuccess)
-        val wroteAfterDelete = store.writeRecordDuringCrash(
-            createSyntheticCrashDiagnosticSample("1.12.0", 34),
-            expectedGeneration = oldGen,
-        )
-        assertFalse(wroteAfterDelete)
+        assertFalse(store.writeRecordDuringCrash(createSyntheticCrashDiagnosticSample("1.12.0", 34), oldGen))
         assertEquals(CrashRecordReadResult.Empty, store.readRecord())
 
         val genBeforeDisable = store.currentGeneration()
         assertTrue(store.setEnabled(false).isSuccess)
-        val wroteAfterDisable = store.writeRecordDuringCrash(
-            createSyntheticCrashDiagnosticSample("1.12.0", 34),
-            expectedGeneration = genBeforeDisable,
-        )
-        assertFalse(wroteAfterDisable)
+        assertFalse(store.writeRecordDuringCrash(createSyntheticCrashDiagnosticSample("1.12.0", 34), genBeforeDisable))
         assertEquals(CrashRecordReadResult.Empty, store.readRecord())
     }
 
@@ -185,6 +249,7 @@ class CrashDiagnosticsStoreAndHandlerTest {
         override val apiLevel: Int = 34
         override fun currentGeneration(): Long = 0L
         override fun isEnabled(): Boolean = enabled
+        override fun pendingFailure(): CrashDiagnosticsPendingFailure? = null
         override fun setEnabled(enabled: Boolean): Result<Unit> {
             this.enabled = enabled
             return Result.success(Unit)

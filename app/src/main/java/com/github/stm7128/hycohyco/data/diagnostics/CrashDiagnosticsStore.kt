@@ -1,41 +1,47 @@
 package com.github.stm7128.hycohyco.data.diagnostics
 
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.charset.StandardCharsets
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 
 /**
- * 端末内クラッシュ診断の設定フラグと直近 1 件レコードのストア契約。
+ * 端末内クラッシュ診断の設定フラグ・直近 1 件レコード・削除保留状態のストア契約。
  */
 interface CrashDiagnosticsStore {
     val appVersion: String
     val apiLevel: Int
 
+    /** 診断保存先が利用可能か（初期化失敗時のフォールバック実装は false）。 */
+    val isAvailable: Boolean get() = true
+
     fun currentGeneration(): Long
     fun isEnabled(): Boolean
+    fun pendingFailure(): CrashDiagnosticsPendingFailure?
     fun setEnabled(enabled: Boolean): Result<Unit>
     fun readRecord(): CrashRecordReadResult
+    fun readSnapshot(): CrashDiagnosticsSnapshot = CrashDiagnosticsSnapshot(
+        isEnabled = isEnabled(),
+        recordResult = readRecord(),
+        pendingFailure = pendingFailure(),
+        storeGeneration = currentGeneration(),
+    )
     fun writeRecordDuringCrash(record: CrashDiagnosticRecord, expectedGeneration: Long): Boolean
     fun writeRecord(record: CrashDiagnosticRecord): Result<Unit>
     fun deleteRecord(): Result<Unit>
+    fun deleteRecord(reason: CrashRecordDeleteReason): Result<Unit> = deleteRecord()
     fun clearOnSessionChange(): Result<Unit>
 }
 
 /**
- * `noBackupFilesDir` 配下に有効フラグと直近 1 件の診断 JSON を隔離保存する実装。
+ * `noBackupFilesDir` 配下に有効フラグ・直近 1 件 JSON・削除保留マーカーを隔離保存する実装。
  *
  * - 初期オフ（フラグ欠損・破損・読取失敗はすべて無効扱い）
  * - 独自 JSON バックアップおよび Android Auto Backup / 端末移行の対象外
- * - クラッシュ発生時は `tryLock()` で非ブロッキング保存を試み、競合・失敗時は即座に諦める
- * - 世代番号（`generation`）により、無効化・削除・アカウント切替後の古い保存/読込復活を防ぐ
+ * - 削除・無効化に失敗した場合は `delete_pending.flag` を永続化し、再読込・ViewModel 再生成・
+ *   アプリ再起動後も旧記録を表示・コピーさせない（フェイルクローズ隔離）
+ * - 新しい正常記録の上書き置換とマーカー消去が両方成功した場合のみ通常表示へ復帰する
+ * - 永続マーカー自体の書込も失敗する環境では現プロセス内のみメモリ隔離し、再起動越えは FS 依存
  */
 class FileCrashDiagnosticsStore(
     private val directory: File,
@@ -45,44 +51,67 @@ class FileCrashDiagnosticsStore(
 
     private val fileLock = ReentrantLock()
     private val generation = AtomicLong(0L)
-    private val enabledFlagFile = File(directory, ENABLED_FLAG_FILE_NAME)
-    private val enabledTempFile = File(directory, ENABLED_TEMP_FILE_NAME)
-    private val recordFile = File(directory, RECORD_FILE_NAME)
-    private val recordTempFile = File(directory, RECORD_TEMP_FILE_NAME)
+    private val toggleGeneration = AtomicLong(0L)
+
+    private val enabledFlagFile = File(directory, CrashDiagnosticsFiles.ENABLED_FLAG_FILE_NAME)
+    private val enabledTempFile = File(directory, CrashDiagnosticsFiles.ENABLED_TEMP_FILE_NAME)
+    private val recordFile = File(directory, CrashDiagnosticsFiles.RECORD_FILE_NAME)
+    private val recordTempFile = File(directory, CrashDiagnosticsFiles.RECORD_TEMP_FILE_NAME)
+    private val deletePendingFlagFile = File(directory, CrashDiagnosticsFiles.DELETE_PENDING_FLAG_FILE_NAME)
+    private val deletePendingTempFile = File(directory, CrashDiagnosticsFiles.DELETE_PENDING_TEMP_FILE_NAME)
+
+    private val markerOps = CrashDiagnosticsMarkerOps(
+        directory = directory,
+        enabledFlagFile = enabledFlagFile,
+        enabledTempFile = enabledTempFile,
+        recordFile = recordFile,
+        recordTempFile = recordTempFile,
+        deletePendingFlagFile = deletePendingFlagFile,
+        deletePendingTempFile = deletePendingTempFile,
+    )
 
     @Volatile
-    private var enabledCache: Boolean = readEnabledFlagSafe()
+    private var markerState: PendingMarkerState = CrashDiagnosticsFiles.readPendingMarkerSafe(deletePendingFlagFile)
+
+    @Volatile
+    private var enabledCache: Boolean = if (markerState.flagDisablePending) {
+        false
+    } else {
+        CrashDiagnosticsFiles.readEnabledFlagSafe(enabledFlagFile)
+    }
 
     override fun currentGeneration(): Long = generation.get()
-
     override fun isEnabled(): Boolean = enabledCache
+    override fun pendingFailure(): CrashDiagnosticsPendingFailure? = markerState.toPendingFailure()
+
+    override fun readSnapshot(): CrashDiagnosticsSnapshot {
+        fileLock.lock()
+        return try {
+            CrashDiagnosticsSnapshot(
+                isEnabled = enabledCache,
+                recordResult = readRecordLocked(),
+                pendingFailure = markerState.toPendingFailure(),
+                storeGeneration = generation.get(),
+            )
+        } finally {
+            fileLock.unlock()
+        }
+    }
 
     override fun setEnabled(enabled: Boolean): Result<Unit> {
+        val opToggleGen = toggleGeneration.incrementAndGet()
         if (!enabled) {
-            // 新規クラッシュ記録を即座に抑止し、進行中の保存も世代不一致で無効化する。
             enabledCache = false
             generation.incrementAndGet()
         }
-
         fileLock.lock()
         return try {
             if (enabled) {
-                ensureDirectory()
-                writeAtomic(enabledFlagFile, enabledTempFile, FLAG_ENABLED_BYTES)
-                enabledCache = true
-                Result.success(Unit)
+                enableLocked(opToggleGen)
             } else {
-                val flagDeleted = deleteIfExists(enabledFlagFile) && deleteIfExists(enabledTempFile)
-                val recordDeleted = deleteRecordFilesLocked()
-                when {
-                    !flagDeleted && !recordDeleted ->
-                        Result.failure(IOException("診断の無効化と記録削除に失敗しました"))
-                    !flagDeleted ->
-                        Result.failure(IOException("診断の無効化状態の保存に失敗しました"))
-                    !recordDeleted ->
-                        Result.failure(IOException("診断を無効化しましたが記録の削除に失敗しました"))
-                    else -> Result.success(Unit)
-                }
+                val (nextMarker, result) = markerOps.disable(markerState)
+                markerState = nextMarker
+                result
             }
         } catch (error: IOException) {
             Result.failure(error)
@@ -96,44 +125,30 @@ class FileCrashDiagnosticsStore(
     override fun readRecord(): CrashRecordReadResult {
         fileLock.lock()
         return try {
-            if (!recordFile.exists()) return CrashRecordReadResult.Empty
-            if (!recordFile.isFile) return CrashRecordReadResult.CorruptedOrUnsupported
-            val declaredLength = recordFile.length()
-            if (declaredLength <= 0L || declaredLength > MAX_CRASH_RECORD_BYTES.toLong()) {
-                return CrashRecordReadResult.CorruptedOrUnsupported
-            }
-            val bytes = readBoundedBytes(recordFile, MAX_CRASH_RECORD_BYTES)
-                ?: return CrashRecordReadResult.CorruptedOrUnsupported
-            CrashDiagnosticCodec.decodeStrictJson(bytes)
-        } catch (_: IOException) {
-            CrashRecordReadResult.ReadError
-        } catch (_: SecurityException) {
-            CrashRecordReadResult.ReadError
+            readRecordLocked()
         } finally {
             fileLock.unlock()
         }
     }
 
-    override fun writeRecordDuringCrash(
-        record: CrashDiagnosticRecord,
-        expectedGeneration: Long,
-    ): Boolean {
+    override fun writeRecordDuringCrash(record: CrashDiagnosticRecord, expectedGeneration: Long): Boolean {
         if (!enabledCache || generation.get() != expectedGeneration) return false
         if (!fileLock.tryLock()) return false
         return try {
             if (!enabledCache || generation.get() != expectedGeneration) return false
-            ensureDirectory()
+            CrashDiagnosticsFiles.ensureDirectory(directory)
             val encoded = CrashDiagnosticCodec.encodeBoundedJson(record)
             if (encoded.size > MAX_CRASH_RECORD_BYTES) return false
-            writeTempBytes(recordTempFile, encoded)
+            CrashDiagnosticsFiles.writeTempBytes(recordTempFile, encoded)
             if (!enabledCache || generation.get() != expectedGeneration) {
-                deleteIfExists(recordTempFile)
+                CrashDiagnosticsFiles.deleteIfExists(recordTempFile)
                 return false
             }
-            replaceAtomically(recordTempFile, recordFile)
+            CrashDiagnosticsFiles.replaceAtomically(recordTempFile, recordFile)
+            clearRecordPendingAfterOverwriteLocked()
             true
         } catch (_: Throwable) {
-            safeDeleteTemp(recordTempFile)
+            CrashDiagnosticsFiles.safeDeleteTemp(recordTempFile)
             false
         } finally {
             fileLock.unlock()
@@ -146,13 +161,17 @@ class FileCrashDiagnosticsStore(
             if (!enabledCache) {
                 return Result.failure(IllegalStateException("クラッシュ診断がオフのため記録できません"))
             }
-            ensureDirectory()
+            CrashDiagnosticsFiles.ensureDirectory(directory)
             val encoded = CrashDiagnosticCodec.encodeBoundedJson(record)
             if (encoded.size > MAX_CRASH_RECORD_BYTES) {
                 return Result.failure(IOException("診断記録が上限サイズを超えています"))
             }
-            writeAtomic(recordFile, recordTempFile, encoded)
-            Result.success(Unit)
+            CrashDiagnosticsFiles.writeAtomic(recordFile, recordTempFile, encoded)
+            if (clearRecordPendingAfterOverwriteLocked()) {
+                Result.success(Unit)
+            } else {
+                Result.failure(IOException("旧記録の削除保留状態を解除できませんでした"))
+            }
         } catch (error: IOException) {
             Result.failure(error)
         } catch (error: SecurityException) {
@@ -162,15 +181,15 @@ class FileCrashDiagnosticsStore(
         }
     }
 
-    override fun deleteRecord(): Result<Unit> {
+    override fun deleteRecord(): Result<Unit> = deleteRecord(CrashRecordDeleteReason.USER)
+
+    override fun deleteRecord(reason: CrashRecordDeleteReason): Result<Unit> {
         generation.incrementAndGet()
         fileLock.lock()
         return try {
-            if (deleteRecordFilesLocked()) {
-                Result.success(Unit)
-            } else {
-                Result.failure(IOException("診断記録の削除に失敗しました"))
-            }
+            val (nextMarker, result) = markerOps.deleteRecord(markerState, reason)
+            markerState = nextMarker
+            result
         } catch (error: IOException) {
             Result.failure(error)
         } catch (error: SecurityException) {
@@ -181,110 +200,64 @@ class FileCrashDiagnosticsStore(
     }
 
     override fun clearOnSessionChange(): Result<Unit> = try {
-        deleteRecord()
+        deleteRecord(CrashRecordDeleteReason.SESSION)
     } catch (error: Throwable) {
         Result.failure(error)
     }
 
-    private fun readEnabledFlagSafe(): Boolean = try {
-        if (!enabledFlagFile.isFile) {
-            false
-        } else {
-            val bytes = readBoundedBytes(enabledFlagFile, maxBytes = 8) ?: return false
-            String(bytes, StandardCharsets.UTF_8).trim() == FLAG_ENABLED_VALUE
+    private fun enableLocked(opToggleGen: Long): Result<Unit> {
+        if (toggleGeneration.get() != opToggleGen) {
+            return Result.failure(IllegalStateException("より新しい設定変更により有効化を中断しました"))
         }
-    } catch (_: Throwable) {
-        false
-    }
-
-    private fun ensureDirectory() {
-        if (!directory.exists() && !directory.mkdirs() && !directory.exists()) {
-            throw IOException("診断保存先ディレクトリを作成できませんでした")
-        }
-        if (!directory.isDirectory) {
-            throw IOException("診断保存先がディレクトリではありません")
-        }
-    }
-
-    private fun deleteRecordFilesLocked(): Boolean {
-        val tempDeleted = deleteIfExists(recordTempFile)
-        val mainDeleted = deleteIfExists(recordFile)
-        return tempDeleted && mainDeleted
-    }
-
-    private fun deleteIfExists(file: File): Boolean {
-        if (!file.exists()) return true
-        return try {
-            file.delete() || !file.exists()
-        } catch (_: SecurityException) {
-            false
-        }
-    }
-
-    private fun safeDeleteTemp(file: File) {
-        try {
-            if (file.exists()) file.delete()
-        } catch (_: Throwable) {
-            // 後始末失敗は無視して既存記録と例外委譲を守る
-        }
-    }
-
-    private fun writeAtomic(target: File, temp: File, bytes: ByteArray) {
-        try {
-            writeTempBytes(temp, bytes)
-            replaceAtomically(temp, target)
-        } catch (error: Throwable) {
-            safeDeleteTemp(temp)
-            throw error
-        }
-    }
-
-    private fun writeTempBytes(temp: File, bytes: ByteArray) {
-        FileOutputStream(temp, false).use { out ->
-            out.write(bytes)
-            out.flush()
-        }
-    }
-
-    private fun replaceAtomically(source: File, target: File) {
-        val srcPath = source.toPath()
-        val dstPath = target.toPath()
-        try {
-            Files.move(
-                srcPath,
-                dstPath,
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(srcPath, dstPath, StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
-
-    private fun readBoundedBytes(file: File, maxBytes: Int): ByteArray? {
-        FileInputStream(file).use { input ->
-            val out = ByteArrayOutputStream(minOf(maxBytes, 1024))
-            val buffer = ByteArray(1024)
-            var total = 0
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                total += read
-                if (total > maxBytes) return null
-                out.write(buffer, 0, read)
+        CrashDiagnosticsFiles.ensureDirectory(directory)
+        CrashDiagnosticsFiles.writeAtomic(enabledFlagFile, enabledTempFile, CrashDiagnosticsFiles.FLAG_ENABLED_BYTES)
+        enabledCache = true
+        val currentMarker = markerState
+        if (currentMarker.flagDisablePending) {
+            val nextMarker = currentMarker.copy(flagDisablePending = false)
+            if (markerOps.writePendingMarker(nextMarker)) {
+                markerState = nextMarker
+            } else {
+                // 永続マーカーを更新できない場合はディスクと整合させ、再起動後の状態不一致を防ぐ。
+                enabledCache = false
+                return Result.failure(IOException("無効化保留状態の解除に失敗しました"))
             }
-            return out.toByteArray()
+        }
+        return Result.success(Unit)
+    }
+
+    private fun clearRecordPendingAfterOverwriteLocked(): Boolean {
+        val current = markerState
+        if (!current.recordDeletePending) return true
+        val next = PendingMarkerState(flagDisablePending = current.flagDisablePending)
+        val cleared = markerOps.writePendingMarker(next)
+        if (cleared) markerState = next
+        return cleared
+    }
+
+    private fun readRecordLocked(): CrashRecordReadResult {
+        if (markerState.recordDeletePending) return CrashRecordReadResult.PendingDeletion
+        return try {
+            if (!recordFile.exists()) return CrashRecordReadResult.Empty
+            if (!recordFile.isFile) return CrashRecordReadResult.CorruptedOrUnsupported
+            val declaredLength = recordFile.length()
+            if (declaredLength <= 0L || declaredLength > MAX_CRASH_RECORD_BYTES.toLong()) {
+                return CrashRecordReadResult.CorruptedOrUnsupported
+            }
+            val bytes = CrashDiagnosticsFiles.readBoundedBytes(recordFile, MAX_CRASH_RECORD_BYTES)
+                ?: return CrashRecordReadResult.CorruptedOrUnsupported
+            CrashDiagnosticCodec.decodeStrictJson(bytes)
+        } catch (_: IOException) {
+            CrashRecordReadResult.ReadError
+        } catch (_: SecurityException) {
+            CrashRecordReadResult.ReadError
         }
     }
 
     companion object {
         const val DIRECTORY_NAME: String = "crash_diagnostics"
-        const val ENABLED_FLAG_FILE_NAME: String = "enabled.flag"
-        const val RECORD_FILE_NAME: String = "latest_crash.json"
-        private const val ENABLED_TEMP_FILE_NAME: String = "enabled.flag.tmp"
-        private const val RECORD_TEMP_FILE_NAME: String = "latest_crash.tmp"
-        private const val FLAG_ENABLED_VALUE: String = "1"
-        private val FLAG_ENABLED_BYTES: ByteArray =
-            FLAG_ENABLED_VALUE.toByteArray(StandardCharsets.UTF_8)
+        const val ENABLED_FLAG_FILE_NAME: String = CrashDiagnosticsFiles.ENABLED_FLAG_FILE_NAME
+        const val RECORD_FILE_NAME: String = CrashDiagnosticsFiles.RECORD_FILE_NAME
+        const val DELETE_PENDING_FLAG_FILE_NAME: String = CrashDiagnosticsFiles.DELETE_PENDING_FLAG_FILE_NAME
     }
 }

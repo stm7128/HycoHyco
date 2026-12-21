@@ -50,6 +50,8 @@ sealed interface CrashRecordReadResult {
     data class Valid(val record: CrashDiagnosticRecord) : CrashRecordReadResult
     data object CorruptedOrUnsupported : CrashRecordReadResult
     data object ReadError : CrashRecordReadResult
+    /** 削除・無効化に失敗した旧記録が残存しているため非表示隔離中。 */
+    data object PendingDeletion : CrashRecordReadResult
 }
 
 internal fun isValidAppVersion(value: String): Boolean =
