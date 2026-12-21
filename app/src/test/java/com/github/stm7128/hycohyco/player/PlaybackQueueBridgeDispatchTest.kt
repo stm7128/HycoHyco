@@ -205,23 +205,22 @@ class PlaybackQueueBridgeDispatchTest {
     fun `detachNavigatorとスキップ要求が並行実行されても例外や不整合が起きない`() {
         val executor = Executors.newFixedThreadPool(2)
         try {
-            val callsAfterDetach = AtomicBoolean(false)
+            val activeAfterDetach = AtomicBoolean(false)
             repeat(CONCURRENT_ITERATIONS) {
                 val bridge = PlaybackQueueBridge()
                 val owner = Any()
-                val detached = AtomicBoolean(false)
+                val detachCompleted = AtomicBoolean(false)
                 bridge.attachNavigator(
                     owner = owner,
                     onSkipPrevious = {
-                        if (detached.get()) {
-                            // ロック解放後に detach された場合はハンドラ内で isOwnerActive を確認できる
-                            if (bridge.isOwnerActive(owner)) callsAfterDetach.set(true)
+                        if (detachCompleted.get() && bridge.isOwnerActive(owner)) {
+                            activeAfterDetach.set(true)
                         }
                         true
                     },
                     onSkipNext = {
-                        if (detached.get()) {
-                            if (bridge.isOwnerActive(owner)) callsAfterDetach.set(true)
+                        if (detachCompleted.get() && bridge.isOwnerActive(owner)) {
+                            activeAfterDetach.set(true)
                         }
                         true
                     },
@@ -233,8 +232,8 @@ class PlaybackQueueBridgeDispatchTest {
                 val detacher = executor.submit {
                     ready.countDown()
                     go.await()
-                    detached.set(true)
                     bridge.detachNavigator(owner)
+                    detachCompleted.set(true)
                 }
                 val skipper = executor.submit {
                     ready.countDown()
@@ -251,8 +250,10 @@ class PlaybackQueueBridgeDispatchTest {
                 skipper.get(5, TimeUnit.SECONDS)
                 assertFalse(bridge.isOwnerActive(owner))
                 assertEquals(QueueSkipAvailability(), bridge.availability.value)
+                assertFalse(bridge.requestSkipPrevious())
+                assertFalse(bridge.requestSkipNext())
             }
-            assertFalse("detachNavigator 完了後に owner が active になってはいけません", callsAfterDetach.get())
+            assertFalse("detachNavigator 完了後に owner が active になってはいけません", activeAfterDetach.get())
         } finally {
             executor.shutdownNow()
         }
