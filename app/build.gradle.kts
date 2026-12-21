@@ -30,6 +30,10 @@ val hasReleaseSigning = resolvedReleaseStoreFile != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
 
+val enableCoverage = providers.gradleProperty("enableCoverage")
+    .map { it.toBoolean() }
+    .getOrElse(false)
+
 android {
     namespace = "com.github.stm7128.hycohyco"
     compileSdk {
@@ -63,6 +67,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            enableUnitTestCoverage = enableCoverage
         }
 
         release {
@@ -80,6 +85,19 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    testCoverage {
+        jacocoVersion = "0.8.16"
+    }
+    testOptions {
+        unitTests.all {
+            if (enableCoverage) {
+                it.extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+            }
+        }
     }
     buildFeatures {
         buildConfig = true
