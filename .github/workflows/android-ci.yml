@@ -54,7 +54,7 @@ jobs:
       - name: Run Unit Tests & Build Debug APK
         id: gradle_verify
         run: |
-          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin \
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
             --no-configuration-cache --max-workers=2 \
             -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
