@@ -13,6 +13,7 @@ object OperationGuideTags {
     fun itemHeader(id: GuideItemId): String = "guide_item_header_${id.storageKey}"
     fun itemBody(id: GuideItemId): String = "guide_item_body_${id.storageKey}"
     fun demoSurface(id: GuideItemId): String = "guide_demo_surface_${id.storageKey}"
+    fun demoFrame(id: GuideItemId): String = "guide_demo_frame_${id.storageKey}"
     fun demoControlButton(id: GuideItemId): String = "guide_demo_control_${id.storageKey}"
     fun demoStateLabel(id: GuideItemId): String = "guide_demo_state_${id.storageKey}"
 }

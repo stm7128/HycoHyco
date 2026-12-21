@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -47,6 +49,7 @@ fun OperationGuideContent(
     onToggleItem: (GuideItemId) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onViewportPositioned: ((LayoutCoordinates) -> Unit)? = null,
     demoSlot: @Composable (GuideItemSpec, Boolean) -> Unit = { spec, _ ->
         GuideDemoStaticPreview(spec = spec)
     },
@@ -59,6 +62,13 @@ fun OperationGuideContent(
         state = listState,
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (onViewportPositioned != null) {
+                    Modifier.onGloballyPositioned(onViewportPositioned)
+                } else {
+                    Modifier
+                }
+            )
             .testTag(OperationGuideTags.LIST),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

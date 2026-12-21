@@ -4,13 +4,13 @@ package com.github.stm7128.hycohyco.ui.guide
  * 操作デモの再生状態。
  */
 enum class GuideDemoPhase {
-    /** まだ開始していない（静止図表示） */
+    /** まだ開始していない待機状態（静止図表示） */
     IDLE,
 
     /** 1 回分のアニメーションを再生中 */
     PLAYING,
 
-    /** ユーザー操作やライフサイクルで停止（静止図表示） */
+    /** ユーザー操作・画面外移動・ライフサイクル等で停止（静止図表示） */
     STOPPED,
 
     /** 1 回分の再生が終了（静止図表示） */
@@ -24,6 +24,7 @@ data class GuideDemoPlaybackState(
     val activeItemId: GuideItemId? = null,
     val phase: GuideDemoPhase = GuideDemoPhase.IDLE,
     val generation: Long = 0L,
+    val expansionSessionId: Long = 0L,
     val isReducedMotion: Boolean = false,
 ) {
     fun isPlaying(id: GuideItemId): Boolean =
@@ -41,41 +42,70 @@ data class GuideDemoPlaybackState(
  *
  * - 同時再生は常に 1 項目まで。
  * - `generation` で古いアニメーションの完了通知を完全に無効化する。
- * - 展開単位の自動再生履歴（`autoPlayedItemId`）を保持し、
- *   LazyColumn の再構成やバックグラウンド復帰で自動再生を繰り返さない。
+ * - `expansionSessionId` で高速切替・再展開時の古い座標通知を完全に分離する。
+ * - 展開単位の自動再生履歴（`autoPlayedForCurrentExpansion`）を保持し、
+ *   画面外停止後の再表示・ライフサイクル復帰・再構成で自動再生を繰り返さない。
  */
 class GuideDemoPlaybackController(
     initialReducedMotion: Boolean = false,
+    private val startVisibleFraction: Float = GUIDE_DEMO_START_VISIBLE_FRACTION,
+    private val stopVisibleFraction: Float = GUIDE_DEMO_STOP_VISIBLE_FRACTION,
 ) {
     var state: GuideDemoPlaybackState = GuideDemoPlaybackState(isReducedMotion = initialReducedMotion)
         private set
 
     private var expandedItemId: GuideItemId? = null
+    private var expansionSessionId: Long = 0L
     private var autoPlayedForCurrentExpansion: Boolean = false
     private var isLifecycleActive: Boolean = true
     private var isSheetDismissing: Boolean = false
-    private var visibleDemoIds: Set<GuideItemId> = emptySet()
+    private var hasOtherOverlay: Boolean = false
+    private var currentDemoVisibleFraction: Float = 0f
+
+    val currentExpansionSessionId: Long
+        get() = expansionSessionId
 
     /**
      * 展開項目の変更を反映する。
      *
      * 同じ項目が再度明示展開された場合のみ、その展開での 1 回自動再生を許可する。
+     * 展開直後は実デモの座標が再測定されるまで可視率を `0f` として扱う。
      */
     fun onExpandedItemChanged(itemId: GuideItemId?): GuideDemoPlaybackState {
         if (expandedItemId == itemId) return state
         expandedItemId = itemId
+        expansionSessionId++
         autoPlayedForCurrentExpansion = false
-        stopCurrent(GuideDemoPhase.IDLE)
-        return tryAutoStart()
+        currentDemoVisibleFraction = 0f
+        state = state.copy(
+            activeItemId = itemId,
+            phase = GuideDemoPhase.IDLE,
+            generation = state.generation + 1L,
+            expansionSessionId = expansionSessionId,
+        )
+        return state
     }
 
     /**
-     * シートの閉鎖開始を通知し、再生を即時停止する。
+     * シートの閉鎖開始／再オープンを通知する。閉鎖時は再生を即時停止する。
      */
     fun onSheetDismissingChanged(dismissing: Boolean): GuideDemoPlaybackState {
         isSheetDismissing = dismissing
         if (dismissing) {
-            stopCurrent(GuideDemoPhase.STOPPED)
+            currentDemoVisibleFraction = 0f
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
+        }
+        return state
+    }
+
+    /**
+     * 他シート・ダイアログの前面表示状態を通知する。表示中は再生停止し開始を抑止する。
+     */
+    fun onHasOtherOverlayChanged(active: Boolean): GuideDemoPlaybackState {
+        if (hasOtherOverlay == active) return state
+        hasOtherOverlay = active
+        if (active && state.phase == GuideDemoPhase.PLAYING) {
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
         }
         return state
     }
@@ -83,12 +113,12 @@ class GuideDemoPlaybackController(
     /**
      * アプリのフォアグラウンド／バックグラウンド遷移を通知する。
      *
-     * バックグラウンド移行時は停止し、復帰しても自動再開しない。
+     * バックグラウンド移行時は再生を停止し、復帰しても自動再開しない。
      */
     fun onLifecycleActiveChanged(active: Boolean): GuideDemoPlaybackState {
         isLifecycleActive = active
-        if (!active) {
-            stopCurrent(GuideDemoPhase.STOPPED)
+        if (!active && state.phase == GuideDemoPhase.PLAYING) {
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
         }
         return state
     }
@@ -100,22 +130,30 @@ class GuideDemoPlaybackController(
         if (state.isReducedMotion == reducedMotion) return state
         state = state.copy(isReducedMotion = reducedMotion)
         if (reducedMotion) {
-            stopCurrent(GuideDemoPhase.STOPPED)
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = state.phase == GuideDemoPhase.PLAYING)
         }
         return state
     }
 
     /**
-     * 現在ビューポートに表示されているデモ項目集合を更新する。
+     * 展開中デモ本体の可視率（0..1）更新を反映する。
      *
-     * 再生中の項目が画面外へ出た場合は停止し、
-     * 再表示されても自動再生は再開しない。
+     * - 再生中に [stopVisibleFraction] 未満へ下がった場合は即時停止（[GuideDemoPhase.STOPPED]）。
+     * - 初回待機中（[GuideDemoPhase.IDLE] かつ未自動再生）に [startVisibleFraction] 以上なら 1 回だけ自動開始。
+     * - 停止・完了後に再表示されても自動再開しない。
      */
-    fun onVisibleDemoIdsChanged(ids: Set<GuideItemId>): GuideDemoPlaybackState {
-        visibleDemoIds = ids
-        val active = state.activeItemId
-        if (state.phase == GuideDemoPhase.PLAYING && active != null && active !in ids) {
-            stopCurrent(GuideDemoPhase.STOPPED)
+    fun onDemoVisibilityChanged(
+        itemId: GuideItemId,
+        sessionId: Long,
+        visibleFraction: Float,
+    ): GuideDemoPlaybackState {
+        if (itemId != expandedItemId || sessionId != expansionSessionId) return state
+        val fraction = if (visibleFraction.isFinite()) visibleFraction.coerceIn(0f, 1f) else 0f
+        currentDemoVisibleFraction = fraction
+
+        if (state.phase == GuideDemoPhase.PLAYING && state.activeItemId == itemId && fraction < stopVisibleFraction) {
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
+            return state
         }
         return tryAutoStart()
     }
@@ -124,7 +162,7 @@ class GuideDemoPlaybackController(
      * 明示的な「もう一度見る」操作で先頭から再生を開始する。
      */
     fun replay(itemId: GuideItemId): GuideDemoPlaybackState {
-        if (state.isReducedMotion || isSheetDismissing || !isLifecycleActive) return state
+        if (state.isReducedMotion || isSheetDismissing || !isLifecycleActive || hasOtherOverlay) return state
         if (expandedItemId != itemId) return state
         autoPlayedForCurrentExpansion = true
         state = state.copy(
@@ -140,7 +178,7 @@ class GuideDemoPlaybackController(
      */
     fun stop(itemId: GuideItemId): GuideDemoPlaybackState {
         if (state.activeItemId == itemId && state.phase == GuideDemoPhase.PLAYING) {
-            stopCurrent(GuideDemoPhase.STOPPED)
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
         }
         return state
     }
@@ -159,15 +197,16 @@ class GuideDemoPlaybackController(
      * コンポジション破棄時に進行中の再生を無効化する。
      */
     fun onDisposed(): GuideDemoPlaybackState {
-        stopCurrent(GuideDemoPhase.STOPPED)
+        currentDemoVisibleFraction = 0f
+        stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
         return state
     }
 
     private fun tryAutoStart(): GuideDemoPlaybackState {
         val target = expandedItemId ?: return state
         if (autoPlayedForCurrentExpansion) return state
-        if (state.isReducedMotion || isSheetDismissing || !isLifecycleActive) return state
-        if (target !in visibleDemoIds) return state
+        if (state.isReducedMotion || isSheetDismissing || !isLifecycleActive || hasOtherOverlay) return state
+        if (currentDemoVisibleFraction < startVisibleFraction) return state
         autoPlayedForCurrentExpansion = true
         state = state.copy(
             activeItemId = target,
@@ -177,7 +216,10 @@ class GuideDemoPlaybackController(
         return state
     }
 
-    private fun stopCurrent(nextPhase: GuideDemoPhase) {
+    private fun stopCurrent(nextPhase: GuideDemoPhase, markAutoPlayed: Boolean) {
+        if (markAutoPlayed) {
+            autoPlayedForCurrentExpansion = true
+        }
         if (state.activeItemId != null || state.phase == GuideDemoPhase.PLAYING) {
             state = state.copy(
                 phase = nextPhase,

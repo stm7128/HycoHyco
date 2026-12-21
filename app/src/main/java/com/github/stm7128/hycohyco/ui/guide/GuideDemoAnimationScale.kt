@@ -21,20 +21,29 @@ import androidx.compose.ui.platform.LocalContext
 val LocalGuideAnimationScaleOverride = compositionLocalOf<Float?> { null }
 
 /**
- * 現在のシステムアニメーション倍率を取得し、動作中の変更にも追従する。
+ * 現在のシステムアニメーション倍率を取得し、`enabled == true`（ガイド表示中）のみ
+ * 動作中の変更を追従監視する。
  *
- * Compose 側が既に `MotionDurationScale` を適用するため、
- * この値は **倍率 0 以下の静止図切替判定** にのみ使用し、再生時間の二重補正は行わない。
+ * - 非表示中は `ContentObserver` を登録しない。
+ * - `enabled` が `true` に戻ったフレームで同期的に最新値を再読込し、
+ *   倍率 0 での一瞬の誤再生を防ぐ。
+ * - Compose 側が既に `MotionDurationScale` を適用するため、
+ *   この値は **倍率 0 以下の静止図切替判定** にのみ使用し、再生時間の二重補正は行わない。
  */
 @Composable
-internal fun rememberSystemAnimatorDurationScale(): Float {
+internal fun rememberSystemAnimatorDurationScale(enabled: Boolean = true): Float {
     val override = LocalGuideAnimationScaleOverride.current
     if (override != null) return override
 
     val context = LocalContext.current
-    var scale by remember(context) { mutableFloatStateOf(readAnimatorDurationScale(context)) }
+    // enabled をキーに含め、再表示フレームで即座に最新のシステム設定を読み直す
+    var scale by remember(context, enabled) { mutableFloatStateOf(readAnimatorDurationScale(context)) }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, enabled) {
+        if (!enabled) {
+            return@DisposableEffect onDispose {}
+        }
+        scale = readAnimatorDurationScale(context)
         val resolver = context.contentResolver
         val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
