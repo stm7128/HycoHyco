@@ -1,0 +1,247 @@
+name: 手動 AndroidTest 検証
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ANDROID_API_LEVEL: '34'
+  SYSTEM_IMAGE_PACKAGE: 'system-images;android-34;google_apis;x86_64'
+  PLATFORM_PACKAGE: 'platforms;android-34'
+  AVD_NAME: 'hyco-ci-api34'
+  EMULATOR_SERIAL: 'emulator-5554'
+  TARGET_TEST_CLASSES: >-
+    com.github.stm7128.hycohyco.data.local.db.HycoDatabaseMigrationsAndroidTest,
+    com.github.stm7128.hycohyco.data.local.AuthSessionCipherAndroidTest,
+    com.github.stm7128.hycohyco.player.service.HycoPlaybackServiceMediaControllerAndroidTest,
+    com.github.stm7128.hycohyco.di.KoinGraphAndroidTest
+
+jobs:
+  instrumentation:
+    name: エミュレータ AndroidTest（API 34・手動実行）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: 実行計測と段階フラグを初期化
+        id: metrics
+        shell: bash
+        run: |
+          printf 'start_epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+          printf 'stage=init\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+
+      - name: JDK 27 をセットアップ
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '27'
+
+      - name: Gradle をセットアップ
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: true
+
+      - name: KVM 仮想化環境を確認
+        id: kvm_check
+        shell: bash
+        run: |
+          printf 'stage=kvm-check\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm が利用できません（ハードウェア仮想化が無効です）"
+            exit 1
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::/dev/kvm への読み書き権限を取得できませんでした"
+            exit 1
+          fi
+
+      - name: Debug APK と AndroidTest APK を組み立て
+        id: assemble_apks
+        shell: bash
+        run: |
+          printf 'stage=apk-build\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          rm -rf app/build/outputs/androidTest-results
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
+            --no-configuration-cache --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: 固定 SDK パッケージを導入して AVD を作成
+        id: sdk_setup
+        shell: bash
+        run: |
+          printf 'stage=sdk-setup\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME が見つかりません"
+            exit 1
+          fi
+          CMDLINE_BIN="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$CMDLINE_BIN" ]; then
+            echo "::error::Android cmdline-tools が見つかりません"
+            exit 1
+          fi
+          export PATH="$CMDLINE_BIN:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager --install "platform-tools" "emulator" "$PLATFORM_PACKAGE" "$SYSTEM_IMAGE_PACKAGE"
+          echo "no" | avdmanager create avd \
+            --name "$AVD_NAME" \
+            --package "$SYSTEM_IMAGE_PACKAGE" \
+            --device "pixel" \
+            --force
+          printf 'sdk_root=%s\ncmdline_bin=%s\n' "$SDK_ROOT" "$CMDLINE_BIN" >> "$GITHUB_OUTPUT"
+
+      - name: エミュレータを headless 起動して準備完了を待機
+        id: emulator_boot
+        shell: bash
+        env:
+          SDK_ROOT: ${{ steps.sdk_setup.outputs.sdk_root }}
+          ANDROID_SERIAL: ${{ env.EMULATOR_SERIAL }}
+        run: |
+          printf 'stage=emulator-boot\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          BOOT_START="$(date +%s)"
+          "$SDK_ROOT/emulator/emulator" \
+            -avd "$AVD_NAME" \
+            -port 5554 \
+            -no-window \
+            -no-audio \
+            -no-boot-anim \
+            -gpu swiftshader_indirect \
+            -no-snapshot \
+            -wipe-data \
+            -accel on \
+            -memory 2048 \
+            -cores 2 \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMU_PID=$!
+          printf '%s\n' "$EMU_PID" > "$RUNNER_TEMP/emulator.pid"
+
+          ADB="$SDK_ROOT/platform-tools/adb"
+          DEADLINE=$((BOOT_START + 300))
+          while true; do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "::error::エミュレータプロセスが異常終了しました"
+              exit 1
+            fi
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+              echo "::error::エミュレータ起動待機が 300 秒でタイムアウトしました"
+              exit 1
+            fi
+            STATE="$("$ADB" -s "$EMULATOR_SERIAL" get-state 2>/dev/null || true)"
+            if [ "$STATE" = "device" ]; then
+              BOOT_DONE="$("$ADB" -s "$EMULATOR_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              PM_READY="$("$ADB" -s "$EMULATOR_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)"
+              if [ "$BOOT_DONE" = "1" ] && [ -n "$PM_READY" ]; then
+                break
+              fi
+            fi
+            sleep 3
+          done
+
+          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global window_animation_scale 0
+          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global transition_animation_scale 0
+          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global animator_duration_scale 0
+          BOOT_END="$(date +%s)"
+          printf 'boot_duration_sec=%s\n' "$((BOOT_END - BOOT_START))" >> "$GITHUB_OUTPUT"
+
+      - name: 指定した AndroidTest クラスを実行
+        id: run_tests
+        shell: bash
+        env:
+          ANDROID_SERIAL: ${{ env.EMULATOR_SERIAL }}
+        run: |
+          printf 'stage=instrumentation-run\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          TEST_START="$(date +%s)"
+          CLEAN_CLASSES="$(printf '%s' "$TARGET_TEST_CLASSES" | tr -d '[:space:]')"
+          ./gradlew :app:connectedDebugAndroidTest \
+            "-Pandroid.testInstrumentationRunnerArguments.class=$CLEAN_CLASSES" \
+            --no-configuration-cache --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          TEST_END="$(date +%s)"
+          printf 'test_duration_sec=%s\n' "$((TEST_END - TEST_START))" >> "$GITHUB_OUTPUT"
+          printf 'stage=completed\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+
+      - name: 実行結果を厳格検証して安全な要約を生成
+        id: summarize
+        if: always()
+        shell: bash
+        env:
+          START_EPOCH: ${{ steps.metrics.outputs.start_epoch }}
+          BOOT_DURATION_SEC: ${{ steps.emulator_boot.outputs.boot_duration_sec }}
+          TEST_DURATION_SEC: ${{ steps.run_tests.outputs.test_duration_sec }}
+        run: |
+          STAGE="$(cat "$RUNNER_TEMP/instrumentation-stage.txt" 2>/dev/null || echo unknown)"
+          NOW_EPOCH="$(date +%s)"
+          TOTAL_SEC=""
+          if [ -n "$START_EPOCH" ]; then
+            TOTAL_SEC="$((NOW_EPOCH - START_EPOCH))"
+          fi
+          ARGS=(
+            --results-dir "app/build/outputs/androidTest-results/connected/debug"
+            --stage "$STAGE"
+            --api-level "$ANDROID_API_LEVEL"
+            --system-image "$SYSTEM_IMAGE_PACKAGE"
+            --output-dir "$RUNNER_TEMP/android-instrumentation-summary"
+          )
+          if [ -n "$BOOT_DURATION_SEC" ]; then ARGS+=(--boot-duration-sec "$BOOT_DURATION_SEC"); fi
+          if [ -n "$TEST_DURATION_SEC" ]; then ARGS+=(--test-duration-sec "$TEST_DURATION_SEC"); fi
+          if [ -n "$TOTAL_SEC" ]; then ARGS+=(--total-duration-sec "$TOTAL_SEC"); fi
+          IFS=',' read -r -a CLASS_ARR <<< "$(printf '%s' "$TARGET_TEST_CLASSES" | tr -d '[:space:]')"
+          for cls in "${CLASS_ARR[@]}"; do
+            if [ -n "$cls" ]; then
+              ARGS+=(--required-class "$cls")
+            fi
+          done
+          python3 -B .github/scripts/summarize_instrumentation_results.py "${ARGS[@]}"
+
+      - name: 安全な要約レポートを保存（7日間）
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-instrumentation-summary-${{ github.run_id }}
+          path: ${{ runner.temp }}/android-instrumentation-summary/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: エミュレータを停止して一時 AVD を削除
+        if: always()
+        timeout-minutes: 2
+        shell: bash
+        env:
+          SDK_ROOT: ${{ steps.sdk_setup.outputs.sdk_root }}
+          CMDLINE_BIN: ${{ steps.sdk_setup.outputs.cmdline_bin }}
+        run: |
+          if [ -n "$SDK_ROOT" ] && [ -x "$SDK_ROOT/platform-tools/adb" ]; then
+            "$SDK_ROOT/platform-tools/adb" -s "$EMULATOR_SERIAL" emu kill 2>/dev/null || true
+          fi
+          if [ -f "$RUNNER_TEMP/emulator.pid" ]; then
+            EMU_PID="$(cat "$RUNNER_TEMP/emulator.pid")"
+            for _ in 1 2 3 4 5; do
+              if ! kill -0 "$EMU_PID" 2>/dev/null; then
+                break
+              fi
+              sleep 2
+            done
+            kill "$EMU_PID" 2>/dev/null || true
+            rm -f "$RUNNER_TEMP/emulator.pid"
+          fi
+          if [ -n "$CMDLINE_BIN" ] && [ -x "$CMDLINE_BIN/avdmanager" ]; then
+            "$CMDLINE_BIN/avdmanager" delete avd --name "$AVD_NAME" 2>/dev/null || true
+          fi
+          rm -f "$RUNNER_TEMP/emulator.log"
