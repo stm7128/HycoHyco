@@ -7,6 +7,7 @@
 - `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`BackupManager`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
 - `[PlaybackModule.kt:playbackModule]`: 再生キューと `MediaSession` 連携用の `PlaybackQueueBridge` シングルトンを提供する Koin モジュール。
 - `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
+- `[WatchHistorySyncModule.kt:watchHistorySyncModule]`: 視聴履歴同期用の `WatchHistorySyncStateDao`・`WatchHistorySyncRepository`・`SyncWatchHistoryUseCase`・`WorkManagerWatchHistorySyncScheduler`・`WatchHistoryAutoSyncCoordinator`（`bind WatchHistorySyncSettingsController::class`）を定義するモジュール。
 
 ## Invariants
 - `[AppModule.kt:PREFERENCES_NAME]`: テーマ・プレイヤー・NG 設定の各 DataStore で単一の `"hycohyco_preferences"` インスタンスを共有し、認証情報のみ暗号化専用ストアへ隔離する。
@@ -19,3 +20,5 @@
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
+- JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（`playbackModule.verify()`・全 4 モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
+- Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・全 8 ViewModel 生成と `ViewModelStore.clear()`）
