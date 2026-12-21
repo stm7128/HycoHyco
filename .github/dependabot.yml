@@ -39,7 +39,10 @@ updates:
           - "patch"
       kotlin-toolchain:
         patterns:
-          - "org.jetbrains.kotlin*"
+          - "org.jetbrains.kotlin:*"
+          - "org.jetbrains.kotlin.plugin.*"
+        exclude-patterns:
+          - "org.jetbrains.kotlinx:*"
         update-types:
           - "minor"
           - "patch"

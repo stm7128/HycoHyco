@@ -27,9 +27,14 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Python 検査依存を仮想環境へ導入
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-venv"
+          "$RUNNER_TEMP/ci-venv/bin/python" -m pip install --disable-pip-version-check --no-input -r .github/scripts/requirements-ci.txt
       - name: 検査の回帰テストと外部 Action・Gradle の固定確認
         id: script_tests
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+        run: |
+          "$RUNNER_TEMP/ci-venv/bin/python" -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: デザインシステムの隔離を確認
         id: quarantine
         run: python3 -B .github/scripts/check_designsystem_quarantine.py

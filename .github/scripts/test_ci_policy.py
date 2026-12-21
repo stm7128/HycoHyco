@@ -113,6 +113,25 @@ class CiPolicyTest(unittest.TestCase):
         self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "docs-ci.yml").read_text(encoding="utf-8"))
         self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "android-ci.yml").read_text(encoding="utf-8"))
 
+    def test_python_dependency_setup_never_silently_skipped(self) -> None:
+        docs_ci = _load_workflow("docs-ci.yml")
+        steps = docs_ci["jobs"]["documentation"]["steps"]
+        install_idx = next(
+            i for i, s in enumerate(steps)
+            if "requirements-ci.txt" in str(s.get("run", ""))
+        )
+        test_idx = next(
+            i for i, s in enumerate(steps)
+            if s.get("id") == "script_tests"
+        )
+        self.assertLess(install_idx, test_idx)
+        self.assertNotIn("continue-on-error", steps[install_idx])
+        self.assertIn("venv", steps[install_idx]["run"])
+
+        release_text = (WORKFLOW_DIR / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("requirements-ci.txt", release_text)
+        self.assertIn("venv", release_text)
+
     def test_setup_gradle_cache_is_read_only_for_prs_and_releases(self) -> None:
         android_ci = _load_workflow("android-ci.yml")
         release = _load_workflow("release.yml")

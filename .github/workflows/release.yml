@@ -116,8 +116,14 @@ jobs:
 
       - name: デザインシステムの隔離を検査
         run: |
-          python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
-          python3 .github/scripts/check_designsystem_quarantine.py
+          if [ -f .github/scripts/requirements-ci.txt ]; then
+            python3 -m venv "$RUNNER_TEMP/ci-venv"
+            "$RUNNER_TEMP/ci-venv/bin/python" -m pip install --disable-pip-version-check --no-input -r .github/scripts/requirements-ci.txt
+            "$RUNNER_TEMP/ci-venv/bin/python" -B -m unittest discover -s .github/scripts -p "test_*.py" -v
+          else
+            python3 -B -m unittest discover -s .github/scripts -p "test_*.py" -v
+          fi
+          python3 -B .github/scripts/check_designsystem_quarantine.py
 
       - name: 公開対象の単体テストと Lint
         id: release_tests_lint

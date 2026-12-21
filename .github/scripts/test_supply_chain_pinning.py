@@ -73,6 +73,69 @@ class SupplyChainPinningTest(unittest.TestCase):
         self.assertNotIn("auto-merge", raw)
         self.assertNotIn("automerge", raw)
 
+    def test_dependabot_gradle_groups_separate_kotlin_and_kotlinx(self) -> None:
+        data = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+        gradle_entry = next(e for e in data["updates"] if e["package-ecosystem"] == "gradle")
+        groups = gradle_entry["groups"]
+
+        def matches_pattern(dep: str, pattern: str) -> bool:
+            regex = "^" + re.escape(pattern).replace(r"\*", ".*") + "$"
+            return re.match(regex, dep) is not None
+
+        def resolve_group(dep: str) -> str | None:
+            for name, cfg in groups.items():
+                if any(matches_pattern(dep, p) for p in cfg.get("patterns", [])):
+                    if any(matches_pattern(dep, ex) for ex in cfg.get("exclude-patterns", [])):
+                        continue
+                    return name
+            return None
+
+        self.assertIn("org.jetbrains.kotlinx:*", groups["kotlin-toolchain"].get("exclude-patterns", []))
+
+        kotlin_deps = [
+            "org.jetbrains.kotlin:kotlin-gradle-plugin",
+            "org.jetbrains.kotlin:kotlin-stdlib",
+            "org.jetbrains.kotlin.plugin.compose",
+            "org.jetbrains.kotlin.plugin.compose.gradle.plugin",
+            "org.jetbrains.kotlin.plugin.serialization",
+        ]
+        for dep in kotlin_deps:
+            self.assertEqual("kotlin-toolchain", resolve_group(dep), dep)
+
+        kotlinx_deps = [
+            "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+            "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+            "org.jetbrains.kotlinx:kotlinx-serialization-json",
+        ]
+        for dep in kotlinx_deps:
+            self.assertEqual("kotlinx", resolve_group(dep), dep)
+
+        # 他の既存グループの代表依存も先頭一致の衝突なく意図したグループに収まる
+        expected_other = {
+            "androidx.compose.ui:ui": "androidx-compose",
+            "androidx.media3:media3-exoplayer": "androidx-media3",
+            "androidx.glance:glance-material3": "androidx-glance",
+            "androidx.core:core-ktx": "androidx-ui-support",
+            "io.ktor:ktor-client-core": "ktor",
+            "io.insert-koin:koin-android": "koin",
+            "top.yukonga.miuix.kmp:miuix-ui": "miuix",
+        }
+        for dep, expected_group in expected_other.items():
+            self.assertEqual(expected_group, resolve_group(dep), dep)
+
+    def test_ci_python_requirements_file_pins_pyyaml(self) -> None:
+        req_path = ROOT / ".github" / "scripts" / "requirements-ci.txt"
+        self.assertTrue(req_path.is_file(), ".github/scripts/requirements-ci.txt が必要です")
+        lines = [
+            line.strip()
+            for line in req_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        self.assertTrue(
+            any(re.match(r"^PyYAML==\d+\.\d+\.\d+$", line) for line in lines),
+            f"PyYAML のバージョン固定が必要です: {lines}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
