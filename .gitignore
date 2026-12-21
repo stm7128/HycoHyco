@@ -32,6 +32,9 @@ release-keystore*
 /doc/[mM][0-9]*_*.md
 /doc/[vV][0-9]*_review*.md
 
+# Codex のローカル添付ファイル
+/.codex-attachments/
+
 # Python cache
 __pycache__/
 *.py[cod]
