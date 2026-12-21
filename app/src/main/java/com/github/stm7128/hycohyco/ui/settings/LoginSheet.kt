@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +39,6 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSecureWindowEffect
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
-import kotlinx.coroutines.launch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
@@ -75,6 +74,10 @@ fun LoginSheet(
 ) {
     val scope = rememberCoroutineScope()
     val colors = HycoTheme.colors
+    val currentVisible by rememberUpdatedState(visible)
+    val attemptController = remember(scope, authRepository) {
+        LoginSheetAttemptController(scope = scope, authRepository = authRepository)
+    }
 
     var mode by remember { mutableStateOf(LoginMode.WEB_LOGIN) }
     var cookieInput by remember { mutableStateOf("") }
@@ -87,33 +90,39 @@ fun LoginSheet(
         isCookieVisible = false
     }
 
-    LaunchedEffect(visible) {
+    DisposableEffect(visible, attemptController) {
         if (!visible) {
+            attemptController.cancelActiveAttempt()
             clearSensitiveInput()
             mode = LoginMode.WEB_LOGIN
             errorMessage = null
             isLoading = false
         }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { clearSensitiveInput() }
+        onDispose {
+            attemptController.cancelActiveAttempt()
+            clearSensitiveInput()
+        }
     }
 
     fun processSessionCookie(cookieValue: String) {
-        isLoading = true
-        errorMessage = null
-        scope.launch {
-            val result = authRepository.importSessionCookie(cookieValue)
-            isLoading = false
-            result.onSuccess { session ->
+        attemptController.submit(
+            cookieValue = cookieValue,
+            isSheetVisible = { currentVisible },
+            onStarted = {
+                isLoading = true
+                errorMessage = null
+            },
+            onSuccess = { session ->
+                isLoading = false
                 clearSensitiveInput()
                 onLoginSuccess(session)
                 onDismissRequest()
-            }.onFailure { e ->
-                errorMessage = resolveLoginErrorMessage(e)
-            }
-        }
+            },
+            onFailure = { error ->
+                isLoading = false
+                errorMessage = resolveLoginErrorMessage(error)
+            },
+        )
     }
 
     HycoModalBottomSheet(
