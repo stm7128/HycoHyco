@@ -67,7 +67,11 @@ class ReleaseLogSanitizationTest {
             records += RecordedLog(level, tag, message, throwable)
         }
 
-        val ex = IllegalStateException("認証失敗 cookie: user_session=secret-cookie-val")
+        val rootCause = IllegalArgumentException("cause cookie user_session=\"nested-secret\" token: \"tok-quoted\"")
+        val suppressedError = IllegalStateException("suppressed domand_bid=suppressed-bid Bearer sup-bearer")
+        val ex = IllegalStateException("認証失敗 cookie: user_session=secret-cookie-val", rootCause).apply {
+            addSuppressed(suppressedError)
+        }
         safeLogD("TestTag", "debug active domand_bid=bid99")
         safeLogE("TestTag", "fetch failed", ex)
 
@@ -78,7 +82,36 @@ class ReleaseLogSanitizationTest {
 
         assertEquals(SafeLogLevel.ERROR, records[1].level)
         assertTrue(records[1].message.contains("IllegalStateException"))
+        assertTrue(records[1].message.contains("IllegalArgumentException"))
         assertFalse(records[1].message.contains("secret-cookie-val"))
-        assertEquals(ex, records[1].throwable)
+        assertFalse(records[1].message.contains("nested-secret"))
+        assertFalse(records[1].message.contains("tok-quoted"))
+        assertFalse(records[1].message.contains("suppressed-bid"))
+        assertFalse(records[1].message.contains("sup-bearer"))
+        assertNull(records[1].throwable)
+    }
+
+    @Test
+    fun `Debug モードで最終出力先まで未加工 Throwable と原因例外の機密が渡らない`() {
+        val written = mutableListOf<Triple<SafeLogLevel, String, String>>()
+        SafeLogConfig.isDebugBuild = true
+        val androidSink = createAndroidLogSink { level, tag, message ->
+            written += Triple(level, tag, message)
+        }
+        SafeLogConfig.logSink = androidSink
+
+        val cause = IOException("cause user_session_777_rawCauseSecret https://nvapi.nicovideo.jp/x?accessRightKey=ark99")
+        val error = IllegalStateException("outer domand_bid=outer-bid-secret", cause)
+        safeLogW("FinalTag", "外周メッセージ", error)
+        androidSink(SafeLogLevel.ERROR, "DirectTag", "直接送信", error)
+
+        assertEquals(2, written.size)
+        for ((_, _, body) in written) {
+            assertFalse(body.contains("user_session_777_rawCauseSecret"))
+            assertFalse(body.contains("ark99"))
+            assertFalse(body.contains("outer-bid-secret"))
+            assertTrue(body.contains("[REDACTED]"))
+            assertTrue(body.contains("IOException"))
+        }
     }
 }

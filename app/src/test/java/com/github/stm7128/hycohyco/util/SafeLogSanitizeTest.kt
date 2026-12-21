@@ -21,15 +21,20 @@ class SafeLogSanitizeTest {
     @Test
     fun `Releaseでは例外全文を出さずDebugでもダミー値をマスクする`() {
         val dummy = "user_session_123456_dummySecretValue"
-        val error = IllegalStateException("bad session user_session=$dummy and $dummy")
+        val causeDummy = "user_session_654321_dummyCauseSecret"
+        val cause = IllegalArgumentException("cause $causeDummy")
+        val error = IllegalStateException("bad session user_session=$dummy and $dummy", cause)
 
         val releaseSummary = formatSafeLogSummary("認証失敗", error, debugBuild = false)
         assertFalse(releaseSummary.contains(dummy))
+        assertFalse(releaseSummary.contains(causeDummy))
         assertFalse(releaseSummary.contains("bad session"))
         assertTrue(releaseSummary.contains("IllegalStateException"))
 
         val debugSummary = formatSafeLogSummary("認証失敗", error, debugBuild = true)
         assertFalse(debugSummary.contains(dummy))
+        assertFalse(debugSummary.contains(causeDummy))
+        assertTrue(debugSummary.contains("IllegalArgumentException"))
         assertTrue(debugSummary.contains("[REDACTED]"))
     }
 }
