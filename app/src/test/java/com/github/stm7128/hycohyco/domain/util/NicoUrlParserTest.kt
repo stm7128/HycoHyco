@@ -114,4 +114,67 @@ class NicoUrlParserTest {
         assertEquals(NicoParsedIntent.PlayVideo("sm9"), NicoUrlParser.parse("sm9 https://example.com/watch"))
         assertNull(NicoUrlParser.parse("共有 https://nicovideo.gay/mylist/42"))
     }
+
+    @Test
+    fun `VIEWとSENDで解析経路を分離し非URLのVIEW入力を拒否する`() {
+        val viewAction = "android.intent.action.VIEW"
+        val sendAction = "android.intent.action.SEND"
+
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 15_000L),
+            resolveExternalNicoIntent(viewAction, "https://www.nicovideo.jp/watch/sm9?from=15", null),
+        )
+        assertNull(resolveExternalNicoIntent(viewAction, "sm9", null))
+        assertNull(resolveExternalNicoIntent(viewAction, "https://example.com/watch/sm9", null))
+        assertNull(resolveExternalNicoIntent(viewAction, "user/12345", null))
+        assertNull(resolveExternalNicoIntent(viewAction, null, "https://www.nicovideo.jp/watch/sm9"))
+
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 5_000L),
+            resolveExternalNicoIntent(sendAction, null, "おすすめ https://nico.ms/sm9?from=5"),
+        )
+        assertNull(resolveExternalNicoIntent(sendAction, "https://www.nicovideo.jp/watch/sm9", null))
+        assertNull(resolveExternalNicoIntent("android.intent.action.MAIN", "https://www.nicovideo.jp/watch/sm9", "sm9"))
+    }
+
+    @Test
+    fun `非対応パスと非標準ポートおよび不正IDと不正開始時刻を安全に扱う`() {
+        listOf(
+            "https://www.nicovideo.jp/search/sm9",
+            "https://www.nicovideo.jp/tag/sm9",
+            "https://www.nicovideo.jp/my/watch/sm9",
+            "https://www.nicovideo.gay/other/sm9",
+            "https://nico.ms/a/b/sm9",
+            "https://www.nicovideo.jp:8443/watch/sm9",
+            "http://www.nicovideo.jp:8080/watch/sm9",
+            "https://www.nicovideo.jp/watch/sm9-extra",
+            "https://www.nicovideo.jp/user/0",
+            "https://www.nicovideo.jp/mylist/-1",
+            "https://www.nicovideo.jp/series/0",
+        ).forEach { assertNull(it, NicoUrlParser.parseUrlString(it)) }
+
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 0L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp:443/watch/sm9"),
+        )
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 0L),
+            NicoUrlParser.parseUrlString("http://www.nicovideo.jp:80/watch/sm9"),
+        )
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 83_000L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/watch/sm9?from=01%3A23"),
+        )
+        for (bad in listOf("-10", "-1:30", "1:-30", "NaN", "Infinity", "999999999999")) {
+            assertEquals(
+                bad,
+                NicoParsedIntent.PlayVideo("sm9", 0L),
+                NicoUrlParser.parseUrlString("https://www.nicovideo.jp/watch/sm9?from=$bad"),
+            )
+        }
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 30_000L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/watch/sm9?from=30&from=999"),
+        )
+    }
 }

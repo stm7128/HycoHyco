@@ -18,7 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
-import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.domain.util.resolveExternalNicoIntent
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
@@ -82,7 +82,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIncomingIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
         pipAutoEnterCoordinator.attach()
         if (savedInstanceState == null) {
             autoSyncCoordinator.triggerOnAppLaunch()
@@ -158,12 +160,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val text = when (intent?.action) {
-            Intent.ACTION_VIEW -> intent.data?.toString()
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
-            else -> null
-        } ?: return
-        when (val parsed = NicoUrlParser.parse(text) ?: return) {
+        val parsed = resolveExternalNicoIntent(
+            action = intent?.action,
+            viewData = intent?.data?.toString(),
+            sendText = intent?.getStringExtra(Intent.EXTRA_TEXT),
+        ) ?: return
+        when (parsed) {
             is NicoParsedIntent.PlayVideo -> {
                 releaseShortsForStandardPlayback(shortsViewModel, mainViewModel.selectedTab.value, mainViewModel::selectTab)
                 playerViewModel.playVideo(parsed.videoId, this, initialPositionMs = parsed.startPositionMs.takeIf { it > 0L })

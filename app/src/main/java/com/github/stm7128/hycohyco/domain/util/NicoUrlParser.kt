@@ -155,9 +155,10 @@ object NicoUrlParser {
      */
     fun parseUrlString(urlString: String): NicoParsedIntent? {
         val uri = runCatching { URI(urlString) }.getOrNull() ?: return null
-        if ((!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) ||
-            uri.rawUserInfo != null
-        ) return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if ((scheme != "https" && scheme != "http") || uri.rawUserInfo != null) return null
+        val isDefaultPort = uri.port == -1 || (scheme == "https" && uri.port == 443) || (scheme == "http" && uri.port == 80)
+        if (!isDefaultPort) return null
         val host = uri.host?.lowercase() ?: return null
         val isOfficial = host == "nicovideo.jp" || host.endsWith(".nicovideo.jp")
         val isMirror = host == "nicovideo.gay" || host.endsWith(".nicovideo.gay")
@@ -166,135 +167,66 @@ object NicoUrlParser {
         val query = uri.rawQuery.orEmpty()
 
         // 開始時刻 (?from=120 や ?start=120 や ?from=01:23) の抽出
-        val queryParams = query.split("&").mapNotNull {
-            val idx = it.indexOf('=')
-            if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
-        }.toMap()
+        val queryParams = buildMap {
+            for (part in query.split("&")) {
+                val idx = part.indexOf('=')
+                if (idx > 0) {
+                    putIfAbsent(part.substring(0, idx), part.substring(idx + 1))
+                }
+            }
+        }
         val fromParam = queryParams["from"] ?: queryParams["start"]
-        val startPositionMs = parseStartMs(fromParam)
+        val startPositionMs = parseNicoStartMs(fromParam)
 
-        // 1. nicovideo.jp (www / sp 含む) および nicovideo.gay (動画のみ)
+        // 1. nicovideo.jp (www / sp 含む) および nicovideo.gay (動画 / ショート限定)
         if (isOfficial || isMirror) {
-            // ショート動画: /shorts/ssXXXX
-            if (path.contains("/shorts/")) {
-                val videoId = path.substringAfter("/shorts/").substringBefore("/").substringBefore("?")
-                val match = VIDEO_ID_REGEX.find(videoId)
-                if (match != null) {
-                    return buildVideoIntent(match.value, startPositionMs, forceShort = true)
+            if (path.startsWith("/shorts/")) {
+                extractExactVideoId(path.removePrefix("/shorts/"))?.let {
+                    return buildVideoIntent(it, startPositionMs, forceShort = true)
                 }
+                return null
             }
-
-            // 通常動画: /watch/smXXXX
-            if (path.contains("/watch/")) {
-                val videoId = path.substringAfter("/watch/").substringBefore("/").substringBefore("?")
-                val match = VIDEO_ID_REGEX.find(videoId)
-                if (match != null) {
-                    return buildVideoIntent(match.value, startPositionMs)
+            if (path.startsWith("/watch/")) {
+                extractExactVideoId(path.removePrefix("/watch/"))?.let {
+                    return buildVideoIntent(it, startPositionMs)
                 }
+                return null
             }
-
-            // ユーザー: /user/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (isOfficial && path.contains("/user/")) {
-                val userStr = path.substringAfter("/user/").substringBefore("/").substringBefore("?")
-                val uid = userStr.toLongOrNull()
-                if (uid != null) {
-                    return NicoParsedIntent.OpenUser(uid)
-                }
+            if (isOfficial && path.startsWith("/user/")) {
+                return extractPositiveLongId(path.removePrefix("/user/"))?.let(NicoParsedIntent::OpenUser)
             }
-
-            // マイリスト: /mylist/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (isOfficial && path.contains("/mylist/")) {
-                val mylistStr = path.substringAfter("/mylist/").substringBefore("/").substringBefore("?")
-                val mid = mylistStr.toLongOrNull()
-                if (mid != null) {
-                    return NicoParsedIntent.OpenMylist(mid)
-                }
+            if (isOfficial && path.startsWith("/mylist/")) {
+                return extractPositiveLongId(path.removePrefix("/mylist/"))?.let(NicoParsedIntent::OpenMylist)
             }
-
-            // シリーズ: /series/123456 (nicovideo.gay は非対応のため公式 nicovideo.jp のみ)
-            if (isOfficial && path.contains("/series/")) {
-                val seriesStr = path.substringAfter("/series/").substringBefore("/").substringBefore("?")
-                val sid = seriesStr.toLongOrNull()
-                if (sid != null) {
-                    return NicoParsedIntent.OpenSeries(sid)
-                }
+            if (isOfficial && path.startsWith("/series/")) {
+                return extractPositiveLongId(path.removePrefix("/series/"))?.let(NicoParsedIntent::OpenSeries)
             }
+            return null
         }
 
         // 2. 短縮 URL nico.ms
         if (host == "nico.ms") {
+            if (path.startsWith("/user/")) {
+                return extractPositiveLongId(path.removePrefix("/user/"))?.let(NicoParsedIntent::OpenUser)
+            }
+            if (path.startsWith("/mylist/")) {
+                return extractPositiveLongId(path.removePrefix("/mylist/"))?.let(NicoParsedIntent::OpenMylist)
+            }
+            if (path.startsWith("/series/")) {
+                return extractPositiveLongId(path.removePrefix("/series/"))?.let(NicoParsedIntent::OpenSeries)
+            }
             val segment = path.removePrefix("/").substringBefore("/")
-
-            // nico.ms/smXXXX or ssXXXX
-            val videoMatch = VIDEO_ID_REGEX.find(segment)
-            if (videoMatch != null) {
-                return buildVideoIntent(videoMatch.value, startPositionMs)
+            return EXACT_VIDEO_ID_REGEX.matchEntire(segment)?.let {
+                buildVideoIntent(it.value, startPositionMs)
             }
-
-            // nico.ms/user/XXXX
-            if (path.contains("/user/")) {
-                val userStr = path.substringAfter("/user/").substringBefore("/")
-                val uid = userStr.toLongOrNull()
-                if (uid != null) {
-                    return NicoParsedIntent.OpenUser(uid)
-                }
-            }
-
-            // nico.ms/mylist/XXXX
-            if (path.contains("/mylist/")) {
-                val mylistStr = path.substringAfter("/mylist/").substringBefore("/")
-                val mid = mylistStr.toLongOrNull()
-                if (mid != null) {
-                    return NicoParsedIntent.OpenMylist(mid)
-                }
-            }
-
-            // nico.ms/series/XXXX
-            if (path.contains("/series/")) {
-                val seriesStr = path.substringAfter("/series/").substringBefore("/")
-                val sid = seriesStr.toLongOrNull()
-                if (sid != null) {
-                    return NicoParsedIntent.OpenSeries(sid)
-                }
-            }
-        }
-
-        // 3. パス全体からのフォールバック抽出
-        val fallbackVideo = VIDEO_ID_REGEX.find(path)
-        if (fallbackVideo != null) {
-            return buildVideoIntent(fallbackVideo.value, startPositionMs)
         }
 
         return null
     }
 
-    /**
-     * 秒数または "mm:ss" 形式の開始時間をミリ秒に変換する
-     */
-    private fun parseStartMs(param: String?): Long {
-        if (param.isNullOrBlank()) return 0L
-        val trimmed = param.trim()
+    private fun extractExactVideoId(remainder: String): String? =
+        remainder.substringBefore("/").substringBefore("?").takeIf { EXACT_VIDEO_ID_REGEX.matches(it) }
 
-        // 1. 純粋な秒数 (例: "120" や "120.5")
-        trimmed.toDoubleOrNull()?.let {
-            return (it * 1000).toLong().coerceAtLeast(0L)
-        }
-
-        // 2. "mm:ss" または "hh:mm:ss" 形式 (例: "01:23", "1:15:30")
-        val parts = trimmed.split(":")
-        return when (parts.size) {
-            2 -> {
-                val m = parts[0].toLongOrNull() ?: 0L
-                val s = parts[1].toLongOrNull() ?: 0L
-                (m * 60 + s) * 1000L
-            }
-            3 -> {
-                val h = parts[0].toLongOrNull() ?: 0L
-                val m = parts[1].toLongOrNull() ?: 0L
-                val s = parts[2].toLongOrNull() ?: 0L
-                (h * 3600 + m * 60 + s) * 1000L
-            }
-            else -> 0L
-        }
-    }
+    private fun extractPositiveLongId(remainder: String): Long? =
+        remainder.substringBefore("/").substringBefore("?").toLongOrNull()?.takeIf { it > 0L }
 }
