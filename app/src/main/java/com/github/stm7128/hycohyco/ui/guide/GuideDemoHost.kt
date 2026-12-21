@@ -169,8 +169,9 @@ internal fun GuideDemoHost(
                 .onGloballyPositioned { coords ->
                     boundsRegistry?.updateDemo(spec.id, sessionId, coords)
                 }
-                .clearAndSetSemantics {}
-                .testTag(OperationGuideTags.demoFrame(spec.id)),
+                // testTag は clearAndSetSemantics の前に置き、子要素の疑似 UI のみ TalkBack から除外する
+                .testTag(OperationGuideTags.demoFrame(spec.id))
+                .clearAndSetSemantics {},
         ) {
             when (spec.id) {
                 GuideItemId.HOME_TABS -> GuideHomeTabDemo(progress = currentProgress)
