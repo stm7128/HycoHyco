@@ -77,6 +77,11 @@ class AccountSessionTracker(
     private val _state = MutableStateFlow(AccountSessionState())
     val state: StateFlow<AccountSessionState> = _state.asStateFlow()
 
+    private val _explicitTransitionCount = MutableStateFlow(0L)
+
+    /** 明示的なログイン・ログアウト・再ログインの実行回数（起動時の初回読込と区別する用途）。 */
+    val explicitTransitionCount: StateFlow<Long> = _explicitTransitionCount.asStateFlow()
+
     val currentState: AccountSessionState get() = _state.value
 
     init {
@@ -100,6 +105,7 @@ class AccountSessionTracker(
     fun markExplicitSessionTransition() {
         synchronized(stateLock) {
             explicitTransitionPending.set(true)
+            _explicitTransitionCount.update { it + 1L }
             _state.update { current ->
                 current.copy(generation = current.generation + 1L)
             }
