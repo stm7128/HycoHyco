@@ -45,7 +45,7 @@ jobs:
           fi
           printf 'tag=%s\nref=refs/tags/%s\n' "$TAG" "$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: ワークフローと同じコミットの APK 検証スクリプトを取得
+      - name: ワークフローと同じコミットの APK 検証・R8 mapping 保管スクリプトを取得
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,6 +53,13 @@ jobs:
             "repos/$GITHUB_REPOSITORY/contents/.github/scripts/check_release_apk.py?ref=$GITHUB_WORKFLOW_SHA" \
             > "$RUNNER_TEMP/check_release_apk.py"
           test -s "$RUNNER_TEMP/check_release_apk.py"
+          mkdir -p "$RUNNER_TEMP/r8_mapping"
+          for script_name in r8_mapping_archive.py upload_r8_mapping.py; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/scripts/$script_name?ref=$GITHUB_WORKFLOW_SHA" \
+              > "$RUNNER_TEMP/r8_mapping/$script_name"
+            test -s "$RUNNER_TEMP/r8_mapping/$script_name"
+          done
 
       - name: 検証済みのタグをチェックアウト
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -175,6 +182,44 @@ jobs:
             git show "HEAD:doc/releases/$TAG.md" > "$RUNNER_TEMP/bundle/notes.md"
           fi
 
+      - name: R8 mapping.txt を圧縮してマニフェストを生成・検証
+        id: mapping_prepare
+        env:
+          TAG: ${{ steps.release_tag.outputs.tag }}
+          COMMIT: ${{ steps.release_source.outputs.commit }}
+        run: |
+          rm -rf "$RUNNER_TEMP/r8_mapping_bundle"
+          python3 -I "$RUNNER_TEMP/r8_mapping/r8_mapping_archive.py" prepare \
+            --tag "$TAG" \
+            --commit "$COMMIT" \
+            --apk "app/build/outputs/apk/release/app-release.apk" \
+            --mapping "app/build/outputs/mapping/release/mapping.txt" \
+            --metadata "app/build/outputs/apk/release/output-metadata.json" \
+            --output-dir "$RUNNER_TEMP/r8_mapping_bundle"
+
+      - name: R8 mapping を専用 Private リポジトリへ非上書き保管
+        id: mapping_archive
+        env:
+          MAPPINGS_GITHUB_TOKEN: ${{ secrets.MAPPINGS_GITHUB_TOKEN }}
+          MAPPINGS_REPOSITORY: ${{ vars.MAPPINGS_REPOSITORY }}
+          MAPPINGS_EXPECTED_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          gz_files=("$RUNNER_TEMP/r8_mapping_bundle"/mapping-*.txt.gz)
+          mf_files=("$RUNNER_TEMP/r8_mapping_bundle"/mapping-manifest-*.json)
+          if [ "${#gz_files[@]}" -ne 1 ] || [ "${#mf_files[@]}" -ne 1 ]; then
+            echo "::error::R8 mapping アーカイブの組が一意ではありません"
+            exit 1
+          fi
+          python3 -I "$RUNNER_TEMP/r8_mapping/upload_r8_mapping.py" \
+            --mapping-gz "${gz_files[0]}" \
+            --manifest "${mf_files[0]}"
+
+      - name: R8 mapping 一時ファイルを片付ける
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/r8_mapping_bundle" "$RUNNER_TEMP/r8_mapping"
+
       - name: 失敗時の安全な要約レポートを生成
         if: failure()
         continue-on-error: true
@@ -183,6 +228,7 @@ jobs:
           OUTCOME_TESTS_LINT: ${{ steps.release_tests_lint.outcome }}
           OUTCOME_ASSEMBLE: ${{ steps.assemble_release.outcome }}
           OUTCOME_PREP: ${{ steps.prep.outcome }}
+          OUTCOME_MAPPING_ARCHIVE: ${{ steps.mapping_archive.outcome }}
         run: |
           REPORT_SCRIPT_DIR="$RUNNER_TEMP/ci_report"
           rm -rf "$REPORT_SCRIPT_DIR"
@@ -207,6 +253,7 @@ jobs:
               --outcome "release_tests_lint=${OUTCOME_TESTS_LINT}" \
               --outcome "assemble_release=${OUTCOME_ASSEMBLE}" \
               --outcome "verify_release=${OUTCOME_PREP}" \
+              --outcome "mapping_archive=${OUTCOME_MAPPING_ARCHIVE}" \
               --output-dir "$RUNNER_TEMP/release-failure-report"
           fi
 

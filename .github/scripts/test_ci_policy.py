@@ -157,6 +157,44 @@ class CiPolicyTest(unittest.TestCase):
         self.assertIn('python3 -I "$REPORT_SCRIPT_DIR/generate_ci_failure_report.py"', release_text)
         self.assertIn("--verify-tag", release_text)
 
+    def test_release_mapping_archive_isolation_and_fail_closed(self) -> None:
+        release = _load_workflow("release.yml")
+        self.assertNotIn("MAPPINGS_GITHUB_TOKEN", str(release.get("env", {})))
+        build_job = release["jobs"]["build"]
+        self.assertNotIn("MAPPINGS_GITHUB_TOKEN", str(build_job.get("env", {})))
+        self.assertNotIn("MAPPINGS_GITHUB_TOKEN", str(release["jobs"]["publish"]))
+        steps = build_job["steps"]
+        archive_steps = [s for s in steps if s.get("id") == "mapping_archive"]
+        self.assertEqual(1, len(archive_steps))
+        archive_step = archive_steps[0]
+        self.assertNotIn("continue-on-error", archive_step)
+        self.assertNotEqual("failure()", archive_step.get("if"))
+        self.assertEqual("${{ secrets.MAPPINGS_GITHUB_TOKEN }}", archive_step["env"]["MAPPINGS_GITHUB_TOKEN"])
+        self.assertEqual("${{ vars.MAPPINGS_REPOSITORY }}", archive_step["env"]["MAPPINGS_REPOSITORY"])
+        self.assertEqual("${{ github.repository_owner }}", archive_step["env"]["MAPPINGS_EXPECTED_OWNER"])
+        for step in steps:
+            if step.get("id") != "mapping_archive":
+                self.assertNotIn("MAPPINGS_GITHUB_TOKEN", str(step.get("env", {})))
+                self.assertNotIn("secrets.MAPPINGS_GITHUB_TOKEN", str(step))
+        archive_idx = steps.index(archive_step)
+        signed_upload_idx = next(
+            i for i, s in enumerate(steps)
+            if str(s.get("uses", "")).startswith("actions/upload-artifact@")
+            and "signed-release-" in s["with"]["name"]
+        )
+        self.assertLess(archive_idx, signed_upload_idx)
+        for step in steps:
+            if str(step.get("uses", "")).startswith("actions/upload-artifact@"):
+                self.assertNotIn("r8_mapping", str(step["with"]["path"]))
+        cleanup = next(s for s in steps if "R8 mapping 一時ファイル" in s.get("name", ""))
+        self.assertEqual("always()", cleanup.get("if"))
+        self.assertIn("r8_mapping_bundle", cleanup.get("run", ""))
+        raw = (WORKFLOW_DIR / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("r8_mapping_archive.py upload_r8_mapping.py", raw)
+        self.assertIn('python3 -I "$RUNNER_TEMP/r8_mapping/r8_mapping_archive.py"', raw)
+        self.assertIn('python3 -I "$RUNNER_TEMP/r8_mapping/upload_r8_mapping.py"', raw)
+        self.assertIn("--outcome \"mapping_archive=${OUTCOME_MAPPING_ARCHIVE}\"", raw)
+
     def test_failure_report_redacts_secrets_paths_and_raw_messages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
