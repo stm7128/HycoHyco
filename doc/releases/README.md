@@ -88,7 +88,7 @@
 
 ### 初期設定（利用者側で 1 回実施）
 
-1. 同じオーナー配下に空の **Private** リポジトリ `hycohyco-mappings`（例: `stm7128/hycohyco-mappings`）を作成する。公開（Public）や社内（Internal）にはしない。閲覧・共同編集できるメンバーは最小限に絞る。
+1. 同じオーナー配下に **Private** リポジトリ `hycohyco-mappings`（例: `stm7128/hycohyco-mappings`）を作成し、**Add a README** を選んで初期コミットを作成する。初回のタグ作成には既定ブランチのコミットが必要。公開（Public）や社内（Internal）にはしない。閲覧・共同編集できるメンバーは最小限に絞る。
 2. GitHub の **Settings ＞ Developer settings ＞ Fine-grained tokens** で専用トークンを作成する。
    - **Repository access**: `Only select repositories` → `hycohyco-mappings` のみ。
    - **Repository permissions**: `Contents` を `Read and write`（`Metadata: Read-only` は自動付与）。その他の権限は付けない。
@@ -131,6 +131,7 @@ java -cp "$env:ANDROID_HOME\build-tools\37.0.0\lib\d8.jar" `
 - **設定不足・宛先誤指定**（`MAPPINGS_GITHUB_TOKEN` / `MAPPINGS_REPOSITORY` 未設定、形式不一致、ソースリポジトリ同一、オーナー不一致）: Secret または Variable を修正してから同じタグのワークフローを再実行する。
 - **非公開設定・アーカイブ違反**: `hycohyco-mappings` が `Private` かつ非アーカイブであることを確認する。誤って作成した公開リポジトリには送信されない。
 - **認証・権限失敗（HTTP 401 / 403）**: PAT の有効期限、対象リポジトリ選択、`Contents: Read and write` 権限を確認・更新して再実行する。
+- **未完了アセット（HTTP 502 等）**: 同じタグの送信がすべて終了したことを確認する。専用 Private Release でエラーに示された名前と一致し、状態が `starter` かつ 0 バイトのものだけを手動削除して再実行する。状態が不明な場合や保管済みのファイルは削除しない。
 - **一時通信障害・片方だけ保管済み**: 同じビルドであれば既存アセットを SHA-256 で照合して再利用し、未保管側のみを追加送信するため、そのまま再実行できる。
 - **同名・別内容の衝突エラー**: 既存の組は上書きしない仕様のため中止される。`hycohyco-mappings` 側の既存マニフェストと手元の APK SHA-256 を比較し、別ビルドなら新しいパッチまたはプレリリースタグを発行してやり直す。
 

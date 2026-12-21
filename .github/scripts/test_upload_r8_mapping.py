@@ -155,6 +155,24 @@ def _prepare(root: Path, tag: str = "v1.12.0", apk_bytes: bytes = b"apk-v1") -> 
 
 
 class UploadR8MappingTest(unittest.TestCase):
+    def test_starter_asset_requires_manual_recovery(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gz, mf, _ = _prepare(root)
+            state = FakeGitHubState()
+            client = uploader.GitHubApiClient(FAKE_TOKEN, opener=state.create_opener())
+            uploader.upload_and_verify(client, MAPPINGS_REPO, gz, mf)
+            asset = next(a for a in state.releases["v1.12.0"]["assets"] if a["name"] == gz.name)
+            asset.update(state="starter", size=0)
+            with self.assertRaisesRegex(uploader.MappingUploadError, "starter.*手動削除") as error:
+                uploader.upload_and_verify(client, MAPPINGS_REPO, gz, mf)
+            self.assertIn(gz.name, str(error.exception))
+            asset["size"] = 1
+            with self.assertRaises(uploader.MappingUploadError) as error:
+                uploader.upload_and_verify(client, MAPPINGS_REPO, gz, mf)
+            self.assertNotIn("手動削除", str(error.exception))
+            self.assertEqual(2, len(state.upload_calls))
+
     def test_validate_destination_config_rejects_unsafe_values(self) -> None:
         self.assertEqual(MAPPINGS_REPO, uploader.validate_destination_config(MAPPINGS_REPO, SOURCE_REPO, FAKE_TOKEN, "stm7128"))
         for mappings, source, token, owner in (

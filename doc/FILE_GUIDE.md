@@ -37,10 +37,10 @@
 | `.github/scripts/check_documentation.py` | Git 管理ファイルと文書の対応を確認する。[実行手順](development/verification.md) を参照 |
 | `.github/scripts/test_check_documentation.py` | リンクと索引検査の回帰テスト |
 | `.github/workflows/release.yml` | GitHub Actions Release（タグ Push・手動指定の両方で、ワークフローのコミットから検証・保管スクリプトを取得し、指定タグの隔離チェック・単体テスト・Lint・署名付き Release APK 自動ビルド・専用 Private リポジトリ `hycohyco-mappings` への R8 `mapping.txt.gz` とマニフェストの非上書き保管、`doc/releases/<tag>.md`＋自動生成ノート＋Issue 導線フッター結合での GitHub Releases 公開） |
-| `.github/scripts/r8_mapping_archive.py` | R8 `mapping.txt` の決定的 gzip 圧縮、`mapping-manifest-*.json` 生成、展開・SHA-256・`pg_map_id`・`r8Version` 照合 |
+| `.github/scripts/r8_mapping_archive.py` | R8 `mapping.txt` の決定的 gzip 圧縮、`mapping-manifest-*.json` 生成、展開・SHA-256・`pg_map_id`・`r8Version` 照合後の復元ファイル置換 |
 | `.github/scripts/upload_r8_mapping.py` | 専用 Private リポジトリ `hycohyco-mappings` への送信前検証・同一タグ Release 非上書き保管・送信後再取得照合 |
 | `.github/scripts/test_r8_mapping_archive.py` | R8 mapping 圧縮・マニフェスト検証・合成スタックトレース `retrace` の単体テスト |
-| `.github/scripts/test_upload_r8_mapping.py` | R8 mapping 非公開保管の誤送信防止・再実行非上書き・リダイレクト時認証剥離・事後照合失敗のモックテスト |
+| `.github/scripts/test_upload_r8_mapping.py` | R8 mapping 非公開保管の誤送信防止・再実行非上書き・未完了アセットの復旧案内・リダイレクト時認証剥離・事後照合失敗のモックテスト |
 | `.github/ISSUE_TEMPLATE/` | GitHub Issue Forms（`config.yml`, `bug_report.yml`, `feature_request.yml`）による不具合報告・機能要望テンプレート群 |
 
 ---

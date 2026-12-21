@@ -174,6 +174,24 @@ class R8MappingArchiveTest(unittest.TestCase):
             self.assertIn("com.github.stm7128.hycohyco.player.SyntheticSample.verifyPreview", proc.stdout)
             self.assertIn("SyntheticSample.kt:12", proc.stdout)
 
+    def test_failed_verification_preserves_existing_extract_and_cleans_temporary_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk, mapping, metadata = _write_inputs(root)
+            gz, mf, _ = archive.prepare_archive("v1.12.0", SAMPLE_COMMIT, apk, mapping, metadata, root / "out")
+            target = root / "restored.txt"
+            target.write_bytes(b"preserve me")
+            bad_manifest = root / "bad.json"
+            payload = json.loads(mf.read_text(encoding="utf-8"))
+            payload["mappingSha256"] = "f" * 64
+            bad_manifest.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(archive.MappingArchiveError):
+                archive.verify_archived_pair(gz, bad_manifest, extract_to=target)
+            self.assertEqual(b"preserve me", target.read_bytes())
+            self.assertEqual([], list(root.glob(".restored.txt.*.tmp")))
+            archive.verify_archived_pair(gz, mf, extract_to=target)
+            self.assertEqual(mapping.read_bytes(), target.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()

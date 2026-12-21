@@ -6,9 +6,11 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 PACKAGE = "com.github.stm7128.hycohyco"
 MANIFEST_SCHEMA_VERSION = 1
@@ -176,24 +178,32 @@ def verify_archived_pair(
     gz_sha256, gz_bytes = sha256_file(gz_path)
     if gz_sha256 != manifest["mappingGzipSha256"] or gz_bytes != manifest["mappingGzipBytes"]:
         raise MappingArchiveError("mapping gzip の SHA-256 またはサイズが manifest と一致しません")
-    out_fh = None
+    temporary_path = None
     try:
-        if extract_to is not None:
-            extract_to.parent.mkdir(parents=True, exist_ok=True)
-            out_fh = extract_to.open("wb")
         with gzip.open(gz_path, "rb") as gz:
-            header, raw_sha256, raw_bytes = _stream_digest_and_header(gz, out_fh)
-    except OSError as exc:
-        raise MappingArchiveError(f"mapping gzip の展開に失敗しました: {exc}") from exc
+            if extract_to is None:
+                header, raw_sha256, raw_bytes = _stream_digest_and_header(gz)
+            else:
+                extract_to.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    dir=extract_to.parent, prefix=f".{extract_to.name}.", suffix=".tmp", delete=False,
+                ) as out_fh:
+                    temporary_path = Path(out_fh.name)
+                    header, raw_sha256, raw_bytes = _stream_digest_and_header(gz, out_fh)
+        if raw_sha256 != manifest["mappingSha256"] or raw_bytes != manifest["mappingBytes"]:
+            raise MappingArchiveError("展開後 mapping.txt の SHA-256 またはサイズが manifest と一致しません")
+        if header["pg_map_id"] != manifest["pgMapId"]:
+            raise MappingArchiveError("展開後 mapping.txt の pg_map_id が manifest と一致しません")
+        if header["compiler_version"] != manifest["r8Version"]:
+            raise MappingArchiveError("展開後 mapping.txt の r8Version が manifest と一致しません")
+        if temporary_path is not None:
+            os.replace(temporary_path, extract_to)
+            temporary_path = None
+    except (OSError, EOFError) as exc:
+        raise MappingArchiveError(f"mapping gzip の展開・復元に失敗しました: {exc}") from exc
     finally:
-        if out_fh is not None:
-            out_fh.close()
-    if raw_sha256 != manifest["mappingSha256"] or raw_bytes != manifest["mappingBytes"]:
-        raise MappingArchiveError("展開後 mapping.txt の SHA-256 またはサイズが manifest と一致しません")
-    if header["pg_map_id"] != manifest["pgMapId"]:
-        raise MappingArchiveError("展開後 mapping.txt の pg_map_id が manifest と一致しません")
-    if header["compiler_version"] != manifest["r8Version"]:
-        raise MappingArchiveError("展開後 mapping.txt の r8Version が manifest と一致しません")
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     return manifest
 
 

@@ -204,6 +204,11 @@ def _ensure_asset_non_overwriting(client: GitHubApiClient, release: dict, asset_
     existing = _index_assets(release).get(asset_name)
     local_sha, local_size = sha256_file(local_path)
     if existing is not None:
+        if existing.get("state") == "starter" and existing.get("size") == 0:
+            raise MappingUploadError(
+                f"未完了アセット {asset_name}（starter、0 バイト）。他の送信が終了したことを確認し、"
+                "対象の Private Release からこの空アセットのみ手動削除して再実行してください"
+            )
         if existing.get("state") != "uploaded":
             raise MappingUploadError(f"既存アセットが未完了状態のため上書きせず中止しました: {asset_name}")
         dl_path = tmp_dir / f"existing-{asset_name}"
