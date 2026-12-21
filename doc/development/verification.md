@@ -24,25 +24,33 @@
 Windows PowerShell では各コマンドの終了値を確認する。PowerShell 5.1 では `&&` を使わない。以下は Android CI の主要タスクを手元でまとめて実行する例。
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw "Gradle 検証に失敗しました" }
-python -m unittest discover -s .github/scripts -p "test_*.py"
+python -B -m unittest discover -s .github/scripts -p "test_*.py"
 if ($LASTEXITCODE -ne 0) { throw "検査スクリプトのテストに失敗しました" }
-python .github/scripts/check_designsystem_quarantine.py
+python -B .github/scripts/check_documentation.py
+if ($LASTEXITCODE -ne 0) { throw "文書検査に失敗しました" }
+python -B .github/scripts/check_designsystem_quarantine.py
 if ($LASTEXITCODE -ne 0) { throw "デザインシステムの隔離違反があります" }
+python -B .github/scripts/check_kotlin_boundaries.py
+if ($LASTEXITCODE -ne 0) { throw "Kotlin の行数制限またはレイヤー境界違反があります" }
 ```
 
 macOS・Linux では `./gradlew` と `python3` を使う。対象を限定するときは、例えば `./gradlew :app:assembleDebug :app:testDebugUnitTest --tests '*LibraryCloudReloadFollowUpTest'` で対象名と実行件数を確認する。
 
-[Android CI](../../.github/workflows/android-ci.yml) の300行検査は `app/src/main/java` が対象。規約はテストも含むので、手元では下記を使う。空行・コメントも数える。
+300 行制限・レイヤー境界検査は [check_kotlin_boundaries.py](../../.github/scripts/check_kotlin_boundaries.py) が Git 追跡対象の `app/src` 配下 `.kt` 全件（`main`・`debug`・`release`・`test`・`androidTest` 等）を検査する。空ファイル・LF/CRLF・末尾改行有無・日本語・コメント/文字列除外・別名 import・ワイルドカード import・完全修飾参照に対応し、パッケージ部分一致の誤検出を避ける。`data → ui / Compose`、`domain → data / ui / android.* / androidx.*`、`ui/designsystem → 機能側 UI` を禁止する（Python 字句除去＋正規表現ベースのため、別ファイル `typealias`・ワイルドカード後のシンボル解決・リフレクション・推移依存は検出対象外）。
+
+### Debug 単体テストのカバレッジ計測
+
+通常ビルド・テストの負荷と Release APK への影響を避けるため、計測は `-PenableCoverage=true` を付けたときだけ有効化する（AGP 9.5.3 + JaCoCo `0.8.16`）。
 
 ```powershell
-$over = Get-ChildItem app/src -File -Recurse -Filter *.kt | ForEach-Object {
-    $count = [System.IO.File]::ReadAllLines($_.FullName).Length
-    if ($count -gt 300) { "$($_.FullName) $count 行" }
-}
-if ($over) { throw ($over -join [Environment]::NewLine) }
+.\gradlew.bat :app:createDebugUnitTestCoverageReport -PenableCoverage=true --console=plain
+if ($LASTEXITCODE -ne 0) { throw "カバレッジ計測に失敗しました" }
+python -B .github/scripts/summarize_coverage.py
 ```
+
+[summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `R` / `BuildConfig` / `ComposableSingletons$*` / `$$serializer` / `$Companion` を除外し、ソース本文を含まないパッケージ別・主要領域別の行カバレッジのみを出力する。初回計測（668 件成功、基準値なし）は全体 **14,666 / 45,884 行（32.0%）**（`domain` 81.2%、`util` 62.5%、`data` 46.0%、`player` 45.7%、`ui/library` 34.0%、`ui/settings` 31.5%、`ui/shorts` 31.0%、`ui/player` 24.2%、`ui/designsystem` 10.1%、`di` / `ui/series` / `ui/setup` 0.0%）。
 
 コミット前は `git diff --check` と `git diff --cached --check` で差分を確認し、未追跡の追加ファイルも含めて対象を照合する。リリース手順は [リリースノート運用](../releases/README.md) を参照。
 
@@ -63,6 +71,19 @@ if ($over) { throw ($over -join [Environment]::NewLine) }
 | README、EGM、掲載画像、検査スクリプト、その他のワークフローなど | 省略 | 実行 |
 | `doc/assets/social-preview.png`、`.github/ISSUE_TEMPLATE/`、`.gitignore`、`keystore.properties.example` のみ | 省略 | 省略 |
 
-文書・規約 CI はリンク先の削除も検出するため、README の掲載画像だけを変更したときも実行する。検査スクリプトの回帰テスト、外部 Action と Gradle 配布物の固定確認、デザインシステム隔離検査もここで実行する。
+### 各ワークフローの運用方針
+
+| ワークフロー | 時間上限 | 同時実行制御 | 再試行 | 権限 | 失敗要約成果物（7 日保持） |
+| --- | --- | --- | --- | --- | --- |
+| [android-ci.yml](../../.github/workflows/android-ci.yml) | 45 分 | `workflow + PR/ref` で旧実行取消 | なし（即失敗） | `contents: read` | `ci-failure-summary-*` |
+| [docs-ci.yml](../../.github/workflows/docs-ci.yml) | 10 分 | `workflow + PR/ref` で旧実行取消 | なし（即失敗） | `contents: read` | `docs-ci-failure-summary-*` |
+| [release.yml](../../.github/workflows/release.yml)（build / publish） | 60 分 / 15 分 | build なし / publish はタグ別 `cancel-in-progress: false` | なし（即失敗） | `contents: read` / publish のみ `write` | `release-failure-summary-*`（公開 APK `signed-release-*` と分離） |
+
+- **失敗要約レポート**: [generate_ci_failure_report.py](../../.github/scripts/generate_ci_failure_report.py) が許可メタデータ（ステップ結果、テストクラス・テスト名・件数、Lint ID・重大度・相対パス・行番号）のみを出力し、生ログ・例外本文・絶対パス・認証情報・APK・`mapping.txt` を含めない。生成・保存ステップには `if: failure()` と `continue-on-error: true` を付け、元の検査失敗を成功扱いしない。
+- **Dependabot とサプライチェーン**: [.github/dependabot.yml](../../.github/dependabot.yml) で `gradle` と `github-actions` をルート対象・週次・各上限 2 件・自動マージなしで構成。関連ライブラリの minor/patch のみ狭くグループ化し、メジャー更新・AGP・Shevery・Gradle Wrapper は個別確認とする。全外部 Action は 40 桁 SHA と `# vX.Y.Z` コメントを必須とし、`test_supply_chain_pinning.py` で検査する。
+- **Gradle キャッシュ**: ローカルは [gradle.properties](../../gradle.properties) で Build Cache と Configuration Cache を有効化している（実測例: `:app:testDebugUnitTest --tests '*PlaybackQueueBridgeTest'` で初回保存 186.68s → CC 再利用 3.03s / `--no-configuration-cache` 4.37s）。CI は `setup-gradle` で PR を `cache-read-only: ${{ github.event_name == 'pull_request' }}`、リリースを `cache-read-only: true` に制限し、署名鍵や個人設定を共有キャッシュへ書かない。CI 実行時の `--no-configuration-cache` は GitHub Actions 上の再現性・安全性未検証のため当面維持する。
+- **静的解析**: 現行の `lintDebug`（0 error / 12 warning / 1 hint）と Python 検査群を継続する。Detekt は Kotlin 2.5・JDK 27 との重複・保守負荷のため現時点では見送る。
+
+文書・規約 CI はリンク先の削除も検出するため、README の掲載画像だけを変更したときも実行する。検査スクリプトの回帰テスト、外部 Action と Gradle 配布物の固定確認、デザインシステム隔離検査、Kotlin 300 行制限・レイヤー境界検査もここで実行する。
 
 ビルド入力を新しいディレクトリに追加したときや、除外対象を文書から参照するようになったときは起動条件も見直す。`v*` タグの push と手動実行による[リリース](../../.github/workflows/release.yml)は独立している。

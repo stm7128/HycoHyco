@@ -113,6 +113,21 @@ class CiPolicyTest(unittest.TestCase):
         self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "docs-ci.yml").read_text(encoding="utf-8"))
         self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "android-ci.yml").read_text(encoding="utf-8"))
 
+    def test_setup_gradle_cache_is_read_only_for_prs_and_releases(self) -> None:
+        android_ci = _load_workflow("android-ci.yml")
+        release = _load_workflow("release.yml")
+
+        android_setup = next(
+            s for s in android_ci["jobs"]["build"]["steps"]
+            if str(s.get("uses", "")).startswith("gradle/actions/setup-gradle@")
+        )
+        release_setup = next(
+            s for s in release["jobs"]["build"]["steps"]
+            if str(s.get("uses", "")).startswith("gradle/actions/setup-gradle@")
+        )
+        self.assertEqual("${{ github.event_name == 'pull_request' }}", android_setup["with"]["cache-read-only"])
+        self.assertIs(True, release_setup["with"]["cache-read-only"])
+
     def test_release_publish_conditions_and_script_origin_preserved(self) -> None:
         release_text = (WORKFLOW_DIR / "release.yml").read_text(encoding="utf-8")
         self.assertIn("apksigner", release_text)
