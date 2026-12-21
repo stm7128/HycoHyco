@@ -187,23 +187,25 @@ class FirstLaunchStateTest {
     }
 
     @Test
-    fun `監視停止後に保存成功して再読込も失敗した場合は再試行可能な確認エラーを返す`() = runTest(testDispatcher) {
+    fun `保存成功後に監視の自動復旧も上限到達で失敗した場合は再試行可能な確認エラーを返す`() = runTest(testDispatcher) {
         val store = ControllableStore()
         val repo = ThemeRepositoryImpl(ThemePreferencesDataSource(store))
         val vm = MainViewModel(repo)
         advanceUntilIdle()
 
-        // 正常取得後に読込エラーで監視を停止させる
+        // 正常取得後に再読込もすべて失敗する状態へ切り替え、自動復旧上限に到達させる
+        store.alwaysFailRead = IOException("re-read failed")
         store.emitError(IOException("transient io"))
         advanceUntilIdle()
-        assertTrue(vm.uiState.value is ThemeUiState.Success)
+        val success = vm.uiState.value as ThemeUiState.Success
+        assertTrue(success.observationError != null)
 
-        // 保存成功後の再読込が失敗した場合は確認エラーを表示し草稿を保持する
-        store.nextReadError = IOException("re-read failed")
+        // 保存成功後の復旧再読込も失敗した場合は確認エラーを表示し草稿を保持する
         vm.selectFirstLaunchThemeMode(AppThemeMode.MATERIAL_YOU)
         vm.confirmFirstLaunch()
         advanceUntilIdle()
         assertFalse((vm.uiState.value as ThemeUiState.Success).settings.isFirstLaunchCompleted)
+        assertFalse(vm.firstLaunchState.value.isSaving)
         assertEquals(FIRST_LAUNCH_CONFIRM_ERROR_MESSAGE, vm.firstLaunchState.value.saveError)
         assertEquals(AppThemeMode.MATERIAL_YOU, vm.firstLaunchState.value.draftThemeMode)
     }
@@ -214,9 +216,11 @@ class FirstLaunchStateTest {
         private val events = MutableSharedFlow<Result<Preferences>>(extraBufferCapacity = 8)
         var writeCount = 0
         var nextReadError: Throwable? = null
+        var alwaysFailRead: Throwable? = null
         var failWrite: Throwable? = null
 
         override val data: Flow<Preferences> = flow {
+            alwaysFailRead?.let { throw it }
             nextReadError?.let {
                 nextReadError = null
                 throw it

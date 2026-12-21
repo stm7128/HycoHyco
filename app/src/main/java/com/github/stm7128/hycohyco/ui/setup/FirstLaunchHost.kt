@@ -3,7 +3,9 @@ package com.github.stm7128.hycohyco.ui.setup
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -53,22 +55,42 @@ fun ThemeStartupGate(
         }
 
         is ThemeUiState.Success -> {
-            Crossfade(
-                targetState = uiState.settings.isFirstLaunchCompleted,
-                label = "FirstLaunchTransition",
-            ) { isCompleted ->
-                if (isCompleted) {
-                    HycoTheme(themeSettings = uiState.settings) {
-                        mainContent(uiState.settings)
+            val observationError = uiState.observationError
+            val content: @Composable () -> Unit = {
+                Crossfade(
+                    targetState = uiState.settings.isFirstLaunchCompleted,
+                    label = "FirstLaunchTransition",
+                ) { isCompleted ->
+                    if (isCompleted) {
+                        HycoTheme(themeSettings = uiState.settings) {
+                            mainContent(uiState.settings)
+                        }
+                    } else {
+                        FirstLaunchHost(
+                            persistedSettings = uiState.settings,
+                            firstLaunchState = firstLaunchState,
+                            gestureMode = gestureMode,
+                            onSelectDraftThemeMode = onSelectDraftThemeMode,
+                            onConfirm = onConfirmFirstLaunch,
+                        )
                     }
-                } else {
-                    FirstLaunchHost(
-                        persistedSettings = uiState.settings,
-                        firstLaunchState = firstLaunchState,
-                        gestureMode = gestureMode,
-                        onSelectDraftThemeMode = onSelectDraftThemeMode,
-                        onConfirm = onConfirmFirstLaunch,
-                    )
+                }
+            }
+            if (observationError == null) {
+                content()
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    HycoTheme(themeSettings = uiState.settings) {
+                        ThemeObservationRetryBanner(
+                            message = observationError,
+                            isRetrying = uiState.isRetryingObservation,
+                            onRetry = onRetryLoad,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        content()
+                    }
                 }
             }
         }

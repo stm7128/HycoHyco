@@ -10,8 +10,6 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.ui.main.MainTab
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,9 +71,12 @@ class MainViewModel(
     private val _firstLaunchState = MutableStateFlow(FirstLaunchUiState())
     val firstLaunchState: StateFlow<FirstLaunchUiState> = _firstLaunchState.asStateFlow()
 
-    private var themeObservationJob: Job? = null
-    private var observationGeneration = 0L
-    private var hasReceivedThemeSettings = false
+    private val themeObserver = MainThemeObserver(
+        themeRepository = themeRepository,
+        scope = viewModelScope,
+        uiState = _uiState,
+        firstLaunchState = _firstLaunchState,
+    )
 
     init {
         playerPreferencesDataSource?.showShortsBottomTab
@@ -85,56 +86,14 @@ class MainViewModel(
                 }
             }
             ?.launchIn(viewModelScope)
-        startThemeObservation()
-    }
-
-    private fun startThemeObservation() {
-        val generation = ++observationGeneration
-        themeObservationJob?.cancel()
-        themeObservationJob = viewModelScope.launch {
-            try {
-                themeRepository.themeSettingsStrict.collect { settings ->
-                    if (generation != observationGeneration) return@collect
-                    val current = (_uiState.value as? ThemeUiState.Success)?.settings
-                    val effective = if (current?.isFirstLaunchCompleted == true && !settings.isFirstLaunchCompleted) {
-                        // 一度完了済みと確認できた状態を画面上で未完了へ巻き戻さない
-                        settings.copy(isFirstLaunchCompleted = true)
-                    } else {
-                        settings
-                    }
-                    hasReceivedThemeSettings = true
-                    _uiState.value = ThemeUiState.Success(effective)
-                    if (effective.isFirstLaunchCompleted) {
-                        _firstLaunchState.value = FirstLaunchUiState()
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                if (generation != observationGeneration) return@launch
-                if (!hasReceivedThemeSettings) {
-                    _uiState.value = ThemeUiState.LoadError(
-                        message = THEME_SETTINGS_LOAD_ERROR_MESSAGE,
-                        isRetrying = false,
-                    )
-                } else if (_firstLaunchState.value.isSaving) {
-                    _firstLaunchState.value = _firstLaunchState.value.copy(
-                        isSaving = false,
-                        saveError = FIRST_LAUNCH_CONFIRM_ERROR_MESSAGE,
-                    )
-                }
-            }
-        }
+        themeObserver.start()
     }
 
     /**
-     * 初回読込失敗後にテーマ設定の監視を再試行する
+     * 初回読込失敗後または正常取得後の監視中断時にテーマ設定の監視を再試行する
      */
     fun retryThemeObservation() {
-        val errorState = _uiState.value as? ThemeUiState.LoadError ?: return
-        if (errorState.isRetrying) return
-        _uiState.value = errorState.copy(isRetrying = true)
-        startThemeObservation()
+        themeObserver.retry()
     }
 
     /**
@@ -272,8 +231,8 @@ class MainViewModel(
             val latest = (_uiState.value as? ThemeUiState.Success)?.settings
             if (latest?.isFirstLaunchCompleted == true) {
                 _firstLaunchState.value = FirstLaunchUiState()
-            } else if (themeObservationJob?.isActive != true) {
-                startThemeObservation()
+            } else {
+                themeObserver.ensureActiveForFirstLaunchConfirm()
             }
         }
     }

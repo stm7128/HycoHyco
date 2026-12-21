@@ -12,6 +12,15 @@ const val FIRST_LAUNCH_SAVE_ERROR_MESSAGE = "設定を保存できませんで�
 /** 初回セットアップ完了値の再確認に失敗した時の固定メッセージ */
 const val FIRST_LAUNCH_CONFIRM_ERROR_MESSAGE = "完了状態を確認できませんでした。もう一度お試しください。"
 
+/** 正常取得後のテーマ設定監視が自動復旧できなかった時の固定メッセージ */
+const val THEME_SETTINGS_OBSERVATION_ERROR_MESSAGE = "設定の変更監視が中断されました。再試行してください。"
+
+/** 正常取得後のテーマ設定監視における自動再購読の上限回数 */
+const val MAX_THEME_AUTO_RETRY_ATTEMPTS = 3
+
+/** 自動再購読の待機時間（ms）。無限・高頻度再購読を防ぐため有限の段階待機にする。 */
+val THEME_AUTO_RETRY_DELAYS_MS: List<Long> = listOf(500L, 1_500L, 3_000L)
+
 /**
  * テーマおよびアプリ共通の UI 状態
  */
@@ -25,8 +34,17 @@ sealed interface ThemeUiState {
         val isRetrying: Boolean = false,
     ) : ThemeUiState
 
-    /** 読み込み完了 */
-    data class Success(val settings: ThemeSettings) : ThemeUiState
+    /**
+     * 読み込み完了
+     *
+     * 正常取得後に監視が失敗した場合は直近の [settings] を維持し、
+     * 自動復旧できなかった場合のみ [observationError] へ固定メッセージを設定する。
+     */
+    data class Success(
+        val settings: ThemeSettings,
+        val observationError: String? = null,
+        val isRetryingObservation: Boolean = false,
+    ) : ThemeUiState
 }
 
 /**
