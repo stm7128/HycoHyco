@@ -229,6 +229,46 @@ class AndroidInstrumentationCiPolicyTest(unittest.TestCase):
             self.assertEqual([], summary.reasons)
             self.assertEqual([], summary.missing_required_classes)
 
+    def test_summary_requires_completed_stage_and_validates_suite_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            res_dir = Path(tmp)
+            cases = "".join(f'<testcase classname="{cls}" name="ok"/>' for cls in REQUIRED_CLASSES)
+            (res_dir / "TEST-ok.xml").write_text(
+                f'<testsuite tests="4" failures="0" errors="0" skipped="0">{cases}</testsuite>', encoding="utf-8"
+            )
+            summary, rc = inst_summary.collect_instrumentation_summary(
+                res_dir, REQUIRED_CLASSES, "completed", "34", "img"
+            )
+            self.assertEqual(0, rc)
+            self.assertEqual("success", summary.status)
+
+            summary, rc = inst_summary.collect_instrumentation_summary(
+                res_dir, REQUIRED_CLASSES, "instrumentation-run", "34", "img"
+            )
+            self.assertEqual(1, rc)
+            self.assertIn("incomplete_stage", summary.reasons)
+            self.assertEqual(4, summary.total_tests)
+
+            (res_dir / "TEST-ok.xml").write_text(
+                f'<testsuite tests="5" failures="0" errors="0" skipped="0">{cases}</testsuite>', encoding="utf-8"
+            )
+            summary, rc = inst_summary.collect_instrumentation_summary(
+                res_dir, REQUIRED_CLASSES, "completed", "34", "img"
+            )
+            self.assertEqual(1, rc)
+            self.assertIn("suite_count_mismatch", summary.reasons)
+            self.assertEqual(4, summary.total_tests)
+            for attr in ("failures", "errors", "skipped"):
+                with self.subTest(attr=attr):
+                    (res_dir / "TEST-ok.xml").write_text(
+                        f'<testsuite {attr}="1">{cases}</testsuite>', encoding="utf-8"
+                    )
+                    summary, rc = inst_summary.collect_instrumentation_summary(
+                        res_dir, REQUIRED_CLASSES, "completed", "34", "img"
+                    )
+                    self.assertEqual(1, rc)
+                    self.assertIn("suite_count_mismatch", summary.reasons)
+
 
 if __name__ == "__main__":
     unittest.main()

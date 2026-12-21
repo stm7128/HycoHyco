@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           printf 'start_epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
-          printf 'stage=init\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'init\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
 
       - name: JDK 27 をセットアップ
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -56,7 +56,7 @@ jobs:
         id: kvm_check
         shell: bash
         run: |
-          printf 'stage=kvm-check\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'kvm-check\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
           if [ ! -e /dev/kvm ]; then
             echo "::error::/dev/kvm が利用できません（ハードウェア仮想化が無効です）"
             exit 1
@@ -75,7 +75,7 @@ jobs:
         id: assemble_apks
         shell: bash
         run: |
-          printf 'stage=apk-build\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'apk-build\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
           rm -rf app/build/outputs/androidTest-results
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
             --no-configuration-cache --max-workers=2 \
@@ -83,9 +83,10 @@ jobs:
 
       - name: 固定 SDK パッケージを導入して AVD を作成
         id: sdk_setup
+        timeout-minutes: 10
         shell: bash
         run: |
-          printf 'stage=sdk-setup\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'sdk-setup\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
             echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME が見つかりません"
@@ -97,7 +98,14 @@ jobs:
             exit 1
           fi
           export PATH="$CMDLINE_BIN:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
+          set +e
           yes | sdkmanager --licenses > /dev/null
+          LICENSE_STATUS=("${PIPESTATUS[@]}")
+          set -e
+          if [ "${LICENSE_STATUS[1]}" -ne 0 ] || { [ "${LICENSE_STATUS[0]}" -ne 0 ] && [ "${LICENSE_STATUS[0]}" -ne 141 ]; }; then
+            echo "::error::SDK ライセンス確認に失敗しました（yes=${LICENSE_STATUS[0]}, sdkmanager=${LICENSE_STATUS[1]}）"
+            exit 1
+          fi
           sdkmanager --install "platform-tools" "emulator" "$PLATFORM_PACKAGE" "$SYSTEM_IMAGE_PACKAGE"
           echo "no" | avdmanager create avd \
             --name "$AVD_NAME" \
@@ -108,12 +116,13 @@ jobs:
 
       - name: エミュレータを headless 起動して準備完了を待機
         id: emulator_boot
+        timeout-minutes: 7
         shell: bash
         env:
           SDK_ROOT: ${{ steps.sdk_setup.outputs.sdk_root }}
           ANDROID_SERIAL: ${{ env.EMULATOR_SERIAL }}
         run: |
-          printf 'stage=emulator-boot\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'emulator-boot\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
           BOOT_START="$(date +%s)"
           "$SDK_ROOT/emulator/emulator" \
             -avd "$AVD_NAME" \
@@ -142,10 +151,10 @@ jobs:
               echo "::error::エミュレータ起動待機が 300 秒でタイムアウトしました"
               exit 1
             fi
-            STATE="$("$ADB" -s "$EMULATOR_SERIAL" get-state 2>/dev/null || true)"
+            STATE="$(timeout 10s "$ADB" -s "$EMULATOR_SERIAL" get-state 2>/dev/null || true)"
             if [ "$STATE" = "device" ]; then
-              BOOT_DONE="$("$ADB" -s "$EMULATOR_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              PM_READY="$("$ADB" -s "$EMULATOR_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)"
+              BOOT_DONE="$(timeout 10s "$ADB" -s "$EMULATOR_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              PM_READY="$(timeout 10s "$ADB" -s "$EMULATOR_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)"
               if [ "$BOOT_DONE" = "1" ] && [ -n "$PM_READY" ]; then
                 break
               fi
@@ -153,9 +162,9 @@ jobs:
             sleep 3
           done
 
-          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global window_animation_scale 0
-          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global transition_animation_scale 0
-          "$ADB" -s "$EMULATOR_SERIAL" shell settings put global animator_duration_scale 0
+          timeout 10s "$ADB" -s "$EMULATOR_SERIAL" shell settings put global window_animation_scale 0
+          timeout 10s "$ADB" -s "$EMULATOR_SERIAL" shell settings put global transition_animation_scale 0
+          timeout 10s "$ADB" -s "$EMULATOR_SERIAL" shell settings put global animator_duration_scale 0
           BOOT_END="$(date +%s)"
           printf 'boot_duration_sec=%s\n' "$((BOOT_END - BOOT_START))" >> "$GITHUB_OUTPUT"
 
@@ -165,7 +174,7 @@ jobs:
         env:
           ANDROID_SERIAL: ${{ env.EMULATOR_SERIAL }}
         run: |
-          printf 'stage=instrumentation-run\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'instrumentation-run\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
           TEST_START="$(date +%s)"
           CLEAN_CLASSES="$(printf '%s' "$TARGET_TEST_CLASSES" | tr -d '[:space:]')"
           ./gradlew :app:connectedDebugAndroidTest \
@@ -174,7 +183,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
           TEST_END="$(date +%s)"
           printf 'test_duration_sec=%s\n' "$((TEST_END - TEST_START))" >> "$GITHUB_OUTPUT"
-          printf 'stage=completed\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
+          printf 'completed\n' > "$RUNNER_TEMP/instrumentation-stage.txt"
 
       - name: 実行結果を厳格検証して安全な要約を生成
         id: summarize

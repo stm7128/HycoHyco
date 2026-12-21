@@ -131,7 +131,17 @@ def collect_instrumentation_summary(
             corrupt_count += 1
             continue
         for suite in suites:
-            for case in suite.findall("testcase"):
+            cases = suite.findall("testcase")
+            counts = {"tests": len(cases)}
+            for attr, tag in (("failures", "failure"), ("errors", "error"), ("skipped", "skipped")):
+                counts[attr] = sum(case.find(tag) is not None for case in cases)
+            # 属性省略は許容し、宣言がある場合だけ実数との一致を要求する。
+            for attr, actual in counts.items():
+                declared = suite.get(attr)
+                if declared is not None and _parse_int_opt(declared) != actual:
+                    reasons.append("suite_count_mismatch")
+                    break
+            for case in cases:
                 raw_cls = case.attrib.get("classname") or ""
                 safe_cls = sanitize_test_name(raw_cls, fallback_prefix="redacted-class", empty_fallback="unknown-class")
                 entry = class_counts.setdefault(
@@ -172,7 +182,7 @@ def collect_instrumentation_summary(
     ]
     if missing_required:
         reasons.append("missing_required_classes")
-    if safe_stage not in {"completed", "instrumentation-run"}:
+    if safe_stage != "completed":
         reasons.append("incomplete_stage")
 
     class_results = [
