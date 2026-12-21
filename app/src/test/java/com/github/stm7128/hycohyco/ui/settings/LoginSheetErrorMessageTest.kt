@@ -1,8 +1,11 @@
 package com.github.stm7128.hycohyco.ui.settings
 
 import com.github.stm7128.hycohyco.data.api.NicoApiException
+import com.github.stm7128.hycohyco.util.WebLoginCookieClearResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LoginSheetErrorMessageTest {
@@ -28,6 +31,19 @@ class LoginSheetErrorMessageTest {
         assertEquals(
             "Cookie が無効または期限切れです（HTTP 401）",
             resolveLoginErrorMessage(NicoApiException(401, "unauthorized")),
+        )
+    }
+
+    @Test
+    fun `Cookie消去結果のエラー文言は成功時nullで失敗時は再試行を案内する`() {
+        assertNull(resolveCookieClearFailureMessage(WebLoginCookieClearResult.CLEARED))
+        assertTrue(
+            resolveCookieClearFailureMessage(WebLoginCookieClearResult.START_FAILED)
+                ?.contains("再試行") == true,
+        )
+        assertTrue(
+            resolveCookieClearFailureMessage(WebLoginCookieClearResult.COOKIES_REMAIN)
+                ?.contains("再試行") == true,
         )
     }
 }

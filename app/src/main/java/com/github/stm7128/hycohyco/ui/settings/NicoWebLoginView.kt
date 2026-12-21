@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,9 +46,16 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.util.WebLoginCookieClearResult
 import com.github.stm7128.hycohyco.util.awaitClearWebLoginCookies
 import com.github.stm7128.hycohyco.util.clearWebLoginCookies
 import java.io.ByteArrayInputStream
+
+internal fun resolveCookieClearFailureMessage(result: WebLoginCookieClearResult): String? = when (result) {
+    WebLoginCookieClearResult.CLEARED -> null
+    WebLoginCookieClearResult.START_FAILED -> "ログイン用 Cookie の消去を開始できませんでした。再試行してください。"
+    WebLoginCookieClearResult.COOKIES_REMAIN -> "前回のログイン用 Cookie を消去できませんでした。再試行してください。"
+}
 
 /**
  * ニコニコ公式ログイン画面を表示し、user_session Cookie を自動/手動で検知・抽出するコンポーネント。
@@ -62,6 +70,8 @@ fun NicoWebLoginView(
     var progress by remember { mutableFloatStateOf(0f) }
     var isLoading by remember { mutableStateOf(true) }
     var isReadyToLoad by remember { mutableStateOf(false) }
+    var clearFailure by remember { mutableStateOf<WebLoginCookieClearResult?>(null) }
+    var clearAttempt by remember { mutableIntStateOf(0) }
     var isDisposed by remember { mutableStateOf(false) }
     var hasExtracted by remember { mutableStateOf(false) }
 
@@ -104,10 +114,16 @@ fun NicoWebLoginView(
     }
 
     // 異常終了後の残留 Cookie や直前の遅延消去完了を待ってから認証画面を開く。
-    LaunchedEffect(Unit) {
-        awaitClearWebLoginCookies()
-        if (!isDisposed && !hasExtracted) {
+    // 開始失敗・残留時は WebView を生成せず再試行導線を出す。
+    LaunchedEffect(clearAttempt) {
+        isReadyToLoad = false
+        clearFailure = null
+        val result = awaitClearWebLoginCookies()
+        if (isDisposed || hasExtracted) return@LaunchedEffect
+        if (result == WebLoginCookieClearResult.CLEARED) {
             isReadyToLoad = true
+        } else {
+            clearFailure = result
         }
     }
 
@@ -154,12 +170,12 @@ fun NicoWebLoginView(
             }
         }
 
-        if (!isReadyToLoad) {
+        if (!isReadyToLoad && clearFailure == null) {
             HycoLinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth().height(3.dp),
                 color = HycoTheme.colors.primary
             )
-        } else if (isLoading && progress < 1.0f) {
+        } else if (isReadyToLoad && isLoading && progress < 1.0f) {
             HycoLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
@@ -168,7 +184,19 @@ fun NicoWebLoginView(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (isReadyToLoad && !hasExtracted) AndroidView(
+            val failureMessage = clearFailure?.let(::resolveCookieClearFailureMessage)
+            if (failureMessage != null) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    HycoText(failureMessage, color = HycoTheme.colors.error, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HycoButton(onClick = { clearAttempt++ }) {
+                        HycoText("再試行", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else if (isReadyToLoad && !hasExtracted) AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     WebView(context).apply {
