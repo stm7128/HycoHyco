@@ -6,16 +6,17 @@
 ## Interface
 - `[OperationGuideModel.kt:GuideItemId]`, `[OperationGuideModel.kt:GuideEntryContext]`, `[OperationGuideModel.kt:GuideItemSpec]`, `[OperationGuideModel.kt:buildGuideItemSpecs]`: 6 項目の安定 ID・入口区分・現行実装照合済みの説明文生成関数。
 - `[OperationGuideTags.kt:OperationGuideTags]`: ガイドシート・一覧・項目・デモ操作用の安定 testTag 定数。
-- `[GuideDemoPlaybackController.kt:GuideDemoPlaybackController]`, `[GuideDemoPlaybackController.kt:GuideDemoPlaybackState]`, `[GuideDemoPlaybackController.kt:GuideDemoPhase]`, `[GuideDemoPlaybackController.kt:isReducedMotionScale]`: 同時再生 1 件・世代管理・ライフサイクル停止・再構成時の重複自動再生防止を担う純粋状態機械。
+- `[GuideDemoVisibility.kt:computeDemoVisibleFraction]`, `[GuideDemoVisibility.kt:computeMinimalDemoScrollDelta]`, `[GuideDemoVisibility.kt:GuideDemoBoundsRegistry]`: デモ描画領域と `LazyColumn` 表示領域の交差可視率（実効高さ `min(demoHeight, viewportHeight)` 基準、開始 60% / 停止 25%）・1 回限定最小自動スクロール量・セッション分離座標レジストリ。
+- `[GuideDemoPlaybackController.kt:GuideDemoPlaybackController]`, `[GuideDemoPlaybackController.kt:GuideDemoPlaybackState]`, `[GuideDemoPlaybackController.kt:GuideDemoPhase]`, `[GuideDemoPlaybackController.kt:isReducedMotionScale]`: 同時再生 1 件・世代管理・展開セッション管理・可視率ヒステリシス・他シート/ライフサイクル/閉鎖停止を担う純粋状態機械。
 - `[GuideDemoTimeline.kt:GuideDemoConfig]`, `[GuideDemoTimeline.kt:computeHomeTabDemoFrame]`, `[GuideDemoTimeline.kt:computeLongPressDemoFrame]`, `[GuideDemoTimeline.kt:computeFullscreenDemoFrame]`: デモ 1〜3 の純粋タイムライン計算。
 - `[GuideDemoTimelineSecondary.kt:computeQueueDemoFrame]`, `[GuideDemoTimelineSecondary.kt:computeOfflineDemoFrame]`, `[GuideDemoTimelineSecondary.kt:computeSettingsSearchDemoFrame]`: デモ 4〜6 の純粋タイムライン計算。
-- `[GuideDemoAnimationScale.kt:LocalGuideAnimationScaleOverride]`, `[GuideDemoAnimationScale.kt:rememberSystemAnimatorDurationScale]`: `Settings.Global.ANIMATOR_DURATION_SCALE` のライブ監視（倍率 0 以下の静止図切替判定専用・二重補正なし）。
+- `[GuideDemoAnimationScale.kt:LocalGuideAnimationScaleOverride]`, `[GuideDemoAnimationScale.kt:rememberSystemAnimatorDurationScale]`: ガイド表示中（`enabled == true`）のみ `Settings.Global.ANIMATOR_DURATION_SCALE` を監視し、再表示フレームで最新値を同期取得する（倍率 0 以下の静止図切替判定専用・二重補正なし）。
 - `[GuideDemoPrimitives.kt:GuideMiniVideoArt]`, `[GuideDemoPrimitives.kt:GuideFingerOverlay]`, `[GuideDemoPrimitives.kt:GuideStatusPill]`: テーマ連動の架空動画背景・指インジケーター・波紋・状態チップ。
 - `[GuideHomeTabDemo.kt:GuideHomeTabDemo]`, `[GuidePlayerDemo.kt:GuideLongPressDemo]`, `[GuidePlayerDemo.kt:GuideFullscreenDemo]`, `[GuideQueueOfflineDemo.kt:GuideQueueDemo]`, `[GuideQueueOfflineDemo.kt:GuideOfflineDemo]`, `[GuideSettingsSearchDemo.kt:GuideSettingsSearchDemo]`: 6 種類の Compose 操作デモ。
-- `[GuideDemoHost.kt:GuideDemoHost]`: `Animatable` + `tween(LinearEasing)` で 1 回のみ再生し、毎フレーム更新を実演領域へ局所化するホスト。
+- `[GuideDemoHost.kt:GuideDemoHost]`, `[GuideDemoHost.kt:GuideDemoSemantics]`: `Animatable` + `tween(LinearEasing)` で 1 回のみ再生し、実デモ描画領域（`demoFrame`）の座標のみを `GuideDemoBoundsRegistry` へ報告するホスト。TalkBack 非影響のカスタム `SemanticsPropertyKey` で状態・進捗を観測可能にする。
 - `[GuideDemoStaticPreview.kt:GuideDemoStaticPreview]`: 単独利用時のフォールバック静止図。
-- `[OperationGuideContent.kt:OperationGuideContent]`: 初期全閉じ・同時展開 1 件までのアコーディオン一覧。
-- `[OperationGuideSheet.kt:OperationGuideSheet]`: `HycoModalBottomSheet`（常設 `visible` 契約）とライフサイクル・可視範囲監視を統合した共通シート。
+- `[OperationGuideContent.kt:OperationGuideContent]`: 初期全閉じ・同時展開 1 件までのアコーディオン一覧（`LazyColumn` 座標通知対応）。
+- `[OperationGuideSheet.kt:OperationGuideSheet]`: `HycoModalBottomSheet`（常設 `visible` 契約）に非表示時監視抑止・交差可視率監視・手動操作優先の 1 回限定最小自動スクロール・他シート競合抑止を統合した共通シート。
 
 ## Invariants
 - 初期状態は全項目が閉じ、同時展開・同時再生は最大 1 件。1 回あたり 3.8〜4.4 秒で終了し、無限ループは禁止。
@@ -26,7 +27,9 @@
 - システムアニメーション倍率が 0 以下のときは静止図を表示し、機能しない再生ボタンを表示しない。
 
 ## Side Effects
-- `[GuideDemoAnimationScale.kt:rememberSystemAnimatorDurationScale]`: `ContentObserver` で `Settings.Global.ANIMATOR_DURATION_SCALE` の変化のみを読み取り監視する（書込なし）。
+- `[GuideDemoAnimationScale.kt:rememberSystemAnimatorDurationScale]`: ガイド表示中（`visible == true`）のみ `ContentObserver` で `Settings.Global.ANIMATOR_DURATION_SCALE` の変化を読み取り監視する（書込なし）。
+- `[OperationGuideSheet.kt:OperationGuideSheet]`: ガイド表示中のみ `LifecycleEventObserver` を登録し、展開直後のデモ非可視時のみ手動ドラッグ優先で 1 回限りの `animateScrollBy` を実行する。
 
 ## Verification
-- Run: `./gradlew :app:testDebugUnitTest --tests "*OperationGuideModelTest" --tests "*GuideDemoTimelineTest" --tests "*GuideDemoPlaybackControllerTest" :app:assembleDebug :app:compileDebugAndroidTestKotlin`
+- Run: `./gradlew :app:testDebugUnitTest --tests "*OperationGuideModelTest" --tests "*GuideDemoTimelineTest" --tests "*GuideDemoPlaybackControllerTest" --tests "*GuideDemoVisibilityTest" :app:assembleDebug :app:assembleDebugAndroidTest`
+- 注記: AndroidTest はコンパイル・APK 組み立てまで確認済み。端末・エミュレータ上の実行（`connectedDebugAndroidTest`・目視・TalkBack・画面回転）は実機確認待ち。

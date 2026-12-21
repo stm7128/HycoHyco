@@ -301,8 +301,9 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `ui/MainActivity.kt` | アプリの `ComponentActivity`。Deep Link / `ACTION_SEND` 処理、PiP 状態通知、Edge-to-Edge 制御を行う |
-| `ui/ThemeStartupState.kt` | 起動時のテーマ読込状態（`Loading` / `LoadError` / `Success`）・初回専用草稿状態・固定エラー文言定義 |
-| `ui/MainViewModel.kt` | `ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ厳格監視・初回確定・ジェスチャー・ショートタブ設定管理 |
+| `ui/ThemeStartupState.kt` | 起動時のテーマ読込状態（`Loading` / `LoadError` / `Success` + 監視中断・再試行状態）・初回専用草稿状態・固定エラー文言・再試行定数定義 |
+| `ui/MainThemeObserver.kt` | `themeSettingsStrict` の世代管理監視・正常取得後 IOException の有限待機自動再購読・手動再試行・初回保存競合保護を担うコーディネーター |
+| `ui/MainViewModel.kt` | `MainThemeObserver`・`ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ管理・初回確定・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
@@ -328,12 +329,14 @@
 | `ui/common/video/VideoTagEditOperations.kt` | 通常・ショート共通の権限チェックと順次編集の進捗・部分成功の表示文言 |
 | `ui/setup/FirstLaunchHost.kt` | 起動時の読込エラー／初回／メイン切替ゲート（`ThemeStartupGate`）と初回専用ライブプレビュー境界（`FirstLaunchHost`） |
 | `ui/setup/FirstLaunchScreen.kt` | `HycoOverlayHost` を備え、テーマ選択・任意のホームタブ編集・操作ガイド入口を統合する初回画面 |
+| `ui/setup/ThemeObservationRetryBanner.kt` | 正常取得後のテーマ監視中断時に現在の画面を置き換えずに再試行導線を提供する非破壊バナー |
 | `ui/setup/ThemeSetupLoadErrorScreen.kt` | 起動時の設定読込失敗時に暫定値を保存せず再試行を案内する画面 |
 | `ui/setup/ThemeSetupScreen.kt` | 初回起動時の HyperOS / Material You テーマ選択画面 |
 | `ui/guide/OperationGuideModel.kt` | 操作ガイド全6項目の安定 ID・入口区分・ジェスチャー設定別の説明文定義 |
 | `ui/guide/OperationGuideTags.kt` | 操作ガイド画面・シート・デモ制御用の安定 testTag 定数 |
 | `ui/guide/GuideDemoStaticPreview.kt` | 操作ガイドの静止図プレビュー（内部疑似要素はフォーカス対象外） |
-| `ui/guide/GuideDemoPlaybackController.kt` | 単一再生・世代管理・画面外/背景停止・再構成時重複抑止を担う純粋状態機械 |
+| `ui/guide/GuideDemoVisibility.kt` | デモ描画領域と `LazyColumn` ビューポートの交差可視率・最小自動スクロール量算出・セッション別座標レジストリ |
+| `ui/guide/GuideDemoPlaybackController.kt` | 単一再生・世代管理・セッション管理・可視率ヒステリシス・画面外/背景/他シート停止を担う純粋状態機械 |
 | `ui/guide/GuideDemoTimeline.kt` | デモ 1〜3（ホーム編集・長押し 2×・全画面切替）の再生時間と純粋タイムライン計算 |
 | `ui/guide/GuideDemoTimelineSecondary.kt` | デモ 4〜6（再生キュー・オフライン保存・設定検索）の純粋タイムライン計算 |
 | `ui/guide/GuideDemoAnimationScale.kt` | システムアニメーション倍率のライブ監視（倍率 0 以下の静止図切替専用） |
