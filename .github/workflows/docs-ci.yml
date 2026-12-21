@@ -33,6 +33,9 @@ jobs:
       - name: デザインシステムの隔離を確認
         id: quarantine
         run: python3 -B .github/scripts/check_designsystem_quarantine.py
+      - name: Kotlin の 300 行制限とレイヤー境界を確認
+        id: kotlin_boundaries
+        run: python3 -B .github/scripts/check_kotlin_boundaries.py
       - name: 参照先と Kotlin 索引を照合
         id: documentation
         run: python3 -B .github/scripts/check_documentation.py
@@ -42,6 +45,7 @@ jobs:
         env:
           OUTCOME_SCRIPT_TESTS: ${{ steps.script_tests.outcome }}
           OUTCOME_QUARANTINE: ${{ steps.quarantine.outcome }}
+          OUTCOME_KOTLIN_BOUNDARIES: ${{ steps.kotlin_boundaries.outcome }}
           OUTCOME_DOCUMENTATION: ${{ steps.documentation.outcome }}
         run: |
           python3 -B .github/scripts/generate_ci_failure_report.py \
@@ -51,6 +55,7 @@ jobs:
             --repo-root "." \
             --outcome "script_tests=${OUTCOME_SCRIPT_TESTS}" \
             --outcome "quarantine=${OUTCOME_QUARANTINE}" \
+            --outcome "kotlin_boundaries=${OUTCOME_KOTLIN_BOUNDARIES}" \
             --outcome "documentation=${OUTCOME_DOCUMENTATION}" \
             --output-dir "$RUNNER_TEMP/docs-ci-failure-report"
       - name: 失敗時の安全な要約レポートを保存

@@ -45,19 +45,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
-      - name: Verify Kotlin 300-line rule
+      - name: Verify Kotlin 300-line rule and layer boundaries
         id: kotlin_lines
-        run: |
-          python3 - <<'PY'
-          import glob, sys
-          files = sorted(glob.glob('app/src/main/java/**/*.kt', recursive=True))
-          violations = [(f, sum(1 for _ in open(f, encoding='utf-8'))) for f in files]
-          over = [(f, n) for f, n in violations if n > 300]
-          print(f'Checked {len(files)} Kotlin files, over 300 lines: {len(over)}')
-          for f, n in over:
-              print(f'ERROR: {f} has {n} lines (limit: 300)')
-          sys.exit(1 if over else 0)
-          PY
+        run: python3 -B .github/scripts/check_kotlin_boundaries.py
 
       - name: Run Unit Tests & Build Debug APK
         id: gradle_verify

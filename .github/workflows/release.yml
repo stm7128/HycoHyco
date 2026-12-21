@@ -90,10 +90,22 @@ jobs:
       - name: Verify Kotlin 300-line rule
         run: |
           python3 - <<'PY'
-          import glob, sys
-          files = sorted(glob.glob('app/src/main/java/**/*.kt', recursive=True))
-          over = [(f, sum(1 for _ in open(f, encoding='utf-8'))) for f in files]
-          over = [(f, n) for f, n in over if n > 300]
+          import glob, re, sys
+          split_re = re.compile(r'\r\n|\n|\r')
+          files = sorted(glob.glob('app/src/**/*.kt', recursive=True))
+          over = []
+          for f in files:
+              text = open(f, encoding='utf-8-sig').read()
+              if not text:
+                  n = 0
+              else:
+                  if text.endswith('\r\n'):
+                      text = text[:-2]
+                  elif text.endswith(('\n', '\r')):
+                      text = text[:-1]
+                  n = len(split_re.split(text))
+              if n > 300:
+                  over.append((f, n))
           print(f'Checked {len(files)} Kotlin files, over 300 lines: {len(over)}')
           for f, n in over:
               print(f'ERROR: {f} has {n} lines (limit: 300)')

@@ -110,6 +110,8 @@ class CiPolicyTest(unittest.TestCase):
         self.assertNotIn("**", android_on["push"]["paths"])
         self.assertIn("doc/assets/social-preview.png", docs_on["push"]["paths-ignore"])
         self.assertIn(".gitignore", docs_on["push"]["paths-ignore"])
+        self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "docs-ci.yml").read_text(encoding="utf-8"))
+        self.assertIn("check_kotlin_boundaries.py", (WORKFLOW_DIR / "android-ci.yml").read_text(encoding="utf-8"))
 
     def test_release_publish_conditions_and_script_origin_preserved(self) -> None:
         release_text = (WORKFLOW_DIR / "release.yml").read_text(encoding="utf-8")
