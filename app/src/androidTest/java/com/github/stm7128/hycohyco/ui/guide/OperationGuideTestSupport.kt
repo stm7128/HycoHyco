@@ -109,7 +109,12 @@ internal fun measureListViewportBounds(composeRule: ComposeContentTestRule): Rec
 internal fun measureDemoFrameBoundsOrNull(
     composeRule: ComposeContentTestRule,
     id: GuideItemId,
-): Rect? = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoFrame(id))
+): Rect? {
+    val node = composeRule.onAllNodes(hasTestTag(OperationGuideTags.demoFrame(id)), useUnmergedTree = true)
+        .fetchSemanticsNodes().firstOrNull() ?: return null
+    val position = node.positionInRoot
+    return Rect(position.x, position.y, position.x + node.size.width, position.y + node.size.height)
+}
 
 internal fun measureDemoVisibleFraction(
     composeRule: ComposeContentTestRule,

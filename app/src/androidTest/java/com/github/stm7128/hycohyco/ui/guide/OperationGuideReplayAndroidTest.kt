@@ -92,10 +92,15 @@ class OperationGuideReplayAndroidTest {
         }
         val viewport = measureListViewportBounds(composeRule)
         val demo = measureDemoFrameBoundsOrNull(composeRule, target) ?: error("demoFrame 未測定")
-        val partialDelta = (demo.bottom - viewport.top) - (demo.height * 0.40f)
+        val partialDelta = demo.top - viewport.bottom + minOf(demo.height, viewport.height) * 0.40f
         scrollGuideListBy(composeRule, testScope, listState, partialDelta)
         val partialFraction = measureDemoVisibleFraction(composeRule, target)
+        assertTrue("デモが部分表示であること: $partialFraction", partialFraction > 0f)
         assertTrue("部分表示 (<60%) であること: $partialFraction", partialFraction < GUIDE_DEMO_START_VISIBLE_FRACTION)
+        val partialControl = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoControlButton(target))
+            ?: error("部分表示位置の再実演ボタンが取得できません")
+        assertTrue("部分表示位置で再実演ボタンがビューポート内にあること",
+            partialControl.bottom > viewport.top && partialControl.top < viewport.bottom)
 
         // 部分表示からの再実演 → 自動スクロールで 60% 以上になってから PLAYING 開始
         composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
