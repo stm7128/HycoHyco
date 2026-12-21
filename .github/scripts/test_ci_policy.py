@@ -133,8 +133,9 @@ class CiPolicyTest(unittest.TestCase):
         self.assertIn("apksigner", release_text)
         self.assertIn("check_release_apk.py", release_text)
         self.assertIn("GITHUB_WORKFLOW_SHA", release_text)
-        self.assertIn("generate_ci_failure_report.py?ref=$GITHUB_WORKFLOW_SHA", release_text)
-        self.assertIn("python3 -I \"$RUNNER_TEMP/generate_ci_failure_report.py\"", release_text)
+        self.assertIn("generate_ci_failure_report.py ci_report_sanitizer.py ci_report_collector.py", release_text)
+        self.assertIn("contents/.github/scripts/$script_name?ref=$GITHUB_WORKFLOW_SHA", release_text)
+        self.assertIn('python3 -I "$REPORT_SCRIPT_DIR/generate_ci_failure_report.py"', release_text)
         self.assertIn("--verify-tag", release_text)
 
     def test_failure_report_redacts_secrets_paths_and_raw_messages(self) -> None:
@@ -192,7 +193,7 @@ class CiPolicyTest(unittest.TestCase):
 
             self.assertEqual(2, parsed["junit_tests"])
             self.assertEqual(1, parsed["junit_failures"])
-            self.assertEqual("unknown-test", parsed["failed_tests"][0]["test_name"])
+            self.assertRegex(parsed["failed_tests"][0]["test_name"], r"^redacted-test-[0-9a-f]{12}$")
             self.assertEqual("app/src/main/java/Foo.kt", parsed["lint_issues"][0]["file"])
             self.assertEqual(42, parsed["lint_issues"][0]["line"])
             self.assertEqual("redacted-path", parsed["lint_issues"][1]["file"])

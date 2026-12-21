@@ -178,10 +178,20 @@ jobs:
           OUTCOME_ASSEMBLE: ${{ steps.assemble_release.outcome }}
           OUTCOME_PREP: ${{ steps.prep.outcome }}
         run: |
-          if gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/scripts/generate_ci_failure_report.py?ref=$GITHUB_WORKFLOW_SHA" \
-            > "$RUNNER_TEMP/generate_ci_failure_report.py"; then
-            python3 -I "$RUNNER_TEMP/generate_ci_failure_report.py" \
+          REPORT_SCRIPT_DIR="$RUNNER_TEMP/ci_report"
+          rm -rf "$REPORT_SCRIPT_DIR"
+          mkdir -p "$REPORT_SCRIPT_DIR"
+          OK=true
+          for script_name in generate_ci_failure_report.py ci_report_sanitizer.py ci_report_collector.py; do
+            if ! gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/scripts/$script_name?ref=$GITHUB_WORKFLOW_SHA" \
+              > "$REPORT_SCRIPT_DIR/$script_name"; then
+              OK=false
+              break
+            fi
+          done
+          if [ "$OK" = "true" ]; then
+            python3 -I "$REPORT_SCRIPT_DIR/generate_ci_failure_report.py" \
               --workflow "release-build" \
               --check-kind "release-build" \
               --status "failure" \
