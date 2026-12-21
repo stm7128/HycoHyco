@@ -84,6 +84,8 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -174,6 +176,8 @@ internal object HycoMaterialIconMap {
     val videoLibrary: ImageVector get() = Icons.Default.VideoLibrary
     val videocam: ImageVector get() = Icons.Default.Videocam
     val viewSidebar: ImageVector get() = Icons.AutoMirrored.Filled.ViewSidebar
+    val visibility: ImageVector get() = Icons.Default.Visibility
+    val visibilityOff: ImageVector get() = Icons.Default.VisibilityOff
     val volumeDown: ImageVector get() = Icons.AutoMirrored.Filled.VolumeDown
     val volumeMute: ImageVector get() = Icons.AutoMirrored.Filled.VolumeMute
     val volumeUp: ImageVector get() = Icons.AutoMirrored.Filled.VolumeUp

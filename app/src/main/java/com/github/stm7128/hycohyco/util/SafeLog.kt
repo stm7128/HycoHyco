@@ -31,6 +31,7 @@ internal object SafeLogConfig {
 private val SENSITIVE_COOKIE_REGEX = Regex(
     "(?i)\\b(user_session|domand_bid|nicosid|cookie|authorization)\\s*([=:])\\s*([^;\\s&\"']+)"
 )
+private val RAW_USER_SESSION_REGEX = Regex("\\buser_session_[A-Za-z0-9_.-]+")
 private val BEARER_TOKEN_REGEX = Regex("(?i)\\bBearer\\s+[^\\s\"']+")
 private val SENSITIVE_PARAM_REGEX = Regex(
     "(?i)\\b(token|postKey|deleteKey|nicoruKey|accessRightKey|password|secret|sessionId)\\s*=\\s*([^\\s&;,\")']+)"
@@ -45,6 +46,7 @@ internal fun sanitizeLogText(text: String): String {
         .replace(SENSITIVE_COOKIE_REGEX) { match ->
             "${match.groupValues[1]}${match.groupValues[2]}[REDACTED]"
         }
+        .replace(RAW_USER_SESSION_REGEX, "user_session_[REDACTED]")
         .replace(SENSITIVE_PARAM_REGEX) { match ->
             "${match.groupValues[1]}=[REDACTED]"
         }

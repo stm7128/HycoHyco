@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.data.api.NicoApiException
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -32,6 +36,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSecureWindowEffect
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
 import kotlinx.coroutines.launch
@@ -43,6 +48,17 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 private enum class LoginMode {
     WEB_LOGIN,
     COOKIE_IMPORT
+}
+
+/** 例外メッセージの生出力による Cookie 等の漏えいを防ぐため固定文言へ変換する。 */
+internal fun resolveLoginErrorMessage(error: Throwable): String = when (error) {
+    is IllegalArgumentException -> "有効な user_session Cookie を入力してください"
+    is NicoApiException -> when (error.statusCode) {
+        401, 403 -> "Cookie が無効または期限切れです（HTTP ${error.statusCode}）"
+        429 -> "リクエストが制限されています。しばらく待ってから再試行してください"
+        else -> "ログインセッションの検証に失敗しました（HTTP ${error.statusCode}）"
+    }
+    else -> "ログインセッションの取得に失敗しました"
 }
 
 /**
@@ -62,14 +78,26 @@ fun LoginSheet(
 
     var mode by remember { mutableStateOf(LoginMode.WEB_LOGIN) }
     var cookieInput by remember { mutableStateOf("") }
+    var isCookieVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    fun clearSensitiveInput() {
+        cookieInput = ""
+        isCookieVisible = false
+    }
+
     LaunchedEffect(visible) {
         if (!visible) {
+            clearSensitiveInput()
+            mode = LoginMode.WEB_LOGIN
             errorMessage = null
             isLoading = false
         }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { clearSensitiveInput() }
     }
 
     fun processSessionCookie(cookieValue: String) {
@@ -79,10 +107,11 @@ fun LoginSheet(
             val result = authRepository.importSessionCookie(cookieValue)
             isLoading = false
             result.onSuccess { session ->
+                clearSensitiveInput()
                 onLoginSuccess(session)
                 onDismissRequest()
             }.onFailure { e ->
-                errorMessage = "ログインセッションの取得に失敗しました: ${e.localizedMessage}"
+                errorMessage = resolveLoginErrorMessage(e)
             }
         }
     }
@@ -93,6 +122,7 @@ fun LoginSheet(
         onDismissFinished = onDismissFinished,
         modifier = Modifier.fillMaxHeight(0.92f)
     ) {
+        HycoSecureWindowEffect(enabled = visible)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -160,12 +190,14 @@ fun LoginSheet(
                 when (mode) {
                     LoginMode.WEB_LOGIN -> {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            NicoWebLoginView(
-                                onSessionExtracted = { sessionCookie ->
-                                    processSessionCookie(sessionCookie)
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (visible) {
+                                NicoWebLoginView(
+                                    onSessionExtracted = { sessionCookie ->
+                                        processSessionCookie(sessionCookie)
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
 
                         Row(
@@ -186,8 +218,20 @@ fun LoginSheet(
                             onValueChange = { cookieInput = it },
                             label = "user_session=...",
                             placeholder = "user_session_123456_abcdef...",
-                            singleLine = false,
-                            maxLines = 3,
+                            singleLine = true,
+                            isObscured = !isCookieVisible,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                autoCorrectEnabled = false,
+                            ),
+                            trailingIcon = {
+                                HycoIconButton(onClick = { isCookieVisible = !isCookieVisible }) {
+                                    HycoIcon(
+                                        imageVector = if (isCookieVisible) HycoIcons.VisibilityOff else HycoIcons.Visibility,
+                                        contentDescription = if (isCookieVisible) "Cookieを隠す" else "Cookieを表示",
+                                    )
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -208,7 +252,11 @@ fun LoginSheet(
 
                         Spacer(modifier = Modifier.height(8.dp))
                         HycoTextButton(
-                            onClick = { errorMessage = null; mode = LoginMode.WEB_LOGIN },
+                            onClick = {
+                                errorMessage = null
+                                clearSensitiveInput()
+                                mode = LoginMode.WEB_LOGIN
+                            },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
                             HycoIcon(HycoIcons.Language, contentDescription = null, modifier = Modifier.size(16.dp))
