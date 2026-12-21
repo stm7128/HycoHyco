@@ -13,7 +13,7 @@ Android アプリケーション `HycoHyco`（パッケージルート `com.gith
 - `./util/EGM.md`: ネットワーク判定、安全ログ出力、WebView Cookie 消去ヘルパー。
 
 ## Invariants
-- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: プロセス起動時に 1 回だけ `Level.ERROR` ロガー付きで Koin（`appModule`, `playbackModule`, `viewModelModule`, `watchHistorySyncModule`）を起動する。クラッシュ診断の初期化失敗でアプリ起動を妨げない。
+- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: プロセス起動時に 1 回だけ `Level.ERROR` ロガー付きで Koin（`appModule`, `playbackModule`, `viewModelModule`, `watchHistorySyncModule`）を起動する。クラッシュ診断ストア固有の初期化失敗は `UnavailableCrashDiagnosticsStore` へ隔離してアプリ起動を妨げず、無関係な Koin 定義不備は握り潰さない。
 - レイヤー境界は `domain` を中心とし、`data` は `ui/Compose` に依存せず `domain/repository` を実装する。`di` が具象を結合し、`player` は `domain` に依存（`HycoPlaybackService` は通知遷移先としてのみ `MainActivity` を参照）、`ui` が `domain`・`player`・必要な `data` ヘルパー（設定 DataStore / `OfflineDownloadManager` / `BackupManager`）を調停する。
 
 ## Side Effects

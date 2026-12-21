@@ -4,7 +4,7 @@
 アプリケーション全体で使用する DataStore、SQLite ヘルパー、HTTP クライアント、Repository、メディア／ダウンロード管理、および各 ViewModel の Koin DI モジュール定義を提供するパッケージ。
 
 ## Interface
-- `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`BackupManager`・`CrashDiagnosticsStore`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
+- `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`BackupManager`・`CrashDiagnosticsStore`・`CrashDiagnosticsController`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
 - `[PlaybackModule.kt:playbackModule]`: 再生キューと `MediaSession` 連携用の `PlaybackQueueBridge` シングルトンを提供する Koin モジュール。
 - `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `SettingsCrashDiagnosticsViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
 - `[WatchHistorySyncModule.kt:watchHistorySyncModule]`: 視聴履歴同期用の `WatchHistorySyncStateDao`・`WatchHistorySyncRepository`・`SyncWatchHistoryUseCase`・`WorkManagerWatchHistorySyncScheduler`・`WatchHistoryAutoSyncCoordinator`（`bind WatchHistorySyncSettingsController::class`）を定義するモジュール。
@@ -20,5 +20,5 @@
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
-- JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（`playbackModule.verify()`・全 4 モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
+- JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（[KoinVerificationTestFakes](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinVerificationTestFakes.kt) のテスト用偽装を利用、`playbackModule.verify()`・全 4 モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
 - Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・全 9 ViewModel 生成と `ViewModelStore.clear()`）。MediaController 試験と同様に、ExoPlayer を生成する `NicoPlaybackManager` はメインスレッドで解決する。
