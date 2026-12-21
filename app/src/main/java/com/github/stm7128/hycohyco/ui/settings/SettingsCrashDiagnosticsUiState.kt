@@ -41,3 +41,16 @@ data class SettingsCrashDiagnosticsUiState(
             else -> "オン（記録なし）"
         }
 }
+
+internal object CrashDiagnosticsMessages {
+    const val READ_FAILED = "診断記録の読み込みに失敗しました。再試行してください。"
+    const val ENABLED = "クラッシュ診断を有効にしました（端末内保存・外部送信なし）"
+    const val DISABLED_AND_DELETED = "クラッシュ診断をオフにし、保存済みの記録を削除しました"
+    const val ENABLE_FAILED = "クラッシュ診断の有効化を保存できませんでした。再試行してください。"
+    const val DELETED = "診断記録を削除しました"
+    const val DELETE_FAILED = "診断記録の削除に失敗しました。残存しているため再試行してください。"
+    const val SESSION_DELETE_FAILED = "アカウント切替に伴う診断記録の削除に失敗しました。残存しているため再試行してください。"
+    const val SAMPLE_CREATED = "テスト用の合成診断記録を作成しました（クラッシュは発生していません）"
+    const val SAMPLE_FAILED = "サンプル記録を作成できませんでした（診断をオンにしてください）。"
+    const val COPIED = "コピーしました。貼り付け先からの削除は保証できません。"
+}

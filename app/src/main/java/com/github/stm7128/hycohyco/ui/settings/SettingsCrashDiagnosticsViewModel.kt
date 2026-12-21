@@ -62,7 +62,7 @@ class SettingsCrashDiagnosticsViewModel(
                             isLoading = false,
                             recordState = readResult.toRecordState(),
                             errorMessage = if (readResult is CrashRecordReadResult.ReadError) {
-                                MSG_READ_FAILED
+                                CrashDiagnosticsMessages.READ_FAILED
                             } else {
                                 it.errorMessage
                             },
@@ -74,7 +74,7 @@ class SettingsCrashDiagnosticsViewModel(
                         it.copy(
                             isLoading = false,
                             recordState = CrashDiagnosticsRecordState.ReadError,
-                            errorMessage = MSG_READ_FAILED,
+                            errorMessage = CrashDiagnosticsMessages.READ_FAILED,
                         )
                     }
                 },
@@ -119,7 +119,11 @@ class SettingsCrashDiagnosticsViewModel(
                         recordState = readResult?.toRecordState() ?: CrashDiagnosticsRecordState.Empty,
                         errorMessage = null,
                         pendingDeleteRetry = false,
-                        statusMessage = if (enabled) MSG_ENABLED else MSG_DISABLED_AND_DELETED,
+                        statusMessage = if (enabled) {
+                            CrashDiagnosticsMessages.ENABLED
+                        } else {
+                            CrashDiagnosticsMessages.DISABLED_AND_DELETED
+                        },
                     )
                 }
             } else {
@@ -129,9 +133,9 @@ class SettingsCrashDiagnosticsViewModel(
                         isLoading = false,
                         isBusy = false,
                         errorMessage = if (!enabled) {
-                            result.exceptionOrNull()?.message ?: MSG_DELETE_FAILED
+                            result.exceptionOrNull()?.message ?: CrashDiagnosticsMessages.DELETE_FAILED
                         } else {
-                            MSG_ENABLE_FAILED
+                            CrashDiagnosticsMessages.ENABLE_FAILED
                         },
                         pendingDeleteRetry = !enabled,
                     )
@@ -155,10 +159,10 @@ class SettingsCrashDiagnosticsViewModel(
                         recordState = CrashDiagnosticsRecordState.Empty,
                         errorMessage = null,
                         pendingDeleteRetry = false,
-                        statusMessage = MSG_DELETED,
+                        statusMessage = CrashDiagnosticsMessages.DELETED,
                     )
                 } else {
-                    it.copy(isBusy = false, errorMessage = MSG_DELETE_FAILED, pendingDeleteRetry = true)
+                    it.copy(isBusy = false, errorMessage = CrashDiagnosticsMessages.DELETE_FAILED, pendingDeleteRetry = true)
                 }
             }
         }
@@ -187,10 +191,10 @@ class SettingsCrashDiagnosticsViewModel(
                         isBusy = false,
                         recordState = readResult.toRecordState(),
                         pendingDeleteRetry = false,
-                        statusMessage = MSG_SAMPLE_CREATED,
+                        statusMessage = CrashDiagnosticsMessages.SAMPLE_CREATED,
                     )
                 } else {
-                    it.copy(isBusy = false, errorMessage = MSG_SAMPLE_FAILED)
+                    it.copy(isBusy = false, errorMessage = CrashDiagnosticsMessages.SAMPLE_FAILED)
                 }
             }
         }
@@ -214,7 +218,7 @@ class SettingsCrashDiagnosticsViewModel(
     }
 
     fun onPreviewCopied() {
-        _uiState.update { it.copy(statusMessage = MSG_COPIED) }
+        _uiState.update { it.copy(statusMessage = CrashDiagnosticsMessages.COPIED) }
     }
 
     private fun observeSessionChanges(tracker: AccountSessionTracker) {
@@ -254,7 +258,7 @@ class SettingsCrashDiagnosticsViewModel(
             if (stateGeneration.get() != opGen) return@launchExclusive
             _uiState.update {
                 if (result.isFailure) {
-                    it.copy(errorMessage = MSG_SESSION_DELETE_FAILED, pendingDeleteRetry = true)
+                    it.copy(errorMessage = CrashDiagnosticsMessages.SESSION_DELETE_FAILED, pendingDeleteRetry = true)
                 } else {
                     it.copy(errorMessage = null, pendingDeleteRetry = false)
                 }
@@ -290,18 +294,5 @@ class SettingsCrashDiagnosticsViewModel(
         )
         CrashRecordReadResult.CorruptedOrUnsupported -> CrashDiagnosticsRecordState.CorruptedOrUnsupported
         CrashRecordReadResult.ReadError -> CrashDiagnosticsRecordState.ReadError
-    }
-
-    private companion object {
-        const val MSG_READ_FAILED = "診断記録の読み込みに失敗しました。再試行してください。"
-        const val MSG_ENABLED = "クラッシュ診断を有効にしました（端末内保存・外部送信なし）"
-        const val MSG_DISABLED_AND_DELETED = "クラッシュ診断をオフにし、保存済みの記録を削除しました"
-        const val MSG_ENABLE_FAILED = "クラッシュ診断の有効化を保存できませんでした。再試行してください。"
-        const val MSG_DELETED = "診断記録を削除しました"
-        const val MSG_DELETE_FAILED = "診断記録の削除に失敗しました。残存しているため再試行してください。"
-        const val MSG_SESSION_DELETE_FAILED = "アカウント切替に伴う診断記録の削除に失敗しました。残存しているため再試行してください。"
-        const val MSG_SAMPLE_CREATED = "テスト用の合成診断記録を作成しました（クラッシュは発生していません）"
-        const val MSG_SAMPLE_FAILED = "サンプル記録を作成できませんでした（診断をオンにしてください）。"
-        const val MSG_COPIED = "コピーしました。貼り付け先からの削除は保証できません。"
     }
 }
