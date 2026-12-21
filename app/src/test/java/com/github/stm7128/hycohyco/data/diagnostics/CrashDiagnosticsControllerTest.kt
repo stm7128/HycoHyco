@@ -1,13 +1,11 @@
 package com.github.stm7128.hycohyco.data.diagnostics
 
 import com.github.stm7128.hycohyco.domain.model.UserSession
-import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -42,7 +40,7 @@ class CrashDiagnosticsControllerTest {
     fun `ViewModel未生成時のアカウント切替でも記録を破棄し削除失敗時は非表示隔離して再試行できる`() = runTest(StandardTestDispatcher()) {
         val sessions = MutableStateFlow(UserSession())
         val trackerScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-        val tracker = AccountSessionTracker(FakeAuthRepo(sessions), trackerScope)
+        val tracker = AccountSessionTracker(DiagnosticsFakeAuthRepository(sessions), trackerScope)
         val sample = createSyntheticCrashDiagnosticSample("1.12.0", 34)
         val store = TestCrashStore(enabled = true, record = CrashRecordReadResult.Valid(sample))
         val controller = CrashDiagnosticsController(store, backgroundScope, StandardTestDispatcher(testScheduler))
@@ -79,6 +77,21 @@ class CrashDiagnosticsControllerTest {
         flush()
         assertNull(controller.state.value.pendingFailure)
         assertEquals(CrashRecordReadResult.Empty, controller.state.value.recordResult)
+    }
+
+    @Test
+    fun `監視開始直後の明示的セッション遷移で旧記録を削除する`() = runTest(StandardTestDispatcher()) {
+        val tracker = AccountSessionTracker(DiagnosticsFakeAuthRepository(MutableStateFlow(UserSession())), backgroundScope)
+        val sample = createSyntheticCrashDiagnosticSample("1.12.0", 34)
+        val store = TestCrashStore(enabled = true, record = CrashRecordReadResult.Valid(sample))
+        val controller = CrashDiagnosticsController(store, backgroundScope, StandardTestDispatcher(testScheduler))
+
+        controller.startSessionObserver(tracker)
+        tracker.markExplicitSessionTransition()
+        flush()
+
+        assertEquals(1, store.sessionClearCount)
+        assertEquals(CrashRecordReadResult.Empty, store.readRecord())
     }
 
     @Test
@@ -189,7 +202,7 @@ class CrashDiagnosticsControllerTest {
         assertFalse(first.isEnabled())
         assertEquals(CrashRecordReadResult.ReadError, first.readRecord())
 
-        val tracker = AccountSessionTracker(FakeAuthRepo(MutableStateFlow(UserSession())), backgroundScope)
+        val tracker = AccountSessionTracker(DiagnosticsFakeAuthRepository(MutableStateFlow(UserSession())), backgroundScope)
         val controller = CrashDiagnosticsController(first, backgroundScope, StandardTestDispatcher(testScheduler))
         CrashDiagnosticsRuntime.startSessionObserverSafely(controller, tracker, first)
         assertFalse(controller.state.value.isAvailable)
@@ -283,12 +296,5 @@ class CrashDiagnosticsControllerTest {
             sessionClearCount++
             return deleteRecord(CrashRecordDeleteReason.SESSION)
         }
-    }
-
-    private class FakeAuthRepo(private val flow: MutableStateFlow<UserSession>) : AuthRepository {
-        override val userSession: Flow<UserSession> = flow
-        override suspend fun importSessionCookie(cookieValue: String) = Result.failure<UserSession>(UnsupportedOperationException())
-        override suspend fun refreshProfile() = Result.failure<UserSession>(UnsupportedOperationException())
-        override suspend fun logout() { flow.value = UserSession() }
     }
 }

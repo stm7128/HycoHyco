@@ -12,7 +12,7 @@
 - `[CrashDiagnosticsMarkerOps.kt:CrashDiagnosticsMarkerOps]` - ファイルロック下での無効化・削除時の先行マーカー書込（write-ahead）、失敗種別保持、解除失敗時のフェイルクローズ処理。
 - `[CrashDiagnosticsStore.kt:CrashDiagnosticsStore]`, `[CrashDiagnosticsStore.kt:FileCrashDiagnosticsStore]` - 有効フラグ・直近 1 件 JSON・`delete_pending.flag` を隔離保存するストア。クラッシュ時は `ReentrantLock.tryLock()` で非ブロッキング保存し、`generation` と `toggleGeneration` で古い書込・有効化復活を防ぐ。
 - `[UnavailableCrashDiagnosticsStore.kt:UnavailableCrashDiagnosticsStore]` - 初期化失敗時にアプリ起動を維持するための利用不可フォールバックストア。
-- `[CrashDiagnosticsSessionObserver.kt:CrashDiagnosticsSessionObserver]` - `AccountSessionTracker` を購読し、起動時の初回読込では記録を消さず、実ログアウト・アカウント切替・明示的再ログイン時のみコールバックする単一監視ヘルパー。
+- `[CrashDiagnosticsSessionObserver.kt:CrashDiagnosticsSessionObserver]` - `AccountSessionTracker` を購読し、起動時の初回読込では記録を消さず、実ログアウト・アカウント切替・明示的再ログイン時のみコールバックする単一監視ヘルパー。監視開始時に状態と明示的遷移回数を取得し、初回通知も比較して購読開始までの遷移を検出する。
 - `[CrashDiagnosticsController.kt:CrashDiagnosticsController]`, `[CrashDiagnosticsController.kt:CrashDiagnosticsActionResult]` - プロセス寿命の共有コントローラ。読込（`refreshJob`）と書込（`mutationMutex`）を分離し、`activeMutationCount` で `isMutating` 残留を防ぎ、`sessionEpoch`/`mutationRevision`/ストア世代照合で古い読込・書込の復活を遮断する。
 - `[CrashDiagnosticsUncaughtHandler.kt:CrashDiagnosticsUncaughtHandler]` - 既存の `Thread.UncaughtExceptionHandler` を保持・冪等ラップし、有効時のみ最小記録して必ず既存ハンドラへ委譲する。再入・並行クラッシュ時は `AtomicBoolean` で二重書込を抑止する。
 - `[CrashDiagnosticsRuntime.kt:CrashDiagnosticsRuntime]`, `[CrashDiagnosticsRuntime.kt:isRealAccountTransition]` - Koin 起動前の初期化、ストア生成失敗時の `UnavailableCrashDiagnosticsStore` 固定返却、診断利用不可時・監視開始固有失敗を吸収する安全開始ヘルパー。

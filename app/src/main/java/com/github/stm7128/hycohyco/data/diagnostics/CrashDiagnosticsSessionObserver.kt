@@ -24,19 +24,14 @@ internal class CrashDiagnosticsSessionObserver(
             if (observerJob?.isActive == true && observedTracker === tracker) return
             observerJob?.cancel()
             observedTracker = tracker
+            val initialSession = tracker.state.value
+            val initialExplicitCount = tracker.explicitTransitionCount.value
             observerJob = scope.launch {
-                var initialized = false
-                var lastSession: AccountSessionState? = null
-                var lastExplicitCount = 0L
+                var lastSession: AccountSessionState? = initialSession
+                var lastExplicitCount = initialExplicitCount
 
                 combine(tracker.state, tracker.explicitTransitionCount) { s, c -> s to c }
                     .collect { (sessionState, explicitCount) ->
-                        if (!initialized) {
-                            initialized = true
-                            lastSession = sessionState
-                            lastExplicitCount = explicitCount
-                            return@collect
-                        }
                         val shouldClear = isRealAccountTransition(
                             previous = lastSession,
                             next = sessionState,
