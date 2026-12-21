@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsRuntime
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
@@ -13,13 +14,11 @@ import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.ui.widget.HycoWidgetUpdater
 import com.github.stm7128.hycohyco.util.SafeLogConfig
-import kotlinx.coroutines.CoroutineScope
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
-import org.koin.core.qualifier.named
 
 /**
  * HycoHyco アプリケーションクラス
@@ -38,10 +37,14 @@ class HycoHycoApp : Application() {
         }
 
         val koin = GlobalContext.get()
-        CrashDiagnosticsRuntime.startSessionObserver(
-            tracker = koin.get<AccountSessionTracker>(),
-            store = koin.get<CrashDiagnosticsStore>(),
-            scope = koin.get<CoroutineScope>(named("applicationIoScope")),
+        // Koin 定義不備は握り潰さず即検出し、診断保存先の初期化失敗のみストア層で安全隔離する。
+        val sessionTracker = koin.get<AccountSessionTracker>()
+        val diagnosticsStore = koin.get<CrashDiagnosticsStore>()
+        val diagnosticsController = koin.get<CrashDiagnosticsController>()
+        CrashDiagnosticsRuntime.startSessionObserverSafely(
+            controller = diagnosticsController,
+            tracker = sessionTracker,
+            store = diagnosticsStore,
         )
         val snapshotStore = koin.get<PlaybackSnapshotStore>()
         HycoWidgetUpdater.startObserving(this, snapshotStore)
