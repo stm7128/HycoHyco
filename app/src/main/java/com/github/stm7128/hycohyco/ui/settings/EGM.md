@@ -9,8 +9,8 @@
 - `[SettingsAccountSection.kt:SettingsAccountSection]`, `[SettingsAccountSection.kt:SettingsAccountOverlays]` - ニコニコアカウント見出し・`NicoAccountCard` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` 配線。
 - `[SettingsQualitySection.kt:SettingsQualitySection]`, `[SettingsQualitySection.kt:SettingsQualitySheetOverlay]` - Wi-Fi／モバイル回線別デフォルト画質セクションと `HycoAnimatedOverlaySlot` 経由の `QualitySelectorSheet` 配線。
 - `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード（`wrapInCard` でグループカード内カスタムスロット切替対応）。
-- `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付を切り替えるログインシート。
-- `[NicoWebLoginView.kt:NicoWebLoginView]` - `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
+- `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付（既定マスク・表示切替・予測変換無効）を切り替えるログインシート。表示中のみ `HycoSecureWindowEffect` で撮影保護し、離脱・成功時に一時入力値を消去し、例外本文を露出せず固定文言 (`resolveLoginErrorMessage`) でエラー表示する。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` - 残留 Cookie の消去完了待機（`awaitClearWebLoginCookies`）後に `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
 - `[NicoWebLoginNavigation.kt:isNicoLoginNavigationAllowed]` - ログイン WebView のトップレベル遷移とリソース読み込み、Cookie 抽出先の各規則を提供する。
 - `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` - `HycoPreferenceSection`・`HycoSwitchPreference`・`HycoDropdownPreference` による `AppThemeMode` / Dynamic Color / `DarkThemeConfig` / AMOLED / クロームブラー (Blur) 設定セクション。
@@ -30,7 +30,7 @@
 - `[IssueFeedbackHelper.kt:IssueFeedbackHelper]`, `[IssueFeedbackHelper.kt:DiagnosticInfo]` - 非個人診断情報（アプリバージョン・Android OS・機種名・デザインシステム）の収集・整形および GitHub Issue Forms プリフィル URL 生成ヘルパー。
 
 ## Invariants
-- `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用の一時 WebView。ファイル・コンテンツ・混在コンテンツへのアクセスを無効化し、トップレベルはニコニコと既知の外部 ID 認証先への HTTPS 遷移に限定する。`shouldOverrideUrlLoading`、`shouldInterceptRequest`、`onPageStarted` で照合する。セッション抽出または画面破棄時は WebView・キャッシュ・フォームデータ・Web Storage・Cookie を消去する。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` は `https://account.nicovideo.jp/login?site=niconico` 用の一時 WebView。初回ロード前に残留 Cookie の消去完了を待機し、遅延消去による新セッション消失と異常終了後の旧 Cookie 再利用を防ぐ。ファイル・コンテンツ・混在コンテンツへのアクセスを無効化し、トップレベルはニコニコと既知の外部 ID 認証先への HTTPS 遷移に限定する。`shouldOverrideUrlLoading`、`shouldInterceptRequest`、`onPageStarted` で照合する。セッション抽出または画面破棄時は WebView・キャッシュ・フォームデータ・Web Storage・Cookie を消去する。第三者 Cookie は reCAPTCHA・外部 ID 互換性確認まで維持する。
 - `[NicoWebLoginNavigation.kt:nicoLoginCookieUrls]` は現在のページが `nicovideo.jp` または配下の既定ポートの HTTPS URL の場合だけ抽出先を返す。外部 ID 連携中は公式ページに戻るまで Cookie を確認しない。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` は `themeMode == AppThemeMode.MATERIAL_YOU` 時のみ Dynamic Color トグルを表示しつつ API 31 未満（Android 12 未満）では `[resolveDynamicColorPreferenceUi]` により保存済み設定を維持したままスイッチ無効化＋非対応理由を表示し、`themeMode == AppThemeMode.HYPER_OS` 時のみクロームブラー トグル（API 33 未満は無効化）を表示し、`DarkThemeConfig.LIGHT` 時は AMOLED 黒スイッチを無効化する。
 - `[SettingsNgFilterSection.kt:SettingsNgFilterSection]` は NG ワード・NG ユーザー ID をトリム＆重複排除してから `CommentNgConfig` へ保存する。

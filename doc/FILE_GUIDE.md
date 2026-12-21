@@ -55,8 +55,8 @@
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `di/WatchHistorySyncModule.kt` | 視聴履歴同期（DAO・Repository・UseCase・WorkManager スケジューラ）の DI モジュール |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
-| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、Cookie・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
-| `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
+| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、キー付き／生形式の `user_session_`・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
+| `util/WebLoginCookies.kt` | WebView 認証の `CookieManager` 全 Cookie 消去を直列化・完了待機し、遅延消去競合と残留を防ぐヘルパー（`WebLoginCookieClearQueue`） |
 
 ---
 
@@ -266,6 +266,7 @@
 | `domain/usecase/SyncWatchHistoryUseCase.kt` | 手動・起動時・定期で共通利用する視聴履歴同期ユースケース |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
+| `domain/util/NicoUrlStartTime.kt` | 外部 `ACTION_VIEW` / `ACTION_SEND` 解析経路の分離 (`resolveExternalNicoIntent`) および安全な開始時刻パース (`parseNicoStartMs`) |
 | `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
 | `domain/util/SafeNgRegex.kt` | 設定保存・読込とバックアップ復元で共通の NG 正規表現検証（文字数上限・ReDoS 耐性の静的構造検査とコンパイル） |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
@@ -398,7 +399,8 @@
 | `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
 | `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
 | `components/HycoIconButton.kt` | デュアルテーマ共通アイコンボタン（`HycoIconButton`） |
-| `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
+| `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`・`isObscured` 対応, `HycoFilterChip`） |
+| `components/HycoSecureWindowEffect.kt` | 認証画面表示中に限定して対象 `Window` の `FLAG_SECURE` を参照カウント管理・復元する効果 |
 | `components/HycoMaterialTwoStageSheet.kt` | Material You 用の二段階・自由高さ調整ボトムシート本体（`Dialog` + `MutableTransitionState` 閉鎖アニメ同期） |
 | `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
 | `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
