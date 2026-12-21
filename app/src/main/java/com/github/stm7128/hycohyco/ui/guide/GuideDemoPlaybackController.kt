@@ -71,51 +71,34 @@ class GuideDemoPlaybackController(
         return state
     }
 
-    /**
-     * 他シート・ダイアログの前面表示状態を通知する。表示中は再生停止・保留無効化し開始を抑止する。
-     */
+    private fun applyBlockTransition() {
+        if (state.phase == GuideDemoPhase.PLAYING) {
+            stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
+        } else {
+            clearPendingReplay()
+        }
+    }
+
+    /** 他シート・ダイアログの前面表示状態を通知する。 */
     fun onHasOtherOverlayChanged(active: Boolean): GuideDemoPlaybackState {
         if (hasOtherOverlay == active) return state
         hasOtherOverlay = active
-        if (active) {
-            if (state.phase == GuideDemoPhase.PLAYING) {
-                stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
-            } else {
-                clearPendingReplay()
-            }
-        }
+        if (active) applyBlockTransition()
         return state
     }
 
-    /**
-     * アプリのフォアグラウンド／バックグラウンド遷移を通知する。
-     * バックグラウンド移行時は再生停止・保留無効化し、復帰しても自動再開しない。
-     */
+    /** アプリのフォアグラウンド／バックグラウンド遷移を通知する。 */
     fun onLifecycleActiveChanged(active: Boolean): GuideDemoPlaybackState {
         isLifecycleActive = active
-        if (!active) {
-            if (state.phase == GuideDemoPhase.PLAYING) {
-                stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
-            } else {
-                clearPendingReplay()
-            }
-        }
+        if (!active) applyBlockTransition()
         return state
     }
 
-    /**
-     * システムのアニメーション倍率変更を反映する。
-     */
+    /** システムのアニメーション倍率変更を反映する。 */
     fun onReducedMotionChanged(reducedMotion: Boolean): GuideDemoPlaybackState {
         if (state.isReducedMotion == reducedMotion) return state
         state = state.copy(isReducedMotion = reducedMotion)
-        if (reducedMotion) {
-            if (state.phase == GuideDemoPhase.PLAYING) {
-                stopCurrent(GuideDemoPhase.STOPPED, markAutoPlayed = true)
-            } else {
-                clearPendingReplay()
-            }
-        }
+        if (reducedMotion) applyBlockTransition()
         return state
     }
 

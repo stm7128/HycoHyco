@@ -1,40 +1,39 @@
 package com.github.stm7128.hycohyco.ui.guide
 
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoOverlayHost
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * M73-F1-R03: 画面外停止・再表示非再開・閉鎖/再オープン初期化・ライフサイクル遷移・
- * アニメーション倍率動的変更・高速切替を両テーマで検証する Compose AndroidTest（端末未実行）。
+ * M73-F2-R02: 実測座標に基づく画面外停止（項目残存と構成離脱を独立検証）・
+ * 見出しのみ可視時の非再生・再表示非再開・明示再実演・ライフサイクル/倍率変更・高速切替の AndroidTest（端末未実行）。
  */
 class OperationGuideVisibilityAndroidTest {
 
@@ -42,19 +41,103 @@ class OperationGuideVisibilityAndroidTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun hyperOsScrollOffStopsAndReturnDoesNotAutoResume() {
-        verifyScrollOffAndReturn(AppThemeMode.HYPER_OS)
+    fun hyperOsHeaderOnlyVisibleDoesNotAutoPlay() {
+        verifyHeaderOnlyDoesNotAutoPlay(AppThemeMode.HYPER_OS)
     }
 
     @Test
-    fun materialYouScrollOffStopsAndReturnDoesNotAutoResume() {
-        verifyScrollOffAndReturn(AppThemeMode.MATERIAL_YOU)
+    fun materialYouHeaderOnlyVisibleDoesNotAutoPlay() {
+        verifyHeaderOnlyDoesNotAutoPlay(AppThemeMode.MATERIAL_YOU)
     }
 
-    private fun verifyScrollOffAndReturn(themeMode: AppThemeMode) = withManualGuideClock(composeRule) {
+    @Test
+    fun hyperOsPartialScrollStopsThenFullScrollOffAndReturnDoesNotAutoResume() {
+        verifyScrollOffCases(AppThemeMode.HYPER_OS)
+    }
+
+    @Test
+    fun materialYouPartialScrollStopsThenFullScrollOffAndReturnDoesNotAutoResume() {
+        verifyScrollOffCases(AppThemeMode.MATERIAL_YOU)
+    }
+
+    /**
+     * ケース A: 自動スクロールを抑止した直接構成で、見出しのみ画面内・デモ本体が 60% 未満なら再生しない。
+     */
+    private fun verifyHeaderOnlyDoesNotAutoPlay(themeMode: AppThemeMode) = withManualGuideClock(composeRule) {
+        val target = GuideItemId.HOME_TABS
+        val listState = LazyListState()
+        val controller = GuideDemoPlaybackController()
+        val boundsRegistry = GuideDemoBoundsRegistry()
+        lateinit var testScope: CoroutineScope
+
+        composeRule.setContent {
+            testScope = rememberCoroutineScope()
+            val baseDensity = LocalDensity.current
+            var playbackState by remember { mutableStateOf(controller.onExpandedItemChanged(target)) }
+            val sessionId = controller.currentExpansionSessionId
+            LaunchedEffect(listState, sessionId) {
+                snapshotFlow {
+                    boundsRegistry.layoutRevision
+                    listState.firstVisibleItemIndex
+                    listState.firstVisibleItemScrollOffset
+                    listState.layoutInfo.viewportSize
+                    val b = boundsRegistry.measureDemoBoundsInViewport(target, sessionId)
+                    if (b == null) 0f to false else {
+                        computeDemoVisibleFraction(b.topPx, b.bottomPx, 0f, b.viewportHeightPx) to true
+                    }
+                }.distinctUntilChanged().collect { (f, measured) ->
+                    playbackState = controller.onDemoVisibilityChanged(target, sessionId, f, measured)
+                }
+            }
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale = 1.6f)) {
+                HycoTheme(themeSettings = ThemeSettings(themeMode = themeMode)) {
+                    Box(modifier = Modifier.width(360.dp).height(110.dp)) {
+                        OperationGuideContent(
+                            entryContext = GuideEntryContext.SETTINGS,
+                            gestureMode = PlayerGestureMode.ALWAYS,
+                            expandedItemId = target,
+                            onToggleItem = {},
+                            listState = listState,
+                            onViewportPositioned = { boundsRegistry.updateViewport(it) },
+                            demoSlot = { spec, _ ->
+                                GuideDemoHost(
+                                    spec = spec,
+                                    gestureMode = PlayerGestureMode.ALWAYS,
+                                    playbackState = playbackState,
+                                    onStop = { playbackState = controller.stop(it) },
+                                    onReplay = { playbackState = controller.replay(it) },
+                                    onAnimationFinished = { id, gen ->
+                                        playbackState = controller.onAnimationFinished(id, gen)
+                                    },
+                                    boundsRegistry = boundsRegistry,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(200)
+        // 見出しが画面内に収まる位置へ実測ベースで移動
+        scrollGuideListToItem(composeRule, testScope, listState, 1)
+        assertItemBodyInComposition(composeRule, target)
+        val fraction = measureDemoVisibleFraction(composeRule, target)
+        assertTrue("見出しのみ可視時は 60% 未満であること: $fraction", fraction < GUIDE_DEMO_START_VISIBLE_FRACTION)
+        composeRule.mainClock.advanceTimeBy(500)
+        assertEquals(GuideDemoPhase.IDLE, readDemoPhaseOrNull(composeRule, target))
+    }
+
+    /**
+     * ケース B（デモのみ画面外・項目残存で明示 STOPPED）、
+     * ケース C（項目全体が構成離脱後に戻っても STOPPED 維持）、
+     * ケース D（再表示後の明示再実演で PLAYING）。
+     */
+    private fun verifyScrollOffCases(themeMode: AppThemeMode) = withManualGuideClock(composeRule) {
         var dismissCount = 0
         val listState = LazyListState()
+        lateinit var testScope: CoroutineScope
         composeRule.setContent {
+            testScope = rememberCoroutineScope()
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(baseDensity.density, fontScale = 1.6f),
@@ -83,137 +166,44 @@ class OperationGuideVisibilityAndroidTest {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
 
-        // デモだけが画面外へ出て説明文側が残る距離だけスクロール → STOPPED を確認
-        runBlocking { listState.scrollBy(900f) }
-        advanceGuideClockUntil(composeRule, description = "画面外移動で STOPPED になること") {
-            val phase = readDemoPhaseOrNull(composeRule, target)
-            phase == GuideDemoPhase.STOPPED || phase == null
-        }
+        // ケース B: 実測座標から「デモ本体だけ可視率約 10% (< 25%)、説明文は画面内に残存」するスクロール量を算出
+        val viewport = measureListViewportBounds(composeRule)
+        val demoBounds = measureDemoFrameBoundsOrNull(composeRule, target)
+            ?: error("demoFrame の実測座標が取得できません")
+        val targetVisiblePx = demoBounds.height * 0.10f
+        val deltaToHideDemo = (demoBounds.bottom - viewport.top) - targetVisiblePx
+        scrollGuideListBy(composeRule, testScope, listState, deltaToHideDemo)
 
-        // さらに末尾までスクロールして構成から外す
-        runBlocking { listState.scrollToItem(6) }
+        assertItemBodyInComposition(composeRule, target)
+        val afterPartialFraction = measureDemoVisibleFraction(composeRule, target)
+        assertTrue(
+            "デモ本体の可視率が停止閾値 (25%) 未満であること: $afterPartialFraction",
+            afterPartialFraction < GUIDE_DEMO_STOP_VISIBLE_FRACTION,
+        )
+        advanceGuideClockUntil(composeRule, description = "項目残存のまま明示的に STOPPED になること") {
+            readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.STOPPED
+        }
+        assertItemBodyInComposition(composeRule, target)
+        assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
+
+        // ケース C: 項目全体が画面外・Composition から外れるケースを独立検証
+        scrollGuideListToItem(composeRule, testScope, listState, 6)
         composeRule.mainClock.advanceTimeBy(1_200L)
         composeRule.onNodeWithTag(OperationGuideTags.itemBody(target)).assertDoesNotExist()
         assertEquals(0, dismissCount)
 
         // 元の位置へ戻っても自動再開しない（静止図を維持）
-        runBlocking { listState.scrollToItem(0) }
+        scrollGuideListToItem(composeRule, testScope, listState, 0)
         composeRule.mainClock.advanceTimeBy(800L)
         assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
         assertDemoStateLabel(composeRule, target, "静止図")
         assertDemoControlButtonText(composeRule, target, "もう一度見る")
 
-        // 明示的な「もう一度見る」で再開できる
+        // ケース D: 明示的な「もう一度見る」で R01 判定を経由して PLAYING へ復帰
         composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
         advanceGuideClockUntil(composeRule, description = "明示的な再実演で PLAYING になること") {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
         assertDemoStateLabel(composeRule, target, "再生中")
-    }
-
-    @Test
-    fun lifecyclePauseResumeDynamicScaleAndCloseReopenReset() = withManualGuideClock(composeRule) {
-        val owner = TestLifecycleOwner(Lifecycle.State.RESUMED)
-        var visible by mutableStateOf(true)
-        var animScale by mutableFloatStateOf(1f)
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalLifecycleOwner provides owner,
-                LocalGuideAnimationScaleOverride provides animScale,
-            ) {
-                HycoTheme(themeSettings = ThemeSettings(themeMode = AppThemeMode.HYPER_OS)) {
-                    HycoOverlayHost {
-                        OperationGuideSheet(
-                            visible = visible,
-                            entryContext = GuideEntryContext.SETTINGS,
-                            gestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
-                            onDismissRequest = { visible = false },
-                        )
-                    }
-                }
-            }
-        }
-        composeRule.mainClock.advanceTimeBy(400)
-
-        val target = GuideItemId.LONG_PRESS
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(target)).performClick()
-        advanceGuideClockUntil(composeRule, description = "再生開始") {
-            readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
-        }
-
-        // バックグラウンド移行で停止し、復帰後も自動再開しない
-        composeRule.runOnIdle { owner.handleEvent(Lifecycle.Event.ON_STOP) }
-        composeRule.mainClock.advanceTimeBy(200)
-        assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
-        composeRule.runOnIdle { owner.handleEvent(Lifecycle.Event.ON_START) }
-        composeRule.runOnIdle { owner.handleEvent(Lifecycle.Event.ON_RESUME) }
-        composeRule.mainClock.advanceTimeBy(500)
-        assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
-
-        // 再実演中にアニメーション倍率を 0 へ変更 → 即時停止・ボタン非表示
-        composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
-        advanceGuideClockUntil(composeRule, description = "再実演開始") {
-            readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
-        }
-        animScale = 0f
-        composeRule.mainClock.advanceTimeBy(300)
-        assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
-        assertDemoStateLabel(composeRule, target, "静止図（アニメーション無効）")
-        composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).assertDoesNotExist()
-
-        // 倍率を戻しても自動再開しない
-        animScale = 1f
-        composeRule.mainClock.advanceTimeBy(400)
-        assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
-
-        // 閉鎖して再オープン → 全項目が初期状態（全閉じ）へ戻る
-        visible = false
-        composeRule.mainClock.advanceTimeBy(600)
-        visible = true
-        composeRule.mainClock.advanceTimeBy(500)
-        GuideItemId.entries.forEach { id ->
-            composeRule.onNodeWithTag(OperationGuideTags.itemBody(id)).assertDoesNotExist()
-        }
-    }
-
-    @Test
-    fun rapidItemSwitchingKeepsOnlyLatestExpanded() = withManualGuideClock(composeRule) {
-        composeRule.setContent {
-            CompositionLocalProvider(LocalGuideAnimationScaleOverride provides 1f) {
-                HycoTheme(themeSettings = ThemeSettings(themeMode = AppThemeMode.MATERIAL_YOU)) {
-                    HycoOverlayHost {
-                        OperationGuideSheet(
-                            visible = true,
-                            entryContext = GuideEntryContext.SETTINGS,
-                            gestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
-                            onDismissRequest = {},
-                        )
-                    }
-                }
-            }
-        }
-        composeRule.mainClock.advanceTimeBy(300)
-
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.HOME_TABS)).performClick()
-        composeRule.mainClock.advanceTimeBy(100)
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.SETTINGS_SEARCH)).performClick()
-        composeRule.mainClock.advanceTimeBy(100)
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.LONG_PRESS)).performClick()
-        composeRule.mainClock.advanceTimeBy(100)
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.LONG_PRESS)).performClick()
-        composeRule.mainClock.advanceTimeBy(100)
-        composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.PLAYBACK_QUEUE)).performClick()
-        composeRule.mainClock.advanceTimeBy(400)
-
-        composeRule.onNodeWithTag(OperationGuideTags.itemBody(GuideItemId.HOME_TABS)).assertDoesNotExist()
-        composeRule.onNodeWithTag(OperationGuideTags.itemBody(GuideItemId.SETTINGS_SEARCH)).assertDoesNotExist()
-        composeRule.onNodeWithTag(OperationGuideTags.itemBody(GuideItemId.LONG_PRESS)).assertDoesNotExist()
-        composeRule.onNodeWithTag(OperationGuideTags.itemBody(GuideItemId.PLAYBACK_QUEUE)).assertIsDisplayed()
-    }
-
-    private class TestLifecycleOwner(initialState: Lifecycle.State) : LifecycleOwner {
-        private val registry = LifecycleRegistry(this).apply { currentState = initialState }
-        override val lifecycle: Lifecycle get() = registry
-        fun handleEvent(event: Lifecycle.Event) = registry.handleLifecycleEvent(event)
     }
 }

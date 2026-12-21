@@ -336,7 +336,9 @@
 | `ui/guide/OperationGuideTags.kt` | 操作ガイド画面・シート・デモ制御用の安定 testTag 定数 |
 | `ui/guide/GuideDemoStaticPreview.kt` | 操作ガイドの静止図プレビュー（内部疑似要素はフォーカス対象外） |
 | `ui/guide/GuideDemoVisibility.kt` | デモ描画領域と `LazyColumn` ビューポートの交差可視率・最小自動スクロール量算出・セッション別座標レジストリ |
-| `ui/guide/GuideDemoPlaybackController.kt` | 単一再生・世代管理・セッション管理・可視率ヒステリシス・画面外/背景/他シート停止を担う純粋状態機械 |
+| `ui/guide/GuideDemoAutoScroll.kt` | 初回展開・手動再実演で共用する可視率スナップショット取得と手動ドラッグ優先の最小自動スクロール補助 |
+| `ui/guide/GuideDemoPlaybackState.kt` | 操作デモ再生フェーズ・不変スナップショット（保留再実演要求を含む）・動きの軽減判定関数 |
+| `ui/guide/GuideDemoPlaybackController.kt` | 単一再生・世代管理・セッション管理・可視率ヒステリシス・手動再実演の保留/取消・画面外/背景/他シート停止を担う純粋状態機械 |
 | `ui/guide/GuideDemoTimeline.kt` | デモ 1〜3（ホーム編集・長押し 2×・全画面切替）の再生時間と純粋タイムライン計算 |
 | `ui/guide/GuideDemoTimelineSecondary.kt` | デモ 4〜6（再生キュー・オフライン保存・設定検索）の純粋タイムライン計算 |
 | `ui/guide/GuideDemoAnimationScale.kt` | システムアニメーション倍率のライブ監視（倍率 0 以下の静止図切替専用） |
@@ -345,9 +347,9 @@
 | `ui/guide/GuidePlayerDemo.kt` | 再生中の長押し 2 倍速（1.25× 復帰）および全画面スワイプ＋モード別補足図デモ |
 | `ui/guide/GuideQueueOfflineDemo.kt` | 再生キュー「次に再生へ移動」およびオフライン保存（操作例）デモ |
 | `ui/guide/GuideSettingsSearchDemo.kt` | 設定検索（IME なし・表示文字列のみ）の操作デモ |
-| `ui/guide/GuideDemoHost.kt` | `Animatable` による 1 回再生・再コンポジション局所化・停止/再実演制御ホスト |
+| `ui/guide/GuideDemoHost.kt` | `Animatable` による 1 回再生・再コンポジション局所化・停止/再実演制御ホスト（`demoFrame` 実測タグ付き） |
 | `ui/guide/OperationGuideContent.kt` | 初期全閉じ・同時展開1件までの共通操作ガイド一覧 |
-| `ui/guide/OperationGuideSheet.kt` | 初回・設定共通の操作ガイドボトムシート（閉鎖時に展開項目を初期化） |
+| `ui/guide/OperationGuideSheet.kt` | 初回・設定共通の操作ガイドボトムシート（閉鎖時初期化・初回/再実演共通の最小自動スクロール） |
 | `ui/main/MainTab.kt` | ボトムナビゲーションタブ定義（ホーム / 検索 / ショート / ライブラリ / 設定） |
 | `ui/main/MainShellTopBar.kt` | 各タブに対応したヘッダーバー（ホームはアイコン＋ロゴ表示） |
 | `ui/main/MainShellScreen.kt` | メイン画面骨格。画面切替・全画面制御・Deep Link 遷移・タブ内サブナビゲーションおよび動画アクションホスト連携を統括 |
