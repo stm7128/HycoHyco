@@ -55,8 +55,8 @@
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `di/WatchHistorySyncModule.kt` | 視聴履歴同期（DAO・Repository・UseCase・WorkManager スケジューラ）の DI モジュール |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
-| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、キー付き／生形式の `user_session_`・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
-| `util/WebLoginCookies.kt` | WebView 認証の `CookieManager` 全 Cookie 消去を直列化・完了待機し、遅延消去競合と残留を防ぐヘルパー（`WebLoginCookieClearQueue`） |
+| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/要約のみ、Debug でも未加工 `Throwable` を渡さず原因例外・`suppressed` をマスクした文字列のみ出力する共通ログ出力ヘルパー |
+| `util/WebLoginCookies.kt` | WebView 認証の `CookieManager` 全 Cookie 消去を直列化・残留確認・結果通知（`CLEARED`/`START_FAILED`/`COOKIES_REMAIN`）するヘルパー |
 
 ---
 
@@ -636,7 +636,8 @@
 | `ui/settings/SettingsQualitySection.kt` | 回線別デフォルト画質設定セクションと画質選択シートオーバーレイ配線 |
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
 | `ui/settings/LoginSheet.kt` | WebView 自動認証および `user_session` 手動入力を切り替えるログインシート |
-| `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（Cookie 抽出後即破棄・2FA/reCAPTCHA 対応） |
+| `ui/settings/LoginSheetAttemptController.kt` | `LoginSheet` の認証試行キャンセル・世代管理により離脱・再認証時の遅延上書きを防ぐコントローラ |
+| `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（消去失敗・残留時は読込停止＆再試行、Cookie 抽出後即破棄） |
 | `ui/settings/NicoWebLoginNavigation.kt` | ログイン WebView の許可 HTTPS 遷移先・サブリソーススキーム・公式 Cookie 抽出オリジン定義 |
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
 | `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定（タブ編集入口・表示順連動起動先・下部ショート）・プレイヤー操作/再生設定・共有設定の個別セクション群 |

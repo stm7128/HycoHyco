@@ -9,8 +9,8 @@
 - `[SettingsAccountSection.kt:SettingsAccountSection]`, `[SettingsAccountSection.kt:SettingsAccountOverlays]` - ニコニコアカウント見出し・`NicoAccountCard` と常駐 `LoginSheet`・`HycoAnimatedOverlaySlot` 経由の `UserDetailSheet` 配線。
 - `[SettingsQualitySection.kt:SettingsQualitySection]`, `[SettingsQualitySection.kt:SettingsQualitySheetOverlay]` - Wi-Fi／モバイル回線別デフォルト画質セクションと `HycoAnimatedOverlaySlot` 経由の `QualitySelectorSheet` 配線。
 - `[NicoAccountCard.kt:NicoAccountCard]` - ゲストログイン導線またはプロフィール／プレミアムバッジ・ログアウトを表示するアカウントカード（`wrapInCard` でグループカード内カスタムスロット切替対応）。
-- `[LoginSheet.kt:LoginSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付（既定マスク・表示切替・予測変換無効）を切り替えるログインシート。表示中のみ `HycoSecureWindowEffect` で撮影保護し、離脱・成功時に一時入力値を消去し、例外本文を露出せず固定文言 (`resolveLoginErrorMessage`) でエラー表示する。
-- `[NicoWebLoginView.kt:NicoWebLoginView]` - 残留 Cookie の消去完了待機（`awaitClearWebLoginCookies`）後に `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。
+- `[LoginSheet.kt:LoginSheet]` / `[LoginSheetAttemptController.kt:LoginSheetAttemptController]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で `NicoWebLoginView`（WebView 認証）および `user_session` Cookie 手動貼付（既定マスク・表示切替・予測変換無効）を切り替えるログインシート。表示中のみ `HycoSecureWindowEffect` で撮影保護し、離脱・非表示・再認証時に進行中の認証試行をキャンセル／無効化して遅延応答の上書きを防ぎ、例外本文を露出せず固定文言 (`resolveLoginErrorMessage`) でエラー表示する。
+- `[NicoWebLoginView.kt:NicoWebLoginView]` - 残留 Cookie の消去完了待機（`awaitClearWebLoginCookies`）後に `user_session` Cookie を自動または手動トリガーで抽出する一時 WebView ラッパー。消去開始失敗・残留時は WebView の生成と読み込みを停止し、固定エラー文言（`resolveCookieClearFailureMessage`）と再試行ボタンを表示する。
 - `[NicoWebLoginNavigation.kt:isNicoLoginNavigationAllowed]` - ログイン WebView のトップレベル遷移とリソース読み込み、Cookie 抽出先の各規則を提供する。
 - `[QualitySelectorSheet.kt:QualitySelectorSheet]` - `HycoModalBottomSheet`（`visible: Boolean` 常駐契約）で Wi-Fi / モバイル回線ごとの `QualityPreference` を選択するシート。
 - `[SettingsThemeSection.kt:SettingsThemeSection]` - `HycoPreferenceSection`・`HycoSwitchPreference`・`HycoDropdownPreference` による `AppThemeMode` / Dynamic Color / `DarkThemeConfig` / AMOLED / クロームブラー (Blur) 設定セクション。

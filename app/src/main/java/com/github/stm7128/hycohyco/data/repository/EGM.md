@@ -23,7 +23,7 @@
 - `[WatchDataCache.kt:WatchDataCache]`: `getWatchData()`, `invalidate()` により Watch v3 API レスポンスを短時間キャッシュおよび重複リクエスト統合する。
 
 ## Invariants
-- `[AuthRepositoryImpl.kt:importSessionCookie]`: Cookie 文字列から `user_session=` 前置詞と `;` 以降を除去し、空文字なら `IllegalArgumentException` を返却し、`NicoAuthApiClient.fetchMe()` による検証成功後にのみ永続化する。保存／ログアウト成功時に `sessionTracker?.markExplicitSessionTransition()` を通知する。
+- `[AuthRepositoryImpl.kt:importSessionCookie]`: Cookie 文字列から `user_session=` 前置詞と `;` 以降を除去し、空文字なら `IllegalArgumentException` を返却し、`NicoAuthApiClient.fetchMe()` による検証成功後にのみ永続化する。認証操作の世代番号（`authOperationEpoch`）と `stateMutex`・取消確認で、古いログイン／プロフィール更新が新しいセッションやログアウト状態を上書きしない。保存／ログアウト成功時にロック内で `sessionTracker?.markExplicitSessionTransition()` を通知する。
 - `[CloudLibraryRepositoryImpl.kt:withCookie]`, `[CloudCollectionReader.kt:verifySession]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:verifySessionCookie]`: `expectedSession: SessionRequestGuard?` 指定時は送信直前（キー取得と本体送信の間、一括タグ編集、およびコレクション各ページ送信前を含む）に `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]` で現在セッション一致を検証し、不一致なら HTTP 送信を行わず `SessionMismatchException` で中止する。認証必須操作は `formattedCookieHeader` が空の場合 `IllegalStateException` で失敗させ、`[InteractionRepositoryImpl.kt:isUserFollowed]` のみセッション一致下の未ログイン時に `Result.success(false)` を返す。
 - `[InteractionRepositoryImpl.kt:postComment]`, `[InteractionRepositoryImpl.kt:deleteComment]`, `[InteractionRepositoryImpl.kt:postNicoru]`: 毎回対応するワンタイムキー（`getPostKey`, `getDeleteKey`, `getNicoruKey`）を取得してから本体 API を呼び出す。
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: 視聴履歴・プレイリスト・検索履歴の変更通知を `MutableSharedFlow<Unit>(replay = 1)`（初期値 `Unit`）で管理し、DB 操作は `Dispatchers.IO` で実行する。`recordSearch()` は空白文字列を無視する。
@@ -35,7 +35,7 @@
 - タグ編集にはログインが必要。`KEY_EXPIRED` が発生した操作は Watch API から新しいキーを取得して 1 回再試行し、残りの操作にも新しいキーを使う。一括削除では最新一覧にあるロック中の対象をスキップする。更新リクエストを開始した場合は処理の終了・中断時に Watch キャッシュを無効化する。
 
 ## Side Effects
-- `[AuthRepositoryImpl.kt:logout]`: `AuthPreferencesDataSource.clearSession()` に加え、Android `CookieManager.getInstance().removeAllCookies(null)` および `flush()` を実行する。
+- `[AuthRepositoryImpl.kt:logout]`: `authOperationEpoch` を進めて進行中の保存・更新を無効化した上で、`stateMutex` 配下で `AuthPreferencesDataSource.clearSession()` と `sessionTracker?.markExplicitSessionTransition()` を実行し、`clearWebLoginCookies()`（直列キュー経由の `CookieManager.removeAllCookies` / `flush()`）を呼び出す。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: SQLite（`DownloadDao` / `HycoDatabaseHelper`）の読み書き、変更通知シグナル発火、およびローカル `comments.json` ファイルの読み込みを行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:VideoRepositoryImpl]`: ニコニコ外部 API へ HTTP リクエストを送信し、いいね・コメント・ニコる・フォロー・タグ・あとで見る・マイリスト・視聴履歴の状態を変更する。
 - `[WatchDataCache.kt:WatchDataCache]`: `stateMutex` 配下でインメモリキャッシュフィールドと `inFlightMap` を更新・破棄する。

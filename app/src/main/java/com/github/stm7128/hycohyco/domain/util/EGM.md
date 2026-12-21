@@ -16,7 +16,7 @@ Pure Kotlin domain utilities free of Android framework dependencies: thread-safe
 - `[SafeNgRegex.kt:compileSafeNgRegex]`: 最大200文字と制限された構造を要求し、過度なバックトラッキングにつながる反復・後方参照などを拒否する。設定保存/読込とバックアップ復元で共有する。
 - `[SuspendCatching.kt:suspendRunCatching]`: Catches and immediately rethrows `kotlinx.coroutines.CancellationException` to preserve structured concurrency, wrapping all other `Throwable` values in `Result.failure`.
 - `[NicoUrlParser.kt:NicoUrlParser]`: Avoids Android SDK `Uri` dependencies; normalizes extracted video IDs to lowercase and emits `NicoParsedIntent.PlayShort` for `/shorts/` paths or `ss*` IDs.
-- `[NicoUrlParser.kt:NicoUrlParser.parseUrlString]`: HTTP(S) 既定ポートの `nicovideo.jp`・`nicovideo.gay`（サブドメインを含む）と `nico.ms` を厳密に照合する。先頭パス一致と単独 ID・正の数値 ID 検証のみ受理し、非対応パスからのフォールバック抽出は行わない。`nicovideo.gay` は `/watch/`・`/shorts/` の動画に限る。共有テキストの直接 ID 抽出は URL 部分を除いた本文に対して行う。
+- `[NicoUrlParser.kt:NicoUrlParser.parseUrlString]`: HTTP(S) 既定ポートの許可ホスト（`nicovideo.jp` / `www.nicovideo.jp` / `sp.nicovideo.jp`、`nicovideo.gay` / `www.nicovideo.gay` / `sp.nicovideo.gay`、`nico.ms`）を厳密に照合する。先頭パス一致と単一セグメント（任意の単一末尾スラッシュのみ許容）・単独 ID・正の数値 ID 検証のみ受理し、余分な末尾パスや非対応パスからのフォールバック抽出は行わない。`nicovideo.gay` は `/watch/`・`/shorts/` の動画に限る。共有テキストおよび直接検索入力でも非正数 ID（`0` 等）を拒否し、URL 部分を除いた本文から抽出する。
 - `[DateTimeFormatters.kt:DateTimeFormatters]`: Uses `java.time.format.DateTimeFormatter` (`ZoneId.systemDefault()`); returns `""` for `millis <= 0L` or format errors, and `"backup"` on backup timestamp formatting errors.
 
 ## Side Effects
