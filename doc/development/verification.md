@@ -50,7 +50,32 @@ if ($LASTEXITCODE -ne 0) { throw "カバレッジ計測に失敗しました" }
 python -B .github/scripts/summarize_coverage.py
 ```
 
-[summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `R` / `BuildConfig` / `ComposableSingletons$*` / `$$serializer` / `$Companion` を除外し、ソース本文を含まないパッケージ別・主要領域別の行カバレッジのみを出力する。初回計測（668 件成功、基準値なし）は全体 **14,666 / 45,884 行（32.0%）**（`domain` 81.2%、`util` 62.5%、`data` 46.0%、`player` 45.7%、`ui/library` 34.0%、`ui/settings` 31.5%、`ui/shorts` 31.0%、`ui/player` 24.2%、`ui/designsystem` 10.1%、`di` / `ui/series` / `ui/setup` 0.0%）。
+[summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `$Companion` 等の一律除外およびクラス単位合算による重複計上を廃し、JaCoCo 標準の `<sourcefile>` `LINE` カウンター（欠落時は `<line>` 要素または `<package>` `LINE` カウンター）でソース本文を含まないパッケージ別・主要領域別の集計値（covered / missed / total / 率）と `<report>` ルート値との差分を出力する（除外対象なし、`ComposableSingletons$` 等の実ソース行も標準値と整合するため除外しない）。
+
+M74-F1c 修正後の再計測（680 件成功、基準値なし、JaCoCo ルートと差分 0）は全体 **14,689 / 45,905 行（未カバー 31,216 行、32.0%）**。
+
+| 領域 | カバー / 合計（未カバー） | 率 |
+| --- | --- | --- |
+| `domain` | 1,664 / 1,992（328） | 83.5% |
+| `util` | 50 / 80（30） | 62.5% |
+| `player` | 956 / 2,043（1,087） | 46.8% |
+| `data` | 4,322 / 9,354（5,032） | 46.2% |
+| `ui` | 191 / 413（222） | 46.2% |
+| `ui/library` | 1,902 / 5,602（3,700） | 34.0% |
+| `ui/settings` | 1,320 / 4,222（2,902） | 31.3% |
+| `ui/guide` | 553 / 1,838（1,285） | 30.1% |
+| `ui/shorts` | 586 / 1,950（1,364） | 30.1% |
+| `ui/home` | 273 / 1,011（738） | 27.0% |
+| `ui/player` | 1,813 / 7,550（5,737） | 24.0% |
+| `ui/widget` | 77 / 359（282） | 21.4% |
+| `ui/user` | 262 / 1,329（1,067） | 19.7% |
+| `ui/search` | 148 / 793（645） | 18.7% |
+| `ui/common` | 232 / 1,994（1,762） | 11.6% |
+| `ui/designsystem` | 332 / 3,316（2,984） | 10.0% |
+| `ui/main` | 8 / 1,260（1,252） | 0.6% |
+| `(root)` / `di` / `ui/series` / `ui/setup` | 0 / 12・0 / 252・0 / 134・0 / 401 | 0.0% |
+
+※旧参考値（クラス合算＋`$Companion` 等除外の旧方式、668 件時点）は 14,666 / 45,884 行（32.0%）。集計方式が異なるため新方式の値とは直接比較しない。
 
 コミット前は `git diff --check` と `git diff --cached --check` で差分を確認し、未追跡の追加ファイルも含めて対象を照合する。リリース手順は [リリースノート運用](../releases/README.md) を参照。
 
@@ -79,8 +104,9 @@ python -B .github/scripts/summarize_coverage.py
 | [docs-ci.yml](../../.github/workflows/docs-ci.yml) | 10 分 | `workflow + PR/ref` で旧実行取消 | なし（即失敗） | `contents: read` | `docs-ci-failure-summary-*` |
 | [release.yml](../../.github/workflows/release.yml)（build / publish） | 60 分 / 15 分 | build なし / publish はタグ別 `cancel-in-progress: false` | なし（即失敗） | `contents: read` / publish のみ `write` | `release-failure-summary-*`（公開 APK `signed-release-*` と分離） |
 
-- **失敗要約レポート**: [generate_ci_failure_report.py](../../.github/scripts/generate_ci_failure_report.py) が許可メタデータ（ステップ結果、テストクラス・テスト名・件数、Lint ID・重大度・相対パス・行番号）のみを出力し、生ログ・例外本文・絶対パス・認証情報・APK・`mapping.txt` を含めない。生成・保存ステップには `if: failure()` と `continue-on-error: true` を付け、元の検査失敗を成功扱いしない。
-- **Dependabot とサプライチェーン**: [.github/dependabot.yml](../../.github/dependabot.yml) で `gradle` と `github-actions` をルート対象・週次・各上限 2 件・自動マージなしで構成。関連ライブラリの minor/patch のみ狭くグループ化し、メジャー更新・AGP・Shevery・Gradle Wrapper は個別確認とする。全外部 Action は 40 桁 SHA と `# vX.Y.Z` コメントを必須とし、`test_supply_chain_pinning.py` で検査する。
+- **失敗要約レポート**: [generate_ci_failure_report.py](../../.github/scripts/generate_ci_failure_report.py)（CLI・出力）、[ci_report_sanitizer.py](../../.github/scripts/ci_report_sanitizer.py)（安全な文字列処理）、[ci_report_collector.py](../../.github/scripts/ci_report_collector.py)（JUnit・Lint 集計）の 3 モジュール（各 300 行以内）で構成する。許可メタデータのみを出力し、通常の日本語テスト名（ひらがな・カタカナ・漢字・限定記号）は識別可能な形で保持しつつ、制御文字・方向制御文字・Markdown/HTML/シェル危険文字・URL・絶対パス・機密らしい語を含む名前は SHA-256 由来の安定識別子 `redacted-test-<12桁>` へ縮退する（パラメータ化テストは実行時引数部分を伏せて安定ハッシュ化）。生ログ・例外本文・絶対パス・認証情報・APK・`mapping.txt` は含めない。`release.yml` は `GITHUB_WORKFLOW_SHA` から 3 ファイルを `$RUNNER_TEMP/ci_report/` へ取得して `python3 -I` で実行する。生成・保存ステップには `if: failure()` と `continue-on-error: true` を付け、元の検査失敗を成功扱いしない。
+- **Dependabot とサプライチェーン**: [.github/dependabot.yml](../../.github/dependabot.yml) で `gradle` と `github-actions` をルート対象・週次・各上限 2 件・自動マージなしで構成。関連ライブラリの minor/patch のみ狭くグループ化し、`kotlin-toolchain`（`org.jetbrains.kotlin:*` / `org.jetbrains.kotlin.plugin.*`）に `exclude-patterns: ["org.jetbrains.kotlinx:*"]` を設定して `kotlinx` グループとの重複を解消している。メジャー更新・AGP・Shevery・Gradle Wrapper は個別確認とする。全外部 Action は 40 桁 SHA と `# vX.Y.Z` コメントを必須とし、`test_supply_chain_pinning.py` で検査する。
+- **Python 検査依存**: `test_ci_policy.py` と `test_supply_chain_pinning.py` が使用する `PyYAML` は [.github/scripts/requirements-ci.txt](../../.github/scripts/requirements-ci.txt) に `PyYAML==6.0.5`（Python 3.12〜3.15 でバイナリ wheel 提供を確認）として明示固定する。`docs-ci.yml` と `release.yml` は `$RUNNER_TEMP/ci-venv` へ明示導入してから `unittest` を実行し、導入失敗時は検査をスキップせず失敗させる。ローカルでクリーン環境を確認する場合も `python -m venv .venv; .venv\Scripts\python.exe -m pip install -r .github/scripts/requirements-ci.txt`（Linux/macOS は `python3 -m venv .venv && .venv/bin/python -m pip install -r .github/scripts/requirements-ci.txt`）で導入できる。
 - **Gradle キャッシュ**: ローカルは [gradle.properties](../../gradle.properties) で Build Cache と Configuration Cache を有効化している（実測例: `:app:testDebugUnitTest --tests '*PlaybackQueueBridgeTest'` で初回保存 186.68s → CC 再利用 3.03s / `--no-configuration-cache` 4.37s）。CI は `setup-gradle` で PR を `cache-read-only: ${{ github.event_name == 'pull_request' }}`、リリースを `cache-read-only: true` に制限し、署名鍵や個人設定を共有キャッシュへ書かない。CI 実行時の `--no-configuration-cache` は GitHub Actions 上の再現性・安全性未検証のため当面維持する。
 - **静的解析**: 現行の `lintDebug`（0 error / 12 warning / 1 hint）と Python 検査群を継続する。Detekt は Kotlin 2.5・JDK 27 との重複・保守負荷のため現時点では見送る。
 
