@@ -23,6 +23,7 @@ jobs:
       commit: ${{ steps.release_source.outputs.commit }}
       digest: ${{ steps.prep.outputs.digest }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: リリースタグを検証
@@ -105,6 +106,7 @@ jobs:
           python3 .github/scripts/check_designsystem_quarantine.py
 
       - name: 公開対象の単体テストと Lint
+        id: release_tests_lint
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug --no-configuration-cache --max-workers=2
 
       - name: 署名用キーストアを用意
@@ -121,25 +123,16 @@ jobs:
           echo "$KEYSTORE_B64" | base64 --decode > "${{ runner.temp }}/release.jks"
 
       - name: 署名付き APK を生成
+        id: assemble_release
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          for attempt in 1 2 3; do
-            if ./gradlew :app:assembleRelease \
-              --no-configuration-cache --max-workers=2 \
-              -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Release ビルドが 3 回連続で失敗しました。"
-              exit 1
-            fi
-            echo "Gradle 実行に失敗しました (試行 $attempt/3)。15 秒後に再試行します..."
-            sleep 15
-          done
+          ./gradlew :app:assembleRelease \
+            --no-configuration-cache --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
       - name: 署名鍵を片付ける
         if: always()
@@ -162,6 +155,41 @@ jobs:
             git show "HEAD:doc/releases/$TAG.md" > "$RUNNER_TEMP/bundle/notes.md"
           fi
 
+      - name: 失敗時の安全な要約レポートを生成
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME_TESTS_LINT: ${{ steps.release_tests_lint.outcome }}
+          OUTCOME_ASSEMBLE: ${{ steps.assemble_release.outcome }}
+          OUTCOME_PREP: ${{ steps.prep.outcome }}
+        run: |
+          if gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/scripts/generate_ci_failure_report.py?ref=$GITHUB_WORKFLOW_SHA" \
+            > "$RUNNER_TEMP/generate_ci_failure_report.py"; then
+            python3 -I "$RUNNER_TEMP/generate_ci_failure_report.py" \
+              --workflow "release-build" \
+              --check-kind "release-build" \
+              --status "failure" \
+              --repo-root "." \
+              --junit-dir "app/build/test-results/testDebugUnitTest" \
+              --lint-xml "app/build/reports/lint-results-debug.xml" \
+              --outcome "release_tests_lint=${OUTCOME_TESTS_LINT}" \
+              --outcome "assemble_release=${OUTCOME_ASSEMBLE}" \
+              --outcome "verify_release=${OUTCOME_PREP}" \
+              --output-dir "$RUNNER_TEMP/release-failure-report"
+          fi
+
+      - name: 失敗時の安全な要約レポートを保存
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-failure-summary-${{ github.run_id }}
+          path: ${{ runner.temp }}/release-failure-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: 検証済みの公開ファイルを引き渡す
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -175,6 +203,10 @@ jobs:
     name: 検証済み APK を公開
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: ${{ github.workflow }}-publish-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     env:

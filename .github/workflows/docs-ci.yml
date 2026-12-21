@@ -14,17 +14,51 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   documentation:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: リポジトリを取得
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: 検査の回帰テストと外部 Action・Gradle の固定確認
+        id: script_tests
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: デザインシステムの隔離を確認
+        id: quarantine
         run: python3 -B .github/scripts/check_designsystem_quarantine.py
       - name: 参照先と Kotlin 索引を照合
+        id: documentation
         run: python3 -B .github/scripts/check_documentation.py
+      - name: 失敗時の安全な要約レポートを生成
+        if: failure()
+        continue-on-error: true
+        env:
+          OUTCOME_SCRIPT_TESTS: ${{ steps.script_tests.outcome }}
+          OUTCOME_QUARANTINE: ${{ steps.quarantine.outcome }}
+          OUTCOME_DOCUMENTATION: ${{ steps.documentation.outcome }}
+        run: |
+          python3 -B .github/scripts/generate_ci_failure_report.py \
+            --workflow "docs-ci" \
+            --check-kind "docs-and-rules" \
+            --status "failure" \
+            --repo-root "." \
+            --outcome "script_tests=${OUTCOME_SCRIPT_TESTS}" \
+            --outcome "quarantine=${OUTCOME_QUARANTINE}" \
+            --outcome "documentation=${OUTCOME_DOCUMENTATION}" \
+            --output-dir "$RUNNER_TEMP/docs-ci-failure-report"
+      - name: 失敗時の安全な要約レポートを保存
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-ci-failure-summary-${{ github.run_id }}
+          path: ${{ runner.temp }}/docs-ci-failure-report/
+          if-no-files-found: ignore
+          retention-days: 7
