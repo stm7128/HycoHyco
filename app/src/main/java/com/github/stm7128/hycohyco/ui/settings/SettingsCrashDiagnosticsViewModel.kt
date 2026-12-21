@@ -2,200 +2,140 @@ package com.github.stm7128.hycohyco.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsActionResult
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsPendingFailure
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsState
+import com.github.stm7128.hycohyco.data.diagnostics.CrashRecordDeleteReason
 import com.github.stm7128.hycohyco.data.diagnostics.CrashRecordReadResult
-import com.github.stm7128.hycohyco.data.diagnostics.createSyntheticCrashDiagnosticSample
 import com.github.stm7128.hycohyco.data.diagnostics.formatCrashDiagnosticForDisplay
-import com.github.stm7128.hycohyco.data.diagnostics.isRealAccountTransition
-import com.github.stm7128.hycohyco.domain.session.AccountSessionState
-import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 設定画面「クラッシュ診断」の状態管理 ViewModel。
+ * 設定画面「クラッシュ診断」の UI 状態管理 ViewModel。
  *
- * - 通常の入出力は [ioDispatcher] 上で非同期実行し、[CancellationException] は再送出する
- * - 無効化時は新規記録を停止したうえで保存済み記録を削除する
- * - ログアウト・アカウント切替時は表示状態と記録を破棄し、削除失敗をセッション処理へ波及させない
- * - [stateGeneration] とストア世代の照合により、古い読込・書込結果の復活を防ぐ
+ * - 永続化・削除・セッション監視・世代競合制御はプロセス共有の [CrashDiagnosticsController] が一元管理する
+ * - 本 ViewModel は共有状態を購読し、シート開閉・確認ダイアログ・一時通知などの UI 状態のみを保持する
+ * - 再読込（[refresh]）で進行中の書込操作をキャンセルせず、保留中の削除/無効化失敗表示を消さない
  */
 class SettingsCrashDiagnosticsViewModel(
-    private val store: CrashDiagnosticsStore,
-    private val accountSessionTracker: AccountSessionTracker? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val controller: CrashDiagnosticsController,
 ) : ViewModel() {
 
-    private val stateGeneration = AtomicLong(0L)
-    private var activeOperationJob: Job? = null
-
-    private val _uiState = MutableStateFlow(SettingsCrashDiagnosticsUiState())
+    private val _uiState = MutableStateFlow(
+        controller.state.value.toUiState(
+            current = SettingsCrashDiagnosticsUiState(),
+        ),
+    )
     val uiState: StateFlow<SettingsCrashDiagnosticsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            controller.state.collect { shared ->
+                _uiState.update { current -> shared.toUiState(current) }
+            }
+        }
         refresh()
-        accountSessionTracker?.let(::observeSessionChanges)
     }
 
-    /** 保存済みの設定状態と診断記録を再読み込みする。 */
+    /**
+     * 保存済みの設定状態・記録・削除保留状態を再読み込みする。
+     * 保留中の削除・無効化失敗（`pendingFailure`）は維持し、一時的な読込エラーのみ更新する。
+     */
     fun refresh() {
-        val storeGen = store.currentGeneration()
-        launchExclusive(checkStoreGen = storeGen) { opGen ->
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val pair = runIoSafely { store.isEnabled() to store.readRecord() }
-            if (!isCurrent(opGen, storeGen)) return@launchExclusive
-            pair.fold(
-                onSuccess = { (enabled, readResult) ->
-                    _uiState.update {
-                        it.copy(
-                            isEnabled = enabled,
-                            isLoading = false,
-                            recordState = readResult.toRecordState(),
-                            errorMessage = if (readResult is CrashRecordReadResult.ReadError) {
-                                CrashDiagnosticsMessages.READ_FAILED
-                            } else {
-                                it.errorMessage
-                            },
-                        )
-                    }
-                },
-                onFailure = {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            recordState = CrashDiagnosticsRecordState.ReadError,
-                            errorMessage = CrashDiagnosticsMessages.READ_FAILED,
-                        )
-                    }
-                },
-            )
-        }
+        _uiState.update { it.copy(transientErrorMessage = null) }
+        controller.refresh()
     }
 
     /** 診断機能の有効・無効を切り替える。無効化時は新規記録を停止し、既存記録を削除する。 */
     fun setEnabled(enabled: Boolean) {
-        launchExclusive { opGen ->
-            _uiState.update {
-                if (!enabled) {
-                    it.copy(
-                        isEnabled = false,
-                        isLoading = false,
-                        isBusy = true,
-                        recordState = CrashDiagnosticsRecordState.Empty,
-                        isDeleteConfirmVisible = false,
-                        errorMessage = null,
-                        statusMessage = null,
-                    )
-                } else {
-                    it.copy(isBusy = true, errorMessage = null, statusMessage = null)
+        _uiState.update {
+            it.copy(
+                isDeleteConfirmVisible = if (!enabled) false else it.isDeleteConfirmVisible,
+                transientErrorMessage = null,
+                statusMessage = null,
+            )
+        }
+        controller.setEnabled(enabled) { result ->
+            when (result) {
+                CrashDiagnosticsActionResult.Succeeded -> {
+                    _uiState.update {
+                        it.copy(
+                            transientErrorMessage = null,
+                            statusMessage = if (enabled) {
+                                CrashDiagnosticsMessages.ENABLED
+                            } else {
+                                CrashDiagnosticsMessages.DISABLED_AND_DELETED
+                            },
+                        )
+                    }
                 }
-            }
-            val outcome = runIoSafely {
-                val res = store.setEnabled(enabled)
-                val read = if (enabled && res.isSuccess) store.readRecord() else null
-                Triple(res, store.isEnabled(), read)
-            }
-            if (stateGeneration.get() != opGen) return@launchExclusive
-
-            val (result, actualEnabled, readResult) = outcome.getOrElse { error ->
-                Triple(Result.failure<Unit>(error), store.isEnabled(), null)
-            }
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        isEnabled = actualEnabled,
-                        isLoading = false,
-                        isBusy = false,
-                        recordState = readResult?.toRecordState() ?: CrashDiagnosticsRecordState.Empty,
-                        errorMessage = null,
-                        pendingDeleteRetry = false,
-                        statusMessage = if (enabled) {
-                            CrashDiagnosticsMessages.ENABLED
-                        } else {
-                            CrashDiagnosticsMessages.DISABLED_AND_DELETED
-                        },
-                    )
+                is CrashDiagnosticsActionResult.Failed -> {
+                    if (enabled) {
+                        _uiState.update { it.copy(transientErrorMessage = CrashDiagnosticsMessages.ENABLE_FAILED) }
+                    }
                 }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isEnabled = actualEnabled,
-                        isLoading = false,
-                        isBusy = false,
-                        errorMessage = if (!enabled) {
-                            result.exceptionOrNull()?.message ?: CrashDiagnosticsMessages.DELETE_FAILED
-                        } else {
-                            CrashDiagnosticsMessages.ENABLE_FAILED
-                        },
-                        pendingDeleteRetry = !enabled,
-                    )
-                }
+                CrashDiagnosticsActionResult.Superseded -> Unit
             }
         }
     }
 
     /** 保存済みの診断記録を削除する。 */
     fun deleteRecord() {
-        launchExclusive { opGen ->
-            _uiState.update {
-                it.copy(isBusy = true, isDeleteConfirmVisible = false, errorMessage = null, statusMessage = null)
-            }
-            val result = runIoSafely { store.deleteRecord() }.getOrElse { Result.failure(it) }
-            if (stateGeneration.get() != opGen) return@launchExclusive
-            _uiState.update {
-                if (result.isSuccess) {
-                    it.copy(
-                        isBusy = false,
-                        recordState = CrashDiagnosticsRecordState.Empty,
-                        errorMessage = null,
-                        pendingDeleteRetry = false,
-                        statusMessage = CrashDiagnosticsMessages.DELETED,
-                    )
-                } else {
-                    it.copy(isBusy = false, errorMessage = CrashDiagnosticsMessages.DELETE_FAILED, pendingDeleteRetry = true)
+        _uiState.update {
+            it.copy(isDeleteConfirmVisible = false, transientErrorMessage = null, statusMessage = null)
+        }
+        controller.deleteRecord(CrashRecordDeleteReason.USER) { result ->
+            if (result is CrashDiagnosticsActionResult.Succeeded) {
+                _uiState.update {
+                    it.copy(transientErrorMessage = null, statusMessage = CrashDiagnosticsMessages.DELETED)
                 }
             }
         }
     }
 
-    /** 失敗した無効化・削除処理を再試行する。 */
+    /** 保留中の無効化・削除失敗を実際の失敗種別に応じて再試行する。 */
     fun retryPendingDelete() {
-        if (!_uiState.value.isEnabled) setEnabled(false) else deleteRecord()
+        val pendingBefore = controller.state.value.pendingFailure
+        val wasDisableRetry = pendingBefore == CrashDiagnosticsPendingFailure.DISABLE_FLAG_SAVE ||
+            pendingBefore == CrashDiagnosticsPendingFailure.DISABLE_RECORD_DELETE ||
+            pendingBefore == CrashDiagnosticsPendingFailure.DISABLE_FLAG_AND_RECORD ||
+            (pendingBefore == null && !controller.state.value.isEnabled)
+        _uiState.update { it.copy(transientErrorMessage = null, statusMessage = null) }
+        controller.retryPendingFailure { result ->
+            if (result is CrashDiagnosticsActionResult.Succeeded) {
+                _uiState.update {
+                    it.copy(
+                        transientErrorMessage = null,
+                        statusMessage = if (wasDisableRetry) {
+                            CrashDiagnosticsMessages.DISABLED_AND_DELETED
+                        } else {
+                            CrashDiagnosticsMessages.DELETED
+                        },
+                    )
+                }
+            }
+        }
     }
 
     /** デバッグビルド専用: クラッシュを発生させずに合成サンプル記録を保存する。 */
     fun createDebugSample() {
-        launchExclusive { opGen ->
-            _uiState.update { it.copy(isBusy = true, errorMessage = null, statusMessage = null) }
-            val outcome = runIoSafely {
-                val sample = createSyntheticCrashDiagnosticSample(store.appVersion, store.apiLevel)
-                val writeResult = store.writeRecord(sample)
-                val readResult = if (writeResult.isSuccess) store.readRecord() else null
-                writeResult to readResult
-            }
-            if (stateGeneration.get() != opGen) return@launchExclusive
-            val (writeResult, readResult) = outcome.getOrElse { Result.failure<Unit>(it) to null }
-            _uiState.update {
-                if (writeResult.isSuccess && readResult != null) {
-                    it.copy(
-                        isBusy = false,
-                        recordState = readResult.toRecordState(),
-                        pendingDeleteRetry = false,
-                        statusMessage = CrashDiagnosticsMessages.SAMPLE_CREATED,
-                    )
-                } else {
-                    it.copy(isBusy = false, errorMessage = CrashDiagnosticsMessages.SAMPLE_FAILED)
+        _uiState.update { it.copy(transientErrorMessage = null, statusMessage = null) }
+        controller.createDebugSample { result ->
+            when (result) {
+                CrashDiagnosticsActionResult.Succeeded -> {
+                    _uiState.update {
+                        it.copy(transientErrorMessage = null, statusMessage = CrashDiagnosticsMessages.SAMPLE_CREATED)
+                    }
                 }
+                is CrashDiagnosticsActionResult.Failed -> {
+                    _uiState.update { it.copy(transientErrorMessage = CrashDiagnosticsMessages.SAMPLE_FAILED) }
+                }
+                CrashDiagnosticsActionResult.Superseded -> Unit
             }
         }
     }
@@ -210,7 +150,12 @@ class SettingsCrashDiagnosticsViewModel(
     }
 
     fun requestDeleteConfirm() {
-        _uiState.update { it.copy(isDeleteConfirmVisible = true) }
+        val recordState = _uiState.value.recordState
+        if (recordState is CrashDiagnosticsRecordState.Available ||
+            recordState is CrashDiagnosticsRecordState.CorruptedOrUnsupported
+        ) {
+            _uiState.update { it.copy(isDeleteConfirmVisible = true) }
+        }
     }
 
     fun dismissDeleteConfirm() {
@@ -218,73 +163,32 @@ class SettingsCrashDiagnosticsViewModel(
     }
 
     fun onPreviewCopied() {
-        _uiState.update { it.copy(statusMessage = CrashDiagnosticsMessages.COPIED) }
-    }
-
-    private fun observeSessionChanges(tracker: AccountSessionTracker) {
-        viewModelScope.launch {
-            var initialized = false
-            var lastSession: AccountSessionState? = null
-            var lastExplicitCount = 0L
-
-            combine(tracker.state, tracker.explicitTransitionCount) { s, c -> s to c }
-                .collect { (sessionState, explicitCount) ->
-                    if (!initialized) {
-                        initialized = true
-                        lastSession = sessionState
-                        lastExplicitCount = explicitCount
-                        return@collect
-                    }
-                    val shouldClear = isRealAccountTransition(lastSession, sessionState, lastExplicitCount, explicitCount)
-                    lastSession = sessionState
-                    lastExplicitCount = explicitCount
-                    if (shouldClear) handleAccountTransition()
-                }
+        if (_uiState.value.recordState is CrashDiagnosticsRecordState.Available) {
+            _uiState.update { it.copy(statusMessage = CrashDiagnosticsMessages.COPIED) }
         }
     }
 
-    private fun handleAccountTransition() {
-        launchExclusive { opGen ->
-            _uiState.update {
-                it.copy(
-                    recordState = CrashDiagnosticsRecordState.Empty,
-                    isDeleteConfirmVisible = false,
-                    isLoading = false,
-                    isBusy = false,
-                    statusMessage = null,
-                )
-            }
-            val result = runIoSafely { store.clearOnSessionChange() }.getOrElse { Result.failure(it) }
-            if (stateGeneration.get() != opGen) return@launchExclusive
-            _uiState.update {
-                if (result.isFailure) {
-                    it.copy(errorMessage = CrashDiagnosticsMessages.SESSION_DELETE_FAILED, pendingDeleteRetry = true)
-                } else {
-                    it.copy(errorMessage = null, pendingDeleteRetry = false)
-                }
-            }
-        }
+    private fun CrashDiagnosticsState.toUiState(
+        current: SettingsCrashDiagnosticsUiState,
+    ): SettingsCrashDiagnosticsUiState {
+        val mappedRecord = recordResult.toRecordState()
+        val canShowDeleteDialog = mappedRecord is CrashDiagnosticsRecordState.Available ||
+            mappedRecord is CrashDiagnosticsRecordState.CorruptedOrUnsupported
+        return current.copy(
+            isEnabled = isEnabled,
+            isLoading = isLoading,
+            isBusy = isMutating,
+            isAvailable = isAvailable,
+            recordState = mappedRecord,
+            pendingFailure = pendingFailure,
+            transientErrorMessage = when {
+                !isAvailable -> CrashDiagnosticsMessages.UNAVAILABLE
+                mappedRecord is CrashDiagnosticsRecordState.ReadError -> CrashDiagnosticsMessages.READ_FAILED
+                else -> current.transientErrorMessage
+            },
+            isDeleteConfirmVisible = current.isDeleteConfirmVisible && canShowDeleteDialog && !isMutating,
+        )
     }
-
-    private fun launchExclusive(checkStoreGen: Long? = null, block: suspend (Long) -> Unit) {
-        val opGen = stateGeneration.incrementAndGet()
-        activeOperationJob?.cancel()
-        activeOperationJob = viewModelScope.launch {
-            if (checkStoreGen != null && !isCurrent(opGen, checkStoreGen)) return@launch
-            block(opGen)
-        }
-    }
-
-    private suspend fun <T> runIoSafely(block: () -> T): Result<T> = try {
-        Result.success(withContext(ioDispatcher) { block() })
-    } catch (ce: CancellationException) {
-        throw ce
-    } catch (error: Throwable) {
-        Result.failure(error)
-    }
-
-    private fun isCurrent(opGen: Long, storeGen: Long): Boolean =
-        stateGeneration.get() == opGen && store.currentGeneration() == storeGen
 
     private fun CrashRecordReadResult.toRecordState(): CrashDiagnosticsRecordState = when (this) {
         CrashRecordReadResult.Empty -> CrashDiagnosticsRecordState.Empty
@@ -294,5 +198,6 @@ class SettingsCrashDiagnosticsViewModel(
         )
         CrashRecordReadResult.CorruptedOrUnsupported -> CrashDiagnosticsRecordState.CorruptedOrUnsupported
         CrashRecordReadResult.ReadError -> CrashDiagnosticsRecordState.ReadError
+        CrashRecordReadResult.PendingDeletion -> CrashDiagnosticsRecordState.PendingDeletion
     }
 }

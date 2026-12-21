@@ -105,8 +105,11 @@ fun SettingsAppInfoSection(
         onDismissRequest = crashDiagnosticsViewModel::dismissSheet,
         onSetEnabled = crashDiagnosticsViewModel::setEnabled,
         onCopyPreview = { text ->
-            HycoShareUtils.copyToClipboard(context = context, label = "クラッシュ診断", text = text)
-            crashDiagnosticsViewModel.onPreviewCopied()
+            val currentRecord = crashUiState.recordState
+            if (currentRecord is CrashDiagnosticsRecordState.Available && currentRecord.previewText == text) {
+                HycoShareUtils.copyToClipboard(context = context, label = "クラッシュ診断", text = text)
+                crashDiagnosticsViewModel.onPreviewCopied()
+            }
         },
         onRequestDelete = crashDiagnosticsViewModel::requestDeleteConfirm,
         onConfirmDelete = crashDiagnosticsViewModel::deleteRecord,

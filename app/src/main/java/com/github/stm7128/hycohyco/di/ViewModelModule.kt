@@ -94,8 +94,7 @@ val viewModelModule = module {
 
     viewModel {
         SettingsCrashDiagnosticsViewModel(
-            store = get(),
-            accountSessionTracker = get(),
+            controller = get(),
         )
     }
 

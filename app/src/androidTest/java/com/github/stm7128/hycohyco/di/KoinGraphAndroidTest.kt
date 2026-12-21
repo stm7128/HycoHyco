@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.stm7128.hycohyco.data.backup.BackupManager
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.download.OfflineDownloader
@@ -65,7 +66,7 @@ class KoinGraphAndroidTest {
             OfflineDownloader::class, OfflineDownloadManager::class,
             PlaybackCommandDispatcher::class, WatchHistorySyncRepository::class,
             WatchHistorySyncScheduler::class, WatchHistorySyncSettingsController::class,
-            CrashDiagnosticsStore::class,
+            CrashDiagnosticsStore::class, CrashDiagnosticsController::class,
         ).forEach { clazz ->
             assertNotNull("解決失敗: $clazz", koin.get<Any>(clazz = clazz))
         }

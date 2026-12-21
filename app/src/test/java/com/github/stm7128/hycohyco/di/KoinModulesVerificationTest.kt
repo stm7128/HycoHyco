@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.github.stm7128.hycohyco.data.api.*
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsSnapshot
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.local.*
 import com.github.stm7128.hycohyco.data.local.db.*
@@ -94,7 +96,7 @@ class KoinModulesVerificationTest {
             ThemeRepository::class, AuthRepository::class, CloudLibraryRepository::class,
             DownloadRepository::class, InteractionRepository::class, VideoRepository::class,
             AppUpdateRepository::class, WatchHistorySyncRepository::class, WatchHistorySyncScheduler::class,
-            SessionCipher::class, CrashDiagnosticsStore::class,
+            SessionCipher::class, CrashDiagnosticsStore::class, CrashDiagnosticsController::class,
         ).forEach { requireDef(it, Kind.Singleton) }
 
         requireDef(CoroutineScope::class, Kind.Singleton, qualifierName = "applicationIoScope")
@@ -174,6 +176,7 @@ class KoinModulesVerificationTest {
             assertSame(snapshot1, k1.get<PlaybackSnapshotStore>())
             assertSame(k1.get<CommentDraftStore>(), k1.get<CommentDraftStore>())
             assertSame(k1.get<LibraryRepository>(), k1.get<WatchHistoryLocalProgressStore>())
+            assertSame(k1.get<CrashDiagnosticsController>(), k1.get<CrashDiagnosticsController>())
 
             // Factory 定義は都度別インスタンスを返す（画面上の共有寿命は Android ViewModelStore が管理）
             val vmStore = ViewModelStore()
@@ -248,53 +251,4 @@ class KoinModulesVerificationTest {
             app.close()
         }
     }
-
-    private class EmptyLibraryLocalDataSource : LibraryLocalDataSource {
-        override fun getAllWatchHistory(): List<WatchHistoryItem> = emptyList()
-        override fun getLastPosition(videoId: String) = 0L
-        override fun insertOrUpdateWatchProgress(item: WatchHistoryItem) = Unit
-        override fun deleteWatchHistory(videoId: String) = Unit
-        override fun deleteWatchHistories(videoIds: Collection<String>) = 0
-        override fun clearWatchHistory() = Unit
-        override fun getAllPlaylists(): List<LocalPlaylist> = emptyList()
-        override fun insertPlaylist(playlist: LocalPlaylist) = Unit; override fun deletePlaylist(playlistId: String) = Unit
-        override fun deletePlaylists(playlistIds: Collection<String>) = 0; override fun renamePlaylist(playlistId: String, title: String) = Unit
-        override fun reorderPlaylistItems(playlistId: String, orderedVideoIds: List<String>) = Unit
-        override fun getPlaylistVideos(playlistId: String): List<PlaylistVideoItem> = emptyList()
-        override fun appendOrUpdatePlaylistItem(playlistId: String, videoId: String, title: String, thumbnailUrl: String, durationMs: Long, ownerName: String, viewCounter: Int, commentCounter: Int, likeCounter: Int, mylistCounter: Int) = PlaylistVideoItem(playlistId, videoId, title, thumbnailUrl, durationMs, 0, 0L)
-        override fun deletePlaylistItem(playlistId: String, videoId: String) = Unit; override fun deletePlaylistItemsAndNormalize(playlistId: String, videoIds: Collection<String>) = 0
-        override fun getAllSearchHistory(): List<SearchHistoryItem> = emptyList(); override fun insertOrUpdateSearch(keyword: String) = Unit
-        override fun togglePinSearch(keyword: String) = Unit; override fun deleteSearch(keyword: String) = Unit; override fun clearSearchHistory() = Unit
-    }
-
-    private class InMemoryPrefsStore : DataStore<Preferences> {
-        private val flow = MutableStateFlow(emptyPreferences())
-        override val data: Flow<Preferences> = flow
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-            transform(flow.value).also { flow.value = it }
-    }
-
-    private class FakeSyncRepo : WatchHistorySyncRepository {
-        override val syncProgress = MutableStateFlow(WatchHistorySyncProgress())
-        override fun observeSyncState(accountId: Long): Flow<WatchHistorySyncState> = emptyFlow()
-        override suspend fun getSyncState(accountId: Long) = WatchHistorySyncState(accountId)
-        override suspend fun sync(trigger: WatchHistorySyncTrigger, fullReimport: Boolean, expectedSession: SessionRequestGuard?) =
-            WatchHistorySyncSummary(WatchHistorySyncStatus.SUCCESS)
-        override suspend fun cancelActiveSync() = Unit
-        override suspend fun updateSyncSettings(accountId: Long, interval: WatchHistorySyncInterval, wifiOnly: Boolean) = Unit
-    }
-}
-
-private inline fun <reified T> unusedProxy(): T = T::class.java.let { type ->
-    type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, _, _ ->
-        error("JVM DI 検証中に境界メソッドは呼ばれない想定")
-    })!!
-}
-
-private fun fakeCrashStore(): CrashDiagnosticsStore {
-    val type = CrashDiagnosticsStore::class.java
-    return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
-            val m1 = "currentGeneration"; val m2 = "isEnabled"; val m3 = "readRecord"
-            when (m.name) { m1 -> 0L; m2 -> false; m3 -> com.github.stm7128.hycohyco.data.diagnostics.CrashRecordReadResult.Empty; "getAppVersion" -> "1.12.0"; "getApiLevel" -> 34; else -> Result.success(Unit) }
-    })!!
 }

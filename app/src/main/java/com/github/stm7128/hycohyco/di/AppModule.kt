@@ -211,6 +211,12 @@ val appModule = module {
     single<com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore> {
         com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsRuntime.getOrCreateStore(androidContext())
     }
+    single {
+        com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController(
+            store = get(),
+            scope = get(org.koin.core.qualifier.named("applicationIoScope")),
+        )
+    }
 
     single<InteractionRepository> {
         InteractionRepositoryImpl(

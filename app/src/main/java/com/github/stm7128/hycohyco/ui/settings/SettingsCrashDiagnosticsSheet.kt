@@ -1,6 +1,5 @@
 package com.github.stm7128.hycohyco.ui.settings
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,19 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitchPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
@@ -95,18 +90,18 @@ internal fun SettingsCrashDiagnosticsSheet(
             HycoPreferenceSection(title = "設定") {
                 HycoSwitchPreference(
                     title = "クラッシュ診断を有効にする",
-                    summary = if (uiState.isEnabled) {
-                        "オン（オフにすると記録も削除します）"
-                    } else {
-                        "オフ（新規記録は行われません）"
+                    summary = when {
+                        !uiState.isAvailable -> "利用不可（保存先の初期化失敗）"
+                        uiState.isEnabled -> "オン（オフにすると記録も削除します）"
+                        else -> "オフ（新規記録は行われません）"
                     },
                     checked = uiState.isEnabled,
-                    enabled = !uiState.isBusy,
+                    enabled = !uiState.isBusy && uiState.isAvailable,
                     onCheckedChange = onSetEnabled,
                 )
             }
 
-            uiState.errorMessage?.let { message ->
+            uiState.pendingFailureMessage?.let { message ->
                 HycoCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HycoText(
@@ -115,14 +110,27 @@ internal fun SettingsCrashDiagnosticsSheet(
                             color = HycoTheme.colors.error,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (uiState.pendingDeleteRetry) {
-                                HycoButton(
-                                    text = "削除を再試行",
-                                    enabled = !uiState.isBusy,
-                                    isDestructive = true,
-                                    onClick = onRetryPendingDelete,
-                                )
-                            } else {
+                            HycoButton(
+                                text = uiState.pendingRetryLabel,
+                                enabled = !uiState.isBusy && uiState.isAvailable,
+                                isDestructive = true,
+                                onClick = onRetryPendingDelete,
+                            )
+                        }
+                    }
+                }
+            }
+
+            uiState.transientErrorMessage?.let { message ->
+                HycoCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HycoText(
+                            text = message,
+                            style = HycoTheme.typography.bodySmall,
+                            color = HycoTheme.colors.error,
+                        )
+                        if (uiState.isAvailable) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 HycoTextButton(
                                     text = "再読み込み",
                                     enabled = !uiState.isBusy,
@@ -143,112 +151,17 @@ internal fun SettingsCrashDiagnosticsSheet(
                 )
             }
 
-            HycoCard {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HycoText(
-                        text = "保存済みの記録",
-                        style = HycoTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = HycoTheme.colors.onSurface,
-                    )
-
-                    when {
-                        uiState.isLoading || uiState.isBusy -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                HycoProgressIndicator()
-                                HycoText(
-                                    text = if (uiState.isBusy) "処理中..." else "読み込み中...",
-                                    style = HycoTheme.typography.bodyMedium,
-                                    color = HycoTheme.colors.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        uiState.recordState is CrashDiagnosticsRecordState.Available -> {
-                            val preview = uiState.recordState.previewText
-                            HycoText(
-                                text = preview,
-                                style = HycoTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                ),
-                                color = HycoTheme.colors.onSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                            )
-                            HycoText(
-                                text = "※ コピーした内容の貼り付け先（外部アプリ・チャット・Issue 等）からの削除は保証できません。",
-                                style = HycoTheme.typography.bodySmall,
-                                color = HycoTheme.colors.onSurfaceVariant,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                HycoButton(
-                                    text = "内容をコピー",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onCopyPreview(preview) },
-                                )
-                                HycoButton(
-                                    text = "記録を削除",
-                                    modifier = Modifier.weight(1f),
-                                    isOutlined = true,
-                                    isDestructive = true,
-                                    onClick = onRequestDelete,
-                                )
-                            }
-                        }
-
-                        uiState.recordState is CrashDiagnosticsRecordState.CorruptedOrUnsupported -> {
-                            HycoText(
-                                text = "保存されている記録が破損しているか、非対応の形式のため表示できません。",
-                                style = HycoTheme.typography.bodyMedium,
-                                color = HycoTheme.colors.error,
-                            )
-                            HycoButton(
-                                text = "破損した記録を削除",
-                                isDestructive = true,
-                                onClick = onRequestDelete,
-                            )
-                        }
-
-                        uiState.recordState is CrashDiagnosticsRecordState.ReadError -> {
-                            HycoText(
-                                text = "保存された記録を読み込めませんでした。",
-                                style = HycoTheme.typography.bodyMedium,
-                                color = HycoTheme.colors.error,
-                            )
-                            HycoButton(
-                                text = "再読み込み",
-                                isOutlined = true,
-                                onClick = onRefresh,
-                            )
-                        }
-
-                        else -> {
-                            HycoText(
-                                text = "保存されている記録はありません。",
-                                style = HycoTheme.typography.bodyMedium,
-                                color = HycoTheme.colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
+            CrashDiagnosticsRecordCard(
+                uiState = uiState,
+                onCopyPreview = onCopyPreview,
+                onRequestDelete = onRequestDelete,
+                onRefresh = onRefresh,
+            )
 
             if (isDebuggable) {
                 HycoTextButton(
                     text = "[Debug] サンプル記録を作成（クラッシュなし）",
-                    enabled = uiState.isEnabled && !uiState.isBusy,
+                    enabled = uiState.isEnabled && !uiState.isBusy && uiState.isAvailable,
                     onClick = onCreateDebugSample,
                 )
             }
