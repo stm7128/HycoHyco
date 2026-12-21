@@ -4,7 +4,7 @@
 Android アプリケーション `HycoHyco`（パッケージルート `com.github.stm7128.hycohyco`）のエントリーポイント `[HycoHycoApp.kt:HycoHycoApp]` を配置し、Clean Architecture 全レイヤー（`di`, `data`, `domain`, `player`, `ui`, `util`）を統括するパッケージ。
 
 ## Interface
-- `[HycoHycoApp.kt:HycoHycoApp]`: `Application` サブクラス。`onCreate()` で `SafeLogConfig` を初期化し、`appModule`, `playbackModule`, `viewModelModule` を用いて Koin を起動した上で、`HycoWidgetUpdater.startObserving(...)` および `OfflineDownloadManager.recoverInterruptedDownloadsAsync()` を開始する。
+- `[HycoHycoApp.kt:HycoHycoApp]`: `Application` サブクラス。`onCreate()` で `SafeLogConfig` を初期化し、Koin 起動前に `CrashDiagnosticsRuntime.install(this)` で最小クラッシュ診断ハンドラを登録した上で、`appModule`, `playbackModule`, `viewModelModule`, `watchHistorySyncModule` を用いて Koin を起動し、セッション切替時の診断記録破棄監視・`HycoWidgetUpdater.startObserving(...)` および `OfflineDownloadManager.recoverInterruptedDownloadsAsync()` を開始する。
 - `./di/EGM.md`: Koin シングルトン（`appModule`, `playbackModule`）および ViewModel（`viewModelModule`）定義。
 - `./data/EGM.md`: ニコニコ API クライアント、`@Serializable` DTO、DataStore・SQLite 永続化、SAF バックアップ、オフライン DL、Repository 実装群。
 - `./domain/EGM.md`: 純粋 Kotlin ドメインモデル、NG フィルタ、コマンドパーサー、Repository 契約、セッションガード、オフライン解決 UseCase、URL・日時ユーティリティ。
@@ -13,7 +13,7 @@ Android アプリケーション `HycoHyco`（パッケージルート `com.gith
 - `./util/EGM.md`: ネットワーク判定、安全ログ出力、WebView Cookie 消去ヘルパー。
 
 ## Invariants
-- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: プロセス起動時に 1 回だけ `Level.ERROR` ロガー付きで Koin（`appModule`, `playbackModule`, `viewModelModule`）を起動する。
+- `[HycoHycoApp.kt:HycoHycoApp.onCreate]`: プロセス起動時に 1 回だけ `Level.ERROR` ロガー付きで Koin（`appModule`, `playbackModule`, `viewModelModule`, `watchHistorySyncModule`）を起動する。クラッシュ診断の初期化失敗でアプリ起動を妨げない。
 - レイヤー境界は `domain` を中心とし、`data` は `ui/Compose` に依存せず `domain/repository` を実装する。`di` が具象を結合し、`player` は `domain` に依存（`HycoPlaybackService` は通知遷移先としてのみ `MainActivity` を参照）、`ui` が `domain`・`player`・必要な `data` ヘルパー（設定 DataStore / `OfflineDownloadManager` / `BackupManager`）を調停する。
 
 ## Side Effects

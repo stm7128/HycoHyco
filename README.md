@@ -144,7 +144,7 @@ HycoHyco は Google Play Integrity API による端末の整合性判定を要�
 
 [既存の報告を探す](https://github.com/stm7128/HycoHyco/issues?q=is%3Aissue) ・ [不具合を報告する](https://github.com/stm7128/HycoHyco/issues/new?template=bug_report.yml) ・ [機能を提案する](https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml)
 
-アプリを開ける場合は「設定 ＞ サポート・フィードバック ＞ 不具合を報告」が便利です。アプリのバージョン、Android バージョン、機種名、デザイン設定がフォームに入ります。どの画面で何をしたときに起きたかを書き添えてください。
+アプリを開ける場合は「設定 ＞ サポート・フィードバック ＞ 不具合を報告」が便利です。アプリのバージョン、Android バージョン、機種名、デザイン設定がフォームに入ります。どの画面で何をしたときに起きたかを書き添えてください。任意の「設定 ＞ アプリ情報 ＞ クラッシュ診断」（初期オフ・端末内保存のみ・外部送信なし）を有効にしておくと、直近のエラー位置を確認・コピーできます。
 
 > [!IMPORTANT]
 > Issue は公開されます。本文や添付画像に、アカウント情報、Cookie（`user_session` など）、個人情報が写り込んでいないか確認してください。

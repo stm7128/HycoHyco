@@ -52,38 +52,39 @@ python -B .github/scripts/summarize_coverage.py
 
 [summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `$Companion` 等の一律除外およびクラス単位合算による重複計上を廃し、JaCoCo 標準の `<sourcefile>` `LINE` カウンター（欠落時は `<line>` 要素または `<package>` `LINE` カウンター）でソース本文を含まないパッケージ別・主要領域別の集計値（covered / missed / total / 率）と `<report>` ルート値との差分を出力する（除外対象なし、`ComposableSingletons$` 等の実ソース行も標準値と整合するため除外しない）。
 
-M74 第2段階完了後（`3587f1a` 基準比、JaCoCo ルートと差分 0）は全体 **15,089 / 45,916 行（未カバー 30,827 行、32.9%）**。
+M74 第3段階完了後（JaCoCo ルートと差分 0）は全体 **15,630 / 46,822 行（未カバー 31,192 行、33.4%、第2段階比 +541 行 / +0.5 pt）**。
 
-| 領域 | カバー / 合計（未カバー） | 率 | 第2段階開始時 (`3587f1a`) |
+| 領域 | カバー / 合計（未カバー） | 率 | 第2段階終了時 (`98a6bce`) |
 | --- | --- | --- | --- |
-| `domain` | 1,666 / 1,992（326） | 83.6% | 1,664 / 1,992（83.5%） |
+| `domain` | 1,669 / 1,995（326） | 83.7% | 1,666 / 1,992（83.6%） |
 | `util` | 50 / 80（30） | 62.5% | 50 / 80（62.5%） |
-| `di` | 143 / 252（109） | 56.7% | 0 / 252（0.0%） |
-| `ui` | 195 / 413（218） | 47.2% | 191 / 413（46.2%） |
-| `data` | 4,406 / 9,354（4,948） | 47.1% | 4,322 / 9,354（46.2%） |
+| `di` | 149 / 259（110） | 57.5% | 143 / 252（56.7%） |
+| `data` | 4,750 / 9,827（5,077） | 48.3% | 4,406 / 9,354（47.1%） |
+| `ui` | 195 / 413（218） | 47.2% | 195 / 413（47.2%） |
 | `player` | 956 / 2,043（1,087） | 46.8% | 956 / 2,043（46.8%） |
 | `ui/library` | 1,902 / 5,602（3,700） | 34.0% | 1,902 / 5,602（34.0%） |
-| `ui/shorts` | 666 / 1,961（1,295） | 34.0% | 663 / 1,961（33.8%） |
-| `ui/home` | 328 / 1,011（683） | 32.4% | 273 / 1,011（27.0%） |
-| `ui/settings` | 1,325 / 4,222（2,897） | 31.4% | 1,320 / 4,222（31.3%） |
+| `ui/shorts` | 666 / 1,961（1,295） | 34.0% | 666 / 1,961（34.0%） |
+| `ui/settings` | 1,513 / 4,639（3,126） | 32.6% | 1,325 / 4,222（31.4%） |
+| `ui/home` | 328 / 1,011（683） | 32.4% | 328 / 1,011（32.4%） |
 | `ui/guide` | 553 / 1,838（1,285） | 30.1% | 553 / 1,838（30.1%） |
-| `ui/player` | 1,812 / 7,550（5,738） | 24.0% | 1,813 / 7,550（24.0%） |
+| `ui/player` | 1,812 / 7,550（5,738） | 24.0% | 1,812 / 7,550（24.0%） |
 | `ui/widget` | 77 / 359（282） | 21.4% | 77 / 359（21.4%） |
 | `ui/user` | 262 / 1,329（1,067） | 19.7% | 262 / 1,329（19.7%） |
-| `ui/search` | 149 / 793（644） | 18.8% | 148 / 793（18.7%） |
-| `ui/common` | 259 / 1,994（1,735） | 13.0% | 232 / 1,994（11.6%） |
+| `ui/search` | 149 / 793（644） | 18.8% | 149 / 793（18.8%） |
+| `ui/common` | 259 / 1,994（1,735） | 13.0% | 259 / 1,994（13.0%） |
 | `ui/designsystem` | 332 / 3,316（2,984） | 10.0% | 332 / 3,316（10.0%） |
 | `ui/main` | 8 / 1,260（1,252） | 0.6% | 8 / 1,260（0.6%） |
-| `(root)` / `ui/series` / `ui/setup` | 0 / 12・0 / 134・0 / 401 | 0.0% | 同左 |
+| `(root)` / `ui/series` / `ui/setup` | 0 / 18・0 / 134・0 / 401 | 0.0% | 0 / 12・0 / 134・0 / 401 |
 
-※M74-F1c（680 件時点）は 14,689 / 45,905 行（32.0%）、旧参考値（クラス合算＋`$Companion` 等除外の旧方式、668 件時点）は 14,666 / 45,884 行（32.0%）。
+※M74 第2段階（704 件時点）は 15,089 / 45,916 行（32.9%）、M74-F1c（680 件時点）は 14,689 / 45,905 行（32.0%）、旧参考値（クラス合算＋`$Companion` 等除外の旧方式、668 件時点）は 14,666 / 45,884 行（32.0%）。
 
 ### JVM テスト補強・Koin 依存解決検証の責務と限界
 
 - **ホーム**: `HomeFeedAndSessionTest`（遅延応答破棄・ログアウト初期化・フォロー補完キャッシュ隔離・更新失敗時の維持とランキング復旧・設定再試行中の手動選択維持）。
 - **ショート・通常切替**: `ShortsPageRaceAndCacheTest`（A→B→C 遷移の遅延応答/失敗耐性・重複通知抑止・先読み重複抑止/キャッシュ再利用/切替汚染防止・履歴保存失敗継続）、`SharedEnginePlaybackSwitchTest`（共有 `PlaybackEngine` 上での速度・リピート退避復帰・離脱後遅延応答の保護・外部停止）。
 - **視聴履歴同期・オフライン再生**: `WatchHistorySyncEdgeCasesTest`（複数頁重複統合・停滞中断・途中取消後の再開）、`OfflinePlaybackResolverEdgeCasesTest`（未完了/欠損/0 byte/audio-only/コメント破損と空正常の区別）。`SyncWatchHistoryUseCase` は純粋委譲であり実ロジックは Repository 層にある。`OfflinePlaybackResolver` は端末共通データを扱う。
-- **Koin 4.2.2 検証**: テスト専用に `koin-test-junit4:4.2.2`（`testImplementation` のみ、本番 APK 影響なし）を追加。本番モジュールはラムダ DSL のため `verify()` の静的検査はラムダ内部の `get()` 漏れを検出できない。そのため [KoinModulesVerificationTest](../../app/src/test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt) で `playbackModule.verify()`・全 4 モジュールの定義/寿命（`Singleton` vs `Factory`）/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決（共有同一性・`ViewModelStore` 解放・欠落時の負のテスト）を行い、Android Context 必須依存（SQLite・ExoPlayer・WorkManager・全 8 ViewModel）は [KoinGraphAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt) へ委ねる。なお同一の `val module` オブジェクトを同時に 2 コンテナへ読むと `SingleInstanceFactory` が共有されるため、再作成検証は前コンテナを閉じてから行う。
+- **クラッシュ診断**: `CrashDiagnosticCodecTest`（許可項目・R8 難読化記号・機密値/パス除外・32 フレーム/16 KiB 上限・破損/旧形式拒否）、`CrashDiagnosticsStoreAndHandlerTest`（初期オフ・破損フラグ・原子上書き・再起動維持・無効化削除・OOM/書込失敗時委譲・再入/並行抑止・世代競合・セッション消去）、`SettingsCrashDiagnosticsViewModelTest`（状態遷移・削除失敗再試行・起動時維持とログアウト/アカウント切替破棄・遅延読込復活防止・取消再送出）、`SettingsCrashDiagnosticsSearchTest`（両テーマ設定検索ヒット）。`SettingsCrashDiagnosticsSheetTest` は APK 組み立てまで確認済み（端末未実行）。
+- **Koin 4.2.2 検証**: テスト専用に `koin-test-junit4:4.2.2`（`testImplementation` のみ、本番 APK 影響なし）を追加。本番モジュールはラムダ DSL のため `verify()` の静的検査はラムダ内部の `get()` 漏れを検出できない。そのため [KoinModulesVerificationTest](../../app/src/test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt) で `playbackModule.verify()`・全 4 モジュールの定義/寿命（`Singleton` vs `Factory`）/副バインド検査（`CrashDiagnosticsStore`・`SettingsCrashDiagnosticsViewModel` 含む）・独立コンテナでの純 Kotlin ラムダ実解決（共有同一性・`ViewModelStore` 解放・欠落時の負のテスト）を行い、Android Context 必須依存（SQLite・ExoPlayer・WorkManager・全 9 ViewModel）は [KoinGraphAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt) へ委ねる。なお同一の `val module` オブジェクトを同時に 2 コンテナへ読むと `SingleInstanceFactory` が共有されるため、再作成検証は前コンテナを閉じてから行う。
 
 コミット前は `git diff --check` と `git diff --cached --check` で差分を確認し、未追跡の追加ファイルも含めて対象を照合する。リリース手順は [リリースノート運用](../releases/README.md) を参照。
 

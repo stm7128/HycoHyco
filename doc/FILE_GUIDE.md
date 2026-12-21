@@ -141,6 +141,11 @@
 | `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ検証と書き出し用ラッパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
 | `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
+| `data/diagnostics/CrashDiagnosticRecord.kt` | クラッシュ診断の許可項目モデル・R8 難読化記号対応サニタイズ・`retrace` 互換整形・Debug 用合成サンプル生成 |
+| `data/diagnostics/CrashDiagnosticCodec.kt` | 反射非依存の有界 JSON 出力（32 フレーム・16 KiB）と厳格スキーマ検証デコーダー |
+| `data/diagnostics/CrashDiagnosticsStore.kt` | `noBackupFilesDir` 配下の有効フラグ・直近 1 件原子保存ストア（世代管理・非ブロッキング保存・削除失敗報告） |
+| `data/diagnostics/CrashDiagnosticsUncaughtHandler.kt` | 既存ハンドラ保持・冪等ラップ・再入/並行抑止・必ず委譲する未捕捉例外ハンドラ |
+| `data/diagnostics/CrashDiagnosticsRuntime.kt` | Koin 起動前の診断初期化および初回読込と実切替を区別するセッション破棄監視 |
 | `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
@@ -640,10 +645,13 @@
 | `ui/settings/SettingsWatchHistorySyncViewModel.kt` | 設定画面の視聴履歴同期・自動設定・取り込み履歴削除 ViewModel |
 | `ui/settings/SettingsBackupConfirmDialog.kt` | バックアップ復元前の `HycoCheckbox` 項目選択・除外/補正サマリー確認ダイアログ |
 | `ui/settings/SettingsStorageSection.kt` | ストレージ容量表示と確認付きのキャッシュクリア・再計測 |
-| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報・更新状態監視（ON_RESUME）・アップデート欄およびサポート導線の統括セクション |
+| `ui/settings/SettingsAppInfoSection.kt` | アプリ情報（クラッシュ診断入口含む）・更新状態監視（ON_RESUME）・アップデート欄およびサポート導線の統括セクション |
+| `ui/settings/SettingsCrashDiagnosticsUiState.kt` | クラッシュ診断シートの UI 状態・記録状態・設定行要約文言定義 |
+| `ui/settings/SettingsCrashDiagnosticsViewModel.kt` | クラッシュ診断の非同期読込・有効/無効・削除再試行・世代照合・アカウント切替破棄 ViewModel |
+| `ui/settings/SettingsCrashDiagnosticsSheet.kt` | 説明・切替・プレビュー・コピー注意・削除確認を備えた両テーマ対応ボトムシート |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本49項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本51項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
