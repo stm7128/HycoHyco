@@ -46,9 +46,11 @@ class KoinGraphAndroidTest {
     fun 実アプリのKoinグラフでAndroid依存シングルトンと共有配線が解決できる() {
         val koin = GlobalContext.get()
 
-        val manager = koin.get<NicoPlaybackManager>()
-        val timer = koin.get<SleepTimerManager>()
-        assertSame(timer, manager.sleepTimerManager)
+        // テストの実行順によらず ExoPlayer の初回生成をメインスレッドに揃える。
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val manager = koin.get<NicoPlaybackManager>()
+            assertSame(koin.get<SleepTimerManager>(), manager.sleepTimerManager)
+        }
 
         assertSame(koin.get<PlaybackQueueBridge>(), koin.get<PlaybackQueueBridge>())
         assertSame(koin.get<AccountSessionTracker>(), koin.get<AccountSessionTracker>())

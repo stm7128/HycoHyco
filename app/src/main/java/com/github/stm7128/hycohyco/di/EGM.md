@@ -21,4 +21,4 @@
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
 - JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（`playbackModule.verify()`・全 4 モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
-- Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・全 8 ViewModel 生成と `ViewModelStore.clear()`）
+- Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・全 8 ViewModel 生成と `ViewModelStore.clear()`）。MediaController 試験と同様に、ExoPlayer を生成する `NicoPlaybackManager` はメインスレッドで解決する。

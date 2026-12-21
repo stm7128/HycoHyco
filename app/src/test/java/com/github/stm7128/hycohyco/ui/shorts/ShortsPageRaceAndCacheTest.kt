@@ -136,6 +136,7 @@ class ShortsPageRaceAndCacheTest {
     @Test
     fun `先読みは重複取得を抑止しキャッシュ再利用と離脱後やアカウント切替後の汚染を防ぐ`() = runTest {
         val h = createHarness(testScheduler)
+        val stalePrefetch = CompletableDeferred<Result<VideoDetail>>()
         try {
             val prefetchGate = CompletableDeferred<Result<VideoDetail>>()
             h.repo.detailGates["ss2"] = prefetchGate
@@ -150,16 +151,17 @@ class ShortsPageRaceAndCacheTest {
             prefetchGate.complete(Result.success(sampleDetail("ss2", "先読み済み2")))
             awaitWallTime { h.vm.getPageCache("ss2") != null }
             assertNotNull(h.vm.getPageCache("ss2"))
+            // ss2 の再生で自動的に始まる ss3 の先読みを、開始前から保留する。
+            h.repo.detailGates["ss3"] = stalePrefetch
+            h.repo.useNonCancellable = true
             h.vm.onPageSettled(1, context = null)
             awaitWallTime { h.vm.uiState.value.activeDetail?.id == "ss2" && !h.vm.uiState.value.isLoadingCurrentVideo }
             assertEquals("ss2", h.vm.uiState.value.activeDetail?.id)
             assertEquals(1, h.repo.detailCallsById("ss2"))
 
-            val stalePrefetch = CompletableDeferred<Result<VideoDetail>>()
-            h.repo.detailGates["ss3"] = stalePrefetch
-            h.repo.useNonCancellable = true
-            h.vm.prefetchNextShort(2, context = null)
             runCurrent()
+            assertTrue(h.repo.prefetchEntered.isCompleted)
+            val oldJob = checkNotNull(h.vm.prefetchJobs["ss3"])
             assertEquals(1, h.repo.detailCallsById("ss3"))
 
             h.authFlow.value = UserSession(userId = 2L, userSessionCookie = "s2")
@@ -168,8 +170,11 @@ class ShortsPageRaceAndCacheTest {
 
             stalePrefetch.complete(Result.success(sampleDetail("ss3", "旧アカウント先読み")))
             runCurrent()
+            withTimeout(WAIT_TIMEOUT_MS) { oldJob.join() }
+            assertTrue(h.repo.prefetchReturned.isCompleted)
             assertNull(h.vm.getPageCache("ss3"))
         } finally {
+            stalePrefetch.cancel()
             h.close()
         }
     }
@@ -211,6 +216,8 @@ class ShortsPageRaceAndCacheTest {
         private val detailCounts = mutableMapOf<String, Int>()
         var detailCalls = 0
         var useNonCancellable = false
+        val prefetchEntered = CompletableDeferred<Unit>()
+        val prefetchReturned = CompletableDeferred<Unit>()
 
         fun detailCallsById(id: String): Int = detailCounts[id] ?: 0
 
@@ -219,7 +226,9 @@ class ShortsPageRaceAndCacheTest {
             detailCounts[videoId] = (detailCounts[videoId] ?: 0) + 1
             val gate = detailGates.remove(videoId)
             if (gate != null) {
-                return if (useNonCancellable) withContext(NonCancellable) { gate.await() } else gate.await()
+                if (!useNonCancellable) return gate.await()
+                prefetchEntered.complete(Unit)
+                return withContext(NonCancellable) { gate.await() }.also { prefetchReturned.complete(Unit) }
             }
             return Result.success(sampleDetail(videoId, videoId))
         }

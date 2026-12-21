@@ -34,7 +34,10 @@ class HycoPlaybackServiceMediaControllerAndroidTest {
     fun `P01_P06_実MediaControllerが全キュー位置のコマンド期待値と非同期スキップ完了に整合する`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val playbackManager = GlobalContext.get().get<NicoPlaybackManager>()
+        lateinit var playbackManager: NicoPlaybackManager
+        instrumentation.runOnMainSync {
+            playbackManager = GlobalContext.get().get<NicoPlaybackManager>()
+        }
         val bridge = GlobalContext.get().get<PlaybackQueueBridge>()
         val owner = Any()
         val nextInvokedCount = AtomicInteger(0)
