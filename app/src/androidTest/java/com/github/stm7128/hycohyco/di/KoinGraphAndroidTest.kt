@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.stm7128.hycohyco.data.backup.BackupManager
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.download.OfflineDownloader
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
@@ -25,6 +26,7 @@ import com.github.stm7128.hycohyco.ui.library.LibraryViewModel
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
+import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -63,13 +65,14 @@ class KoinGraphAndroidTest {
             OfflineDownloader::class, OfflineDownloadManager::class,
             PlaybackCommandDispatcher::class, WatchHistorySyncRepository::class,
             WatchHistorySyncScheduler::class, WatchHistorySyncSettingsController::class,
+            CrashDiagnosticsStore::class,
         ).forEach { clazz ->
             assertNotNull("解決失敗: $clazz", koin.get<Any>(clazz = clazz))
         }
     }
 
     @Test
-    fun 実アプリのKoinグラフで全8ViewModelが生成され破棄できる() {
+    fun 実アプリのKoinグラフで全9ViewModelが生成され破棄できる() {
         val koin = GlobalContext.get()
         val store = ViewModelStore()
         val factory = object : ViewModelProvider.Factory {
@@ -85,6 +88,7 @@ class KoinGraphAndroidTest {
                     SearchViewModel::class.java,
                     LibraryViewModel::class.java,
                     SettingsWatchHistorySyncViewModel::class.java,
+                    SettingsCrashDiagnosticsViewModel::class.java,
                     HomeTabEditorViewModel::class.java,
                     PlayerViewModel::class.java,
                     ShortsViewModel::class.java,

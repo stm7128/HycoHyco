@@ -208,6 +208,9 @@ val appModule = module {
 
     single { com.github.stm7128.hycohyco.domain.session.AccountSessionTracker() }
     single { com.github.stm7128.hycohyco.ui.player.CommentDraftStore() }
+    single<com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore> {
+        com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsRuntime.getOrCreateStore(androidContext())
+    }
 
     single<InteractionRepository> {
         InteractionRepositoryImpl(

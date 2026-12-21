@@ -101,6 +101,12 @@ internal val settingsSystemCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "デザインシステム",
         aliases = listOf("HyperOS", "Miuix", "Material You", "Material 3", "UI"),
     ),
+    catalogEntry(
+        id = SettingId.APP_INFO_CRASH_DIAGNOSTICS,
+        category = SettingsCategoryId.APP_INFO,
+        title = "クラッシュ診断",
+        aliases = listOf("クラッシュ", "診断", "例外", "エラー", "スタックトレース", "障害", "強制終了"),
+    ),
 
     // 13. アップデート
     catalogEntry(

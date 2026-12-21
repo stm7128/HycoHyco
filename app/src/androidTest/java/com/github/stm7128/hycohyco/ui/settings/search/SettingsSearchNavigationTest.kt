@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * 本番の [com.github.stm7128.hycohyco.ui.settings.SettingsSectionsColumn] に対する
- * 全50項目・14カテゴリのアンカー登録確認、代表項目の検索・移動・副作用非発生、
+ * 全51項目・14カテゴリのアンカー登録確認、代表項目の検索・移動・副作用非発生、
  * および外部オーバーレイ表示継続中の移動抑止検証（AndroidTest、端末未実行）。
  */
 class SettingsSearchNavigationTest {

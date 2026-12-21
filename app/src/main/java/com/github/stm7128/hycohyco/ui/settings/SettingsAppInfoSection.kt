@@ -36,6 +36,7 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * 設定画面のアプリ情報・アップデート・サポート＆フィードバックセクション。
@@ -46,11 +47,14 @@ fun SettingsAppInfoSection(
     modifier: Modifier = Modifier,
     onOpenOperationGuide: () -> Unit = {},
     appUpdateController: AppUpdateController = koinInject(),
+    crashDiagnosticsViewModel: SettingsCrashDiagnosticsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
+    val crashUiState by crashDiagnosticsViewModel.uiState.collectAsStateWithLifecycle()
+    val crashOverlayTag = remember { Any() }
 
     LaunchedEffect(Unit) {
         appUpdateController.refreshInstallAvailability(context)
@@ -89,7 +93,27 @@ fun SettingsAppInfoSection(
             HycoShareUtils.copyToClipboard(context = context, label = "環境情報", text = text)
         },
         onOpenOperationGuide = onOpenOperationGuide,
+        crashDiagnosticsSummary = crashUiState.preferenceSummary,
+        onOpenCrashDiagnostics = crashDiagnosticsViewModel::openSheet,
         modifier = modifier,
+    )
+
+    SettingsCrashDiagnosticsSheet(
+        uiState = crashUiState,
+        isDebuggable = isDebuggable,
+        overlayTag = crashOverlayTag,
+        onDismissRequest = crashDiagnosticsViewModel::dismissSheet,
+        onSetEnabled = crashDiagnosticsViewModel::setEnabled,
+        onCopyPreview = { text ->
+            HycoShareUtils.copyToClipboard(context = context, label = "クラッシュ診断", text = text)
+            crashDiagnosticsViewModel.onPreviewCopied()
+        },
+        onRequestDelete = crashDiagnosticsViewModel::requestDeleteConfirm,
+        onConfirmDelete = crashDiagnosticsViewModel::deleteRecord,
+        onDismissDeleteConfirm = crashDiagnosticsViewModel::dismissDeleteConfirm,
+        onRetryPendingDelete = crashDiagnosticsViewModel::retryPendingDelete,
+        onRefresh = crashDiagnosticsViewModel::refresh,
+        onCreateDebugSample = crashDiagnosticsViewModel::createDebugSample,
     )
 }
 
@@ -108,6 +132,8 @@ internal fun SettingsAppInfoAndSupportContent(
     onCopyDiagnostics: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenOperationGuide: () -> Unit = {},
+    crashDiagnosticsSummary: String = "オフ（端末内保存・外部送信なし）",
+    onOpenCrashDiagnostics: () -> Unit = {},
 ) {
     Column(modifier = modifier) {
         HycoPreferenceSection(
@@ -132,6 +158,12 @@ internal fun SettingsAppInfoAndSupportContent(
                     "Material You (Material 3)"
                 },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_DESIGN_SYSTEM)),
+            )
+            HycoArrowPreference(
+                title = SettingsCatalog.titleOf(SettingId.APP_INFO_CRASH_DIAGNOSTICS),
+                summary = crashDiagnosticsSummary,
+                onClick = onOpenCrashDiagnostics,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_CRASH_DIAGNOSTICS)),
             )
         }
 

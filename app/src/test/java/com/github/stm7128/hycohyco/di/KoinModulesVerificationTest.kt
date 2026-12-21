@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.github.stm7128.hycohyco.data.api.*
+import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.local.*
 import com.github.stm7128.hycohyco.data.local.db.*
 import com.github.stm7128.hycohyco.data.repository.LibraryLocalDataSource
@@ -27,6 +28,7 @@ import com.github.stm7128.hycohyco.ui.player.CommentDraftStore
 import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
+import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import io.ktor.client.HttpClient
@@ -92,7 +94,7 @@ class KoinModulesVerificationTest {
             ThemeRepository::class, AuthRepository::class, CloudLibraryRepository::class,
             DownloadRepository::class, InteractionRepository::class, VideoRepository::class,
             AppUpdateRepository::class, WatchHistorySyncRepository::class, WatchHistorySyncScheduler::class,
-            SessionCipher::class,
+            SessionCipher::class, CrashDiagnosticsStore::class,
         ).forEach { requireDef(it, Kind.Singleton) }
 
         requireDef(CoroutineScope::class, Kind.Singleton, qualifierName = "applicationIoScope")
@@ -107,7 +109,7 @@ class KoinModulesVerificationTest {
         listOf(
             MainViewModel::class, PlayerViewModel::class, SearchViewModel::class, HomeViewModel::class,
             LibraryViewModel::class, SettingsWatchHistorySyncViewModel::class,
-            HomeTabEditorViewModel::class, ShortsViewModel::class,
+            HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class, ShortsViewModel::class,
         ).forEach { requireDef(it, Kind.Factory) }
     }
 
@@ -135,6 +137,7 @@ class KoinModulesVerificationTest {
                     single<WatchHistorySyncRepository> { FakeSyncRepo() }
                     single<WatchHistorySyncScheduler> { unusedProxy() }
                     single<WatchHistorySyncSettingsController> { unusedProxy() }
+                    single<CrashDiagnosticsStore> { fakeCrashStore() }
                     single(named("applicationIoScope")) { fakeScope }
                 },
             )
@@ -177,7 +180,8 @@ class KoinModulesVerificationTest {
             try {
                 val vmTypes = listOf(
                     MainViewModel::class, SearchViewModel::class, HomeViewModel::class,
-                    HomeTabEditorViewModel::class, SettingsWatchHistorySyncViewModel::class,
+                    HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class,
+                    SettingsWatchHistorySyncViewModel::class,
                 )
                 val firstFactory = object : ViewModelProvider.Factory {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T = k1.get(clazz = modelClass.kotlin)
@@ -253,20 +257,14 @@ class KoinModulesVerificationTest {
         override fun deleteWatchHistories(videoIds: Collection<String>) = 0
         override fun clearWatchHistory() = Unit
         override fun getAllPlaylists(): List<LocalPlaylist> = emptyList()
-        override fun insertPlaylist(playlist: LocalPlaylist) = Unit
-        override fun deletePlaylist(playlistId: String) = Unit
-        override fun deletePlaylists(playlistIds: Collection<String>) = 0
-        override fun renamePlaylist(playlistId: String, title: String) = Unit
+        override fun insertPlaylist(playlist: LocalPlaylist) = Unit; override fun deletePlaylist(playlistId: String) = Unit
+        override fun deletePlaylists(playlistIds: Collection<String>) = 0; override fun renamePlaylist(playlistId: String, title: String) = Unit
         override fun reorderPlaylistItems(playlistId: String, orderedVideoIds: List<String>) = Unit
         override fun getPlaylistVideos(playlistId: String): List<PlaylistVideoItem> = emptyList()
         override fun appendOrUpdatePlaylistItem(playlistId: String, videoId: String, title: String, thumbnailUrl: String, durationMs: Long, ownerName: String, viewCounter: Int, commentCounter: Int, likeCounter: Int, mylistCounter: Int) = PlaylistVideoItem(playlistId, videoId, title, thumbnailUrl, durationMs, 0, 0L)
-        override fun deletePlaylistItem(playlistId: String, videoId: String) = Unit
-        override fun deletePlaylistItemsAndNormalize(playlistId: String, videoIds: Collection<String>) = 0
-        override fun getAllSearchHistory(): List<SearchHistoryItem> = emptyList()
-        override fun insertOrUpdateSearch(keyword: String) = Unit
-        override fun togglePinSearch(keyword: String) = Unit
-        override fun deleteSearch(keyword: String) = Unit
-        override fun clearSearchHistory() = Unit
+        override fun deletePlaylistItem(playlistId: String, videoId: String) = Unit; override fun deletePlaylistItemsAndNormalize(playlistId: String, videoIds: Collection<String>) = 0
+        override fun getAllSearchHistory(): List<SearchHistoryItem> = emptyList(); override fun insertOrUpdateSearch(keyword: String) = Unit
+        override fun togglePinSearch(keyword: String) = Unit; override fun deleteSearch(keyword: String) = Unit; override fun clearSearchHistory() = Unit
     }
 
     private class InMemoryPrefsStore : DataStore<Preferences> {
@@ -290,5 +288,13 @@ class KoinModulesVerificationTest {
 private inline fun <reified T> unusedProxy(): T = T::class.java.let { type ->
     type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, _, _ ->
         error("JVM DI 検証中に境界メソッドは呼ばれない想定")
+    })!!
+}
+
+private fun fakeCrashStore(): CrashDiagnosticsStore {
+    val type = CrashDiagnosticsStore::class.java
+    return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
+            val m1 = "currentGeneration"; val m2 = "isEnabled"; val m3 = "readRecord"
+            when (m.name) { m1 -> 0L; m2 -> false; m3 -> com.github.stm7128.hycohyco.data.diagnostics.CrashRecordReadResult.Empty; "getAppVersion" -> "1.12.0"; "getApiLevel" -> 34; else -> Result.success(Unit) }
     })!!
 }
