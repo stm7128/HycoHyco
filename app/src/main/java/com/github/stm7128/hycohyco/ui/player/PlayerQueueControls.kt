@@ -29,8 +29,14 @@ internal fun PlayerViewModel.computeQueueSkipAvailability(
 }
 
 /** 明示的な通常再生開始時に、外部再生クリア後の Bridge 可否を同じキュー構成でも再同期する。 */
-internal fun PlayerViewModel.syncQueueBridgeAvailability() {
-    playbackQueueBridge?.updateAvailability(this, computeQueueSkipAvailability())
+internal fun PlayerViewModel.syncQueueBridgeAvailability(expectedEpoch: Long? = null) {
+    val bridge = playbackQueueBridge ?: return
+    val availability = computeQueueSkipAvailability()
+    if (expectedEpoch != null) {
+        bridge.activateAvailability(this, availability, expectedEpoch)
+    } else {
+        bridge.updateAvailability(this, availability)
+    }
 }
 
 /** [PlayerViewModel] を [PlaybackQueueBridge] に登録し、キュー状態変化を OS 側へ自動同期する。 */
@@ -39,6 +45,7 @@ internal fun PlayerViewModel.registerQueueBridge() {
     bridge.attachNavigator(
         owner = this,
         onSkipPrevious = {
+            if (!bridge.isOwnerActive(this)) return@attachNavigator false
             val currentId = uiState.value.resolvedCurrentVideoId
             val prevId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).previousVideoId
                 ?: return@attachNavigator false
@@ -46,6 +53,7 @@ internal fun PlayerViewModel.registerQueueBridge() {
             true
         },
         onSkipNext = {
+            if (!bridge.isOwnerActive(this)) return@attachNavigator false
             val currentId = uiState.value.resolvedCurrentVideoId
             val nextId = resolveQueueNavigation(uiState.value.playbackQueue, currentId).nextVideoId
                 ?: return@attachNavigator false

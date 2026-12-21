@@ -119,6 +119,7 @@ class PlayerViewModel(
                 queueMode = queueMode,
             )
         )
+        val bridgeEpoch = playbackQueueBridge?.beginOwnerPlayback(this)
         playbackManager.beginTransition(
             transitionToken = ticket.playbackGeneration,
             targetVideoId = videoId,
@@ -137,7 +138,9 @@ class PlayerViewModel(
                 nextState.copy(activeVideoId = videoId, activeCommentDraft = currentCommentDraft(videoId))
             }
             if (clearedQueue) { queueMetadataJob?.cancel(); queueMetadataGeneration++ }
-            syncQueueBridgeAvailability()
+            if (requestCoordinator.isPlaybackCurrent(ticket)) {
+                syncQueueBridgeAvailability(bridgeEpoch)
+            }
             if (context != null) playbackManager.ensurePlaybackServiceStarted()
 
             if (forceOffline) {
