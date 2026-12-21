@@ -20,7 +20,11 @@ class NicoWebLoginCookieUrlsTest {
     fun `外部ID連携ページや公式HTTPSオリジン以外ではCookieを調べない`() {
         val pages = listOf(
             null,
+            "",
             "about:blank",
+            "https://accounts.google.com/o/oauth2/auth",
+            "https://x.com/i/flow/login",
+            "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
             "https://login.example.com/oauth",
             "https://nicovideo.jp.example.com/",
             "https://fakenicovideo.jp/",

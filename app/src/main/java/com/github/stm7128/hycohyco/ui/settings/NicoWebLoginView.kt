@@ -45,6 +45,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.util.awaitClearWebLoginCookies
 import com.github.stm7128.hycohyco.util.clearWebLoginCookies
 import java.io.ByteArrayInputStream
 
@@ -60,6 +61,8 @@ fun NicoWebLoginView(
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var isLoading by remember { mutableStateOf(true) }
+    var isReadyToLoad by remember { mutableStateOf(false) }
+    var isDisposed by remember { mutableStateOf(false) }
     var hasExtracted by remember { mutableStateOf(false) }
 
     fun destroyLoginView() {
@@ -76,7 +79,7 @@ fun NicoWebLoginView(
     }
 
     fun checkAndExtractSession(currentUrl: String?): Boolean {
-        if (hasExtracted) return true
+        if (!isReadyToLoad || hasExtracted) return hasExtracted
         val targets = nicoLoginCookieUrls(currentUrl)
         if (targets.isEmpty()) return false
         val cm = CookieManager.getInstance()
@@ -89,7 +92,7 @@ fun NicoWebLoginView(
                 ?.substringAfter("user_session=")
                 ?.trim()
 
-            if (!candidate.isNullOrBlank() && candidate != "deleted") {
+            if (!candidate.isNullOrBlank() && !candidate.equals("deleted", ignoreCase = true)) {
                 hasExtracted = true
                 // セッション抽出直後に WebView と Cookie を即座に破棄・消去 (AGENTS.md ルール3)
                 destroyLoginView()
@@ -100,7 +103,16 @@ fun NicoWebLoginView(
         return false
     }
 
+    // 異常終了後の残留 Cookie や直前の遅延消去完了を待ってから認証画面を開く。
     LaunchedEffect(Unit) {
+        awaitClearWebLoginCookies()
+        if (!isDisposed && !hasExtracted) {
+            isReadyToLoad = true
+        }
+    }
+
+    LaunchedEffect(isReadyToLoad, hasExtracted) {
+        if (!isReadyToLoad || hasExtracted) return@LaunchedEffect
         while (!hasExtracted) {
             delay(1000)
             if (webViewInstance != null) checkAndExtractSession(webViewInstance?.url)
@@ -108,7 +120,10 @@ fun NicoWebLoginView(
     }
 
     DisposableEffect(Unit) {
-        onDispose { destroyLoginView() }
+        onDispose {
+            isDisposed = true
+            destroyLoginView()
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -120,6 +135,7 @@ fun NicoWebLoginView(
         ) {
             HycoButton(
                 onClick = { if (webViewInstance != null) checkAndExtractSession(webViewInstance?.url) },
+                enabled = isReadyToLoad && !hasExtracted,
                 modifier = Modifier.weight(1f).height(38.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
@@ -131,13 +147,19 @@ fun NicoWebLoginView(
             Spacer(modifier = Modifier.width(8.dp))
             HycoIconButton(
                 onClick = { webViewInstance?.reload() },
+                enabled = isReadyToLoad && !hasExtracted,
                 modifier = Modifier.size(38.dp)
             ) {
                 HycoIcon(HycoIcons.Refresh, contentDescription = "再読み込み")
             }
         }
 
-        if (isLoading && progress < 1.0f) {
+        if (!isReadyToLoad) {
+            HycoLinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = HycoTheme.colors.primary
+            )
+        } else if (isLoading && progress < 1.0f) {
             HycoLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
@@ -146,7 +168,7 @@ fun NicoWebLoginView(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (!hasExtracted) AndroidView(
+            if (isReadyToLoad && !hasExtracted) AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     WebView(context).apply {
