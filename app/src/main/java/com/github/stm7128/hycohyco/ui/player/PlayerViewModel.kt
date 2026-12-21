@@ -137,6 +137,7 @@ class PlayerViewModel(
                 nextState.copy(activeVideoId = videoId, activeCommentDraft = currentCommentDraft(videoId))
             }
             if (clearedQueue) { queueMetadataJob?.cancel(); queueMetadataGeneration++ }
+            syncQueueBridgeAvailability()
             if (context != null) playbackManager.ensurePlaybackServiceStarted()
 
             if (forceOffline) {

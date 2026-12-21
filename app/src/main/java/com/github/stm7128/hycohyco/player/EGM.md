@@ -11,7 +11,7 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 - `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`、`durationMs`、`attachExternalStopHandler`、`detachExternalStopHandler`、`beginTransition`、`abortTransition`、`resolvePipControlState`、`prepareAndPlay(..., transitionToken): Boolean` 等）。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`、`sleepTimerManager: SleepTimerManager?`、`release()` 等）。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
-- `[PlaybackQueueBridge.kt:PlaybackQueueBridge]` - `player/` と `ui/player/` を疎結合につなぐキュー前後スキップ仲介ブリッジ（`QueueSkipAvailability` 配信）。
+- `[PlaybackQueueBridge.kt:PlaybackQueueBridge]` - `player/` と `ui/player/` を疎結合につなぐキュー前後スキップ仲介ブリッジ（`QueueSkipAvailability` 配信。登録・所有者切替・更新・解除・外部再生クリアを同一ロック内で原子的に反映し、解除後や外部再生クリア後の旧通知復活を防ぐ）。
 - `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` - 再生サービスの安全起動集約と、`Dispatchers.Main.immediate` ＋ `MediaController` 優先によるウィジェット操作（再生/一時停止・シーク・実状態同期）を担うディスパッチャ。
 - `[PlaybackCommandPolicies.kt:executeWidgetActionWithSession]` - `WidgetCommandResult`、`resolveWidgetCommandOutcome`、`resolvePlaybackToggleAction`、`resolveSeekTargetMs`、`startHycoPlaybackServiceSafely`、および `Transitioning` 中（`mediaItemCount == 0` 含む）ウィジェット操作判定を集約したポリシーモジュール。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから、存在・非空検証のうえ `mediaId` 付き `MediaSource` を構築する内部ヘルパー。

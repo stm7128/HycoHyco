@@ -12,6 +12,27 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun PlayerViewModel.computeQueueSkipAvailability(
+    state: PlayerUiState = uiState.value,
+): QueueSkipAvailability {
+    val currentId = state.resolvedCurrentVideoId
+    val nav = resolveQueueNavigation(state.playbackQueue, currentId)
+    return if (state.displayMode == PlayerDisplayMode.HIDDEN || nav.currentIndex < 0) {
+        QueueSkipAvailability()
+    } else {
+        QueueSkipAvailability(
+            isQueueActive = true,
+            canSkipPrevious = nav.previousVideoId != null,
+            canSkipNext = nav.nextVideoId != null,
+        )
+    }
+}
+
+/** 明示的な通常再生開始時に、外部再生クリア後の Bridge 可否を同じキュー構成でも再同期する。 */
+internal fun PlayerViewModel.syncQueueBridgeAvailability() {
+    playbackQueueBridge?.updateAvailability(this, computeQueueSkipAvailability())
+}
+
 /** [PlayerViewModel] を [PlaybackQueueBridge] に登録し、キュー状態変化を OS 側へ自動同期する。 */
 internal fun PlayerViewModel.registerQueueBridge() {
     val bridge = playbackQueueBridge ?: return
@@ -33,19 +54,7 @@ internal fun PlayerViewModel.registerQueueBridge() {
         },
     )
     uiState
-        .map { state ->
-            val currentId = state.resolvedCurrentVideoId
-            val nav = resolveQueueNavigation(state.playbackQueue, currentId)
-            if (state.displayMode == PlayerDisplayMode.HIDDEN || nav.currentIndex < 0) {
-                QueueSkipAvailability()
-            } else {
-                QueueSkipAvailability(
-                    isQueueActive = true,
-                    canSkipPrevious = nav.previousVideoId != null,
-                    canSkipNext = nav.nextVideoId != null,
-                )
-            }
-        }
+        .map(::computeQueueSkipAvailability)
         .distinctUntilChanged()
         .onEach { availability -> bridge.updateAvailability(this, availability) }
         .launchIn(scope)

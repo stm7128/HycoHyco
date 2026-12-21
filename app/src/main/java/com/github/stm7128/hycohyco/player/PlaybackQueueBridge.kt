@@ -37,40 +37,42 @@ class PlaybackQueueBridge {
         onSkipNext: () -> Boolean,
     ) {
         synchronized(lock) {
+            val ownerChanged = registration?.owner !== owner
             registration = NavigatorRegistration(
                 owner = owner,
                 onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
             )
+            if (ownerChanged) {
+                _availability.value = QueueSkipAvailability()
+            }
         }
     }
 
     /** 現在登録中の `owner` と一致する場合のみ前後スキップ可否を更新する。 */
     fun updateAvailability(owner: Any, availability: QueueSkipAvailability) {
-        val shouldUpdate = synchronized(lock) { registration?.owner === owner }
-        if (shouldUpdate) {
-            _availability.value = availability
+        synchronized(lock) {
+            if (registration?.owner === owner) {
+                _availability.value = availability
+            }
         }
     }
 
     /** 現在登録中の `owner` と一致する場合のみハンドラを解除し、可否を無効化する。 */
     fun detachNavigator(owner: Any) {
-        val shouldClear = synchronized(lock) {
+        synchronized(lock) {
             if (registration?.owner === owner) {
                 registration = null
-                true
-            } else {
-                false
+                _availability.value = QueueSkipAvailability()
             }
-        }
-        if (shouldClear) {
-            _availability.value = QueueSkipAvailability()
         }
     }
 
     /** ショート再生など通常キュー外の再生開始時に、残留した通常キュー操作を無効化する。 */
     fun clearAvailabilityForExternalPlayback() {
-        _availability.value = QueueSkipAvailability()
+        synchronized(lock) {
+            _availability.value = QueueSkipAvailability()
+        }
     }
 
     /** 前の動画へスキップする。キュー無効時または実行不可時は `false` を返す。 */
