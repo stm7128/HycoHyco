@@ -177,4 +177,77 @@ class NicoUrlParserTest {
             NicoUrlParser.parseUrlString("https://www.nicovideo.jp/watch/sm9?from=30&from=999"),
         )
     }
+
+    @Test
+    fun `許可外サブドメインと余分な末尾パスを拒否し単一末尾スラッシュの正規リンクは受理する`() {
+        listOf(
+            "https://evil.nicovideo.jp/watch/sm9",
+            "https://account.nicovideo.jp/watch/sm9",
+            "https://a.b.nicovideo.jp/watch/sm9",
+            "https://evil.nicovideo.gay/watch/sm9",
+            "https://www.nicovideo.jp/watch/sm9/extra",
+            "https://www.nicovideo.jp/shorts/ss9/extra",
+            "https://www.nicovideo.jp/watch/sm9//",
+            "https://www.nicovideo.jp/user/12345/extra",
+            "https://www.nicovideo.jp/mylist/67890/extra",
+            "https://www.nicovideo.jp/series/54321/extra",
+            "https://nico.ms/sm9/extra",
+            "https://nico.ms/user/12345/extra",
+            "https://nico.ms/sm9//",
+        ).forEach { assertNull(it, NicoUrlParser.parseUrlString(it)) }
+
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 10_000L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/watch/sm9/?from=10"),
+        )
+        assertEquals(
+            NicoParsedIntent.PlayShort("ss9", 0L),
+            NicoUrlParser.parseUrlString("https://sp.nicovideo.gay/shorts/ss9/"),
+        )
+        assertEquals(
+            NicoParsedIntent.OpenUser(12345L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/user/12345/"),
+        )
+        assertEquals(
+            NicoParsedIntent.OpenMylist(67890L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/mylist/67890/"),
+        )
+        assertEquals(
+            NicoParsedIntent.OpenSeries(54321L),
+            NicoUrlParser.parseUrlString("https://www.nicovideo.jp/series/54321/"),
+        )
+        assertEquals(
+            NicoParsedIntent.PlayVideo("sm9", 0L),
+            NicoUrlParser.parseUrlString("https://nico.ms/sm9/"),
+        )
+    }
+
+    @Test
+    fun `共有文と直接検索入力の非正数IDを拒否する`() {
+        listOf(
+            "user/0",
+            "user/00",
+            "mylist/0",
+            "series/0",
+            "共有 user/0 です",
+            "共有 mylist/0 です",
+            "共有 series/0 です",
+        ).forEach {
+            assertNull(it, NicoUrlParser.parse(it))
+            assertNull(it, NicoUrlParser.parseDirectSearchInput(it))
+        }
+
+        assertEquals(
+            NicoParsedIntent.OpenUser(42L),
+            NicoUrlParser.parse("user/0 と user/42"),
+        )
+        assertEquals(
+            NicoParsedIntent.OpenMylist(77L),
+            NicoUrlParser.parseDirectSearchInput("mylist/77"),
+        )
+        assertEquals(
+            NicoParsedIntent.OpenSeries(88L),
+            NicoUrlParser.parseDirectSearchInput("series/88"),
+        )
+    }
 }

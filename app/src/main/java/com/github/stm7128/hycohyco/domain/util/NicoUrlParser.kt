@@ -62,6 +62,8 @@ sealed interface NicoParsedIntent {
  */
 object NicoUrlParser {
 
+    private val OFFICIAL_HOSTS = setOf("nicovideo.jp", "www.nicovideo.jp", "sp.nicovideo.jp")
+    private val MIRROR_HOSTS = setOf("nicovideo.gay", "www.nicovideo.gay", "sp.nicovideo.gay")
     private val URL_REGEX = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s]+""")
     private val EXACT_URL_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9+.-]*://\S+$""")
     private val VIDEO_ID_REGEX = Regex("""(?i)\b(sm\d+|so\d+|nm\d+|ss\d+)\b""")
@@ -95,13 +97,13 @@ object NicoUrlParser {
             return parseUrlString(trimmed)
         }
         EXACT_VIDEO_ID_REGEX.matchEntire(trimmed)?.let { return buildVideoIntent(it.value) }
-        EXACT_USER_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+        EXACT_USER_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.let(::parsePositiveLongId)?.let {
             return NicoParsedIntent.OpenUser(it)
         }
-        EXACT_MYLIST_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+        EXACT_MYLIST_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.let(::parsePositiveLongId)?.let {
             return NicoParsedIntent.OpenMylist(it)
         }
-        EXACT_SERIES_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.toLongOrNull()?.let {
+        EXACT_SERIES_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.let(::parsePositiveLongId)?.let {
             return NicoParsedIntent.OpenSeries(it)
         }
         return null
@@ -126,26 +128,20 @@ object NicoUrlParser {
             return buildVideoIntent(videoMatch.value)
         }
 
-        // 4. ユーザー ID 形式 ("user/12345" または "user:12345")
-        val userMatch = USER_ID_REGEX.find(textWithoutUrls)
-        if (userMatch != null) {
-            val uid = userMatch.groupValues[1].toLongOrNull()
-            if (uid != null) return NicoParsedIntent.OpenUser(uid)
-        }
+        // 4. ユーザー ID 形式 ("user/12345")
+        USER_ID_REGEX.findAll(textWithoutUrls)
+            .firstNotNullOfOrNull { parsePositiveLongId(it.groupValues[1]) }
+            ?.let { return NicoParsedIntent.OpenUser(it) }
 
         // 5. マイリスト ID 形式 ("mylist/12345")
-        val mylistMatch = MYLIST_ID_REGEX.find(textWithoutUrls)
-        if (mylistMatch != null) {
-            val mid = mylistMatch.groupValues[1].toLongOrNull()
-            if (mid != null) return NicoParsedIntent.OpenMylist(mid)
-        }
+        MYLIST_ID_REGEX.findAll(textWithoutUrls)
+            .firstNotNullOfOrNull { parsePositiveLongId(it.groupValues[1]) }
+            ?.let { return NicoParsedIntent.OpenMylist(it) }
 
         // 6. シリーズ ID 形式 ("series/12345")
-        val seriesMatch = SERIES_ID_REGEX.find(textWithoutUrls)
-        if (seriesMatch != null) {
-            val sid = seriesMatch.groupValues[1].toLongOrNull()
-            if (sid != null) return NicoParsedIntent.OpenSeries(sid)
-        }
+        SERIES_ID_REGEX.findAll(textWithoutUrls)
+            .firstNotNullOfOrNull { parsePositiveLongId(it.groupValues[1]) }
+            ?.let { return NicoParsedIntent.OpenSeries(it) }
 
         return null
     }
@@ -160,8 +156,8 @@ object NicoUrlParser {
         val isDefaultPort = uri.port == -1 || (scheme == "https" && uri.port == 443) || (scheme == "http" && uri.port == 80)
         if (!isDefaultPort) return null
         val host = uri.host?.lowercase() ?: return null
-        val isOfficial = host == "nicovideo.jp" || host.endsWith(".nicovideo.jp")
-        val isMirror = host == "nicovideo.gay" || host.endsWith(".nicovideo.gay")
+        val isOfficial = host in OFFICIAL_HOSTS
+        val isMirror = host in MIRROR_HOSTS
         if (!isOfficial && !isMirror && host != "nico.ms") return null
         val path = uri.rawPath.orEmpty()
         val query = uri.rawQuery.orEmpty()
@@ -215,18 +211,25 @@ object NicoUrlParser {
             if (path.startsWith("/series/")) {
                 return extractPositiveLongId(path.removePrefix("/series/"))?.let(NicoParsedIntent::OpenSeries)
             }
-            val segment = path.removePrefix("/").substringBefore("/")
-            return EXACT_VIDEO_ID_REGEX.matchEntire(segment)?.let {
-                buildVideoIntent(it.value, startPositionMs)
+            return extractExactVideoId(path.removePrefix("/"))?.let {
+                buildVideoIntent(it, startPositionMs)
             }
         }
 
         return null
     }
 
+    private fun extractSingleSegment(remainder: String): String? {
+        val trimmed = if (remainder.endsWith("/")) remainder.dropLast(1) else remainder
+        return trimmed.takeIf { it.isNotEmpty() && '/' !in it }
+    }
+
     private fun extractExactVideoId(remainder: String): String? =
-        remainder.substringBefore("/").substringBefore("?").takeIf { EXACT_VIDEO_ID_REGEX.matches(it) }
+        extractSingleSegment(remainder)?.takeIf { EXACT_VIDEO_ID_REGEX.matches(it) }
 
     private fun extractPositiveLongId(remainder: String): Long? =
-        remainder.substringBefore("/").substringBefore("?").toLongOrNull()?.takeIf { it > 0L }
+        extractSingleSegment(remainder)?.let(::parsePositiveLongId)
+
+    private fun parsePositiveLongId(raw: String): Long? =
+        raw.toLongOrNull()?.takeIf { it > 0L }
 }
