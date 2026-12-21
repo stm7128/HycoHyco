@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui
 
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -10,13 +11,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
+ * テーマ設定監視の失敗が自動再試行対象の一時的障害かどうかを判定する。
+ *
+ * `IOException`（DataStore 読込・I/O 障害）のみ自動復旧を試み、
+ * プログラム不整合等の通常例外は即座にエラー通知・手動再試行へ切り替える。
+ */
+internal fun isRetryableThemeObservationFailure(error: Throwable): Boolean = error is IOException
+
+/**
  * テーマ設定の厳格監視（`themeSettingsStrict`）と有限リトライ復旧を担うコーディネーター。
  *
  * - 初回読込失敗は [ThemeUiState.LoadError] へ遷移し、空設定を書き込まず手動再試行を待つ。
  * - 正常取得後の監視失敗では直近の [ThemeUiState.Success.settings] を維持し、
  *   完了済みフラグや初回草稿を破棄しない。
- * - 一時的な例外には上限回数・段階待機付きの自動再購読を行い、
- *   上限到達後は手動再試行可能な状態（[ThemeUiState.Success.observationError]）へ移る。
+ * - 自動リトライ対象は一時的な [IOException] に限定し、`Error` は捕捉せず伝播させる。
+ * - 正常値 1 件だけの受信では失敗回数をリセットせず、一定期間（[stableResetDurationMs]）の
+ *   安定受信後に次の障害が発生した場合のみ自動復旧回数をリセットする（常駐タイマー不使用）。
+ * - 上限到達後または対象外例外時は手動再試行可能な状態（[ThemeUiState.Success.observationError]）へ移る。
  * - 世代管理（`generation`）で古い購読結果・例外・終了通知を無効化する。
  */
 internal class MainThemeObserver(
@@ -26,11 +37,14 @@ internal class MainThemeObserver(
     private val firstLaunchState: MutableStateFlow<FirstLaunchUiState>,
     private val maxAutoRetryAttempts: Int = MAX_THEME_AUTO_RETRY_ATTEMPTS,
     private val autoRetryDelaysMs: List<Long> = THEME_AUTO_RETRY_DELAYS_MS,
+    private val stableResetDurationMs: Long = THEME_OBSERVATION_STABLE_RESET_MS,
+    private val monotonicTimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private var observationJob: Job? = null
     private var observationGeneration = 0L
     private var hasReceivedSettings = false
     private var autoRetryAttempt = 0
+    private var stableSinceMs: Long? = null
     private var isManualRetryInFlight = false
 
     val isObservationActive: Boolean
@@ -87,7 +101,9 @@ internal class MainThemeObserver(
     private fun startObservation(isManualRetry: Boolean) {
         val generation = ++observationGeneration
         if (isManualRetry) {
+            // 利用者の明示的な手動再試行または初回保存確認では新しい自動復旧サイクルを開始する
             autoRetryAttempt = 0
+            stableSinceMs = null
         }
         isManualRetryInFlight = isManualRetry
         observationJob?.cancel()
@@ -117,9 +133,9 @@ internal class MainThemeObserver(
                 return
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
+            } catch (e: Exception) {
                 if (generation != observationGeneration) return
-                val shouldRetry = handleObservationFailure()
+                val shouldRetry = handleObservationFailure(e)
                 if (!shouldRetry) return
                 val delayMs = autoRetryDelaysMs
                     .getOrElse(autoRetryAttempt - 1) { autoRetryDelaysMs.lastOrNull() ?: 0L }
@@ -132,7 +148,10 @@ internal class MainThemeObserver(
     }
 
     private fun handleSettingsEmission(settings: ThemeSettings) {
-        autoRetryAttempt = 0
+        // 正常値 1 件だけで失敗回数を消さず、安定継続の開始時刻のみ記録する
+        if (autoRetryAttempt > 0 && stableSinceMs == null) {
+            stableSinceMs = monotonicTimeMs()
+        }
         isManualRetryInFlight = false
         val current = (uiState.value as? ThemeUiState.Success)?.settings
         val effective = if (current?.isFirstLaunchCompleted == true && !settings.isFirstLaunchCompleted) {
@@ -152,8 +171,9 @@ internal class MainThemeObserver(
         }
     }
 
-    private fun handleObservationFailure(): Boolean {
+    private fun handleObservationFailure(error: Exception): Boolean {
         if (!hasReceivedSettings) {
+            stableSinceMs = null
             isManualRetryInFlight = false
             uiState.value = ThemeUiState.LoadError(
                 message = THEME_SETTINGS_LOAD_ERROR_MESSAGE,
@@ -161,7 +181,15 @@ internal class MainThemeObserver(
             )
             return false
         }
-        if (autoRetryAttempt < maxAutoRetryAttempts) {
+        val nowMs = monotonicTimeMs()
+        val lastStableMs = stableSinceMs
+        if (lastStableMs != null && nowMs - lastStableMs >= stableResetDurationMs) {
+            // 十分な安定期間を経過した後の独立した障害には新しい自動復旧機会を与える
+            autoRetryAttempt = 0
+        }
+        stableSinceMs = null
+
+        if (isRetryableThemeObservationFailure(error) && autoRetryAttempt < maxAutoRetryAttempts) {
             autoRetryAttempt++
             val current = uiState.value as? ThemeUiState.Success
             if (current != null && !current.isRetryingObservation) {
@@ -187,6 +215,7 @@ internal class MainThemeObserver(
     }
 
     private fun handleUnexpectedStreamCompletion() {
+        stableSinceMs = null
         isManualRetryInFlight = false
         if (!hasReceivedSettings) {
             uiState.value = ThemeUiState.LoadError(

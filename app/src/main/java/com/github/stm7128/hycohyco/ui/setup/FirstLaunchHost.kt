@@ -4,8 +4,15 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +22,7 @@ import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.FirstLaunchUiState
+import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.ThemeUiState
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.rememberInitialSplashBackgroundColor
@@ -55,31 +63,18 @@ fun ThemeStartupGate(
         }
 
         is ThemeUiState.Success -> {
+            val isInPip = LocalIsInPipMode.current
             val observationError = uiState.observationError
-            val content: @Composable () -> Unit = {
-                Crossfade(
-                    targetState = uiState.settings.isFirstLaunchCompleted,
-                    label = "FirstLaunchTransition",
-                ) { isCompleted ->
-                    if (isCompleted) {
-                        HycoTheme(themeSettings = uiState.settings) {
-                            mainContent(uiState.settings)
-                        }
-                    } else {
-                        FirstLaunchHost(
-                            persistedSettings = uiState.settings,
-                            firstLaunchState = firstLaunchState,
-                            gestureMode = gestureMode,
-                            onSelectDraftThemeMode = onSelectDraftThemeMode,
-                            onConfirm = onConfirmFirstLaunch,
-                        )
-                    }
-                }
-            }
-            if (observationError == null) {
-                content()
+            val showBanner = observationError != null && !isInPip
+            val consumedTopInsets = if (showBanner) {
+                WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
             } else {
-                Column(modifier = Modifier.fillMaxSize()) {
+                WindowInsets(0, 0, 0, 0)
+            }
+            // エラー有無で分岐位置を変えず、常に同一 Column / Box 位置に Crossfade を保持して
+            // 監視エラー発生・復旧時の画面ツリー破棄・再構築を防ぐ。
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (showBanner) {
                     HycoTheme(themeSettings = uiState.settings) {
                         ThemeObservationRetryBanner(
                             message = observationError,
@@ -88,8 +83,30 @@ fun ThemeStartupGate(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        content()
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .consumeWindowInsets(consumedTopInsets),
+                ) {
+                    Crossfade(
+                        targetState = uiState.settings.isFirstLaunchCompleted,
+                        label = "FirstLaunchTransition",
+                    ) { isCompleted ->
+                        if (isCompleted) {
+                            HycoTheme(themeSettings = uiState.settings) {
+                                mainContent(uiState.settings)
+                            }
+                        } else {
+                            FirstLaunchHost(
+                                persistedSettings = uiState.settings,
+                                firstLaunchState = firstLaunchState,
+                                gestureMode = gestureMode,
+                                onSelectDraftThemeMode = onSelectDraftThemeMode,
+                                onConfirm = onConfirmFirstLaunch,
+                            )
+                        }
                     }
                 }
             }

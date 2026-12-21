@@ -21,6 +21,9 @@ const val MAX_THEME_AUTO_RETRY_ATTEMPTS = 3
 /** 自動再購読の待機時間（ms）。無限・高頻度再購読を防ぐため有限の段階待機にする。 */
 val THEME_AUTO_RETRY_DELAYS_MS: List<Long> = listOf(500L, 1_500L, 3_000L)
 
+/** 正常値を受信した後に自動再試行回数をリセットするのに必要な安定継続時間（ms）。 */
+const val THEME_OBSERVATION_STABLE_RESET_MS = 30_000L
+
 /**
  * テーマおよびアプリ共通の UI 状態
  */
