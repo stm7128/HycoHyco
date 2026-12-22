@@ -114,4 +114,20 @@ class ReleaseLogSanitizationTest {
             assertTrue(body.contains("IOException"))
         }
     }
+
+    @Test
+    fun `JSON形式の引用符付き機密を途中切れとエスケープ引用符を含めて例外とスタックから除去する`() {
+        val written = mutableListOf<String>()
+        SafeLogConfig.isDebugBuild = true
+        SafeLogConfig.logSink = createAndroidLogSink { _, _, message -> written += message }
+        val cause = IOException("{\"accessRightKey\":\"ark\\\"secret-tail\", \"password\":\"unfinished-secret")
+        val error = IllegalStateException("outer", cause)
+        safeLogE("JsonTag", "payload", error)
+        assertEquals(1, written.size)
+        assertFalse(written.single().contains("ark"))
+        assertFalse(written.single().contains("secret-tail"))
+        assertFalse(written.single().contains("unfinished-secret"))
+        assertTrue(written.single().contains("\"accessRightKey\":\"[REDACTED]"))
+        assertTrue(written.single().contains("IOException"))
+    }
 }

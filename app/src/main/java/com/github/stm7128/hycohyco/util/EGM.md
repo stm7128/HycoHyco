@@ -5,7 +5,7 @@
 
 ## Interface
 - `[NetworkHelper.kt:NetworkHelper]` / `[NetworkHelper.kt:NetworkHelper.isWifiConnected]` — `ConnectivityManager` 経由で Wi-Fi / 有線 LAN 接続を判定する。
-- `[SafeLog.kt:SafeLogConfig]` / `[SafeLog.kt:createAndroidLogSink]` / `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogI]` / `[SafeLog.kt:safeLogW]` / `[SafeLog.kt:safeLogE]` — `SafeLogConfig.isDebugBuild` に応じてログ出力を制御し、`sanitizeLogText` で認証 Cookie（キー付き・クォート付き・生の `user_session_` 形式）・Bearer トークン・機密パラメータ・URL クエリをマスクする共通ログヘルパー。
+- `[SafeLog.kt:SafeLogConfig]` / `[SafeLog.kt:createAndroidLogSink]` / `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogI]` / `[SafeLog.kt:safeLogW]` / `[SafeLog.kt:safeLogE]` — `SafeLogConfig.isDebugBuild` に応じてログ出力を制御し、`sanitizeLogText` で認証 Cookie（キー付き・クォート付き・生の `user_session_` 形式）・Bearer トークン・機密パラメータ（JSON の引用符付きキーを含む）・URL クエリをマスクする共通ログヘルパー。
 - `[WebLoginCookies.kt:WebLoginCookieClearResult]` / `[WebLoginCookies.kt:WebLoginCookieClearQueue]` / `[WebLoginCookies.kt:executeCookieManagerClear]` / `[WebLoginCookies.kt:clearWebLoginCookies]` / `[WebLoginCookies.kt:awaitClearWebLoginCookies]` — 認証用 WebView の `CookieManager` 消去要求を直列化し、結果（`CLEARED` / `START_FAILED` / `COOKIES_REMAIN`）を通知するヘルパー。
 
 ## Invariants

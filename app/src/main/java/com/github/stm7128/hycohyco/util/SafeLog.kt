@@ -41,11 +41,16 @@ private val SENSITIVE_PARAM_REGEX = Regex(
     "(?i)\\b(token|postKey|deleteKey|nicoruKey|accessRightKey|password|secret|sessionId)\\s*([=:])\\s*(?:\"([^\"\\r\\n]+)\"|'([^'\\r\\n]+)'|([^\\s&;,\")']+))"
 )
 private val URL_QUERY_REGEX = Regex("(https?://[^\\s?#]+)\\?[^\\s#\"')]+")
+// 閉じ引用符がない例外断片も行末まで隠し、次のスタックフレームは残す。
+private val JSON_SENSITIVE_VALUE_REGEX = Regex(
+    """(?i)("(?:user_session|domand_bid|nicosid|cookie|authorization|token|postKey|deleteKey|nicoruKey|accessRightKey|password|secret|sessionId)"\s*:\s*")(?:\\[^\r\n]?|[^"\\\r\n])*+"""
+)
 
 /** ログ文字列から認証 Cookie・トークン・URL クエリをマスクする。 */
 internal fun sanitizeLogText(text: String): String {
     if (text.isEmpty()) return text
     return text
+        .replace(JSON_SENSITIVE_VALUE_REGEX) { "${it.groupValues[1]}[REDACTED]" }
         .replace(BEARER_TOKEN_REGEX, "Bearer [REDACTED]")
         .replace(SENSITIVE_COOKIE_REGEX) { match ->
             "${match.groupValues[1]}${match.groupValues[2]}[REDACTED]"
