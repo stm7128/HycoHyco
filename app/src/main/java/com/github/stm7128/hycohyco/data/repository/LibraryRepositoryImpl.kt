@@ -148,7 +148,7 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int =
         runIfDeleteScopeMatches(scope, 0) {
-            val deleted = deleteWatchHistoriesWithStats(videoIds, scope, dbHelper, playbackStatsRecorder)
+            val deleted = deleteWatchHistoriesWithStats(videoIds, scope, dbHelper, playbackStatsRecorder, ::matchesDeleteScope)
             if (deleted > 0) historyUpdateSignal.emit(Unit)
             deleted
         }
@@ -159,9 +159,9 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean =
         runIfDeleteScopeMatches(scope, false) {
-            clearAllWatchHistoryWithStats(scope, dbHelper, playbackStatsRecorder)
-            historyUpdateSignal.emit(Unit)
-            true
+            val cleared = clearAllWatchHistoryWithStats(scope, dbHelper, playbackStatsRecorder, ::matchesDeleteScope)
+            if (cleared) historyUpdateSignal.emit(Unit)
+            cleared
         }
 
     override suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long?): Boolean {

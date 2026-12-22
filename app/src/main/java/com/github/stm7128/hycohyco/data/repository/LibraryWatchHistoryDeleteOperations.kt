@@ -11,9 +11,11 @@ internal suspend fun deleteWatchHistoriesWithStats(
     scope: WatchHistoryDeleteScope,
     dbHelper: LibraryLocalDataSource,
     recorder: PlaybackStatsRecorder?,
+    matchesDeleteScope: (WatchHistoryDeleteScope) -> Boolean = { true },
 ): Int {
-    if (recorder == null) return dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId)
+    if (recorder == null) return if (matchesDeleteScope(scope)) dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId) else 0
     return recorder.deleteStatsForVideoIds(videoIds) { normalizedIds ->
+        if (!matchesDeleteScope(scope)) return@deleteStatsForVideoIds null
         dbHelper.deleteMergedWatchHistoriesAndStats(normalizedIds, scope.accountId)
     }
 }
@@ -23,10 +25,15 @@ internal suspend fun clearAllWatchHistoryWithStats(
     scope: WatchHistoryDeleteScope,
     dbHelper: LibraryLocalDataSource,
     recorder: PlaybackStatsRecorder?,
-) {
+    matchesDeleteScope: (WatchHistoryDeleteScope) -> Boolean = { true },
+): Boolean {
     if (recorder == null) {
+        if (!matchesDeleteScope(scope)) return false
         dbHelper.clearMergedWatchHistory(scope.accountId)
-    } else {
-        recorder.clearAllStats { dbHelper.clearMergedWatchHistoryAndStats(scope.accountId) }
+        return true
     }
+    return recorder.clearAllStats {
+        if (!matchesDeleteScope(scope)) return@clearAllStats null
+        dbHelper.clearMergedWatchHistoryAndStats(scope.accountId)
+    } != null
 }

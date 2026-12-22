@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -52,17 +53,18 @@ class LibraryRepositoryStatsDeletionTest {
         var deleteCalls = 0
         var clearCalls = 0
         var failDelete = false
+        var emptyHistory = false
 
         override fun deleteMergedWatchHistoriesAndStats(videoIds: Collection<String>, accountId: Long?): Int {
             deleteCalls++
             if (failDelete) throw IllegalStateException("DB削除失敗")
-            return videoIds.size
+            return if (emptyHistory) 0 else videoIds.size
         }
 
         override fun clearMergedWatchHistoryAndStats(accountId: Long?): Int {
             clearCalls++
             if (failDelete) throw IllegalStateException("DB削除失敗")
-            return 1
+            return if (emptyHistory) 0 else 1
         }
 
         override fun getAllWatchHistory(): List<WatchHistoryItem> = emptyList()
@@ -187,5 +189,86 @@ class LibraryRepositoryStatsDeletionTest {
         } finally {
             recorderScope.cancel()
         }
+    }
+
+    @Test
+    fun `保存待ち中のアカウント切替で単件と複数削除を拒否する`() = runTest {
+        verifyStaleDeletion(WatchHistoryDeleteScope(20L, 2L))
+    }
+
+    @Test
+    fun `保存待ち中の同一ID再ログインで全削除を拒否する`() = runTest {
+        verifyStaleDeletion(WatchHistoryDeleteScope(10L, 2L))
+    }
+
+    private suspend fun verifyStaleDeletion(next: WatchHistoryDeleteScope) = kotlinx.coroutines.coroutineScope {
+        val recorderScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val gate = CompletableDeferred<Unit>()
+        try {
+            val store = FakeStore().apply { addGate = gate }
+            val db = FakeLocalDataSource()
+            var time = 0L
+            val recorder = PlaybackStatsRecorder(
+                store, recorderScope, Dispatchers.Unconfined,
+                monotonicClockMs = { time }, wallClockMs = { baseWall + time }, zoneIdProvider = { tokyo },
+            )
+            recorder.openVideo("smSwitch", 60_000L)
+            recorder.onPlayingChanged(true)
+            time = 3_000L
+            val saveJob = launch(Dispatchers.Unconfined) { recorder.flushPendingDeltas() }
+            val original = WatchHistoryDeleteScope(10L, 1L)
+            var current = original
+            val single = async(Dispatchers.Unconfined) {
+                deleteWatchHistoriesWithStats(listOf("smSwitch"), original, db, recorder) { it == current }
+            }
+            val multiple = async(Dispatchers.Unconfined) {
+                deleteWatchHistoriesWithStats(listOf("smSwitch", "smOther"), original, db, recorder) { it == current }
+            }
+            val clear = async(Dispatchers.Unconfined) {
+                clearAllWatchHistoryWithStats(original, db, recorder) { it == current }
+            }
+            assertTrue(single.isActive && multiple.isActive && clear.isActive)
+            current = next
+            time = 4_000L
+            recorder.onSeek(0L)
+            gate.complete(Unit)
+            saveJob.join()
+            assertEquals(0, single.await())
+            assertEquals(0, multiple.await())
+            assertEquals(false, clear.await())
+            assertEquals(0, db.deleteCalls)
+            assertEquals(0, db.clearCalls)
+            time = 5_000L
+            recorder.flushPendingDeltas()
+            assertEquals(5_000L, store.added.flatten().sumOf { it.watchDurationMs })
+            assertEquals(1, store.added.flatten().sumOf { it.playCount })
+        } finally {
+            gate.complete(Unit)
+            recorderScope.cancel()
+        }
+    }
+
+    @Test
+    fun `履歴が0件でも有効な削除なら統計の保留差分を破棄する`() = runTest {
+        val db = FakeLocalDataSource().apply { emptyHistory = true }
+        val store = FakeStore()
+        var time = 0L
+        val recorder = PlaybackStatsRecorder(
+            store, backgroundScope, Dispatchers.Unconfined,
+            monotonicClockMs = { time }, wallClockMs = { baseWall + time },
+        )
+        val scope = WatchHistoryDeleteScope(10L, 1L)
+        recorder.openVideo("smZero", 60_000L)
+        recorder.onPlayingChanged(true)
+        time = 3_000L
+        assertEquals(0, deleteWatchHistoriesWithStats(listOf("smZero"), scope, db, recorder) { it == scope })
+        recorder.flushPendingDeltas()
+        assertTrue(store.added.isEmpty())
+        time = 6_000L
+        assertTrue(clearAllWatchHistoryWithStats(scope, db, recorder) { it == scope })
+        recorder.flushPendingDeltas()
+        assertTrue(store.added.isEmpty())
+        assertEquals(1, db.deleteCalls)
+        assertEquals(1, db.clearCalls)
     }
 }

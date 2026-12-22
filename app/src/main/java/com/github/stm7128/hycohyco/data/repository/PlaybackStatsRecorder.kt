@@ -133,11 +133,11 @@ class PlaybackStatsRecorder(
 
     /**
      * 履歴 DB 削除と統計 DB 削除を一体で実行するコールバックを保存処理に対して直列化する。
-     * DB 削除成功後にのみ保留差分を破棄し、失敗・待機キャンセル時は統計側の状態を変更しない。
+     * コールバックの null は対象世代の失効を示す。DB 削除成功後にのみ保留差分を破棄し、失敗・待機キャンセル時は統計側の状態を変更しない。
      */
     suspend fun deleteStatsForVideoIds(
         videoIds: Collection<String>,
-        deleteDatabaseRows: suspend (List<String>) -> Int,
+        deleteDatabaseRows: suspend (List<String>) -> Int?,
     ): Int {
         val normalizedIds = videoIds.asSequence()
             .map { it.trim() }
@@ -148,7 +148,7 @@ class PlaybackStatsRecorder(
         return persistMutex.withLock {
             val deleted = withContext(NonCancellable + ioDispatcher) {
                 deleteDatabaseRows(normalizedIds)
-            }
+            } ?: return@withLock 0
             synchronized(stateLock) {
                 tracker.onStatsDeleted(normalizedIds.toSet(), nowSample())
             }
@@ -158,14 +158,14 @@ class PlaybackStatsRecorder(
     }
 
     /** 統計全件を削除し、全保留差分を破棄して再生継続分を再計測する。 */
-    suspend fun clearAllStats(): Int = clearAllStats { store.clearAll() }
+    suspend fun clearAllStats(): Int = checkNotNull(clearAllStats { store.clearAll() })
 
-    /** 履歴全件削除と統計全件削除を一体で実行するコールバックを保存処理に対して直列化する。 */
-    suspend fun clearAllStats(deleteDatabaseRows: suspend () -> Int): Int =
+    /** 全件削除を保存処理と直列化する。世代失効による中止は null、正常終了は削除件数を返す。 */
+    suspend fun clearAllStats(deleteDatabaseRows: suspend () -> Int?): Int? =
         persistMutex.withLock {
             val deleted = withContext(NonCancellable + ioDispatcher) {
                 deleteDatabaseRows()
-            }
+            } ?: return@withLock null
             synchronized(stateLock) {
                 tracker.onStatsDeleted(null, nowSample())
             }
