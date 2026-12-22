@@ -107,6 +107,7 @@ class PlayerViewModel(
         forceOffline: Boolean = false,
         initialPositionMs: Long? = null,
         queueMode: PlaybackStartQueueMode = PlaybackStartQueueMode.CLEAR_AUTO_AND_PLAYLIST,
+        isRetry: Boolean = false,
     ) {
         cancelPlaybackScopedJobs()
         sleepTimerManager?.clearPendingVideoEndStop()
@@ -126,6 +127,7 @@ class PlayerViewModel(
             targetTitle = _uiState.value.queueVideoSummaries[videoId]?.title.orEmpty(),
             targetArtist = _uiState.value.queueVideoSummaries[videoId]?.ownerName.orEmpty(),
             desiredPlayWhenReady = true,
+            isRetry = isRetry,
         )
         playJob = scope.launch {
             seriesCountdownJob?.cancel()

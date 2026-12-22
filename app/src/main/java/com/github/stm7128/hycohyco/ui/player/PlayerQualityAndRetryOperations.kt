@@ -136,6 +136,7 @@ fun PlayerViewModel.retryCurrentVideo(context: Context? = null) {
         forceOffline = saved.forceOffline,
         initialPositionMs = resumePositionMs,
         queueMode = PlaybackStartQueueMode.KEEP_EXISTING,
+        isRetry = true,
     )
 }
 

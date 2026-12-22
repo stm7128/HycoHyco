@@ -39,6 +39,7 @@ interface PlaybackEngine {
         targetTitle: String = "",
         targetArtist: String = "",
         desiredPlayWhenReady: Boolean = true,
+        isRetry: Boolean = false,
     ) {}
     fun abortTransition(transitionToken: Long) {}
     /** PiP 表示用の `(isPlaying, isControlActive)` を返す。 */

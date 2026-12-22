@@ -31,18 +31,14 @@ import java.util.UUID
 class LibraryRepositoryImpl private constructor(
     private val dbHelper: LibraryLocalDataSource,
     private val accountSessionTracker: AccountSessionTracker? = null,
+    private val playbackStatsRecorder: PlaybackStatsRecorder? = null,
 ) : LibraryRepository, WatchHistoryLocalProgressStore {
-
-    constructor(
-        dbHelper: HycoDatabaseHelper,
-        accountSessionTracker: AccountSessionTracker? = null,
-    ) : this(HycoLibraryLocalDataSource(dbHelper), accountSessionTracker)
+    constructor(dbHelper: HycoDatabaseHelper, accountSessionTracker: AccountSessionTracker? = null, playbackStatsRecorder: PlaybackStatsRecorder? = null) :
+        this(HycoLibraryLocalDataSource(dbHelper), accountSessionTracker, playbackStatsRecorder)
 
     internal companion object {
-        fun createForTesting(
-            localDataSource: LibraryLocalDataSource,
-            accountSessionTracker: AccountSessionTracker? = null,
-        ): LibraryRepositoryImpl = LibraryRepositoryImpl(localDataSource, accountSessionTracker)
+        fun createForTesting(localDataSource: LibraryLocalDataSource, accountSessionTracker: AccountSessionTracker? = null, playbackStatsRecorder: PlaybackStatsRecorder? = null): LibraryRepositoryImpl =
+            LibraryRepositoryImpl(localDataSource, accountSessionTracker, playbackStatsRecorder)
     }
 
     // データの変更を購読者へ即座に通知するためのシグナル Flow
@@ -153,6 +149,7 @@ class LibraryRepositoryImpl private constructor(
     override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int =
         runIfDeleteScopeMatches(scope, 0) {
             val deleted = dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId)
+            playbackStatsRecorder?.deleteStatsForVideoIds(videoIds)
             if (deleted > 0) historyUpdateSignal.emit(Unit)
             deleted
         }
@@ -164,6 +161,7 @@ class LibraryRepositoryImpl private constructor(
     override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean =
         runIfDeleteScopeMatches(scope, false) {
             dbHelper.clearMergedWatchHistory(scope.accountId)
+            playbackStatsRecorder?.clearAllStats()
             historyUpdateSignal.emit(Unit)
             true
         }

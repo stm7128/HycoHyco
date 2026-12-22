@@ -65,7 +65,7 @@ class HycoPlaybackServiceMediaControllerAndroidTest {
 
             // 1. 実 QueueAwareSessionPlayer インスタンスでの 4 位置一致確認
             instrumentation.runOnMainSync {
-                val directWrapper = QueueAwareSessionPlayer(playbackManager.exoPlayer, bridge, playbackManager)
+                val directWrapper = QueueAwareSessionPlayer(playbackManager.exoPlayer, bridge, playbackManager.sessionControlDelegate)
                 try {
                     verifyQueueMatrix(bridge, owner) {
                         val cmds = directWrapper.availableCommands

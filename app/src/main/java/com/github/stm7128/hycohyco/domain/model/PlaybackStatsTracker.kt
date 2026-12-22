@@ -109,6 +109,28 @@ class PlaybackStatsTracker(
         tryRecordShortCompletion(sample)
     }
 
+    /**
+     * 視聴統計の削除時に呼ぶ。未保存差分から対象動画（null は全件）を除去し、
+     * 現在計測中の動画が対象なら削除時点から再生時間・回数カウントをやり直す。
+     */
+    fun onStatsDeleted(videoIds: Set<String>?, sample: PlaybackStatsClockSample) {
+        flushElapsed(sample)
+        val normalizedIds = videoIds?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+        if (normalizedIds == null) {
+            pendingDeltas.clear()
+        } else {
+            pendingDeltas.keys.removeAll { it.videoId in normalizedIds }
+        }
+        val activeId = activeVideoId ?: return
+        if (normalizedIds == null || activeId in normalizedIds) {
+            cumulativePlayedMs = 0L
+            countedInSession = false
+            shortCompletionEligible = false
+            shortCompletionAnchorPositionMs = 0L
+            playedSinceShortStartReset = false
+        }
+    }
+
     /** 停止・解放・切替開始時に現在のセッションを閉じる。 */
     fun closeSession(sample: PlaybackStatsClockSample) {
         flushElapsed(sample)

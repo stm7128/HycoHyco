@@ -45,6 +45,7 @@ internal open class TestPlaybackEngine(
         targetTitle: String,
         targetArtist: String,
         desiredPlayWhenReady: Boolean,
+        isRetry: Boolean,
     ) {
         isTransitioning = true
         lastTransitionToken = transitionToken
