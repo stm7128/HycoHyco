@@ -10,9 +10,10 @@
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
 - `[HycoDatabasePlaylistOps.kt:appendOrUpdatePlaylistItem]`: プレイリスト追加時の `MAX(order_index) + 1` 採番と挿入を単一 SQLite トランザクションで実行する（既存項目再追加時は既存順序を保持）。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴をまとめて復元する。
+- `[PlaybackStatsDao.kt:PlaybackStatsDao]`: 視聴統計テーブル (`playback_stats_daily`) の DAO。`addDeltas()`, `getTotalsByPeriod()`, `deleteByVideoIds()`, `clearAll()` および `Companion.createTable()` を提供する。
 
 ## Invariants
-- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `8` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key`、v7 で `downloaded_videos.reservation_id`、v8 で視聴履歴同期用 3 テーブルと `watch_history.content_type` を追加）。
+- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `9` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key`、v7 で `downloaded_videos.reservation_id`、v8 で視聴履歴同期用 3 テーブルと `watch_history.content_type`、v9 で既存履歴と独立した `playback_stats_daily` を追加）。
 - `[HycoDatabaseHelper.kt:onConfigure]` で WAL と外部キー検査を有効化する。`[HycoDatabaseMigrations.kt:onUpgrade]` は未追加のカラムだけを追加し、SQL エラーを `SQLiteOpenHelper` へ伝播させて移行をロールバックする。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
 - `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、同じトランザクションで既存レコードのカウンター値を読み出し、引き継いで保存する。
@@ -29,5 +30,6 @@
 - `[DownloadDao.kt:DownloadDao]`: 書き込み・更新・削除操作のたびに `changeNotifier` (`MutableSharedFlow<Unit>`) へ `tryEmit(Unit)` で変更通知を発行する。
 
 ## Verification
+- `[PlaybackStatsDao.kt:PlaybackStatsDao]`: SQLite 3.24 以降の `ON CONFLICT DO UPDATE` を使わず、`INSERT OR IGNORE` と加算 `UPDATE` を同一トランザクションで実行する。`watch_history` とは独立しておりアカウント ID は保持しない。
 - `[WatchHistorySyncStateDao.kt:WatchHistorySyncStateDao]`・`[WatchHistorySyncDao.kt:WatchHistorySyncDao]`: SQLite 3.24 以降の `ON CONFLICT DO UPDATE` を使わず、`INSERT OR IGNORE` と `account_id` 条件付き `UPDATE` を同一トランザクションで実行して既存列を保持する（API 26 以降の旧 SQLite 互換）。`[WatchHistorySyncRecordCodec.kt:upsertImportedWatchHistoryRow]` 等が取り込み行の挿入・欠損補完・差分判定を担う。
 - Run: `./gradlew assembleDebug`

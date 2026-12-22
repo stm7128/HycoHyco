@@ -136,6 +136,7 @@
 | `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
 | `data/local/db/WatchHistorySyncRecordCodec.kt` | 取り込み視聴履歴レコードの挿入・欠損補完マージ・差分比較ヘルパー |
 | `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
+| `data/local/db/PlaybackStatsDao.kt` | 日別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・削除 DAO（DB v8→v9） |
 | `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
 | `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
 | `data/sync/WatchHistoryAutoSyncCoordinator.kt` | 起動時同期・アカウント切替時の予約整合・設定変更反映を統括するコーディネーター |
@@ -230,6 +231,8 @@
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |
+| `PlaybackStatsModels.kt` | 視聴統計の計測時刻・日別差分・期間別合計ドメインモデル（アカウント ID 非保持） |
+| `PlaybackStatsTracker.kt` | 単調時計・日付境界分割・5 秒／短尺完了ルールを扱う純粋 Kotlin 視聴統計集計器 |
 | `WatchHistorySyncModels.kt` | アカウント別取り込み履歴レコード・同期間隔・状態・進捗・結果サマリモデル |
 | `WatchHistoryMerger.kt` | 端末共通履歴とアカウント別取り込み履歴の純粋統合規則（一覧・再開位置共通） |
 | `WatchHistoryQuery.kt` | 端末視聴履歴の検索・5軸絞り込み・10種並び替え条件モデル |
@@ -257,6 +260,7 @@
 | `domain/repository/DownloadRepository.kt` | オフライン保存一覧・容量・削除契約 |
 | `domain/repository/InteractionRepository.kt` | いいね・コメント・ニコる・フォロー・クラウド履歴契約 |
 | `domain/repository/LibraryRepository.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴契約 |
+| `domain/repository/PlaybackStatsStore.kt` | 日別・動画別視聴統計の差分加算・期間集計・削除保存契約 |
 | `domain/repository/WatchHistorySyncRepository.kt` | クラウド視聴履歴の取り込み・差分同期・設定管理契約 |
 | `domain/repository/WatchHistorySyncScheduler.kt` | 視聴履歴の定期同期予約・解除契約および自動同期ポリシー |
 | `domain/repository/ThemeRepository.kt` | テーマ・初期ホームタブ設定契約 |

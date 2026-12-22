@@ -21,13 +21,14 @@ class HycoDatabaseHelper(
 
     companion object {
         const val DATABASE_NAME = "hycohyco_library.db"
-        const val DATABASE_VERSION = 8
+        const val DATABASE_VERSION = 9
 
         // テーブル名
         const val TABLE_WATCH_HISTORY = HycoDatabaseMigrations.TABLE_WATCH_HISTORY
         const val TABLE_PLAYLISTS = HycoDatabaseMigrations.TABLE_PLAYLISTS
         const val TABLE_PLAYLIST_ITEMS = HycoDatabaseMigrations.TABLE_PLAYLIST_ITEMS
         const val TABLE_SEARCH_HISTORY = HycoDatabaseMigrations.TABLE_SEARCH_HISTORY
+        const val TABLE_PLAYBACK_STATS_DAILY = HycoDatabaseMigrations.TABLE_PLAYBACK_STATS_DAILY
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
