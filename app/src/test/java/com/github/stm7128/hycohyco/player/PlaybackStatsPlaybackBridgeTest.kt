@@ -88,4 +88,82 @@ class PlaybackStatsPlaybackBridgeTest {
         recorder.flushPendingDeltas()
         assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smB", 5_000L, 1), store.added.last().single())
     }
+
+    @Test
+    fun `切替失敗時は旧区間を閉じて失敗先へ付け替えず旧動画の時間だけ保存する`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val store = CollectingStore()
+        var monotonic = 0L
+        var wall = baseWall
+        val recorder = PlaybackStatsRecorder(
+            store = store,
+            scope = scope,
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { monotonic },
+            wallClockMs = { wall },
+            zoneIdProvider = { tokyo },
+        )
+        val bridge = PlaybackStatsPlaybackBridge(recorder)
+
+        bridge.beginTransition("smA", isRetry = false)
+        bridge.prepareVideo("smA", 60_000L, 0L)
+        bridge.onPlayingChanged(true)
+        monotonic += 3_000L
+        wall += 3_000L
+
+        // 切替先の準備に失敗し prepareVideo が呼ばれないまま中断・停止する
+        bridge.beginTransition("smB", isRetry = false)
+        bridge.onError()
+        bridge.closeSession()
+        recorder.flushPendingDeltas()
+        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0))), store.added)
+
+        // 失敗後は計測対象がなく、再生イベントだけでは新しい計測を始めない
+        bridge.onPlayingChanged(true)
+        monotonic += 5_000L
+        wall += 5_000L
+        bridge.onPlayingChanged(false)
+        recorder.flushPendingDeltas()
+        assertEquals(1, store.added.size)
+    }
+
+    @Test
+    fun `アカウント切替で停止した計測は旧動画を閉じ切替だけでは回数を加算しない`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val store = CollectingStore()
+        var monotonic = 0L
+        var wall = baseWall
+        val recorder = PlaybackStatsRecorder(
+            store = store,
+            scope = scope,
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { monotonic },
+            wallClockMs = { wall },
+            zoneIdProvider = { tokyo },
+        )
+        val bridge = PlaybackStatsPlaybackBridge(recorder)
+
+        bridge.beginTransition("smA", isRetry = false)
+        bridge.prepareVideo("smA", 60_000L, 0L)
+        bridge.onPlayingChanged(true)
+        monotonic += 3_000L
+        wall += 3_000L
+        // アカウント切替に伴う停止・解放で旧動画の計測を終了する
+        bridge.closeSession()
+        recorder.flushPendingDeltas()
+        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0))), store.added)
+
+        // 切替後の新規再生は別セッションとして計測し、2 秒では回数を加算しない
+        bridge.beginTransition("smA", isRetry = false)
+        bridge.prepareVideo("smA", 60_000L, 0L)
+        bridge.onPlayingChanged(true)
+        monotonic += 2_000L
+        wall += 2_000L
+        bridge.onPlayingChanged(false)
+        recorder.flushPendingDeltas()
+        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 2_000L, 0), store.added.last().single())
+        assertEquals(0, store.added.flatten().sumOf { it.playCount })
+    }
 }

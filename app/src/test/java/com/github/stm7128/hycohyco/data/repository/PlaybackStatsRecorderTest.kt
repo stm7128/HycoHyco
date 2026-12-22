@@ -228,6 +228,29 @@ class PlaybackStatsRecorderTest {
     }
 
     @Test
+    fun `保存失敗後に削除すると復元された保留差分は復活せず削除後から再計測する`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val harness = createHarness(scope, dispatcher)
+        val recorder = harness.recorder
+        recorder.openVideo("smFailSaveDelete", 60_000L)
+        recorder.onPlayingChanged(true)
+        harness.advance(6_000L)
+
+        harness.store.failNextAdd = true
+        recorder.flushPendingDeltas()
+        assertTrue(harness.store.added.isEmpty())
+
+        assertEquals(1, recorder.deleteStatsForVideoIds(listOf("smFailSaveDelete")) { 1 })
+        harness.advance(5_000L)
+        recorder.flushPendingDeltas()
+        assertEquals(
+            listOf(listOf(delta(LocalDate.of(2026, 12, 22), "smFailSaveDelete", 5_000L, 1))),
+            harness.store.added,
+        )
+    }
+
+    @Test
     fun `Mutex待機中の削除キャンセルはDB削除と保留差分破棄を行わない`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)

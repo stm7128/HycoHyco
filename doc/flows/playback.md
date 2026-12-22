@@ -32,8 +32,33 @@
 - [PlaybackQueueBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackQueueBridgeTest.kt)・[PlaybackQueueBridgeDispatchTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackQueueBridgeDispatchTest.kt)・[PlayerQueueBridgeLifecycleTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerQueueBridgeLifecycleTest.kt)・[PlayerQueueBridgeRaceTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerQueueBridgeRaceTest.kt) で、所有者交代・並行更新・外部再生中の異なる可否通知やキュー編集・通常開始とショート開始の順序逆転・同一キュー構成での通常復帰・外部停止・スキップ可否とハンドラ取得の整合・再入・アカウント切替・スコープ取消を確認する。
 - [QueueAwareSessionPlayerVirtualDiffTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/service/QueueAwareSessionPlayerVirtualDiffTest.kt) と [HycoWidgetUpdaterTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/widget/HycoWidgetUpdaterTest.kt) で通知の差分とウィジェット同期を確認する。
 - [ShortsPageRaceAndCacheTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageRaceAndCacheTest.kt) と [SharedEnginePlaybackSwitchTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/SharedEnginePlaybackSwitchTest.kt) で、A→B→C 連続遷移の遅延応答・先読みキャッシュ隔離・履歴失敗継続・共有再生エンジン上の速度/リピート退避復帰と外部停止を確認する。自動先読みの開始前に応答を保留し、取得開始を確認してからアカウントを切り替え、旧応答の返却と旧 Job の終了後にキャッシュを検査する。
-- [PlaybackStatsRecorderTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTest.kt) で保存失敗後の再試行・キャンセル再送出・保存中の削除直列化と再計測・全削除・削除 DB 失敗時の保留維持・Mutex 待機キャンセルを、[PlaybackStatsRecorderTickerTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTickerTest.kt) で仮想時間による定期保存ジョブの開始・停止・再開と失敗再試行を、[LibraryRepositoryStatsDeletionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryStatsDeletionTest.kt) で履歴削除失敗時の保留維持と Mutex 待機キャンセルを、[PlaybackStatsPlaybackBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridgeTest.kt) で同一動画の再試行／再準備と明示的な開き直し／別動画切替の区切りを、[LibraryRepositoryWatchHistorySessionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryWatchHistorySessionTest.kt) で端末履歴削除への連動と取り込み分のみ削除の非連動を、[ShortsPlaybackStatsRetryTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPlaybackStatsRetryTest.kt) でショート再試行の5秒到達前後の重複防止を確認する。
+- [PlaybackStatsTrackerTest](../../app/src/test/java/com/github/stm7128/hycohyco/domain/model/PlaybackStatsTrackerTest.kt) で 2 倍速でも実時間 10 秒・1 回、2 秒スキップで 2 秒・0 回、3 秒＋一時停止＋2 秒で 5 秒・1 回、A→B→A と明示的な開き直しの再カウント、ID 不明時の非流用、日跨ぎ分割と午前0時ちょうどの翌日計上、壁時計急変・単調時計逆行の非増減、保存失敗復元を、[PlaybackStatsShortVideoTest](../../app/src/test/java/com/github/stm7128/hycohyco/domain/model/PlaybackStatsShortVideoTest.kt) で 5 秒未満の自然終了・初回ループ 1 回、末尾シーク／途中開始の非加算、後確定した尺と 250ms 以下の再評価を確認する。
+- [PlaybackStatsRecorderTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTest.kt) で保存失敗後の再試行・キャンセル再送出・保存中の削除直列化と再計測・保存失敗後の削除で保留差分が復活しないこと・全削除・削除 DB 失敗時の保留維持・Mutex 待機キャンセルを、[PlaybackStatsRecorderTickerTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTickerTest.kt) で仮想時間による定期保存ジョブの開始・停止・再開と失敗再試行を、[LibraryRepositoryStatsDeletionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryStatsDeletionTest.kt) で履歴削除失敗時の保留維持、Mutex 待機キャンセル、保存待ち中のアカウント切替・同一 ID 再ログインによる削除拒否、履歴 0 件の正常削除時の保留破棄を、[PlaybackStatsPlaybackBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridgeTest.kt) で同一動画の再試行／再準備と明示的な開き直し／別動画切替の区切り、切替失敗時に旧区間だけ保存して失敗先へ付け替えないこと、アカウント切替停止で旧計測を閉じ切替だけでは回数を加算しないことを、[LibraryRepositoryWatchHistorySessionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryWatchHistorySessionTest.kt) で端末履歴削除への連動と取り込み分のみ削除の非連動を、[ShortsPlaybackStatsRetryTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPlaybackStatsRetryTest.kt) でショート再試行の5秒到達前後の重複防止を確認する。
 - [HycoPlaybackServiceMediaControllerAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) は端末用。NEXT が有効になってから要求し、実際のコールバックを待つ。通知、ロック画面、PiP、Bluetooth、HyperOS の表示と連続操作は別途実機で確認する。
+
+## 端末での確認手順
+
+Debug APK（アプリケーション ID `com.github.stm7128.hycohyco.debug`）をインストールし、端末ローカル日付を記録してから確認する。統計は `playback_stats_daily` に日付・動画 ID・ミリ秒・回数を整数で保存する。時間は再生・バッファ・シークにより数秒ずれるため、目安の範囲で照合する。
+
+1. アプリを強制停止し、DB を取得して基準値を控える。WAL を含めるため DB・WAL・SHM を同じローカルディレクトリへ取り出す。
+
+   ```bash
+   adb shell am force-stop com.github.stm7128.hycohyco.debug
+   mkdir -p stats-db
+   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db > stats-db/hycohyco_library.db
+   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db-wal > stats-db/hycohyco_library.db-wal
+   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db-shm > stats-db/hycohyco_library.db-shm
+   python3 -c "import sqlite3; c=sqlite3.connect('stats-db/hycohyco_library.db'); print(*c.execute('SELECT watch_date, video_id, watch_duration_ms, play_count FROM playback_stats_daily ORDER BY watch_date, video_id'), sep='\\n')"
+   ```
+
+2. 通常動画 A を開き、約 10 秒再生して一時停止し、戻る。今日の A の行が視聴時間 +約 10 秒、再生回数 +1 になる。次に A を開き直して約 2 秒で戻ると、視聴時間 +約 2 秒、再生回数は増えない。
+3. 短尺（5 秒未満）のショートを開き、ループを 2 回以上跨ぐまで再生する。今日の動画 ID の行の視聴時間が実再生時間だけ増え、再生回数は +1 のみ。末尾へシークして終了しただけの別ショートは再生回数 +0。
+4. オフライン保存済み動画を開き約 6 秒再生して停止する。通常再生と同じ動画 ID の行に視聴時間 +約 6 秒、再生回数 +1 が加算される。
+5. 通常動画 A を再生したままホームへ戻り（バックグラウンド再生）、約 6 秒後にアプリへ戻る。バックグラウンド中も再生していた実時間が加算され、再生回数は 1 セッションで +1 のみ。通知から一時停止した待機時間は加算されない。
+6. A を約 3 秒再生して画面回転・PiP 移行・画質変更を行い、さらに約 2 秒再生する。A の視聴時間 +約 5 秒、再生回数 +1 で重複しない。
+7. プロセス再起動: A を約 6 秒再生して一時停止し、アプリを強制停止して再度起動し、A を約 6 秒再生する。視聴時間 +約 12 秒、再生回数 +2 になる（再起動後の新規再生は別セッション）。
+8. 履歴削除: 端末視聴履歴から A を単件削除すると `playback_stats_daily` の A の行が消える。A を再生したまま削除し、その後約 2 秒で停止すると削除前の分は復活せず削除後 +約 2 秒・再生回数 +0 だけが残る。さらに約 3 秒再生すると再生回数 +1。端末履歴の全削除ではテーブルが空になる。取り込み履歴のみの削除やクラウド同期では統計が変化しない。
+9. アカウント切替: A を約 3 秒再生してアカウント切替（再生停止）し、統計を確認すると A の視聴時間 +約 3 秒・再生回数 +0。切替後に A を約 2 秒再生しても再生回数は +0、約 5 秒再生した場合に +1。統計行にアカウント ID はなく、別アカウントの再生分も同じ行へ合算される。
 
 ## ショートの端末履歴
 

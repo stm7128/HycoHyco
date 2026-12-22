@@ -49,3 +49,4 @@
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
+- `PlaybackStatsRecorderTest` で保存失敗後の再試行・キャンセル再送出・保存中の削除直列化・保存失敗後の削除で保留差分が復活しないこと・削除 DB 失敗時の保留維持・Mutex 待機キャンセルを、`LibraryRepositoryStatsDeletionTest` で履歴削除失敗・Mutex 待機キャンセル・保存待ち中のアカウント切替／同一 ID 再ログインによる削除拒否・履歴 0 件の正常削除を確認する。
