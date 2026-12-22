@@ -23,7 +23,6 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -keep class io.ktor.** { *; }
--keep class okhttp3.** { *; }
 
 # 3. AndroidX Media3 / ExoPlayer
 -dontwarn androidx.media3.**
