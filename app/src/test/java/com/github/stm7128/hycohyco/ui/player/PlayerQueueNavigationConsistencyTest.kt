@@ -29,8 +29,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -102,7 +102,8 @@ class PlayerQueueNavigationConsistencyTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `P02_P15_PlayerViewModelキュー更新がBridgeへ反映されショート再生開始で通常キューがクリアされる`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        // backgroundScope 上の通知購読を同じテストスケジューラーで実行し、各操作後に現在分だけ処理する。
+        val scope = CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler))
         val bridge = PlaybackQueueBridge()
         val videoRepo = FakeNavVideoRepo()
         val libRepo = FakeNavLibraryRepo()
@@ -130,12 +131,12 @@ class PlayerQueueNavigationConsistencyTest {
             origin = PlaybackQueueOrigin.PLAYLIST,
         )!!
         playerVm.playQueueWithPlan(plan)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = true), bridge.availability.value)
 
         // キュー先頭へ移動すると canSkipPrevious=false へ即時再計算
         playerVm.moveQueueItem(1, 0)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(isQueueActive = true, canSkipPrevious = false, canSkipNext = true), bridge.availability.value)
 
         // ショート画面の再生開始で残留していた通常キュー操作を無効化する (P15)
@@ -151,15 +152,15 @@ class PlayerQueueNavigationConsistencyTest {
             playbackQueueBridge = bridge,
         )
         shortsVm.openShortById("ss1", context = null)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
 
         // 再び通常プレイヤーでキュー再生→終了すると Bridge が無効化される
         playerVm.playQueueWithPlan(plan)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(bridge.availability.value.isQueueActive)
         playerVm.closePlayer()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
     }
 
