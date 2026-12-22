@@ -44,7 +44,8 @@ class PlaybackStatsTracker(
         lastPlayingSample = null
         cumulativePlayedMs = 0L
         countedInSession = false
-        shortCompletionEligible = normalizedId != null && startPositionMs <= START_POSITION_TOLERANCE_MS
+        shortCompletionEligible =
+            normalizedId != null && isStartPosition(startPositionMs, activeDurationMs)
         playedSinceShortStartReset = false
     }
 
@@ -80,7 +81,7 @@ class PlaybackStatsTracker(
     fun onSeek(targetPositionMs: Long, sample: PlaybackStatsClockSample) {
         flushElapsed(sample)
         if (activeVideoId == null) return
-        if (targetPositionMs <= START_POSITION_TOLERANCE_MS) {
+        if (isStartPosition(targetPositionMs, activeDurationMs)) {
             shortCompletionEligible = true
             playedSinceShortStartReset = false
         } else {
@@ -166,16 +167,22 @@ class PlaybackStatsTracker(
         lastPlayingSample = sample
         val zoneId = zoneIdProvider()
         val segments = splitByLocalDate(elapsedMs, sample.wallEpochMs, zoneId)
+        var cursorEpochMs = sample.wallEpochMs - elapsedMs
         for ((date, durationMs) in segments) {
             if (durationMs <= 0L) continue
             val entry = pendingDeltas.getOrPut(DailyKey(date, videoId)) { MutableDelta() }
             entry.watchDurationMs += durationMs
+            val previousPlayedMs = cumulativePlayedMs
             cumulativePlayedMs += durationMs
             playedSinceShortStartReset = true
             if (!countedInSession && cumulativePlayedMs >= PLAY_COUNT_THRESHOLD_MS) {
-                entry.playCount += 1
+                val msToThreshold = (PLAY_COUNT_THRESHOLD_MS - previousPlayedMs).coerceAtLeast(0L)
+                val thresholdDate = toLocalDate(cursorEpochMs + msToThreshold, zoneId)
+                val countEntry = pendingDeltas.getOrPut(DailyKey(thresholdDate, videoId)) { MutableDelta() }
+                countEntry.playCount += 1
                 countedInSession = true
             }
+            cursorEpochMs += durationMs
         }
     }
 
@@ -213,6 +220,15 @@ class PlaybackStatsTracker(
             remainingMs -= untilMidnightMs
         }
         return segments
+    }
+
+    private fun isStartPosition(positionMs: Long, durationMs: Long): Boolean {
+        val toleranceMs = if (durationMs in 1L..START_POSITION_TOLERANCE_MS) {
+            0L
+        } else {
+            START_POSITION_TOLERANCE_MS
+        }
+        return positionMs <= toleranceMs
     }
 
     private fun toLocalDate(epochMs: Long, zoneId: ZoneId): LocalDate =

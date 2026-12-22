@@ -280,4 +280,59 @@ class PlaybackStatsTrackerTest {
             tracker.drainPendingDeltas(),
         )
     }
+
+    @Test
+    fun `累計5秒の到達時刻が午前0時ちょうどの場合は再生回数を翌日に計上する`() {
+        val tracker = tracker()
+        val startWall = epochMs(2026, 12, 22, 23, 59, 55)
+        tracker.openVideo("smMidnight", 60_000L, PlaybackStatsClockSample(0L, startWall))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(0L, startWall))
+        tracker.onTick(PlaybackStatsClockSample(5_000L, startWall + 5_000L))
+        tracker.closeSession(PlaybackStatsClockSample(5_000L, startWall + 5_000L))
+
+        val deltas = tracker.drainPendingDeltas()
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smMidnight", 5_000L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smMidnight", 0L, 1),
+            ),
+            deltas,
+        )
+    }
+
+    @Test
+    fun `250ms以下の極短尺動画では末尾シークや途中開始で完走判定しない`() {
+        val tracker = tracker()
+        val baseWall = epochMs(2026, 12, 22, 12, 0, 0)
+        // 250ms の動画で末尾シーク後に自然終了しても加算しない
+        tracker.openVideo("smTinySeek", durationMs = 250L, sample = PlaybackStatsClockSample(0L, baseWall))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(0L, baseWall))
+        tracker.onSeek(250L, PlaybackStatsClockSample(10L, baseWall + 10L))
+        tracker.onEnded(PlaybackStatsClockSample(20L, baseWall + 20L))
+
+        // 200ms の動画で末尾から開始して自然終了しても加算しない
+        tracker.openVideo(
+            "smTinyStart",
+            durationMs = 200L,
+            sample = PlaybackStatsClockSample(100L, baseWall + 100L),
+            startPositionMs = 200L,
+        )
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(100L, baseWall + 100L))
+        tracker.onEnded(PlaybackStatsClockSample(150L, baseWall + 150L))
+
+        // 200ms の動画で先頭(0ms)から実再生して自然終了した場合は1回加算する
+        tracker.openVideo("smTinyFull", durationMs = 200L, sample = PlaybackStatsClockSample(200L, baseWall + 200L))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(200L, baseWall + 200L))
+        tracker.onEnded(PlaybackStatsClockSample(400L, baseWall + 400L))
+
+        val deltas = tracker.drainPendingDeltas()
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinySeek", 20L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyStart", 50L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyFull", 200L, 1),
+            ),
+            deltas,
+        )
+    }
 }
