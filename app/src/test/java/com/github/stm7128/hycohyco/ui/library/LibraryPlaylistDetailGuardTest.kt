@@ -27,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * M75 第2段階（R03）：ローカルプレイリスト詳細由来の編集・削除における対象再照合と競合保護の回帰テスト。
+ * M75 第2段階（R03・R05・R06）：ローカルプレイリスト詳細由来の編集・削除における対象再照合と競合保護の回帰テスト。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryPlaylistDetailGuardTest {
@@ -175,6 +175,52 @@ class LibraryPlaylistDetailGuardTest {
 
         assertTrue("B の補完処理がキャンセルされないこと", bEnrichJob?.isActive == true)
         assertFalse("A の busy が解消されること", vm.uiState.value.selectionState.isBusy)
+    }
+
+    @Test
+    fun `切替後と詳細終了後の失敗や取消では旧選択を破棄する`() = runTest {
+        for (close in listOf(false, true)) for (cancel in listOf(false, true)) {
+            val repo = GuardTestRepository()
+            val gate = CompletableDeferred<Int>()
+            repo.batchRemoveGate = gate
+            val vm = LibraryViewModel(repo, requestScope = backgroundScope)
+            vm.openPlaylistDetail(LocalPlaylist("plA", "A"))
+            vm.enterSelectionMode(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, setOf("sm1"), "plA", "sm1")
+            vm.removeSelectedPlaylistVideos("plA", listOf("sm1"))
+            runCurrent()
+            assertEquals(1, repo.batchRemoveCalls.size)
+            if (close) vm.closePlaylistDetail() else vm.openPlaylistDetail(LocalPlaylist("plB", "B"))
+            val message = vm.uiState.value.actionMessage
+            if (cancel) gate.cancel() else gate.completeExceptionally(IllegalStateException())
+            runCurrent()
+            assertEquals(LibrarySelectionState(), vm.uiState.value.selectionState)
+            assertEquals(message, vm.uiState.value.actionMessage)
+        }
+    }
+
+    @Test
+    fun `古い詳細の選択要求を拒否し現在の詳細の削除失敗時は再試行できる`() = runTest {
+        val repo = GuardTestRepository()
+        val vm = LibraryViewModel(repo, requestScope = backgroundScope)
+        val scope = LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL
+        val keys = setOf("sm1")
+        vm.openPlaylistDetail(LocalPlaylist("plB", "B"))
+        vm.enterSelectionMode(scope, keys, null, "sm1")
+        assertFalse(vm.uiState.value.selectionState.isActive)
+        vm.enterSelectionMode(scope, keys, "plB", "sm1")
+        val selected = vm.uiState.value.selectionState
+        assertEquals(keys, selected.selectedKeys)
+        vm.enterSelectionMode(scope, keys, "plA", "sm1")
+        assertEquals(selected, vm.uiState.value.selectionState)
+        repo.batchRemoveGate = CompletableDeferred<Int>().apply { completeExceptionally(IllegalStateException()) }
+        vm.removeSelectedPlaylistVideos("plB", keys)
+        runCurrent()
+        assertEquals(selected, vm.uiState.value.selectionState)
+        repo.batchRemoveGate = null
+        vm.removeSelectedPlaylistVideos("plB", keys)
+        runCurrent()
+        assertEquals(2, repo.batchRemoveCalls.size)
+        assertFalse(vm.uiState.value.selectionState.isActive)
     }
 
     private class GuardTestRepository : LibraryRepository by unusedProxy() {

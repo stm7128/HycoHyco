@@ -21,6 +21,9 @@ fun LibraryViewModel.enterSelectionMode(
 ) {
     updateUiState { state ->
         if (state.selectionState.isBusy) return@updateUiState state
+        if (scope == LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL &&
+            (detailId == null || state.activePlaylist?.id != detailId)
+        ) return@updateUiState state
         val resolvedOwned = isOwnedCloudMylist && (
             scope != LibrarySelectionScope.CLOUD_MYLIST_DETAIL ||
                 state.cloudMylists.any { it.id == detailId?.toLongOrNull() }
@@ -261,16 +264,22 @@ fun LibraryViewModel.removeSelectedPlaylistVideos(playlistId: String, videoIds: 
             }
         } catch (ce: CancellationException) {
             updateUiState { state ->
-                if (isSameSelectionOwner(state)) state.copy(selectionState = state.selectionState.copy(isBusy = false)) else state
+                if (isSameSelectionOwner(state) && state.activePlaylist?.id == playlistId) {
+                    state.copy(selectionState = state.selectionState.copy(isBusy = false))
+                } else if (isSameSelectionOwner(state)) {
+                    state.copy(selectionState = LibrarySelectionState())
+                } else state
             }
             throw ce
         } catch (e: Exception) {
             updateUiState { state ->
-                if (isSameSelectionOwner(state)) {
+                if (isSameSelectionOwner(state) && state.activePlaylist?.id == playlistId) {
                     state.copy(
                         selectionState = state.selectionState.copy(isBusy = false),
                         actionMessage = "プレイリスト動画の一括削除に失敗しました",
                     )
+                } else if (isSameSelectionOwner(state)) {
+                    state.copy(selectionState = LibrarySelectionState())
                 } else {
                     state
                 }
