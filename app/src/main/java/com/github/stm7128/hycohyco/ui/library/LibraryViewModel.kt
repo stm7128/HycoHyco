@@ -217,11 +217,13 @@ class LibraryViewModel(
     }
     fun createPlaylist(title: String) = scope.launch { libraryRepository.createPlaylist(title) }
 
-    fun renamePlaylist(playlistId: String, newTitle: String) {
+    fun renamePlaylist(playlistId: String, newTitle: String, expectedActivePlaylistId: String? = null) {
         val title = newTitle.trim()
         if (title.isEmpty()) return
+        if (expectedActivePlaylistId != null && _uiState.value.activePlaylist?.id != expectedActivePlaylistId) return
         scope.launch {
             playlistEdits.withLock {
+                if (expectedActivePlaylistId != null && _uiState.value.activePlaylist?.id != expectedActivePlaylistId) return@withLock
                 suspendRunCatching { libraryRepository.renamePlaylist(playlistId, title) }
                     .onSuccess {
                         _uiState.update { state ->
@@ -272,8 +274,14 @@ class LibraryViewModel(
         libraryRepository.deletePlaylist(playlistId)
         if (_uiState.value.activePlaylist?.id == playlistId) closePlaylistDetail()
     }
-    fun removeVideoFromPlaylist(playlistId: String, videoId: String) = scope.launch {
-        videoSummaryCache.invalidate(videoId)
-        libraryRepository.removeVideoFromPlaylist(playlistId, videoId)
+    fun removeVideoFromPlaylist(playlistId: String, videoId: String) {
+        if (_uiState.value.activePlaylist?.id != playlistId) return
+        scope.launch {
+            playlistEdits.withLock {
+                if (_uiState.value.activePlaylist?.id != playlistId) return@withLock
+                videoSummaryCache.invalidate(videoId)
+                libraryRepository.removeVideoFromPlaylist(playlistId, videoId)
+            }
+        }
     }
 }

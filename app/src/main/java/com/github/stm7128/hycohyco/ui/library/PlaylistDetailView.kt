@@ -80,8 +80,8 @@ fun PlaylistDetailView(
 ) {
     var selectedSort by remember { mutableStateOf(VideoSortOrder.ADDED_AT_DESC) }
     val isReorderMode = externalReorderMode
-    var isRenaming by remember { mutableStateOf(false) }
-    var pendingBatch by remember { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
+    var isRenaming by remember(playlistId) { mutableStateOf(false) }
+    var pendingBatch by remember(playlistId) { mutableStateOf<BatchConfirmSnapshot<String>?>(null) }
 
     val summaryList = remember(videos) { videos.map { it.toVideoSummary() } }
     val sortedSummaries = remember(summaryList, selectedSort) { summaryList.applySort(selectedSort) }

@@ -212,38 +212,68 @@ fun LibraryViewModel.deleteSelectedPlaylists(playlistIds: Collection<String>) {
 fun LibraryViewModel.removeSelectedPlaylistVideos(playlistId: String, videoIds: Collection<String>) {
     val distinctIds = videoIds.filter { it.isNotBlank() }.distinct()
     if (playlistId.isBlank() || distinctIds.isEmpty()) { exitSelectionMode(); return }
+    if (uiState.value.activePlaylist?.id != playlistId) return
     var started = false
     updateUiState { state ->
-        if (state.selectionState.isBusy) return@updateUiState state
+        val sel = state.selectionState
+        if (sel.isBusy || state.activePlaylist?.id != playlistId) return@updateUiState state
+        if (sel.scope != LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL || sel.detailId != playlistId) return@updateUiState state
         started = true
-        state.copy(selectionState = state.selectionState.copy(isBusy = true))
+        state.copy(selectionState = sel.copy(isBusy = true))
     }
     if (!started) return
 
+    fun isSameSelectionOwner(state: LibraryUiState): Boolean =
+        state.selectionState.isBusy &&
+            state.selectionState.scope == LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL &&
+            state.selectionState.detailId == playlistId
+
     scope.launch {
         try {
+            var aborted = false
             val deleted = playlistEdits.withLock {
-                val count = libraryRepository.removeVideosFromPlaylist(playlistId, distinctIds)
-                pendingPlaylistOrders.remove(playlistId)
-                count
+                if (uiState.value.activePlaylist?.id != playlistId) {
+                    aborted = true
+                    0
+                } else {
+                    val count = libraryRepository.removeVideosFromPlaylist(playlistId, distinctIds)
+                    pendingPlaylistOrders.remove(playlistId)
+                    count
+                }
             }
-            enrichPlaylistJob?.cancel(); enrichPlaylistJob = null
-            enrichPlaylistGeneration++
+            if (aborted) {
+                updateUiState { state ->
+                    if (isSameSelectionOwner(state)) state.copy(selectionState = LibrarySelectionState()) else state
+                }
+                return@launch
+            }
+            val stillSameDetail = uiState.value.activePlaylist?.id == playlistId
+            if (stillSameDetail) {
+                enrichPlaylistJob?.cancel(); enrichPlaylistJob = null
+                enrichPlaylistGeneration++
+            }
             videoSummaryCache.invalidateAll(distinctIds)
-            updateUiState {
-                it.copy(
-                    selectionState = LibrarySelectionState(),
+            updateUiState { state ->
+                state.copy(
+                    selectionState = if (isSameSelectionOwner(state)) LibrarySelectionState() else state.selectionState,
                     actionMessage = "${deleted}件の動画をプレイリストから削除しました",
                 )
             }
         } catch (ce: CancellationException) {
+            updateUiState { state ->
+                if (isSameSelectionOwner(state)) state.copy(selectionState = state.selectionState.copy(isBusy = false)) else state
+            }
             throw ce
         } catch (e: Exception) {
-            updateUiState {
-                it.copy(
-                    selectionState = it.selectionState.copy(isBusy = false),
-                    actionMessage = "プレイリスト動画の一括削除に失敗しました",
-                )
+            updateUiState { state ->
+                if (isSameSelectionOwner(state)) {
+                    state.copy(
+                        selectionState = state.selectionState.copy(isBusy = false),
+                        actionMessage = "プレイリスト動画の一括削除に失敗しました",
+                    )
+                } else {
+                    state
+                }
             }
         }
     }

@@ -104,56 +104,60 @@ fun LibraryScreen(
             .fillMaxSize()
             .padding(top = contentPadding.calculateTopPadding())
     ) {
-        if (uiState.activePlaylist != null) {
+        val activePlaylist = uiState.activePlaylist
+        val activeCloudMylist = uiState.activeCloudMylist
+        val sessionGeneration = uiState.sessionGeneration
+        if (activePlaylist != null) {
+            val activePlaylistVideos = uiState.activePlaylistVideos
             PlaylistDetailView(
-                playlistTitle = uiState.activePlaylist!!.title,
-                videos = uiState.activePlaylistVideos,
+                playlistTitle = activePlaylist.title,
+                videos = activePlaylistVideos,
                 onBack = { viewModel.closePlaylistDetail() },
                 onPlayAll = { ids ->
                     if (ids.isNotEmpty()) onPlayPlaylist(ids, 0)
                 },
                 onPlayShuffle = {
-                    val ids = uiState.activePlaylistVideos.map { it.videoId }.shuffled()
+                    val ids = activePlaylistVideos.map { it.videoId }.shuffled()
                     if (ids.isNotEmpty()) onPlayPlaylist(ids, 0)
                 },
                 onPlayItem = { ids, displayIndex ->
                     if (ids.isNotEmpty()) onPlayPlaylist(ids, displayIndex.coerceIn(0, ids.lastIndex))
                 },
                 onRemoveItem = { videoId ->
-                    viewModel.removeVideoFromPlaylist(uiState.activePlaylist!!.id, videoId)
+                    viewModel.removeVideoFromPlaylist(activePlaylist.id, videoId)
                 },
-                onRenamePlaylist = { viewModel.renamePlaylist(uiState.activePlaylist!!.id, it) },
-                onMoveItem = { from, to -> viewModel.movePlaylistVideo(uiState.activePlaylist!!.id, from, to) },
+                onRenamePlaylist = { viewModel.renamePlaylist(activePlaylist.id, it, expectedActivePlaylistId = activePlaylist.id) },
+                onMoveItem = { from, to -> viewModel.movePlaylistVideo(activePlaylist.id, from, to) },
                 onBatchDownload = {
-                    val activePlaylist = uiState.activePlaylist ?: return@PlaylistDetailView
                     batchSnapshot = BatchDownloadSnapshot(
                         origin = BatchDownloadOrigin.LOCAL_PLAYLIST,
                         detailId = activePlaylist.id,
-                        sessionGeneration = uiState.sessionGeneration,
-                        videos = uiState.activePlaylistVideos.map { it.toVideoSummary() },
+                        sessionGeneration = sessionGeneration,
+                        videos = activePlaylistVideos.map { it.toVideoSummary() },
                     )
                 },
                 bottomPadding = bottomPadding,
-                playlistId = uiState.activePlaylist!!.id,
+                playlistId = activePlaylist.id,
                 selectionState = uiState.selectionState,
                 onEnterSelection = { keys, initial ->
-                    viewModel.enterSelectionMode(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, detailId = uiState.activePlaylist!!.id, initialKey = initial)
+                    viewModel.enterSelectionMode(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, detailId = activePlaylist.id, initialKey = initial)
                 },
                 onToggleSelect = { key, keys -> viewModel.toggleSelectionKey(key, keys) },
                 onToggleSelectAll = { keys -> viewModel.toggleSelectAllOrClear(keys) },
-                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, expectedDetailId = uiState.activePlaylist!!.id) },
+                onPruneSelection = { keys -> viewModel.pruneSelection(LibrarySelectionScope.LOCAL_PLAYLIST_DETAIL, keys, expectedDetailId = activePlaylist.id) },
                 onExitSelection = { viewModel.exitSelectionMode() },
-                onBatchRemove = { ids -> viewModel.removeSelectedPlaylistVideos(uiState.activePlaylist!!.id, ids) },
+                onBatchRemove = { ids -> viewModel.removeSelectedPlaylistVideos(activePlaylist.id, ids) },
                 onDialogVisibilityChanged = { hasInnerBatchDialog = it },
                 externalReorderMode = isPlaylistReorderMode,
                 onReorderModeChanged = { isPlaylistReorderMode = it },
             )
-        } else if (uiState.activeCloudMylist != null) {
-            val active = uiState.activeCloudMylist!!
+        } else if (activeCloudMylist != null) {
+            val active = activeCloudMylist
+            val activeCloudMylistVideos = uiState.activeCloudMylistVideos
             val isOwned = uiState.cloudMylists.any { it.id == active.id }
             CloudMylistDetailView(
                 mylist = active,
-                videos = uiState.activeCloudMylistVideos,
+                videos = activeCloudMylistVideos,
                 isLoading = uiState.isCloudLoading,
                 onBackClick = { viewModel.closeCloudMylist() },
                 onVideoClick = onPlayVideo,
@@ -167,8 +171,8 @@ fun LibraryScreen(
                     batchSnapshot = BatchDownloadSnapshot(
                         origin = BatchDownloadOrigin.CLOUD_MYLIST,
                         detailId = active.id.toString(),
-                        sessionGeneration = uiState.sessionGeneration,
-                        videos = uiState.activeCloudMylistVideos,
+                        sessionGeneration = sessionGeneration,
+                        videos = activeCloudMylistVideos,
                     )
                 },
                 errorMessage = uiState.cloudMylistDetailError,
