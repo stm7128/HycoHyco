@@ -24,6 +24,7 @@ class PlaybackStatsTracker(
     private var cumulativePlayedMs: Long = 0L
     private var countedInSession: Boolean = false
     private var shortCompletionEligible: Boolean = false
+    private var shortCompletionAnchorPositionMs: Long = 0L
     private var playedSinceShortStartReset: Boolean = false
 
     /**
@@ -44,6 +45,7 @@ class PlaybackStatsTracker(
         lastPlayingSample = null
         cumulativePlayedMs = 0L
         countedInSession = false
+        shortCompletionAnchorPositionMs = startPositionMs
         shortCompletionEligible =
             normalizedId != null && isStartPosition(startPositionMs, activeDurationMs)
         playedSinceShortStartReset = false
@@ -53,6 +55,9 @@ class PlaybackStatsTracker(
     fun updateDuration(durationMs: Long) {
         if (activeVideoId == null) return
         activeDurationMs = durationMs.coerceAtLeast(0L)
+        if (shortCompletionEligible && !isStartPosition(shortCompletionAnchorPositionMs, activeDurationMs)) {
+            shortCompletionEligible = false
+        }
     }
 
     /** ExoPlayer の `isPlaying` 変化を通知する。待機・バッファ・一時停止は false として扱う。 */
@@ -81,6 +86,7 @@ class PlaybackStatsTracker(
     fun onSeek(targetPositionMs: Long, sample: PlaybackStatsClockSample) {
         flushElapsed(sample)
         if (activeVideoId == null) return
+        shortCompletionAnchorPositionMs = targetPositionMs
         if (isStartPosition(targetPositionMs, activeDurationMs)) {
             shortCompletionEligible = true
             playedSinceShortStartReset = false
@@ -113,6 +119,7 @@ class PlaybackStatsTracker(
         cumulativePlayedMs = 0L
         countedInSession = false
         shortCompletionEligible = false
+        shortCompletionAnchorPositionMs = 0L
         playedSinceShortStartReset = false
     }
 
