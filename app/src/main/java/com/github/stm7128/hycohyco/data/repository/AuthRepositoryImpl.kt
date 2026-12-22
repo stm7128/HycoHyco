@@ -94,6 +94,10 @@ class AuthRepositoryImpl(
             if (authOperationEpoch.get() != epoch) {
                 return@withLock Result.failure(SessionMismatchException("アカウントセッションが変更されたため更新を中止しました"))
             }
+            val latest = authPreferencesDataSource.userSession.first()
+            if (latest.userSessionCookie != current.userSessionCookie || latest.userId != current.userId) {
+                return@withLock Result.failure(SessionMismatchException("アカウントセッションが変更されたため更新を中止しました"))
+            }
             persist(updated)
         }
     }

@@ -120,6 +120,43 @@ class AuthRepositoryConcurrencyTest {
     }
 
     @Test
+    fun `アカウント切替後に旧プロフィール応答が返っても新セッションを上書きしない`() = runBlocking {
+        val importStarted = CompletableDeferred<Unit>()
+        val importGate = CompletableDeferred<Unit>()
+        val refreshStarted = CompletableDeferred<Unit>()
+        val refreshGate = CompletableDeferred<Unit>()
+        val engine = MockEngine { request ->
+            val cookie = request.headers[HttpHeaders.Cookie].orEmpty()
+            val body = if (cookie.contains("cookieA")) {
+                refreshStarted.complete(Unit)
+                refreshGate.await()
+                usersMeJson(100L, "oldA")
+            } else {
+                importStarted.complete(Unit)
+                importGate.await()
+                usersMeJson(200L, "userB")
+            }
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        }
+        val (repo, dataSource) = createRepository(engine)
+        dataSource.saveSession(UserSession(userId = 100L, nickname = "userA", userSessionCookie = "user_session=cookieA"))
+
+        // B の認証と A の更新が同じ操作世代になる順序を固定する。
+        val login = async { repo.importSessionCookie("user_session=cookieB") }
+        importStarted.await()
+        val refresh = async { repo.refreshProfile() }
+        refreshStarted.await()
+        importGate.complete(Unit)
+        assertTrue(login.await().isSuccess)
+        refreshGate.complete(Unit)
+
+        val result = refresh.await()
+        assertTrue(result.exceptionOrNull() is SessionMismatchException)
+        assertEquals(200L, dataSource.userSession.first().userId)
+        assertEquals("userB", dataSource.userSession.first().nickname)
+    }
+
+    @Test
     fun `ログアウト後に遅延完了した認証処理とプロフィール更新は保存しない`() = runBlocking {
         val gateImport = CompletableDeferred<Unit>()
         val startedImport = CompletableDeferred<Unit>()
