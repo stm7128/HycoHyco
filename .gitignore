@@ -22,8 +22,17 @@ app/debug/
 # Keystore & Signing
 *.jks
 *.keystore
+*.p12
+*.pfx
 keystore.properties
 release-keystore*
+
+# Diagnostics / R8 mapping restore workspace
+/.diagnostics/
+/mapping-restored.txt
+/mapping-*.txt.gz
+/mapping-manifest-*.json
+/trace.txt
 
 # 作業計画・マイルストーン別の記録・レビュー確認票はローカル管理
 /ROADMAP.md

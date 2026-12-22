@@ -21,10 +21,8 @@ val releaseStorePath = releaseSigningValue("storeFile", "ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = releaseSigningValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
 val releaseKeyAlias = releaseSigningValue("keyAlias", "ANDROID_KEY_ALIAS")
 val releaseKeyPassword = releaseSigningValue("keyPassword", "ANDROID_KEY_PASSWORD")
-val resolvedReleaseStoreFile = releaseStorePath?.let { path ->
-    val f = file(path)
-    if (f.isAbsolute) f else rootProject.file(path)
-}?.takeIf { it.exists() }
+// Project.file(path) は相対パスを app/ 基準で解決し、絶対パスはそのまま返す
+val resolvedReleaseStoreFile = releaseStorePath?.let { file(it) }?.takeIf { it.exists() }
 val hasReleaseSigning = resolvedReleaseStoreFile != null &&
     releaseStorePassword != null &&
     releaseKeyAlias != null &&
