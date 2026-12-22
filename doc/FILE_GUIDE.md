@@ -26,7 +26,7 @@
 | `gradle.properties` | Gradle JVM ヒープ・並列実行・Build Cache・Configuration Cache・Kotlin インクリメンタルビルド設定 |
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
 | `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=37.1` / `minSdk=26` / `targetSdk=37`、`AarMetadata` 検査有効、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
-| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin / Shizuku・Shevery UserService） |
+| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Room・WorkManager・Glance / Shizuku・Shevery UserService、OkHttp・Okio の `-dontwarn`。Koin・OkHttp の広域 keep は M75 第3段階で削除・実機採否保留） |
 | `app/src/androidTest/` | 実 `AndroidKeyStore`・Android SQLite・Compose UI（`PlaybackQueueSheetTest` / `AppUpdateSheetTest`）統合テスト群 |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・FGS・通知・`REQUEST_INSTALL_PACKAGES`）、Deep Link（`nicovideo.jp` / `nico.ms` / `nicovideo.gay`）、`FileProvider`・`ShizukuProvider`・`SheveryProvider`、`<queries>`、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェットレシーバー定義 |
