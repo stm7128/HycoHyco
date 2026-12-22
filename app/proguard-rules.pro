@@ -29,11 +29,7 @@
 -dontwarn androidx.media3.**
 -keep class androidx.media3.** { *; }
 
-# 4. Koin
--dontwarn org.koin.**
--keep class org.koin.** { *; }
-
-# 5. AndroidX Room / WorkManager / Glance (R8 9.1 で <init>() が削除されるクラッシュを防止)
+# 4. AndroidX Room / WorkManager / Glance (R8 9.1 で <init>() が削除されるクラッシュを防止)
 -keep class * extends androidx.room.RoomDatabase {
     <init>();
 }
@@ -42,7 +38,7 @@
     <init>();
 }
 
-# 6. Shizuku / Shevery UserService（Class.forName による動的生成を保持）
+# 5. Shizuku / Shevery UserService（Class.forName による動的生成を保持）
 -keep class com.github.stm7128.hycohyco.data.update.ShizukuInstallUserService { *; }
 -keep class com.github.stm7128.hycohyco.data.update.IApkInstallUserService** { *; }
 -dontwarn rikka.shizuku.**
