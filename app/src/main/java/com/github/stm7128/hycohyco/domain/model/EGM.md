@@ -42,7 +42,7 @@
 - `[LibraryModels.kt:WatchHistoryItem.progressRatio]` および `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: 動画長が `<= 0` の場合は `0f`、それ以外は `0f..1f` にクランプする。
 - Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。一方 `HomeMode.fromNameOrNull` は未知値を `null` のまま返し、`HomeTabLayout` のリスト・集合解析で未知値が `RANKING` に化けるのを防ぐ。
 - `[HomeTabLayout.kt:HomeTabLayout]`: 全4タブの重複なし並び順、全4件同時非表示の禁止（全非表示時は全表示へ回復）、表示先頭への起動先自動補正、およびドラッグ・上下ボタン共通の `reorderModes` を純粋関数で保証する。
-- `[PlaybackStatsTracker.kt:PlaybackStatsTracker]`: 動画 ID 不明時は計測せず直前の ID を流用しない。累計 5 秒の実再生（または 5 秒未満かつ先頭から実再生済みの自然終了／初回ループ到達）でセッションあたり 1 回のみ加算し、250ms 以下の極短尺動画では `0ms` のみを先頭とみなす。末尾シーク単独・倍速倍率・壁時計急変・単調時計逆行で増減・重複させない。日付境界では実経過時間を終端から逆算して分割し、回数は条件成立時刻（午前0時ちょうどは翌日）の日付に付与する。
+- `[PlaybackStatsTracker.kt:PlaybackStatsTracker]`: 動画 ID 不明時は計測せず直前の ID を流用しない。累計 5 秒の実再生（または 5 秒未満かつ先頭から実再生済みの自然終了／初回ループ到達）でセッションあたり 1 回のみ加算し、250ms 以下の極短尺動画では `0ms` のみを先頭とみなす。末尾シーク単独・倍速倍率・壁時計急変・単調時計逆行で増減・重複させない。日付境界では実経過時間を終端から逆算して分割し、回数は条件成立時刻（午前0時ちょうどは翌日）の日付に付与する。`onStatsDeleted` は対象動画（null は全件）の未保存差分を破棄し、計測中の動画が対象なら累計再生時間・回数カウント・短尺完走判定を削除時点からやり直す。
 
 ## Side Effects
 - なし（純粋 Kotlin モデル・演算のみ）

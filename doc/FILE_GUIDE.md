@@ -50,7 +50,7 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `playbackModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
-| `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
+| `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、視聴統計の保存・記録担当、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/PlaybackModule.kt` | 再生キュー・MediaSession 連携用 Koin DI モジュール（`PlaybackQueueBridge`） |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `di/WatchHistorySyncModule.kt` | 視聴履歴同期（DAO・Repository・UseCase・WorkManager スケジューラ）の DI モジュール |
@@ -194,8 +194,10 @@
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
-| `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装 |
+| `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装（端末履歴削除に視聴統計削除を連動） |
 | `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装 |
+| `PlaybackStatsStoreImpl.kt` | `PlaybackStatsDao` を IO 上で Mutex 直列実行する視聴統計ストア実装 |
+| `PlaybackStatsRecorder.kt` | 再生イベント集計・30 秒定期／境界保存・失敗復元・キャンセル再送出・統計削除直列化を担う記録担当 |
 | `WatchHistorySyncConditions.kt` | 同期のセッション・設定版・Wi-Fi 条件を検査する |
 | `WatchHistorySyncPageExecutor.kt` | `WatchHistorySyncRepositoryImpl` のページ巡回取得・再送前検証・失敗理由判定ヘルパー |
 | `WatchHistorySyncRepositoryImpl.kt` | クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装（単一フライト・セッションガード・429/リトライ制御） |
@@ -284,8 +286,10 @@
 | `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
 | `NicoPlaybackSourceBuilder.kt` | Domand HLS 再生用 `HlsMediaSource` ビルダー |
 | `NicoHlsHttp.kt` | HLS の全リソース要求を許可済み HTTPS 配信先に限定し、`domand_bid` Cookie を Domand 配信先だけへ送る OkHttp クライアント |
-| `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード |
-| `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
+| `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード、再生イベント通知 |
+| `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期・視聴統計記録へのイベント橋渡しを統合制御 |
+| `NicoPlaybackSessionControlDelegate.kt` | `NicoPlaybackManager` の切替ガードと停止処理を MediaSession 経路へ公開する委譲実装 |
+| `PlaybackStatsPlaybackBridge.kt` | 確定済み再生元 ID と同一動画の再試行／再準備時のセッション維持を判定し、再生イベントを視聴統計記録担当へ橋渡しするヘルパー |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
 | `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |
 | `PlaybackCommandPolicies.kt` | ウィジェット後処理結果判定・トグル/シーク目標位置計算・`Transitioning` 中操作判定を集約するポリシーヘルパー |

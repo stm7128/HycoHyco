@@ -18,6 +18,13 @@
 - [PlayerExternalStopOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerExternalStopOperations.kt) は遷移中、詳細の ID と準備済み ID が異なる場合、初回 READY 未到達の場合を保存から除外する。保存用の値を確保してから進行中の要求、タイマーの動画終了待ち、UI とキューをリセットし、位置を非同期保存する。
 - [PlayerPlaybackTransitions](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackTransitions.kt) の動画切替時の履歴保存と区別する。[PlaybackSnapshotStore](../../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackSnapshotStore.kt) はウィジェットなどに渡す再生状態で、履歴の永続化とは用途が異なる。PiP は遷移中の操作可否も確認する。
 
+## 視聴統計の記録と削除
+
+- [NicoPlaybackManager](../../app/src/main/java/com/github/stm7128/hycohyco/player/NicoPlaybackManager.kt) は [PlaybackStatsPlaybackBridge](../../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridge.kt) 経由で確定済みの再生元だけを [PlaybackStatsRecorder](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorder.kt) へ渡す。HLS は受理済み `VideoStreamSession.videoId`、ローカルは `LocalMediaSourceFactory.normalizeMediaId` の ID を使い、ID 不明時は計測しない。
+- `beginTransition` で旧区間を閉じて保存し、古い `transitionToken` の `prepareAndPlay` や失敗したローカル準備では新しい動画へ付け替えない。同一動画の再試行は `PlaybackEngine.beginTransition(..., isRetry = true)`、画質変更などの再準備は同一 ID の `prepareAndPlay` としてセッションを維持し、再生回数を重複させない。別動画・明示的な開き直し・停止・解放では区切る。
+- `NicoPlaybackTransitionGuard` は再生・一時停止・シーク・終了・ループ・エラーを通知し、マネージャーは 30 秒ごとと停止・一時停止・切替・解放時に差分を保存する。保存は IO 上で直列化し、成功分のみ破棄、失敗分は復元して次の保存機会に再試行、キャンセルは再送出する。再生は止めない。
+- [LibraryRepositoryImpl](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryImpl.kt) の端末履歴の単件・複数・全削除は、既存の削除スコープ確認を維持したまま `PlaybackStatsRecorder` の統計削除を連動する。保存と削除は同じ Mutex で順序付けられ、削除前の保留差分は破棄され、再生継続中の動画は削除時点から再計測される。取り込み履歴のみの削除・クラウド操作・履歴同期・バックアップ復元では統計を変更しない。
+
 ## 確認
 
 - [CollectionPlaybackOrderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/CollectionPlaybackOrderTest.kt) および [PlaybackQueueBuilderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlaybackQueueBuilderTest.kt) で、サーバー並び替え後のコレクション表示順（ショート・空 ID・重複除外後）そのままのキュー構築と投稿者ショート一覧の棲み分けを確認する。
@@ -25,6 +32,7 @@
 - [PlaybackQueueBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackQueueBridgeTest.kt)・[PlaybackQueueBridgeDispatchTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackQueueBridgeDispatchTest.kt)・[PlayerQueueBridgeLifecycleTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerQueueBridgeLifecycleTest.kt)・[PlayerQueueBridgeRaceTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerQueueBridgeRaceTest.kt) で、所有者交代・並行更新・外部再生中の異なる可否通知やキュー編集・通常開始とショート開始の順序逆転・同一キュー構成での通常復帰・外部停止・スキップ可否とハンドラ取得の整合・再入・アカウント切替・スコープ取消を確認する。
 - [QueueAwareSessionPlayerVirtualDiffTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/service/QueueAwareSessionPlayerVirtualDiffTest.kt) と [HycoWidgetUpdaterTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/widget/HycoWidgetUpdaterTest.kt) で通知の差分とウィジェット同期を確認する。
 - [ShortsPageRaceAndCacheTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPageRaceAndCacheTest.kt) と [SharedEnginePlaybackSwitchTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/SharedEnginePlaybackSwitchTest.kt) で、A→B→C 連続遷移の遅延応答・先読みキャッシュ隔離・履歴失敗継続・共有再生エンジン上の速度/リピート退避復帰と外部停止を確認する。自動先読みの開始前に応答を保留し、取得開始を確認してからアカウントを切り替え、旧応答の返却と旧 Job の終了後にキャッシュを検査する。
+- [PlaybackStatsRecorderTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTest.kt) で保存失敗後の再試行・キャンセル再送出・保存中の削除直列化と再計測・全削除を、[PlaybackStatsPlaybackBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridgeTest.kt) で同一動画の再試行／再準備と明示的な開き直し／別動画切替の区切りを、[LibraryRepositoryWatchHistorySessionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryWatchHistorySessionTest.kt) で端末履歴削除への連動と取り込み分のみ削除の非連動を確認する。
 - [HycoPlaybackServiceMediaControllerAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) は端末用。NEXT が有効になってから要求し、実際のコールバックを待つ。通知、ロック画面、PiP、Bluetooth、HyperOS の表示と連続操作は別途実機で確認する。
 
 ## ショートの端末履歴

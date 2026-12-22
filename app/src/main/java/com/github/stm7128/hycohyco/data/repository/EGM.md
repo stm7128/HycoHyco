@@ -15,7 +15,9 @@
 - `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]`: HTTP 送信直前に期待された `SessionRequestGuard` と現在セッション・世代の一致を検証し、不一致時は `SessionMismatchException` を送出する共通ヘルパー。
 - `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[DownloadRepositoryImpl.kt:loadSanitizedLocalCommentsFile]`: `DownloadRepository` 実装。`getAllDownloads()`, `getDownload()`, `getDownloadFlow()`, `reserveDownload()`, `updateProgress()`, `updateProgressIfCurrent()`, `updateStatus()`, `updateStatusIfCurrent()`, `updateStatusIfLegacyEmptyReservation()`, `assignReservationIdIfEmpty()`, `markCompleted()`, `markCompletedIfCurrent()`, `deleteDownload()`, `deleteDownloadIfCurrent()`, `getTotalDownloadSizeBytes()`, `loadLocalComments()` を提供する。
 - `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`: `InteractionRepository` 実装。`likeVideo()`, `unlikeVideo()`, `followUser()`, `unfollowUser()`, `isUserFollowed()`, `postComment()`, `deleteComment()`, `postNicoru()`, `deleteNicoru()` を提供する。
-- `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新および `notifyDataChanged()` を提供する。
+- `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新、端末履歴削除に連動する視聴統計削除、および `notifyDataChanged()` を提供する。
+- `[PlaybackStatsStoreImpl.kt:PlaybackStatsStoreImpl]`: `PlaybackStatsDao` を `Dispatchers.IO` 上で `Mutex` 直列実行する `PlaybackStatsStore` 実装。差分加算・期間集計・動画指定削除・全削除を提供する。
+- `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: `PlaybackStatsTracker` のイベントを処理し、未保存差分の 30 秒定期保存と境界保存、保存失敗時の復元、キャンセル再送出、統計削除との直列化を担う単一の記録担当。
 - `[ThemeRepositoryImpl.kt:ThemeRepositoryImpl]`: `ThemeRepository` 実装。`themeSettings`・`themeSettingsStrict`・`homeTabLayout`・各設定更新・`completeFirstLaunch`・ホームタブ配置の `loadHomeTabLayout` / `saveHomeTabLayout` を `ThemePreferencesDataSource` へ委譲する。
 - `[VideoRepositoryImpl.kt:VideoRepositoryImpl]` は `VideoRepository` の動画詳細・再生・検索・タグ編集等を実装し、タグ編集ではログイン情報を取得して `VideoTagMutationHelper` に委譲する。
 - `[VideoDetailMapper.kt:VideoDetailMapper]`: `mapToVideoDetail(rootDto: WatchResponseRootDto): VideoDetail` を提供する。
@@ -26,7 +28,8 @@
 - `[AuthRepositoryImpl.kt:importSessionCookie]`: Cookie 文字列から `user_session=` 前置詞と `;` 以降を除去し、空文字なら `IllegalArgumentException` を返却し、`NicoAuthApiClient.fetchMe()` による検証成功後にのみ永続化する。認証操作の世代番号（`authOperationEpoch`）と `stateMutex`・取消確認で、古いログイン／プロフィール更新が新しいセッションやログアウト状態を上書きしない。プロフィール更新では保存直前にロック内で利用者 ID と Cookie を再照合し、不一致なら更新を破棄する。保存／ログアウト成功時にロック内で `sessionTracker?.markExplicitSessionTransition()` を通知する。
 - `[CloudLibraryRepositoryImpl.kt:withCookie]`, `[CloudCollectionReader.kt:verifySession]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:verifySessionCookie]`: `expectedSession: SessionRequestGuard?` 指定時は送信直前（キー取得と本体送信の間、一括タグ編集、およびコレクション各ページ送信前を含む）に `[SessionVerificationHelper.kt:resolveVerifiedSessionCookie]` で現在セッション一致を検証し、不一致なら HTTP 送信を行わず `SessionMismatchException` で中止する。認証必須操作は `formattedCookieHeader` が空の場合 `IllegalStateException` で失敗させ、`[InteractionRepositoryImpl.kt:isUserFollowed]` のみセッション一致下の未ログイン時に `Result.success(false)` を返す。
 - `[InteractionRepositoryImpl.kt:postComment]`, `[InteractionRepositoryImpl.kt:deleteComment]`, `[InteractionRepositoryImpl.kt:postNicoru]`: 毎回対応するワンタイムキー（`getPostKey`, `getDeleteKey`, `getNicoruKey`）を取得してから本体 API を呼び出す。
-- `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: 視聴履歴・プレイリスト・検索履歴の変更通知を `MutableSharedFlow<Unit>(replay = 1)`（初期値 `Unit`）で管理し、DB 操作は `Dispatchers.IO` で実行する。`recordSearch()` は空白文字列を無視する。
+- `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: 視聴履歴・プレイリスト・検索履歴の変更通知を `MutableSharedFlow<Unit>(replay = 1)`（初期値 `Unit`）で管理し、DB 操作は `Dispatchers.IO` で実行する。`recordSearch()` は空白文字列を無視する。端末履歴の単件・複数・全削除は既存の削除スコープ確認を維持したまま `PlaybackStatsRecorder` の統計削除を連動するが、`clearImportedWatchHistory()`（取り込み履歴のみ削除）・クラウド操作・同期・バックアップ復元では統計を変更しない。
+- `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: イベント更新は短いロックで行い、保存・削除は同じ `Mutex` で順序付けて IO 上で実行する。保存は成功分のみ破棄し、失敗分を `restorePendingDeltas` で戻して次の保存機会に再試行、DB 書き込み中のキャンセルは書き込み完了後に再送出する。削除は対象（全削除は全件）の保留差分を破棄し、計測中の動画が対象なら削除時点から再計測させる。
 - `[DownloadRepositoryImpl.kt:loadLocalComments]`: ローカル `comments.json` 復号時に全コメントへ `clearAccountOwnership()` を適用し、別アカウントへ切り替えても保存時の `isMyComment` / `nicoruId` が復活しないことを保証する。
 - `[VideoDetailMapper.kt:mapToVideoDetail]`: `rootDto.data?.video == null` の場合は `formatWatchErrorMessage()` を用いて `IllegalStateException` をスローし、`defaultThreadId` は `isDefaultPostTarget` → `forkLabel == "main"` → `nvComment.params.targets` の順で解決する。
 - `[VideoRepositoryImpl.kt:getStreamSession]`: 画質指定または固定画質設定時は選択ペア 1 組のみを `outputs` に要求し、`QualityPreference` が `AUTO` の場合は利用可能な映像×音声トラックの全直積ペアを要求して ABR を有効化する。
@@ -36,7 +39,8 @@
 
 ## Side Effects
 - `[AuthRepositoryImpl.kt:logout]`: `authOperationEpoch` を進めて進行中の保存・更新を無効化した上で、`stateMutex` 配下で `AuthPreferencesDataSource.clearSession()` と `sessionTracker?.markExplicitSessionTransition()` を実行し、`clearWebLoginCookies()`（直列キュー経由の `CookieManager.removeAllCookies` / `flush()`）を呼び出す。
-- `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: SQLite（`DownloadDao` / `HycoDatabaseHelper`）の読み書き、変更通知シグナル発火、およびローカル `comments.json` ファイルの読み込みを行う。
+- `[DownloadRepositoryImpl.kt:DownloadRepositoryImpl]`, `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: SQLite（`DownloadDao` / `HycoDatabaseHelper`）の読み書き、変更通知シグナル発火、およびローカル `comments.json` ファイルの読み込みを行う。`LibraryRepositoryImpl` の端末履歴削除は `PlaybackStatsRecorder` 経由で `playback_stats_daily` も削除する。
+- `[PlaybackStatsStoreImpl.kt:PlaybackStatsStoreImpl]`, `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: `playback_stats_daily` への差分加算・削除を IO 上で行い、`PlaybackStatsRecorder` はアプリ寿命スコープで定期保存コルーチンを実行する。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`, `[InteractionRepositoryImpl.kt:InteractionRepositoryImpl]`, `[VideoRepositoryImpl.kt:VideoRepositoryImpl]`: ニコニコ外部 API へ HTTP リクエストを送信し、いいね・コメント・ニコる・フォロー・タグ・あとで見る・マイリスト・視聴履歴の状態を変更する。
 - `[WatchDataCache.kt:WatchDataCache]`: `stateMutex` 配下でインメモリキャッシュフィールドと `inFlightMap` を更新・破棄する。
 
