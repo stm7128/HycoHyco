@@ -36,11 +36,20 @@
 - [PlaybackStatsRecorderTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTest.kt) で保存失敗後の再試行・キャンセル再送出・保存中の削除直列化と再計測・保存失敗後の削除で保留差分が復活しないこと・全削除・削除 DB 失敗時の保留維持・Mutex 待機キャンセルを、[PlaybackStatsRecorderTickerTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorderTickerTest.kt) で仮想時間による定期保存ジョブの開始・停止・再開と失敗再試行を、[LibraryRepositoryStatsDeletionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryStatsDeletionTest.kt) で履歴削除失敗時の保留維持、Mutex 待機キャンセル、保存待ち中のアカウント切替・同一 ID 再ログインによる削除拒否、履歴 0 件の正常削除時の保留破棄を、[PlaybackStatsPlaybackBridgeTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridgeTest.kt) で同一動画の再試行／再準備と明示的な開き直し／別動画切替の区切り、切替失敗時に旧区間だけ保存して失敗先へ付け替えないこと、アカウント切替停止で旧計測を閉じ切替だけでは回数を加算しないことを、[LibraryRepositoryWatchHistorySessionTest](../../app/src/test/java/com/github/stm7128/hycohyco/data/repository/LibraryRepositoryWatchHistorySessionTest.kt) で端末履歴削除への連動と取り込み分のみ削除の非連動を、[ShortsPlaybackStatsRetryTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/shorts/ShortsPlaybackStatsRetryTest.kt) でショート再試行の5秒到達前後の重複防止を確認する。
 - [HycoPlaybackServiceMediaControllerAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/player/service/HycoPlaybackServiceMediaControllerAndroidTest.kt) は端末用。NEXT が有効になってから要求し、実際のコールバックを待つ。通知、ロック画面、PiP、Bluetooth、HyperOS の表示と連続操作は別途実機で確認する。
 
+- [PlayerCommentSessionIsolationTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/PlayerCommentSessionIsolationTest.kt) で通常動画の再生中にアカウントを切り替え、切替前 3 秒と切替後 2 秒で視聴時間 5 秒・再生回数 1 回になることを確認する。
+
 ## 端末での確認手順
 
-Debug APK（アプリケーション ID `com.github.stm7128.hycohyco.debug`）をインストールし、端末ローカル日付を記録してから確認する。統計は `playback_stats_daily` に日付・動画 ID・ミリ秒・回数を整数で保存する。時間は再生・バッファ・シークにより数秒ずれるため、目安の範囲で照合する。
+Debug APK（`com.github.stm7128.hycohyco.debug`）を起動し、端末の日付と対象動画 ID を控える。`playback_stats_daily` の日付と動画 ID は文字列、視聴時間（ミリ秒）と回数は整数。各項目は個別に開始前との差を確認する。5 秒の判定にはバッファ中や一時停止中を含めず、境界を確認するときは実再生が累計 5 秒以上になったことを確かめる。
 
-1. アプリを強制停止し、DB を取得して基準値を控える。WAL を含めるため DB・WAL・SHM を同じローカルディレクトリへ取り出す。
+1. アプリを起動したまま Android Studio の **View → Tool Windows → App Inspection → Database Inspector** で Debug プロセスを選択する。`hycohyco_library.db` の **Open New Query tab** で次の SQL を実行して基準値を控える。一時停止時の保存は非同期なので、判定前にクエリを再実行して反映を確認する。再生を継続する試験の途中では強制停止しない。
+
+   ```sql
+   SELECT watch_date, video_id, watch_duration_ms, play_count
+   FROM playback_stats_daily ORDER BY watch_date, video_id;
+   ```
+
+   セッション終了後に PC で照合する場合は、保存完了を確認してから以下を使う。DB のコピーには個人の履歴が含まれるため、共有しない。
 
    ```bash
    adb shell am force-stop com.github.stm7128.hycohyco.debug
@@ -56,9 +65,11 @@ Debug APK（アプリケーション ID `com.github.stm7128.hycohyco.debug`）�
 4. オフライン保存済み動画を開き約 6 秒再生して停止する。通常再生と同じ動画 ID の行に視聴時間 +約 6 秒、再生回数 +1 が加算される。
 5. 通常動画 A を再生したままホームへ戻り（バックグラウンド再生）、約 6 秒後にアプリへ戻る。バックグラウンド中も再生していた実時間が加算され、再生回数は 1 セッションで +1 のみ。通知から一時停止した待機時間は加算されない。
 6. A を約 3 秒再生して画面回転・PiP 移行・画質変更を行い、さらに約 2 秒再生する。A の視聴時間 +約 5 秒、再生回数 +1 で重複しない。
-7. プロセス再起動: A を約 6 秒再生して一時停止し、アプリを強制停止して再度起動し、A を約 6 秒再生する。視聴時間 +約 12 秒、再生回数 +2 になる（再起動後の新規再生は別セッション）。
-8. 履歴削除: 端末視聴履歴から A を単件削除すると `playback_stats_daily` の A の行が消える。A を再生したまま削除し、その後約 2 秒で停止すると削除前の分は復活せず削除後 +約 2 秒・再生回数 +0 だけが残る。さらに約 3 秒再生すると再生回数 +1。端末履歴の全削除ではテーブルが空になる。取り込み履歴のみの削除やクラウド同期では統計が変化しない。
-9. アカウント切替: A を約 3 秒再生してアカウント切替（再生停止）し、統計を確認すると A の視聴時間 +約 3 秒・再生回数 +0。切替後に A を約 2 秒再生しても再生回数は +0、約 5 秒再生した場合に +1。統計行にアカウント ID はなく、別アカウントの再生分も同じ行へ合算される。
+7. **プロセス再起動**　A を約 6 秒再生して一時停止し、DB で約 6 秒・1 回の増加を確認してから強制停止する。再起動後に A を新たに約 6 秒再生し、一時停止後に Inspector を再接続して保存結果を確認する。合計の増加は約 12 秒・2 回。保存完了前に強制終了した場合は未保存分が失われ得る。
+8. **履歴削除**　端末履歴から A を単件削除すると A の統計行が消える。次に A を再生中に削除し、約 2 秒後に一時停止する。削除後の約 2 秒・0 回だけが残る。プレイヤーを閉じずに再開し、さらに約 3 秒再生して累計 5 秒に達すると 1 回になる。途中で停止して開き直した場合、2 秒と 3 秒は別セッションなので合計 5 秒・0 回。全削除は履歴を消してよい環境で再生を停止してから行い、統計が空になることを確認する。取り込み履歴のみの削除やクラウド同期では統計は変化しない。
+9. **アカウント切替**　通常動画 A を再生し、アカウントを切り替える。切替操作自体では回数を加算しない。統計はアカウントにかかわらず同じ日付・動画 ID の行に合算される。
+   - 再生が続く場合は、切替操作中も含めて同一セッションで計測する。切替前 3 秒と切替後 2 秒なら、合計 5 秒・1 回。操作に時間がかかっても回数は 1 回のまま。
+   - 切替時にプレイヤーが停止した場合は、再度開いた時点で新しいセッションになる。停止前 3 秒と再生し直した後の 2 秒なら合計 5 秒・0 回。新しいセッションだけで 5 秒に達すると 1 回になる。
 
 ## ショートの端末履歴
 

@@ -44,4 +44,4 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 - 実行コマンド: `.\gradlew.bat :app:assembleDebug`
 
 HLS の子プレイリスト・セグメント・鍵は NicoHlsHttp で要求ごとに接続先と Cookie を検査する。`NicoHlsHttpRouteTest` で要求の許可・拒否、Cookie の絞り込み、転送の無効化設定を検証する。
-視聴統計の再生イベント橋渡しは `PlaybackStatsPlaybackBridgeTest` で同一動画の再試行・再準備でのセッション維持、明示的な開き直し・別動画切替での区切り、切替失敗時に旧区間だけ保存して失敗先へ付け替えないこと、アカウント切替停止で旧計測を閉じ切替だけでは回数に加算しないことを確認する。
+視聴統計の再生イベント橋渡しは `PlaybackStatsPlaybackBridgeTest` で同一動画の再試行・再準備でのセッション維持、明示的な開き直し・別動画切替での区切り、切替失敗時に旧区間だけ保存して失敗先へ付け替えないこと、アカウント切替停止で旧計測を閉じ切替だけでは回数に加算しないことを確認する。通常動画の再生が続く場合は `PlayerCommentSessionIsolationTest` でアカウント変更を ViewModel に伝え、切替前後の実再生時間が同じセッションに累積されることを確認する。

@@ -22,7 +22,13 @@ import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsDelta
+import com.github.stm7128.hycohyco.domain.repository.PlaybackStatsStore
+import com.github.stm7128.hycohyco.player.PlaybackStatsPlaybackBridge
 import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,13 +145,49 @@ class PlayerCommentSessionIsolationTest {
         assertNull(shortsVm.uiState.value.comments.single().nicoruId)
     }
 
-    private fun createPlayerVm(scope: CoroutineScope, repo: VideoRepository, tracker: AccountSessionTracker): PlayerViewModel {
+    @Test
+    fun `通常動画の再生を継続したアカウント切替では前後の3秒と2秒を合算して1回だけ計上する`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val sessions = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
+        val tracker = AccountSessionTracker().apply { bindSessionFlow(sessions, scope) }
+        val saved = mutableListOf<PlaybackStatsDelta>()
+        val store = object : PlaybackStatsStore by unusedProxy() {
+            override suspend fun addDeltas(deltas: List<PlaybackStatsDelta>) { saved.addAll(deltas) }
+        }
+        var elapsed = 0L
+        val recorder = PlaybackStatsRecorder(
+            store, scope, dispatcher,
+            monotonicClockMs = { elapsed }, wallClockMs = { elapsed }, zoneIdProvider = { ZoneOffset.UTC },
+        )
+        val engine = TestPlaybackEngine(statsBridge = PlaybackStatsPlaybackBridge(recorder))
+        val vm = createPlayerVm(scope, FakeSessionCommentRepo(), tracker, engine)
+        vm.playVideo("sm1")
+        awaitState(vm.uiState) { !it.isLoading && engine.lastPreparedVideoId == "sm1" }
+        val before = vm.uiState.value.sessionGeneration
+        elapsed = 3_000L
+        sessions.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
+        awaitState(vm.uiState) { it.sessionGeneration > before && it.sessionGeneration == tracker.currentState.generation }
+        assertEquals(200L, tracker.currentState.session.userId)
+        elapsed = 5_000L
+        recorder.flushPendingDeltas()
+        assertEquals(1, engine.prepareInvocationCount)
+        assertTrue(engine.shouldPlayWhenReady)
+        assertEquals(listOf(PlaybackStatsDelta(LocalDate.ofEpochDay(0), "sm1", 5_000L, 1)), saved)
+    }
+
+    private fun createPlayerVm(
+        scope: CoroutineScope,
+        repo: VideoRepository,
+        tracker: AccountSessionTracker,
+        engine: PlaybackEngine = StubPlaybackEngine(),
+    ): PlayerViewModel {
         val libraryRepo = object : LibraryRepository by unusedProxy() {
             override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()
             override suspend fun getLastPosition(videoId: String) = 0L
             override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
         }
-        return PlayerViewModel(repo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), libraryRepo, accountSessionTracker = tracker, requestScope = scope)
+        return PlayerViewModel(repo, engine, NgPreferencesDataSource(inMemoryStore()), libraryRepo, accountSessionTracker = tracker, requestScope = scope)
     }
 
     private fun createShortsVm(scope: CoroutineScope, repo: VideoRepository, tracker: AccountSessionTracker): ShortsViewModel {
