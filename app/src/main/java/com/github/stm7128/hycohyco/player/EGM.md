@@ -29,7 +29,7 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.play]` は `exoPlayer.playbackState == Player.STATE_ENDED` または `exoPlayer.currentPosition >= duration`（`duration > 0L`）時に `0L` へシークしてから再生し、`STATE_IDLE && mediaItemCount > 0` 時は `exoPlayer.prepare()` を実行する。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.updateState]` は `exoPlayer.playbackState == Player.STATE_IDLE` 中も既存の `PlaybackState.Error` を保持する。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.prepareAndPlayLocal]` は指定された `masterPlaylistPath` または `videoFilePath`/`audioFilePath` の存在と非空を `LocalMediaSourceFactory` で検証し、不正時は再生開始せず `false` を返す。
-- `[PlaybackStatsPlaybackBridge.kt:PlaybackStatsPlaybackBridge]` は `beginTransition` で旧区間を閉じ、`isRetry = true` の同一動画再試行と同一 ID の画質再準備ではセッションを維持し、明示的な開き直し・別動画切替・停止・解放・終了で区切る。`prepareVideo` は確定済み ID が空白なら計測を開始せず直前 ID を流用しない。
+- `[PlaybackStatsPlaybackBridge.kt:PlaybackStatsPlaybackBridge]` は `beginTransition` で旧区間を閉じ、`isRetry = true` の同一動画再試行と同一 ID の画質再準備ではセッションを維持し、明示的な開き直し・別動画切替・停止・解放・終了で区切る。`prepareVideo` は確定済み ID が空白なら計測を開始せず直前 ID を流用しない。`PlaybackEngine.stopPreservingPlaybackStatsSession()` は再生停止と計測の一時停止だけを行い、ショート再試行でセッションを維持する。
 - `[NicoPlaybackManager.kt:NicoPlaybackManager.handleSessionStop]` は `ExternalStopSnapshot(positionMs, durationMs, wasTransitioning)` を Main スレッド上で同期採取した後に `ExoPlayer` を停止・メディア消去・スナップショット初期化し、全登録 `externalStopHandlers` へ同期通知する。
 - `[SleepTimerManager.kt:SleepTimerManager.setTimer]` は既存の `timerJob` をキャンセルして `currentMode` を更新し、`mode.minutes == null`（`OFF` または `END_OF_VIDEO`）では `remainingSeconds` を `null` にしてカウントダウンを開始しない（`OFF` 指定、時間満了、または `END_OF_VIDEO` 中の `onVideoEnded()` / `onRepeatCycleEnded()` 発火で `SleepTimerMode.OFF` へ戻る）。
 

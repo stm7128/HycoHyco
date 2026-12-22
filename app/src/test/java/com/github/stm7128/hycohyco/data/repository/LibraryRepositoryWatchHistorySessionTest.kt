@@ -142,19 +142,11 @@ class LibraryRepositoryWatchHistorySessionTest {
                 ImportedWatchHistoryRecord(100L, "smA", "A動画", "", 60_000L, 25_000L, true, 2000L)
             )
         }
-        val deletedBatches = mutableListOf<List<String>>()
-        var clearAllCount = 0
         val statsStore = object : PlaybackStatsStore {
             override suspend fun addDeltas(deltas: List<PlaybackStatsDelta>) = Unit
             override suspend fun getTotalsByPeriod(startDate: LocalDate, endDate: LocalDate): List<PlaybackStatsTotal> = emptyList()
-            override suspend fun deleteByVideoIds(videoIds: Collection<String>): Int {
-                deletedBatches += videoIds.toList()
-                return videoIds.size
-            }
-            override suspend fun clearAll(): Int {
-                clearAllCount++
-                return 1
-            }
+            override suspend fun deleteByVideoIds(videoIds: Collection<String>): Int = videoIds.size
+            override suspend fun clearAll(): Int = 1
         }
         val recorder = PlaybackStatsRecorder(
             store = statsStore,
@@ -166,23 +158,25 @@ class LibraryRepositoryWatchHistorySessionTest {
         val oldScope = WatchHistoryDeleteScope(100L, tracker.currentState.generation)
         sessionFlow.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
         assertEquals(false, repo.deleteWatchHistoryForScope("smLocal", oldScope))
-        assertEquals(emptyList<List<String>>(), deletedBatches)
+        assertEquals(emptyList<List<String>>(), fakeDb.deletedStatsBatches)
 
         val currentScope = WatchHistoryDeleteScope(200L, tracker.currentState.generation)
         assertEquals(true, repo.deleteWatchHistoryForScope("smLocal", currentScope))
-        assertEquals(listOf(listOf("smLocal")), deletedBatches)
+        assertEquals(listOf(listOf("smLocal")), fakeDb.deletedStatsBatches)
         assertEquals(0, repo.deleteWatchHistoriesForScope(listOf("smA", "smB"), currentScope))
-        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), deletedBatches)
+        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), fakeDb.deletedStatsBatches)
         assertEquals(true, repo.clearImportedWatchHistory(200L, currentScope.sessionGeneration))
-        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), deletedBatches)
-        assertEquals(0, clearAllCount)
+        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), fakeDb.deletedStatsBatches)
+        assertEquals(0, fakeDb.clearStatsCalls)
         assertEquals(true, repo.clearAllWatchHistoryForScope(currentScope))
-        assertEquals(1, clearAllCount)
+        assertEquals(1, fakeDb.clearStatsCalls)
     }
 
     private class InMemoryWatchHistoryLocalDataSource : LibraryLocalDataSource {
         val locals = mutableListOf<WatchHistoryItem>()
         val importedByAccount = mutableMapOf<Long, MutableList<ImportedWatchHistoryRecord>>()
+        val deletedStatsBatches = mutableListOf<List<String>>()
+        var clearStatsCalls = 0
 
         override fun getAllWatchHistory(): List<WatchHistoryItem> = locals.toList()
         override fun getLastPosition(videoId: String): Long = locals.firstOrNull { it.videoId == videoId }?.lastPositionMs ?: 0L
@@ -221,10 +215,20 @@ class LibraryRepositoryWatchHistorySessionTest {
             }
             return count
         }
+        override fun deleteMergedWatchHistoriesAndStats(videoIds: Collection<String>, accountId: Long?): Int {
+            val normalizedIds = videoIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            deletedStatsBatches += normalizedIds
+            return deleteMergedWatchHistories(normalizedIds, accountId)
+        }
         override fun clearWatchHistory() { locals.clear() }
         override fun clearMergedWatchHistory(accountId: Long?) {
             locals.clear()
             if (accountId != null && accountId > 0L) importedByAccount[accountId]?.clear()
+        }
+        override fun clearMergedWatchHistoryAndStats(accountId: Long?): Int {
+            clearStatsCalls++
+            clearMergedWatchHistory(accountId)
+            return 1
         }
         override fun clearImportedWatchHistoryOnly(accountId: Long) {
             importedByAccount[accountId]?.clear()

@@ -74,4 +74,6 @@ interface PlaybackEngine {
     fun setPlaybackSpeed(speed: Float)
     fun setRepeatOne(enabled: Boolean)
     fun stop()
+    /** 同一動画の再試行用に、停止しても視聴統計の計測セッションを維持する。 */
+    fun stopPreservingPlaybackStatsSession() = stop()
 }

@@ -41,6 +41,7 @@ class PlaybackStatsRecorder(
     fun openVideo(videoId: String?, durationMs: Long, startPositionMs: Long = 0L) {
         val sample = nowSample()
         synchronized(stateLock) {
+            stopTickerLocked()
             tracker.openVideo(videoId, durationMs, sample, startPositionMs)
         }
     }
@@ -55,12 +56,9 @@ class PlaybackStatsRecorder(
         val sample = nowSample()
         synchronized(stateLock) {
             tracker.onPlayingChanged(isPlaying, sample)
+            if (isPlaying) ensureTickerLocked() else stopTickerLocked()
         }
-        if (isPlaying) {
-            ensureTicker()
-        } else {
-            scheduleSave()
-        }
+        if (!isPlaying) scheduleSave()
     }
 
     fun onSeek(targetPositionMs: Long) {
@@ -74,6 +72,7 @@ class PlaybackStatsRecorder(
         val sample = nowSample()
         synchronized(stateLock) {
             tracker.onEnded(sample)
+            stopTickerLocked()
         }
         scheduleSave()
     }
@@ -91,6 +90,7 @@ class PlaybackStatsRecorder(
         val sample = nowSample()
         synchronized(stateLock) {
             tracker.closeSession(sample)
+            stopTickerLocked()
         }
         scheduleSave()
     }
@@ -128,7 +128,17 @@ class PlaybackStatsRecorder(
     }
 
     /** 指定動画 ID の統計を削除し、削除前の保留差分を破棄して再生継続分を再計測する。 */
-    suspend fun deleteStatsForVideoIds(videoIds: Collection<String>): Int {
+    suspend fun deleteStatsForVideoIds(videoIds: Collection<String>): Int =
+        deleteStatsForVideoIds(videoIds) { ids -> store.deleteByVideoIds(ids) }
+
+    /**
+     * 履歴 DB 削除と統計 DB 削除を一体で実行するコールバックを保存処理に対して直列化する。
+     * DB 削除成功後にのみ保留差分を破棄し、失敗・待機キャンセル時は統計側の状態を変更しない。
+     */
+    suspend fun deleteStatsForVideoIds(
+        videoIds: Collection<String>,
+        deleteDatabaseRows: suspend (List<String>) -> Int,
+    ): Int {
         val normalizedIds = videoIds.asSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -136,11 +146,11 @@ class PlaybackStatsRecorder(
             .toList()
         if (normalizedIds.isEmpty()) return 0
         return persistMutex.withLock {
+            val deleted = withContext(NonCancellable + ioDispatcher) {
+                deleteDatabaseRows(normalizedIds)
+            }
             synchronized(stateLock) {
                 tracker.onStatsDeleted(normalizedIds.toSet(), nowSample())
-            }
-            val deleted = withContext(NonCancellable + ioDispatcher) {
-                store.deleteByVideoIds(normalizedIds)
             }
             currentCoroutineContext().ensureActive()
             deleted
@@ -148,27 +158,34 @@ class PlaybackStatsRecorder(
     }
 
     /** 統計全件を削除し、全保留差分を破棄して再生継続分を再計測する。 */
-    suspend fun clearAllStats(): Int = persistMutex.withLock {
-        synchronized(stateLock) {
-            tracker.onStatsDeleted(null, nowSample())
-        }
-        val deleted = withContext(NonCancellable + ioDispatcher) {
-            store.clearAll()
-        }
-        currentCoroutineContext().ensureActive()
-        deleted
-    }
+    suspend fun clearAllStats(): Int = clearAllStats { store.clearAll() }
 
-    private fun ensureTicker() {
-        synchronized(stateLock) {
-            if (tickerJob?.isActive == true) return
-            tickerJob = scope.launch {
-                while (isActive) {
-                    delay(saveIntervalMs)
-                    flushPendingDeltas()
-                }
+    /** 履歴全件削除と統計全件削除を一体で実行するコールバックを保存処理に対して直列化する。 */
+    suspend fun clearAllStats(deleteDatabaseRows: suspend () -> Int): Int =
+        persistMutex.withLock {
+            val deleted = withContext(NonCancellable + ioDispatcher) {
+                deleteDatabaseRows()
+            }
+            synchronized(stateLock) {
+                tracker.onStatsDeleted(null, nowSample())
+            }
+            currentCoroutineContext().ensureActive()
+            deleted
+        }
+
+    private fun ensureTickerLocked() {
+        if (tickerJob?.isActive == true) return
+        tickerJob = scope.launch {
+            while (isActive) {
+                delay(saveIntervalMs)
+                flushPendingDeltas()
             }
         }
+    }
+
+    private fun stopTickerLocked() {
+        tickerJob?.cancel()
+        tickerJob = null
     }
 
     private fun nowSample(): PlaybackStatsClockSample =

@@ -148,8 +148,7 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int =
         runIfDeleteScopeMatches(scope, 0) {
-            val deleted = dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId)
-            playbackStatsRecorder?.deleteStatsForVideoIds(videoIds)
+            val deleted = deleteWatchHistoriesWithStats(videoIds, scope, dbHelper, playbackStatsRecorder)
             if (deleted > 0) historyUpdateSignal.emit(Unit)
             deleted
         }
@@ -160,8 +159,7 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean =
         runIfDeleteScopeMatches(scope, false) {
-            dbHelper.clearMergedWatchHistory(scope.accountId)
-            playbackStatsRecorder?.clearAllStats()
+            clearAllWatchHistoryWithStats(scope, dbHelper, playbackStatsRecorder)
             historyUpdateSignal.emit(Unit)
             true
         }

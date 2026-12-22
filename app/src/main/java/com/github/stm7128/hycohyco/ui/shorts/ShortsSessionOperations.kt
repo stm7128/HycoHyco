@@ -154,6 +154,6 @@ internal fun ShortsViewModel.resetSessionBoundState(
     } else if (!shouldClearTabFeed && activeId != null && wasActivePlayback) {
         lastRequestedIndex = -1
         lastRequestedVideoId = null
-        loadPage(uiState.value.currentIndex, context = null, forceReload = true)
+        loadPage(uiState.value.currentIndex, context = null, forceReload = true, preservePlaybackStatsSession = true)
     }
 }

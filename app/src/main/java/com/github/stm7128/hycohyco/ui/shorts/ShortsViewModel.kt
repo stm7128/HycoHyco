@@ -145,12 +145,12 @@ class ShortsViewModel(
         if (state.errorMessage == null && !hasPlaybackError) return
 
         pageCache.remove(videoId)
-        loadPage(index, context, forceReload = true)
+        loadPage(index, context, forceReload = true, preservePlaybackStatsSession = true)
     }
 
-    internal fun loadPage(index: Int, context: Context?, forceReload: Boolean) {
+    internal fun loadPage(index: Int, context: Context?, forceReload: Boolean, preservePlaybackStatsSession: Boolean = false) {
         if (pagesStopped) return
-        loadPageInternal(index, context, forceReload)
+        loadPageInternal(index, context, forceReload, preservePlaybackStatsSession)
     }
 
     fun togglePlayPause() = playbackManager.togglePlayPause()

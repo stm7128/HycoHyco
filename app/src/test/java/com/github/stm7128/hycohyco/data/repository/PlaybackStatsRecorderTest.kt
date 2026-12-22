@@ -198,4 +198,70 @@ class PlaybackStatsRecorderTest {
         assertEquals(1, harness.store.clearAllCount)
         assertTrue(harness.store.added.isEmpty())
     }
+
+    @Test
+    fun `削除DB失敗時は保留差分と計測セッションを維持し次の保存で再計測を続ける`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val harness = createHarness(scope, dispatcher)
+        val recorder = harness.recorder
+        recorder.openVideo("smFailDelete", 60_000L)
+        recorder.onPlayingChanged(true)
+        harness.advance(3_000L)
+
+        try {
+            recorder.deleteStatsForVideoIds(listOf("smFailDelete")) {
+                throw IllegalStateException("DB削除失敗")
+            }
+            fail("DB削除失敗が伝播される必要があります")
+        } catch (_: IllegalStateException) {
+            // 失敗を確認
+        }
+        assertTrue(harness.store.deletedIds.isEmpty())
+
+        harness.advance(2_000L)
+        recorder.flushPendingDeltas()
+        assertEquals(
+            listOf(listOf(delta(LocalDate.of(2026, 12, 22), "smFailDelete", 5_000L, 1))),
+            harness.store.added,
+        )
+    }
+
+    @Test
+    fun `Mutex待機中の削除キャンセルはDB削除と保留差分破棄を行わない`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val harness = createHarness(scope, dispatcher)
+        val recorder = harness.recorder
+        recorder.openVideo("smCancelDelete", 60_000L)
+        recorder.onPlayingChanged(true)
+        harness.advance(3_000L)
+
+        val addStarted = CompletableDeferred<Unit>()
+        val addGate = CompletableDeferred<Unit>()
+        harness.store.addStarted = addStarted
+        harness.store.addGate = addGate
+        val saveJob = launch(dispatcher) { recorder.flushPendingDeltas() }
+        assertTrue(addStarted.isCompleted)
+
+        var deleteCalls = 0
+        val deleteJob = launch(dispatcher) {
+            recorder.deleteStatsForVideoIds(listOf("smCancelDelete")) {
+                deleteCalls++
+                1
+            }
+        }
+        assertTrue(deleteJob.isActive)
+        deleteJob.cancel()
+        deleteJob.join()
+        assertEquals(0, deleteCalls)
+
+        addGate.complete(Unit)
+        runCurrent()
+        saveJob.join()
+        assertEquals(
+            listOf(listOf(delta(LocalDate.of(2026, 12, 22), "smCancelDelete", 3_000L, 0))),
+            harness.store.added,
+        )
+    }
 }

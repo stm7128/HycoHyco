@@ -195,9 +195,10 @@
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
 | `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装（端末履歴削除に視聴統計削除を連動） |
-| `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装 |
+| `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装（履歴・統計の同一トランザクション削除を含む） |
+| `LibraryWatchHistoryDeleteOperations.kt` | 端末履歴削除と統計削除を記録担当の保存・削除 Mutex 内で一体実行する内部ヘルパー |
 | `PlaybackStatsStoreImpl.kt` | `PlaybackStatsDao` を IO 上で Mutex 直列実行する視聴統計ストア実装 |
-| `PlaybackStatsRecorder.kt` | 再生イベント集計・30 秒定期／境界保存・失敗復元・キャンセル再送出・統計削除直列化を担う記録担当 |
+| `PlaybackStatsRecorder.kt` | 再生イベント集計・30 秒定期／境界保存・失敗復元・キャンセル再送出・統計削除直列化・再生中のみの定期ジョブ制御を担う記録担当 |
 | `WatchHistorySyncConditions.kt` | 同期のセッション・設定版・Wi-Fi 条件を検査する |
 | `WatchHistorySyncPageExecutor.kt` | `WatchHistorySyncRepositoryImpl` のページ巡回取得・再送前検証・失敗理由判定ヘルパー |
 | `WatchHistorySyncRepositoryImpl.kt` | クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装（単一フライト・セッションガード・429/リトライ制御） |
@@ -283,7 +284,7 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
+| `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能、再試行時の統計セッション維持用 `stopPreservingPlaybackStatsSession` を含む） |
 | `NicoPlaybackSourceBuilder.kt` | Domand HLS 再生用 `HlsMediaSource` ビルダー |
 | `NicoHlsHttp.kt` | HLS の全リソース要求を許可済み HTTPS 配信先に限定し、`domand_bid` Cookie を Domand 配信先だけへ送る OkHttp クライアント |
 | `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード、再生イベント通知 |

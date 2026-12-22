@@ -1,6 +1,8 @@
 package com.github.stm7128.hycohyco.data.repository
 
+import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
 import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncDao
 import com.github.stm7128.hycohyco.data.local.db.appendOrUpdatePlaylistItem
 import com.github.stm7128.hycohyco.data.local.db.deletePlaylistItemsAndNormalize
@@ -22,8 +24,14 @@ internal interface LibraryLocalDataSource {
     fun deleteWatchHistory(videoId: String)
     fun deleteWatchHistories(videoIds: Collection<String>): Int
     fun deleteMergedWatchHistories(videoIds: Collection<String>, accountId: Long?): Int = deleteWatchHistories(videoIds)
+    fun deleteMergedWatchHistoriesAndStats(videoIds: Collection<String>, accountId: Long?): Int =
+        deleteMergedWatchHistories(videoIds, accountId)
     fun clearWatchHistory()
     fun clearMergedWatchHistory(accountId: Long?) = clearWatchHistory()
+    fun clearMergedWatchHistoryAndStats(accountId: Long?): Int {
+        clearMergedWatchHistory(accountId)
+        return 0
+    }
     fun clearImportedWatchHistoryOnly(accountId: Long) {}
     fun getAllPlaylists(): List<LocalPlaylist>
     fun insertPlaylist(playlist: LocalPlaylist)
@@ -57,6 +65,7 @@ internal class HycoLibraryLocalDataSource(
     private val dbHelper: HycoDatabaseHelper,
 ) : LibraryLocalDataSource {
     private val syncDao = WatchHistorySyncDao(dbHelper)
+    private val playbackStatsDao = PlaybackStatsDao(dbHelper)
 
     override fun getAllWatchHistory() = dbHelper.getAllWatchHistory()
     override fun getLastPosition(videoId: String) = dbHelper.getLastPosition(videoId)
@@ -66,8 +75,22 @@ internal class HycoLibraryLocalDataSource(
     override fun deleteWatchHistory(videoId: String) = dbHelper.deleteWatchHistory(videoId)
     override fun deleteWatchHistories(videoIds: Collection<String>) = dbHelper.dbDeleteWatchHistories(videoIds)
     override fun deleteMergedWatchHistories(videoIds: Collection<String>, accountId: Long?) = syncDao.deleteMergedWatchHistories(videoIds, accountId)
+    override fun deleteMergedWatchHistoriesAndStats(videoIds: Collection<String>, accountId: Long?): Int {
+        val normalizedIds = videoIds.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().toList()
+        if (normalizedIds.isEmpty()) return 0
+        return dbHelper.writableDatabase.transaction {
+            val deleted = syncDao.deleteMergedWatchHistories(normalizedIds, accountId)
+            playbackStatsDao.deleteByVideoIds(normalizedIds)
+            deleted
+        }
+    }
     override fun clearWatchHistory() = dbHelper.clearWatchHistory()
     override fun clearMergedWatchHistory(accountId: Long?) = syncDao.clearMergedWatchHistory(accountId)
+    override fun clearMergedWatchHistoryAndStats(accountId: Long?): Int =
+        dbHelper.writableDatabase.transaction {
+            syncDao.clearMergedWatchHistory(accountId)
+            playbackStatsDao.clearAll()
+        }
     override fun clearImportedWatchHistoryOnly(accountId: Long) = syncDao.clearImportedWatchHistoryOnly(accountId)
     override fun getAllPlaylists() = dbHelper.getAllPlaylists()
     override fun insertPlaylist(playlist: LocalPlaylist) = dbHelper.insertPlaylist(playlist)

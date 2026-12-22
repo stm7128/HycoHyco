@@ -237,11 +237,12 @@ class NicoPlaybackManager(
     override fun setRepeatOne(enabled: Boolean) { exoPlayer.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }
 
     override fun stop() = stopInternal(notifyExternal = false)
+    override fun stopPreservingPlaybackStatsSession() = stopInternal(notifyExternal = false, preservePlaybackStatsSession = true)
 
-    internal fun stopInternal(notifyExternal: Boolean) {
+    internal fun stopInternal(notifyExternal: Boolean, preservePlaybackStatsSession: Boolean = false) {
         // 停止・メディア消去より前に停止直前の再生位置・動画長を同期採取して進捗欠落を防ぐ
         val preStopSnapshot = if (notifyExternal) capturePreStopSnapshot() else ExternalStopSnapshot()
-        statsBridge.closeSession()
+        if (preservePlaybackStatsSession) statsBridge.onPlayingChanged(false) else statsBridge.closeSession()
         transitionGuard.clear()
         stopPositionPolling()
         exoPlayer.stop()
