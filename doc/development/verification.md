@@ -7,7 +7,48 @@
 - ローカルの検証、Android CI、リリースでは Gradle の実行に Temurin JDK 27 を使う。`JAVA_HOME` または個人の Gradle 設定 `org.gradle.java.home` で指定し、`./gradlew --version` で実行環境を確認する。Java と Kotlin のコンパイルターゲットは 17 に揃える。
 - Android SDK は Git 管理外の `local.properties` の `sdk.dir` または `ANDROID_HOME` で指定する。端末接続が必要な場合は SDK の `platform-tools` を PATH に置く。個人環境の絶対パス、署名鍵、Cookie はコミットしない。
 - [依存バージョン](../../gradle/libs.versions.toml) と [アプリのビルド設定](../../app/build.gradle.kts) で導入版を確認する。Kotlin、Compose、Koin、Ktor、kotlinx.serialization、Media3 を使用。設定と認証は DataStore、ライブラリは [SQLiteOpenHelper](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseHelper.kt) で管理する。
-- Android CLI がある場合は `android-cli` スキルも利用する。Media3・Compose・PiP・戻る操作などの仕様は `android docs search "検索語"` で調べ、結果の URI を `android docs fetch` に渡す。使用中の版のソースと照合する。構成や成果物には `android describe`、専門スキルの確認には `android skills list`、必要な追加には `android skills add <skill-id>` を使う。インストールには `android install` または `adb install` を使い、端末操作の制限を守る。
+- 端末操作は [開発規約](../../AGENTS.md) の範囲に限定する。調査・レビューだけの依頼では端末に接続しない。
+
+## Android CLI と専門スキル
+
+Android 作業では `android-cli` を利用し、次の表で該当する専門スキルの `SKILL.md` を着手前に読む。エージェントの一覧に出ない場合も、リポジトリ直下の `.agents/skills/<ID>/SKILL.md` を直接確認する。必要な手順を既存構成に合わせ、無関係な基盤の導入や権限拡大は行わない。
+
+| 作業 | 優先するスキルと確認内容 |
+| --- | --- |
+| 性能計測・メモリ調査 | `android-profiler` で取得条件と解析方法を選ぶ。トレースとメモリ計測を区別し、専用依存が必要な機能は構成を確認する |
+| Compose の描画遅延 | `jetpack-compose-performance` で状態の読み取り位置・再コンポジション・描画を確認し、実測には `android-profiler` を併用 |
+| 応答停止 | `anr-audit-and-fix` でメインスレッドの待機とロック経路を確認 |
+| テスト設計・実機自動化 | `testing-setup` で既存テストと不足部分を調査。Koin・JUnit4・コルーチンテスト・Compose AndroidTest を活用し、実機操作と保存結果を照合 |
+
+### プロジェクト限定の導入
+
+リポジトリ直下で実行する。次は Codex・Gemini・Antigravity を対象にする PowerShell の例。必要な対象だけを選び、既存分は上書きしない。
+
+```powershell
+android skills list --agent=codex,gemini,antigravity --project=.
+foreach ($id in 'android-profiler','jetpack-compose-performance','anr-audit-and-fix','testing-setup') {
+    if (-not (Test-Path -LiteralPath ".agents/skills/$id/SKILL.md")) {
+        android skills add $id --agent=codex,gemini,antigravity --project=.
+    }
+}
+android skills list --agent=codex,gemini,antigravity --project=.
+```
+
+追加・更新・削除は必ず `--project=.` と `--agent` を指定する。対象指定に対応しない版ではユーザー全体へ導入しない。配布物はローカル管理とし直接改変しない。CLI の一覧と実際の読み込みは別に確認する。新規セッションで該当作業のスキル名と参照先を確認し、モデル名から対応を推測しない。未導入の候補は `android skills find` で調べる。R8 は `r8-analyzer`、Glance は `glance-appwidget-updates-and-memory`、Intent・権限は `android-intent-security`・`android-permissions-security` が候補。
+
+### 操作の選び方
+
+| 目的 | 最初に使う手段 |
+| --- | --- |
+| Android 仕様・構成 | `android docs search` → `android docs fetch` で Media3・Compose・PiP 等の公式資料を調べ、利用版のソースと照合。`android info`・`android describe` で環境・構成を確認 |
+| ビルド・テスト | 既存 Gradle Wrapper。対象を限定できる端末環境で影響を確認してから `:app:connectedDebugAndroidTest` を使用 |
+| インストール・起動 | `android install`・`android run`。既に起動中なら再配置不要 |
+| UI 操作 | `android layout --flat` → `android input` → 再度レイアウトを取得。視覚確認が必要なら `android screen` |
+| 描画・成果物・性能 | 対応する関数がある場合に `android preview list`・`android preview render`。APK 等は `android analyze`、実測は `android profiler` |
+
+端末指定は `--device`、adb は `-s` を使う。Debug のパッケージは `com.github.stm7128.hycohyco.debug`。ウィンドウと操作対象を絞り、同名要素があれば一覧順と `--match=first` の順序が同じと仮定しない。操作結果と遷移先を確認し、対象が曖昧なまま座標入力や再実行をしない。
+
+手元の CLI で同等機能がない端末列挙・無線接続、`run-as`、`logcat` 等には adb を使える。CLI で失敗した場合は対象と副作用を再確認し、安全に代替できる場合だけ切り替える。DB は [再生の確認手順](../flows/playback.md) を参照し、実行中のコピーは WAL を含めて整合を確認する。画像・DB・ヒープ等は必要最小限を Git 管理外の一時領域に置き、検証後に破棄する。結果には使ったスキル、実測値、adb の理由、未検証事項を簡潔に残す。
 
 ## 作業別の確認
 

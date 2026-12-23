@@ -47,3 +47,9 @@ release-keystore*
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Android CLI でプロジェクトに導入する公式スキル
+/.agents/skills/android-profiler/
+/.agents/skills/jetpack-compose-performance/
+/.agents/skills/anr-audit-and-fix/
+/.agents/skills/testing-setup/

@@ -49,16 +49,11 @@ Debug APK（`com.github.stm7128.hycohyco.debug`）を起動し、端末の日付
    FROM playback_stats_daily ORDER BY watch_date, video_id;
    ```
 
-   セッション終了後に PC で照合する場合は、保存完了を確認してから以下を使う。DB のコピーには個人の履歴が含まれるため、共有しない。
+   **自動確認**　対象の端末 ID を固定し、`android layout --device=<端末ID> --flat` の Debug ウィンドウで対象動画と操作要素を確認する。一意な表示文字列なら `android input --device=<端末ID> tap 'txt=/^対象の表示文字列$/'`、一時停止は対象プレイヤーの一時停止ボタンを使用する。メディアキーは対象が再生中の唯一のメディアセッションだと確認できる場合に限る。操作後の画面状態と保存後の差分を照合する。CLI 起動時間や読み込み時間もあるため、コマンド間の待ち時間だけで再生秒数を決めない。
 
-   ```bash
-   adb shell am force-stop com.github.stm7128.hycohyco.debug
-   mkdir -p stats-db
-   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db > stats-db/hycohyco_library.db
-   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db-wal > stats-db/hycohyco_library.db-wal
-   adb exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db-shm > stats-db/hycohyco_library.db-shm
-   python3 -c "import sqlite3; c=sqlite3.connect('stats-db/hycohyco_library.db'); print(*c.execute('SELECT watch_date, video_id, watch_duration_ms, play_count FROM playback_stats_daily ORDER BY watch_date, video_id'), sep='\\n')"
-   ```
+   CLI に SQLite 参照機能がない場合は `adb -s <端末ID> exec-out run-as com.github.stm7128.hycohyco.debug cat databases/hycohyco_library.db` で一時領域にバイナリで取得する。`-wal` が存在すれば同じ要領で同じフォルダに取得する。稼働中の DB と WAL は連続取得した内容が安定するまで再取得し、SQLite で読めない場合や整合を確認できない場合は判定を保留して Inspector で確認する。コピーは検証後に破棄し、報告は動画を匿名化した差分に限る。
+
+   通常動画・ショート・再生状態の照合は自動化できる。履歴削除・アカウント切替は [開発規約](../../AGENTS.md) に従って個別に許可された場合だけ操作する。
 
 2. 通常動画 A を開き、約 10 秒再生して一時停止し、戻る。今日の A の行が視聴時間 +約 10 秒、再生回数 +1 になる。次に A を開き直して約 2 秒で戻ると、視聴時間 +約 2 秒、再生回数は増えない。
 3. 短尺（5 秒未満）のショートを開き、ループを 2 回以上跨ぐまで再生する。今日の動画 ID の行の視聴時間が実再生時間だけ増え、再生回数は +1 のみ。末尾へシークして終了しただけの別ショートは再生回数 +0。
