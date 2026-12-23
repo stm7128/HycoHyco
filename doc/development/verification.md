@@ -41,14 +41,32 @@ android skills list --agent=codex,gemini,antigravity --project=.
 | 目的 | 最初に使う手段 |
 | --- | --- |
 | Android 仕様・構成 | `android docs search` → `android docs fetch` で Media3・Compose・PiP 等の公式資料を調べ、利用版のソースと照合。`android info`・`android describe` で環境・構成を確認 |
-| ビルド・テスト | 既存 Gradle Wrapper。対象を限定できる端末環境で影響を確認してから `:app:connectedDebugAndroidTest` を使用 |
+| ビルド・テスト | 既存 Gradle Wrapper。通常は JVM テストと APK 組み立てまで。AndroidTest の実行前に下記の隔離条件を確認する |
 | インストール・起動 | `android install`・`android run`。既に起動中なら再配置不要 |
 | UI 操作 | `android layout --flat` → `android input` → 再度レイアウトを取得。視覚確認が必要なら `android screen` |
 | 描画・成果物・性能 | 対応する関数がある場合に `android preview list`・`android preview render`。APK 等は `android analyze`、実測は `android profiler` |
 
 端末指定は `--device`、adb は `-s` を使う。Debug のパッケージは `com.github.stm7128.hycohyco.debug`。ウィンドウと操作対象を絞り、同名要素があれば一覧順と `--match=first` の順序が同じと仮定しない。操作結果と遷移先を確認し、対象が曖昧なまま座標入力や再実行をしない。
 
-手元の CLI で同等機能がない端末列挙・無線接続、`run-as`、`logcat` 等には adb を使える。CLI で失敗した場合は対象と副作用を再確認し、安全に代替できる場合だけ切り替える。DB は [再生の確認手順](../flows/playback.md) を参照し、実行中のコピーは WAL を含めて整合を確認する。画像・DB・ヒープ等は必要最小限を Git 管理外の一時領域に置き、検証後に破棄する。結果には使ったスキル、実測値、adb の理由、未検証事項を簡潔に残す。
+### 利用者の実機での操作
+
+- デバッグ接続された実機の Debug 版で、起動・終了、画面操作、検索・再生、PiP、検証用ダウンロード、復元できるアプリ内設定の変更、必要な撮影・ログ・統計 DB 読み取り・性能計測を行える。通信や履歴送信が発生する試験は先に伝える。通常版・他アプリ・認証画面に移ったら入力と収集を止める。
+- 探索前に必要な対象数と操作の上限を決める。指定がなければ候補探索は各試験で最大 5 件または 5 スワイプの早い方までとし、見つからなければ未確認として報告する。反応がない操作を繰り返さない。自分が作成したと識別できる試験データだけを片付け、変更したアプリ内設定を復元する。
+- アカウント操作、投稿・いいね・フォロー、クラウド一覧の変更、既存の履歴やダウンロードの削除は対象と範囲を指定した個別許可が必要。端末設定は戻せる場合も事前許可を得る。`cmd window user-rotation` や `settings put` 等で回転を固定する場合も同様。許可された設定は元の値を記録し、復元結果を確認する。
+- **実機で禁止**　`adb uninstall`、`pm uninstall`、`pm clear`、`uninstallDebug`、`uninstallAll`、アプリ領域の直接消去・上書き、同等の UI 操作。テスト本体だけでなく、Gradle・IDE・スクリプトの準備、失敗時処理、終了後の後片付けも確認する。個別の履歴削除許可をアプリ全体の初期化に流用しない。
+- インストールは既存データを保持できる場合だけ行う。署名不一致・ダウングレード・`INSTALL_FAILED_USER_RESTRICTED` 等では削除や設定変更で回避せず、失敗内容を報告する。予期しないアプリ消失・データ消去・外部変更があれば即時停止し、影響範囲、確認済みの事実、未確認事項、復旧用コピーの有無を報告する。再インストールや復元を独断で行わず、既にある復旧候補は上書き・破棄・外部送信しない。
+
+### AndroidTest の隔離確認
+
+1. 通常の検証は `:app:compileDebugAndroidTestKotlin` と `:app:assembleDebugAndroidTest` まで。実機上では `connectedDebugAndroidTest`、`connectedAndroidTest`、`connectedCheck`、`am instrument`、これらを呼ぶラッパーや IDE 実行を禁止する。クラス単体に絞っても、準備や後処理でアプリが削除され得る。
+2. 端末実行には、個人アカウントや既存データのない使い捨て AVD を使う。DB 移行や初期化は試験用データで行う。手動 AndroidTest CI のように専用環境で走らせる場合も同じ条件とする。
+3. 実行直前に Gradle と同じ環境で `adb devices -l` を確認し、意図した検証用エミュレータ 1 台だけが見えている場合に限り `:app:connectedDebugAndroidTest` を実行する。実機の USB・無線接続、別の AVD、未認証・オフライン・不明な端末があれば実行しない。別コマンドの `-s`、`--device` や環境変数だけで隔離済みと判断しない。利用者の接続は勝手に切らず、隔離できなければ端末実行を未実施と記録する。
+
+### adb の例外と結果の扱い
+
+端末列挙・無線接続、`run-as`、`logcat` 等、手元の Android CLI に必要な機能がない場合や、具体的なエラーで利用できない場合のみ adb に切り替える。速度・慣れだけを理由に `android input` や `android screen` を省略しない。切替前に対象と操作済みの状態を再確認し、重複操作や権限制限の回避を防ぐ。
+
+DB は [再生の確認手順](../flows/playback.md) を参照し、実行中のコピーは WAL を含めて整合を確認する。画像・DB・ヒープ等は必要最小限を Git 管理外の一時領域に置き、事故時の復旧候補を除いて検証後に破棄する。結果には使ったスキル、実測値、adb の理由、未検証事項を簡潔に残す。
 
 ## 作業別の確認
 
