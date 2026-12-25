@@ -41,7 +41,7 @@ android skills list --agent=codex,gemini,antigravity --project=.
 | 目的 | 最初に使う手段 |
 | --- | --- |
 | Android 仕様・構成 | `android docs search` → `android docs fetch` で Media3・Compose・PiP 等の公式資料を調べ、利用版のソースと照合。`android info`・`android describe` で環境・構成を確認 |
-| ビルド・テスト | 既存 Gradle Wrapper。通常は JVM テストと APK 組み立てまで。AndroidTest の実行前に下記の隔離条件を確認する |
+| ビルド・テスト | 既存 Gradle Wrapper。通常は Debug コンパイルと対象 JVM テストを行う。AndroidTest の実行前に下記の隔離条件を確認する |
 | インストール・起動 | `android install`・`android run`。既に起動中なら再配置不要 |
 | UI 操作 | `android layout --flat` → `android input` → 再度レイアウトを取得。視覚確認が必要なら `android screen` |
 | 描画・成果物・性能 | 対応する関数がある場合に `android preview list`・`android preview render`。APK 等は `android analyze`、実測は `android profiler` |
@@ -58,7 +58,7 @@ android skills list --agent=codex,gemini,antigravity --project=.
 
 ### AndroidTest の隔離確認
 
-1. 通常の検証は `:app:compileDebugAndroidTestKotlin` と `:app:assembleDebugAndroidTest` まで。実機上では `connectedDebugAndroidTest`、`connectedAndroidTest`、`connectedCheck`、`am instrument`、これらを呼ぶラッパーや IDE 実行を禁止する。クラス単体に絞っても、準備や後処理でアプリが削除され得る。
+1. AndroidTest のコンパイル・APK 組み立て・端末実行は別々に判定する。実機上では `connectedDebugAndroidTest`、`connectedAndroidTest`、`connectedCheck`、`am instrument`、これらを呼ぶラッパーや IDE 実行を禁止する。クラス単体に絞っても、準備や後処理でアプリが削除され得る。
 2. 端末実行には、個人アカウントや既存データのない使い捨て AVD を使う。DB 移行や初期化は試験用データで行う。手動 AndroidTest CI のように専用環境で走らせる場合も同じ条件とする。
 3. 実行直前に Gradle と同じ環境で `adb devices -l` を確認し、意図した検証用エミュレータ 1 台だけが見えている場合に限り `:app:connectedDebugAndroidTest` を実行する。実機の USB・無線接続、別の AVD、未認証・オフライン・不明な端末があれば実行しない。別コマンドの `-s`、`--device` や環境変数だけで隔離済みと判断しない。利用者の接続は勝手に切らず、隔離できなければ端末実行を未実施と記録する。
 
@@ -74,13 +74,36 @@ DB は [再生の確認手順](../flows/playback.md) を参照し、実行中の
 | --- | --- |
 | 読み取り専用 | 指定範囲の差分と既存成果物を調査する。成果物の確認と再実行を区別する |
 | 文書のみ | 差分、相対リンク、見出し、規約の移管先、説明と実装の一致を確認する。無視対象の計画は別途読み戻す |
-| コード・ビルド設定・検査スクリプト | Gradle ビルドに加え、変更を通るテストと該当検査を実行する。失敗したら原因を直し、最終変更後に再確認する |
-| AndroidTest・端末依存経路 | `:app:compileDebugAndroidTestKotlin`、通常 CI では `:app:assembleDebugAndroidTest`。コンパイル・組み立てと端末上の合格を区別する |
-| 横断変更・公開前 | 下記の CI 相当の検査に加えて、影響に応じて `:app:lintRelease` や AndroidTest の組み立てを行う。実機確認は独立して記録する |
+| 検査スクリプトのみ | 変更した検査と対応する回帰テストを実行する |
+| コード・ビルド設定 | 以下の段階に応じて検証する。失敗時は原因を調べ、修正後に影響する検査を再実行する |
+
+### コード変更の検証段階
+
+| 段階 | 必須 | 必要時のみ |
+| --- | --- | --- |
+| 通常実装 | コード監査・差分確認、Debug コンパイル、対象 JVM テスト、該当する静的・規約検査 | 下記の例外に応じた追加検証 |
+| push 前 | 通常実装の検査を含め、全 JVM テスト、`:app:lintDebug`、`:app:compileDebugAndroidTestKotlin` | AndroidTest APK 組み立て、専用 AVD での AndroidTest、Release ビルド、実機確認 |
+| Release 前 | push 前の検査に加え、`:app:assembleDebugAndroidTest`、専用 AVD での AndroidTest、`:app:assembleRelease`、実機動作確認 | 性能計測、影響に応じた `:app:lintRelease` |
+
+通常実装では AndroidTest のコンパイル・APK 組み立て・端末実行を毎回行わない。DB 移行、Android 固有 API の挙動変更、UI・ジェスチャーの大幅変更、実機限定の不具合、性能調査では、対象に必要な検証だけを追加する。AndroidTest 自体を編集した場合は対象をコンパイルする。隔離できず Release 前の端末試験を省略した場合は未完了と明記する。実機確認は開発規約の許可範囲で行う。
+
+同一コミットで対象ファイル（未コミット差分を含む）・依存関係・検証環境・実行条件が変わらず、成功を確認できる検査は再利用する。対象コミットと検査範囲を記録し、不足分だけを実行する。対象 JVM テストの成功を全件合格に、APK 組み立ての成功を端末試験の合格に読み替えない。CI の自動実行条件は変更しない。
 
 ## 実行例
 
-Windows PowerShell では各コマンドの終了値を確認する。PowerShell 5.1 では `&&` を使わない。以下は Android CI の主要タスクを手元でまとめて実行する例。
+Windows PowerShell では各コマンドの終了値を確認する。PowerShell 5.1 では `&&` を使わない。通常実装では次の例のテスト名を変更対象に合わせ、実行件数を確認する。該当する静的検査を併用する。
+
+```powershell
+.\gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LibraryCloudReloadFollowUpTest' --console=plain
+```
+
+push 前に追加する Gradle 検査の例。直前に同じ条件で合格したタスクは省略できる。
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin --console=plain
+```
+
+以下は Release 前にビルドと検査をまとめて行う例。専用 AVD での AndroidTest と実機確認は別途行う。
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --console=plain
@@ -95,7 +118,7 @@ python -B .github/scripts/check_kotlin_boundaries.py
 if ($LASTEXITCODE -ne 0) { throw "Kotlin の行数制限またはレイヤー境界違反があります" }
 ```
 
-macOS・Linux では `./gradlew` と `python3` を使う。対象を限定するときは、例えば `./gradlew :app:assembleDebug :app:testDebugUnitTest --tests '*LibraryCloudReloadFollowUpTest'` で対象名と実行件数を確認する。
+macOS・Linux では `./gradlew` と `python3` を使う。
 
 300 行制限・レイヤー境界検査は [check_kotlin_boundaries.py](../../.github/scripts/check_kotlin_boundaries.py) が Git 追跡対象の `app/src` 配下 `.kt` 全件（`main`・`debug`・`release`・`test`・`androidTest` 等）を検査する。空ファイル・LF/CRLF・末尾改行有無・日本語・コメント/文字列除外・別名 import・ワイルドカード import・完全修飾参照に対応し、パッケージ部分一致の誤検出を避ける。`data → ui / Compose`、`domain → data / ui / android.* / androidx.*`、`ui/designsystem → 機能側 UI` を禁止する（Python 字句除去＋正規表現ベースのため、別ファイル `typealias`・ワイルドカード後のシンボル解決・リフレクション・推移依存は検出対象外）。
 
