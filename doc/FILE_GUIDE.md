@@ -177,6 +177,7 @@
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
 | `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
 | `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |
+| `data/update/HycoSheveryProvider.kt` | 起動時 `onCreate()` での再帰接続を抑制する `SheveryProvider` サブクラス |
 | `data/update/ShizukuInstallUserService.kt` | 呼び出し元 UID が現在のビルドのパッケージだけに対応することを確認し、権限付きプロセスで APK を転送・確定し、未確定の `pm` セッションを破棄する AIDL UserService |
 
 ### 3.4 Repository 実装 & マッパー (`data/repository/`)

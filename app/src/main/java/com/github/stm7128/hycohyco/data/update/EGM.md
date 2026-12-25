@@ -9,6 +9,7 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 - `[ApkInstaller.kt:ApkInstallCoordinator]`, `[ApkInstaller.kt:ApkInstallOutcome]` - 端末上の各方式の利用可否・権限状態を判定し、選択方式のインストーラーを起動するファサード。
 - `[IntentApkInstaller.kt:IntentApkInstaller]` - `FileProvider` URI を用い、標準システムインストーラー（`REQUEST_INSTALL_PACKAGES` 確認＋許可画面誘導付き）または InstallerX Revived（`com.rosan.installer.x.revived`）を起動する。
 - `[PrivilegedApkInstaller.kt:PrivilegedApkInstaller]`, `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `Shizuku` / `SheveryPrivilege` の権限定期待機および UserService AIDL（`IApkInstallUserService`）経由で `pm install-create / write / commit` を実行する。
+- `[HycoSheveryProvider.kt:HycoSheveryProvider]` - 起動時 `onCreate()` での `SheveryPrivilege.connectFast()` 再帰呼び出しを避け、`attachInfo`・`call` 等の親挙動を維持する `SheveryProvider` ラッパー。
 
 ## Invariants
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - 初期 URL は `GitHubReleaseMapper.isAllowedGitHubReleaseUrl` かつ `.apk` 拡張子に限定し、リダイレクト先も HTTPS かつ `github.com` / `*.githubusercontent.com` のみを許可する（上限 200 MiB）。
