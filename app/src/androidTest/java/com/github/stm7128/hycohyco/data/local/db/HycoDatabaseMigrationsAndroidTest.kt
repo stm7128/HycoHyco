@@ -257,6 +257,26 @@ class HycoDatabaseMigrationsAndroidTest {
         assertEquals("sm8", helper.getAllWatchHistory().single().videoId)
     }
 
+    @Test
+    fun `DBダウングレード試行時はSQLiteExceptionを送出し既存データを保持する`() {
+        val futureVersion = HycoDatabaseHelper.DATABASE_VERSION + 1
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE watch_history (video_id TEXT PRIMARY KEY, title TEXT NOT NULL)")
+            db.execSQL("INSERT INTO watch_history VALUES ('sm999', '保護対象')")
+            db.version = futureVersion
+        }
+        val error = assertThrows(SQLiteException::class.java) { helper.writableDatabase }
+        assertTrue(error.message.orEmpty().contains("ダウングレード"))
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            assertEquals(futureVersion, db.version)
+            db.rawQuery("SELECT video_id, title FROM watch_history", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("sm999", it.getString(0))
+                assertEquals("保護対象", it.getString(1))
+            }
+        }
+    }
+
     private fun assertConnectionSettings(db: SQLiteDatabase) {
         db.rawQuery("PRAGMA journal_mode", null).use {
             assertTrue(it.moveToFirst())
