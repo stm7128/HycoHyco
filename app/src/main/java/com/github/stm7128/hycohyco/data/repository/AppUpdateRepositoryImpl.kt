@@ -51,6 +51,10 @@ internal object GitHubReleaseMapper {
         )
     }
 
+    /** `draft` / `prerelease` / 不正タグ・URL の要素を除外し、検証済み安定版一覧へ変換する */
+    fun toDomainList(dtos: List<GitHubReleaseDto>): List<AppReleaseInfo> =
+        dtos.mapNotNull { dto -> toDomainResult(dto).getOrNull() }
+
     /** GitHub Releases の `digest`（`sha256:<64hex>`）を小文字 64 桁 16 進数へ正規化する */
     internal fun parseSha256Digest(raw: String?): String? {
         val trimmed = raw?.trim() ?: return null
@@ -83,4 +87,9 @@ class AppUpdateRepositoryImpl(
             onSuccess = { dto -> GitHubReleaseMapper.toDomainResult(dto) },
             onFailure = { error -> Result.failure(error) }
         )
+
+    override suspend fun fetchRecentReleases(limit: Int): Result<List<AppReleaseInfo>> =
+        apiClient.fetchRecentReleases(limit).map { dtos ->
+            GitHubReleaseMapper.toDomainList(dtos)
+        }
 }

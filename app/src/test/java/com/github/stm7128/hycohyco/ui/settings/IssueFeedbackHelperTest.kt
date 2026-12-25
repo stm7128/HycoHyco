@@ -46,8 +46,11 @@ class IssueFeedbackHelperTest {
         val url = IssueFeedbackHelper.buildBugReportUrl(info)
 
         assertTrue(isExternalWebLink(url))
+        assertTrue(isExternalWebLink(IssueFeedbackHelper.REPOSITORY_URL))
+        assertTrue(isExternalWebLink(IssueFeedbackHelper.RELEASES_URL))
         assertTrue(isExternalWebLink(IssueFeedbackHelper.FEATURE_REQUEST_URL))
         assertTrue(isExternalWebLink(IssueFeedbackHelper.ISSUES_URL))
+        assertEquals("https://github.com/stm7128/HycoHyco/releases", IssueFeedbackHelper.RELEASES_URL)
         assertTrue(url.contains("template=bug_report.yml"))
         assertTrue(url.contains("app_version=1.3.1"))
         assertTrue(url.contains("os_version=Android%2016%20%28API%2036%29"))

@@ -75,4 +75,23 @@ class SettingsCatalogTest {
             }
         }
     }
+
+    @Test
+    fun changelogAndGitHubRepositoryEntriesAreSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+
+        val changelogTargets = matcher.search("更新履歴", context).map { it.target }
+        assertTrue(changelogTargets.contains(SettingsSearchTarget.Item(SettingId.UPDATE_CHANGELOG)))
+
+        val repoTargets = matcher.search("リポジトリ", context).map { it.target }
+        assertTrue(repoTargets.contains(SettingsSearchTarget.Item(SettingId.SUPPORT_GITHUB_REPOSITORY)))
+    }
 }

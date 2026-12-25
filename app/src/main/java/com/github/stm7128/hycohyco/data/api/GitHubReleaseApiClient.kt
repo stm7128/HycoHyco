@@ -9,7 +9,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 
 /**
- * GitHub Releases API から最新の安定版リリース情報を取得するクライアント
+ * GitHub Releases API から最新の安定版リリース情報および更新履歴一覧を取得するクライアント
  */
 class GitHubReleaseApiClient(
     private val httpClient: HttpClient
@@ -17,9 +17,25 @@ class GitHubReleaseApiClient(
     /**
      * `releases/latest` エンドポイントを取得する
      */
-    suspend fun fetchLatestRelease(): Result<GitHubReleaseDto> {
+    suspend fun fetchLatestRelease(): Result<GitHubReleaseDto> =
+        getReleaseJson(LATEST_RELEASE_API_URL).mapCatching { body ->
+            NicoApiConstants.sharedJsonParser.decodeFromString<GitHubReleaseDto>(body)
+        }
+
+    /**
+     * `releases` エンドポイントから直近のリリース一覧を取得する
+     */
+    suspend fun fetchRecentReleases(limit: Int = DEFAULT_RECENT_RELEASES_LIMIT): Result<List<GitHubReleaseDto>> {
+        val perPage = limit.coerceIn(1, MAX_RECENT_RELEASES_LIMIT)
+        val url = "$RELEASES_API_URL?per_page=$perPage"
+        return getReleaseJson(url).mapCatching { body ->
+            NicoApiConstants.sharedJsonParser.decodeFromString<List<GitHubReleaseDto>>(body)
+        }
+    }
+
+    private suspend fun getReleaseJson(url: String): Result<String> {
         return try {
-            httpClient.prepareGet(LATEST_RELEASE_API_URL) {
+            httpClient.prepareGet(url) {
                 header(HttpHeaders.Accept, GITHUB_ACCEPT_HEADER)
                 header(GITHUB_API_VERSION_HEADER, GITHUB_API_VERSION_VALUE)
                 header(HttpHeaders.UserAgent, USER_AGENT_VALUE)
@@ -29,7 +45,7 @@ class GitHubReleaseApiClient(
                 }
                 // リリースノートとアセット一覧を含むため、小さい API より広めに取る
                 val body = response.bodyAsBoundedText(RELEASE_RESPONSE_MAX_BYTES)
-                Result.success(NicoApiConstants.sharedJsonParser.decodeFromString<GitHubReleaseDto>(body))
+                Result.success(body)
             }
         } catch (e: CancellationException) {
             throw e
@@ -41,6 +57,10 @@ class GitHubReleaseApiClient(
     companion object {
         private const val LATEST_RELEASE_API_URL =
             "https://api.github.com/repos/stm7128/HycoHyco/releases/latest"
+        private const val RELEASES_API_URL =
+            "https://api.github.com/repos/stm7128/HycoHyco/releases"
+        private const val DEFAULT_RECENT_RELEASES_LIMIT = 10
+        private const val MAX_RECENT_RELEASES_LIMIT = 30
         private const val GITHUB_ACCEPT_HEADER = "application/vnd.github+json"
         private const val GITHUB_API_VERSION_HEADER = "X-GitHub-Api-Version"
         private const val GITHUB_API_VERSION_VALUE = "2022-11-28"

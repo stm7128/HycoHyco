@@ -28,6 +28,7 @@ internal fun SettingsUpdateSectionContent(
     onSetCheckInterval: (AppUpdateCheckInterval) -> Unit,
     onSetInstallMethod: (AppInstallMethod) -> Unit,
     onCheckManually: () -> Unit,
+    onOpenChangelog: () -> Unit,
     onShowDebugSample: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,6 +86,12 @@ internal fun SettingsUpdateSectionContent(
             enabled = !updateState.isChecking,
             onClick = onCheckManually,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHECK_NOW)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.UPDATE_CHANGELOG),
+            summary = "直近の安定版リリースノートをアプリ内で表示します",
+            onClick = onOpenChangelog,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.UPDATE_CHANGELOG)),
         )
         if (isDebuggable) {
             HycoArrowPreference(

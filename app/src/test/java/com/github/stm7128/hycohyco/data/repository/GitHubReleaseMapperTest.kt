@@ -110,4 +110,43 @@ class GitHubReleaseMapperTest {
             ).not()
         )
     }
+
+    @Test
+    fun `リリース一覧変換でdraftとprereleaseと不正要素が除外される`() {
+        val list = GitHubReleaseMapper.toDomainList(
+            listOf(
+                GitHubReleaseDto(
+                    tagName = "v1.4.0",
+                    htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/v1.4.0",
+                    publishedAt = "2026-12-20T09:00:00Z",
+                    body = """<!-- hyco-update:{"important":false,"features":["更新履歴表示"]} -->""",
+                ),
+                GitHubReleaseDto(
+                    tagName = "v1.4.1-draft",
+                    htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/v1.4.1-draft",
+                    draft = true,
+                ),
+                GitHubReleaseDto(
+                    tagName = "v1.4.1-rc1",
+                    htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/v1.4.1-rc1",
+                    prerelease = true,
+                ),
+                GitHubReleaseDto(
+                    tagName = "invalid-tag",
+                    htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/invalid-tag",
+                ),
+                GitHubReleaseDto(
+                    tagName = "v1.3.9",
+                    htmlUrl = "https://evil.example.com/stm7128/HycoHyco/releases/tag/v1.3.9",
+                ),
+                GitHubReleaseDto(
+                    tagName = "v1.3.8",
+                    htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/v1.3.8",
+                    publishedAt = "2026-12-10T09:00:00Z",
+                ),
+            )
+        )
+        assertEquals(listOf("v1.4.0", "v1.3.8"), list.map { it.displayVersion })
+        assertEquals(listOf("更新履歴表示"), list.first().notes.features)
+    }
 }

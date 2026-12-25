@@ -24,6 +24,7 @@ data class DiagnosticInfo(
 object IssueFeedbackHelper {
 
     const val REPOSITORY_URL = "https://github.com/stm7128/HycoHyco"
+    const val RELEASES_URL = "https://github.com/stm7128/HycoHyco/releases"
     const val ISSUES_URL = "https://github.com/stm7128/HycoHyco/issues"
     const val FEATURE_REQUEST_URL =
         "https://github.com/stm7128/HycoHyco/issues/new?template=feature_request.yml"

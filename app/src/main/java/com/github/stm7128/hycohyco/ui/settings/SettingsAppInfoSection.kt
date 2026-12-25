@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -23,6 +25,7 @@ import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.AppUpdateCheckInterval
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
 import com.github.stm7128.hycohyco.ui.common.AppUpdateUiState
 import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
@@ -47,6 +50,7 @@ fun SettingsAppInfoSection(
     modifier: Modifier = Modifier,
     onOpenOperationGuide: () -> Unit = {},
     appUpdateController: AppUpdateController = koinInject(),
+    appUpdateRepository: AppUpdateRepository = koinInject(),
     crashDiagnosticsViewModel: SettingsCrashDiagnosticsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -55,6 +59,8 @@ fun SettingsAppInfoSection(
     val updateState by appUpdateController.uiState.collectAsStateWithLifecycle()
     val crashUiState by crashDiagnosticsViewModel.uiState.collectAsStateWithLifecycle()
     val crashOverlayTag = remember { Any() }
+    val changelogOverlayTag = remember { Any() }
+    var isChangelogVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         appUpdateController.refreshInstallAvailability(context)
@@ -87,6 +93,7 @@ fun SettingsAppInfoSection(
         onSetCheckInterval = appUpdateController::setCheckInterval,
         onSetInstallMethod = { method -> appUpdateController.setInstallMethod(method, context) },
         onCheckManually = { appUpdateController.checkManually(context) },
+        onOpenChangelog = { isChangelogVisible = true },
         onShowDebugSample = { appUpdateController.showDebugSampleSheet(context) },
         onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },
         onCopyDiagnostics = { text ->
@@ -118,6 +125,14 @@ fun SettingsAppInfoSection(
         onRefresh = crashDiagnosticsViewModel::refresh,
         onCreateDebugSample = crashDiagnosticsViewModel::createDebugSample,
     )
+
+    SettingsChangelogSheetHost(
+        visible = isChangelogVisible,
+        appUpdateRepository = appUpdateRepository,
+        overlayTag = changelogOverlayTag,
+        onDismissRequest = { isChangelogVisible = false },
+        onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },
+    )
 }
 
 @Composable
@@ -130,6 +145,7 @@ internal fun SettingsAppInfoAndSupportContent(
     onSetCheckInterval: (AppUpdateCheckInterval) -> Unit,
     onSetInstallMethod: (AppInstallMethod) -> Unit,
     onCheckManually: () -> Unit,
+    onOpenChangelog: () -> Unit = {},
     onShowDebugSample: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onCopyDiagnostics: (String) -> Unit,
@@ -180,6 +196,7 @@ internal fun SettingsAppInfoAndSupportContent(
             onSetCheckInterval = onSetCheckInterval,
             onSetInstallMethod = onSetInstallMethod,
             onCheckManually = onCheckManually,
+            onOpenChangelog = onOpenChangelog,
             onShowDebugSample = onShowDebugSample,
         )
 
@@ -218,6 +235,12 @@ internal fun SettingsAppInfoAndSupportContent(
                 summary = "既知の不具合や改善要望の一覧を確認します",
                 onClick = { onOpenExternalUrl(IssueFeedbackHelper.ISSUES_URL) },
                 modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPEN_ISSUES)),
+            )
+            HycoArrowPreference(
+                title = SettingsCatalog.titleOf(SettingId.SUPPORT_GITHUB_REPOSITORY),
+                summary = "ソースコード・ライセンス・リリース一覧をブラウザで開きます",
+                onClick = { onOpenExternalUrl(IssueFeedbackHelper.REPOSITORY_URL) },
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_GITHUB_REPOSITORY)),
             )
         }
     }

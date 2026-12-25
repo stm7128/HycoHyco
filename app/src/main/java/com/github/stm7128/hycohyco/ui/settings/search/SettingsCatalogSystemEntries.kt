@@ -134,6 +134,12 @@ internal val settingsSystemCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "アップデートを確認",
         aliases = listOf("更新", "手動確認", "最新版", "チェック", "Releases"),
     ),
+    catalogEntry(
+        id = SettingId.UPDATE_CHANGELOG,
+        category = SettingsCategoryId.UPDATE,
+        title = "更新履歴を見る",
+        aliases = listOf("更新履歴", "変更履歴", "changelog", "リリースノート", "Releases", "アップデート", "GitHub"),
+    ),
 
     // 14. サポート・フィードバック
     catalogEntry(
@@ -165,5 +171,11 @@ internal val settingsSystemCatalogEntries: List<SettingsSearchEntry> = listOf(
         category = SettingsCategoryId.SUPPORT,
         title = "GitHub Issues 一覧を開く",
         aliases = listOf("Issues", "GitHub", "既知の不具合", "一覧", "問い合わせ"),
+    ),
+    catalogEntry(
+        id = SettingId.SUPPORT_GITHUB_REPOSITORY,
+        category = SettingsCategoryId.SUPPORT,
+        title = "GitHub リポジトリを開く",
+        aliases = listOf("GitHub", "リポジトリ", "ソースコード", "Releases", "repository"),
     ),
 )
