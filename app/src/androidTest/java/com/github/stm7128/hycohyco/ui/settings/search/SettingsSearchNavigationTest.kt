@@ -39,21 +39,28 @@ class SettingsSearchNavigationTest {
     }
 
     @Test
-    fun homeTabEditSearchNavigatesWithoutOpeningEditorInBothThemes() {
-        for (theme in listOf(AppThemeMode.HYPER_OS, AppThemeMode.MATERIAL_YOU)) {
-            val harness = setUpSettingsSearchNavigationHarness(
-                composeRule = composeRule,
-                themeMode = theme,
-                isLoggedIn = true,
-            )
-            harness.searchSelectAndAwaitArrival(
-                query = "並べ替え",
-                resultKey = "item:${SettingId.HOME_TAB_LAYOUT.name}",
-                expectedTarget = SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT),
-            )
-            assertEquals(0, harness.spy.homeTabEditor)
-            assertEquals(0, harness.spy.total())
-        }
+    fun hyperOsHomeTabEditSearchNavigatesWithoutOpeningEditor() {
+        verifyHomeTabEditSearchNavigatesWithoutOpeningEditor(AppThemeMode.HYPER_OS)
+    }
+
+    @Test
+    fun materialYouHomeTabEditSearchNavigatesWithoutOpeningEditor() {
+        verifyHomeTabEditSearchNavigatesWithoutOpeningEditor(AppThemeMode.MATERIAL_YOU)
+    }
+
+    private fun verifyHomeTabEditSearchNavigatesWithoutOpeningEditor(themeMode: AppThemeMode) {
+        val harness = setUpSettingsSearchNavigationHarness(
+            composeRule = composeRule,
+            themeMode = themeMode,
+            isLoggedIn = true,
+        )
+        harness.searchSelectAndAwaitArrival(
+            query = "並べ替え",
+            resultKey = "item:${SettingId.HOME_TAB_LAYOUT.name}",
+            expectedTarget = SettingsSearchTarget.Item(SettingId.HOME_TAB_LAYOUT),
+        )
+        assertEquals(0, harness.spy.homeTabEditor)
+        assertEquals(0, harness.spy.total())
     }
 
     @Test

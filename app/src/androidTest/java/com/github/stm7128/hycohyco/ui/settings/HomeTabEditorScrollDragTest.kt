@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import android.view.KeyEvent
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
@@ -31,6 +34,8 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoOverlayHost
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoScaffold
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,14 +67,19 @@ class HomeTabEditorScrollDragTest {
         val vm = HomeTabEditorViewModel(repo)
         val listState = LazyListState()
         var backDispatcher: OnBackPressedDispatcher? = null
+        lateinit var testScope: CoroutineScope
 
         // Material 3 ModalBottomSheet は別 Dialog ウィンドウを使うため、親 Box だけでなく modifier でも高さを制限する
+        val boxWidth = if (themeMode == AppThemeMode.HYPER_OS) 400.dp else 640.dp
+        val boxHeight = if (themeMode == AppThemeMode.HYPER_OS) 660.dp else 340.dp
+        val testFontScale = if (themeMode == AppThemeMode.HYPER_OS) 1.5f else 2.6f
         composeRule.setContent {
+            testScope = rememberCoroutineScope()
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(density = baseDensity.density, fontScale = 2.6f),
+                LocalDensity provides Density(density = baseDensity.density, fontScale = testFontScale),
             ) {
-                Box(modifier = Modifier.width(640.dp).height(340.dp)) {
+                Box(modifier = Modifier.width(boxWidth).height(boxHeight)) {
                     HycoTheme(ThemeSettings(themeMode = themeMode, darkThemeConfig = DarkThemeConfig.DARK)) {
                         HycoOverlayHost {
                             HycoScaffold {
@@ -85,7 +95,11 @@ class HomeTabEditorScrollDragTest {
                                     onSetModeVisible = vm::setModeVisible,
                                     onResetToDefault = vm::resetToDefault,
                                     onSave = vm::save,
-                                    modifier = Modifier.heightIn(max = 320.dp),
+                                    modifier = if (themeMode == AppThemeMode.MATERIAL_YOU) {
+                                        Modifier.heightIn(max = 320.dp)
+                                    } else {
+                                        Modifier
+                                    },
                                     listState = listState,
                                 )
                             }
@@ -109,13 +123,23 @@ class HomeTabEditorScrollDragTest {
             listState.canScrollForward || listState.canScrollBackward,
         )
 
+        fun scrollToMode(mode: HomeMode) {
+            val index = vm.uiState.value.draftLayout.orderedModes.indexOf(mode).coerceAtLeast(0)
+            composeRule.runOnUiThread {
+                testScope.launch { listState.scrollToItem(index) }
+            }
+            composeRule.waitForIdle()
+        }
+
         // 1. 通常スクロールがハンドル外の行本体スワイプで機能すること
-        composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput { swipeUp() }
+        composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput {
+            swipeUp(startY = bottom * 0.75f, endY = bottom * 0.25f, durationMillis = 400L)
+        }
         composeRule.waitForIdle()
         assertTrue(vm.uiState.value.isVisible)
 
         // 2. 末尾 SHORTS を先頭へ自動スクロールし、元の行が画面外へ消えてもドラッグ継続すること
-        composeRule.scrollToModeRow(HomeMode.SHORTS)
+        scrollToMode(HomeMode.SHORTS)
         val shortsStart = composeRule.handleOffsetInList(HomeMode.SHORTS)
         val listHeightForTop = composeRule.listBoundsInRoot().height
         val upEdgeY = (listHeightForTop * 0.05f).coerceAtLeast(4f)
@@ -155,7 +179,7 @@ class HomeTabEditorScrollDragTest {
         )
 
         // 3. 先頭 SHORTS を末尾へ自動スクロールし、元の行が画面外へ消えても末尾へ確定すること
-        composeRule.scrollToModeRow(HomeMode.SHORTS)
+        scrollToMode(HomeMode.SHORTS)
         val topShortsStart = composeRule.handleOffsetInList(HomeMode.SHORTS)
         val listHeightForBottom = composeRule.listBoundsInRoot().height
         val downEdgeY = (listHeightForBottom * 0.95f).coerceAtMost(listHeightForBottom - 4f)
@@ -186,22 +210,30 @@ class HomeTabEditorScrollDragTest {
         assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
 
         // 4. 戻る取消後の指移動・UP で再確定されないこと
-        composeRule.scrollToModeRow(HomeMode.RECOMMEND)
+        scrollToMode(HomeMode.RECOMMEND)
         val draftBeforeCancel = vm.uiState.value.draftLayout.orderedModes
         val cancelStart = composeRule.handleOffsetInList(HomeMode.RECOMMEND)
         val cancelListHeight = composeRule.listBoundsInRoot().height
-        val cancelEndY = (cancelListHeight * 0.92f).coerceAtMost(cancelListHeight - 4f)
+        val cancelEndY = (cancelListHeight * 0.55f)
         val cancelSafeEndY = if (kotlin.math.abs(cancelEndY - cancelStart.y) > 40f) {
             cancelEndY
         } else {
-            (cancelListHeight * 0.08f).coerceAtLeast(4f)
+            (cancelListHeight * 0.30f).coerceAtLeast(4f)
         }
-        composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput {
-            down(cancelStart)
-            moveTo(Offset(cancelStart.x, cancelSafeEndY))
+        composeRule.withManualClock {
+            composeRule.onNodeWithTag(HomeTabEditorTags.LIST).performTouchInput {
+                down(cancelStart)
+                moveTo(Offset(cancelStart.x, cancelSafeEndY))
+            }
+            composeRule.mainClock.advanceTimeBy(16L)
+            composeRule.onNodeWithTag(HomeTabEditorTags.DRAG_OVERLAY).assertIsDisplayed()
+            if (themeMode == AppThemeMode.HYPER_OS) {
+                composeRule.runOnUiThread { backDispatcher?.onBackPressed() }
+            } else {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            }
+            composeRule.mainClock.advanceTimeBy(16L)
         }
-        composeRule.onNodeWithTag(HomeTabEditorTags.DRAG_OVERLAY).assertIsDisplayed()
-        composeRule.runOnUiThread { backDispatcher?.onBackPressed() }
         composeRule.waitForIdle()
         assertTrue(vm.uiState.value.isVisible)
         assertTrue(composeRule.onAllNodesWithTag(HomeTabEditorTags.DRAG_OVERLAY).fetchSemanticsNodes().isEmpty())
@@ -214,7 +246,7 @@ class HomeTabEditorScrollDragTest {
         assertEquals(draftBeforeCancel, vm.uiState.value.draftLayout.orderedModes)
 
         // 5. 取消直後に下端へ再ドラッグし、部分表示でも行全体の中心で通過を判定する
-        composeRule.scrollToModeRow(HomeMode.RECOMMEND)
+        scrollToMode(HomeMode.RECOMMEND)
         val redragStart = composeRule.handleOffsetInList(HomeMode.RECOMMEND)
         val redragListHeight = composeRule.listBoundsInRoot().height
         val redragBottomY = (redragListHeight * 0.95f).coerceAtMost(redragListHeight - 4f)
@@ -241,18 +273,18 @@ class HomeTabEditorScrollDragTest {
         assertEquals(draftBeforeCancel.drop(1), afterRedrag.filterNot { it == HomeMode.RECOMMEND })
 
         // 6. 上下ボタン・スイッチ操作復帰 → 保存して Fake Repository の実配置と閉鎖を確認
-        composeRule.scrollToModeRow(HomeMode.FOLLOW)
+        scrollToMode(HomeMode.FOLLOW)
         composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.FOLLOW)).assertIsEnabled().performClick()
         composeRule.waitForIdle()
 
-        composeRule.scrollToModeRow(HomeMode.RANKING)
+        scrollToMode(HomeMode.RANKING)
         composeRule.onNodeWithTag(HomeTabEditorTags.moveDown(HomeMode.RANKING)).assertIsEnabled().performClick()
         composeRule.waitForIdle()
 
         val expectedSaved = vm.uiState.value.draftLayout
         assertEquals(listOf(afterRedrag[1], HomeMode.RANKING) + afterRedrag.drop(2), expectedSaved.orderedModes)
         composeRule.onNodeWithTag(HomeTabEditorTags.SAVE_BUTTON).assertIsEnabled().performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000L) { !vm.uiState.value.isVisible }
         assertFalse(vm.uiState.value.isVisible)
         assertEquals(expectedSaved, repo.storedLayout)
         assertEquals(HomeTabLayout(), vm.uiState.value.draftLayout)

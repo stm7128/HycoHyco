@@ -146,6 +146,7 @@ internal fun readDemoPhaseOrNull(
 ): GuideDemoPhase? {
     val nodes = composeRule.onAllNodes(
         hasTestTag(OperationGuideTags.demoSurface(id)),
+        useUnmergedTree = true,
     ).fetchSemanticsNodes()
     val node = nodes.firstOrNull() ?: return null
     return node.config.getOrElseNullable(GuideDemoSemantics.Phase) { null }
@@ -157,6 +158,7 @@ internal fun readDemoProgressOrNull(
 ): Float? {
     val nodes = composeRule.onAllNodes(
         hasTestTag(OperationGuideTags.demoSurface(id)),
+        useUnmergedTree = true,
     ).fetchSemanticsNodes()
     val node = nodes.firstOrNull() ?: return null
     return node.config.getOrElseNullable(GuideDemoSemantics.Progress) { null }
@@ -167,7 +169,7 @@ internal fun assertDemoStateLabel(
     id: GuideItemId,
     expectedText: String,
 ) {
-    composeRule.onNodeWithTag(OperationGuideTags.demoStateLabel(id))
+    composeRule.onNodeWithTag(OperationGuideTags.demoStateLabel(id), useUnmergedTree = true)
         .assertTextEquals(expectedText)
 }
 

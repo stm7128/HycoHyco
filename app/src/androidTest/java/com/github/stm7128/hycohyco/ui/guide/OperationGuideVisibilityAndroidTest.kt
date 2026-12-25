@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.guide
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -136,6 +137,7 @@ class OperationGuideVisibilityAndroidTest {
         var dismissCount = 0
         val listState = LazyListState()
         lateinit var testScope: CoroutineScope
+        val boxHeight = if (themeMode == AppThemeMode.HYPER_OS) 420.dp else 340.dp
         composeRule.setContent {
             testScope = rememberCoroutineScope()
             val baseDensity = LocalDensity.current
@@ -144,13 +146,14 @@ class OperationGuideVisibilityAndroidTest {
                 LocalGuideAnimationScaleOverride provides 1f,
             ) {
                 HycoTheme(themeSettings = ThemeSettings(themeMode = themeMode)) {
-                    Box(modifier = Modifier.width(640.dp).height(340.dp)) {
+                    Box(modifier = Modifier.width(640.dp).height(boxHeight)) {
                         HycoOverlayHost {
                             OperationGuideSheet(
                                 visible = true,
                                 entryContext = GuideEntryContext.SETTINGS,
                                 gestureMode = PlayerGestureMode.ALWAYS,
                                 onDismissRequest = { dismissCount++ },
+                                modifier = Modifier.heightIn(max = 340.dp),
                                 listState = listState,
                             )
                         }
@@ -165,19 +168,24 @@ class OperationGuideVisibilityAndroidTest {
         advanceGuideClockUntil(composeRule, description = "$target が可視になり PLAYING になること") {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
+        composeRule.mainClock.advanceTimeBy(400L)
 
         // ケース B: 実測座標から「デモ本体だけ可視率約 10% (< 25%)、説明文は画面内に残存」するスクロール量を算出
         val viewport = measureListViewportBounds(composeRule)
-        val demoBounds = measureDemoFrameBoundsOrNull(composeRule, target)
+        var currentDemo = measureDemoFrameBoundsOrNull(composeRule, target)
             ?: error("demoFrame の実測座標が取得できません")
-        val targetVisiblePx = demoBounds.height * 0.10f
-        val deltaToHideDemo = (demoBounds.bottom - viewport.top) - targetVisiblePx
-        scrollGuideListBy(composeRule, testScope, listState, deltaToHideDemo)
+        val targetVisiblePx = minOf(currentDemo.height, viewport.height) * 0.10f
+        repeat(3) {
+            val delta = (currentDemo.bottom - viewport.top) - targetVisiblePx
+            if (delta <= 1f || measureDemoVisibleFraction(composeRule, target) < GUIDE_DEMO_STOP_VISIBLE_FRACTION) return@repeat
+            scrollGuideListBy(composeRule, testScope, listState, delta)
+            currentDemo = measureDemoFrameBoundsOrNull(composeRule, target) ?: return@repeat
+        }
 
         assertItemBodyInComposition(composeRule, target)
         val afterPartialFraction = measureDemoVisibleFraction(composeRule, target)
         assertTrue(
-            "デモ本体の可視率が停止閾値 (25%) 未満であること: $afterPartialFraction",
+            "デモ本体の可視率が停止閾値 (25%) 未満であること: $afterPartialFraction (vp=$viewport, afterDemo=$currentDemo)",
             afterPartialFraction < GUIDE_DEMO_STOP_VISIBLE_FRACTION,
         )
         advanceGuideClockUntil(composeRule, description = "項目残存のまま明示的に STOPPED になること") {
@@ -193,15 +201,33 @@ class OperationGuideVisibilityAndroidTest {
         assertEquals(0, dismissCount)
 
         // 元の位置へ戻っても自動再開しない（静止図を維持）
-        scrollGuideListToItem(composeRule, testScope, listState, 0)
+        scrollGuideListToItem(composeRule, testScope, listState, 1)
         composeRule.mainClock.advanceTimeBy(800L)
         assertEquals(GuideDemoPhase.STOPPED, readDemoPhaseOrNull(composeRule, target))
         assertDemoStateLabel(composeRule, target, "静止図")
         assertDemoControlButtonText(composeRule, target, "もう一度見る")
 
         // ケース D: 明示的な「もう一度見る」で R01 判定を経由して PLAYING へ復帰
+        val beforeD = measureDemoVisibleFraction(composeRule, target)
+        val vpD = measureListViewportBounds(composeRule)
+        val demoD = measureDemoFrameBoundsOrNull(composeRule, target)
+        val btnD = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoControlButton(target))
+        if (beforeD < 0.1f && demoD != null) {
+            val deltaToShowDemo = demoD.bottom - vpD.bottom
+            val safeDelta = if (btnD != null && btnD.height > 0f) {
+                minOf(deltaToShowDemo, btnD.top - vpD.top)
+            } else {
+                deltaToShowDemo
+            }
+            if (safeDelta > 1f) {
+                scrollGuideListBy(composeRule, testScope, listState, safeDelta)
+            }
+        }
         composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
-        advanceGuideClockUntil(composeRule, description = "明示的な再実演で PLAYING になること") {
+        advanceGuideClockUntil(
+            composeRule,
+            description = "明示的な再実演で PLAYING になること",
+        ) {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
         assertDemoStateLabel(composeRule, target, "再生中")

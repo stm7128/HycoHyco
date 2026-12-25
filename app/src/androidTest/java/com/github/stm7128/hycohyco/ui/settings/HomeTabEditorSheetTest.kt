@@ -6,7 +6,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -111,15 +112,15 @@ class HomeTabEditorSheetTest {
         composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.RANKING)).performClick()
         composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.FOLLOW)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(HomeTabEditorTags.STARTUP_NOTICE)
+        composeRule.onNodeWithTag(HomeTabEditorTags.STARTUP_NOTICE, useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextContains("おすすめ", substring = true)
+            .assert(hasAnyDescendant(hasText("おすすめ", substring = true)))
 
         // 5. 非表示2行をまたいで「ショート」を先頭へドラッグ → 予告も「ショート」に更新
         val deltaShortsTop = (composeRule.rowCenterY(HomeMode.RECOMMEND) - composeRule.rowCenterY(HomeMode.SHORTS)) - 30f
         composeRule.dragHandleVertically(HomeMode.SHORTS, totalDeltaY = deltaShortsTop)
-        composeRule.onNodeWithTag(HomeTabEditorTags.STARTUP_NOTICE)
-            .assertTextContains("ショート", substring = true)
+        composeRule.onNodeWithTag(HomeTabEditorTags.STARTUP_NOTICE, useUnmergedTree = true)
+            .assert(hasAnyDescendant(hasText("ショート", substring = true)))
         assertEquals(
             listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
             vm.uiState.value.draftLayout.orderedModes,

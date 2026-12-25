@@ -1,6 +1,8 @@
 package com.github.stm7128.hycohyco.ui.guide
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,6 +13,7 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoOverlayHost
+import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +39,10 @@ class OperationGuideSheetAndroidTest {
     }
 
     private fun verifyPlaybackLifecycle(themeMode: AppThemeMode) = withManualGuideClock(composeRule) {
+        val listState = LazyListState()
+        lateinit var testScope: CoroutineScope
         composeRule.setContent {
+            testScope = rememberCoroutineScope()
             CompositionLocalProvider(LocalGuideAnimationScaleOverride provides 1f) {
                 HycoTheme(themeSettings = ThemeSettings(themeMode = themeMode, darkThemeConfig = DarkThemeConfig.DARK)) {
                     HycoOverlayHost {
@@ -45,6 +51,7 @@ class OperationGuideSheetAndroidTest {
                             entryContext = GuideEntryContext.SETTINGS,
                             gestureMode = PlayerGestureMode.DISABLED,
                             onDismissRequest = {},
+                            listState = listState,
                         )
                     }
                 }
@@ -105,18 +112,23 @@ class OperationGuideSheetAndroidTest {
 
         // 他項目展開 → 前項目は閉じ、新項目のみ展開・再生中
         val next = GuideItemId.PLAYBACK_QUEUE
+        scrollGuideListToItem(composeRule, testScope, listState, 4)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(next)).performClick()
         advanceGuideClockUntil(composeRule, description = "$next が PLAYING になること") {
             readDemoPhaseOrNull(composeRule, next) == GuideDemoPhase.PLAYING
         }
+        composeRule.mainClock.advanceTimeBy(400L)
         composeRule.onNodeWithTag(OperationGuideTags.itemBody(target)).assertDoesNotExist()
-        composeRule.onNodeWithTag(OperationGuideTags.itemBody(next)).assertIsDisplayed()
+        composeRule.onNodeWithTag(OperationGuideTags.itemBody(next), useUnmergedTree = true).assertIsDisplayed()
         assertDemoStateLabel(composeRule, next, "再生中")
     }
 
     @Test
     fun reducedMotionShowsStaticGuideWithoutControlButton() = withManualGuideClock(composeRule) {
+        val listState = LazyListState()
+        lateinit var testScope: CoroutineScope
         composeRule.setContent {
+            testScope = rememberCoroutineScope()
             CompositionLocalProvider(LocalGuideAnimationScaleOverride provides 0f) {
                 HycoTheme(themeSettings = ThemeSettings(themeMode = AppThemeMode.MATERIAL_YOU)) {
                     HycoOverlayHost {
@@ -125,6 +137,7 @@ class OperationGuideSheetAndroidTest {
                             entryContext = GuideEntryContext.FIRST_LAUNCH,
                             gestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
                             onDismissRequest = {},
+                            listState = listState,
                         )
                     }
                 }
@@ -132,6 +145,7 @@ class OperationGuideSheetAndroidTest {
         }
         composeRule.mainClock.advanceTimeBy(300)
         val target = GuideItemId.SETTINGS_SEARCH
+        scrollGuideListToItem(composeRule, testScope, listState, 6)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(target)).performClick()
         composeRule.mainClock.advanceTimeBy(600)
         assertDemoStateLabel(composeRule, target, "静止図（アニメーション無効）")

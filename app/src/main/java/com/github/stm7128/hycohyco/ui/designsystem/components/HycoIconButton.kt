@@ -6,6 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.ui.designsystem.LocalAppThemeMode
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
@@ -28,9 +32,17 @@ fun HycoIconButton(
         AppThemeMode.HYPER_OS -> {
             val baseColor = LocalContentColor.current
             val effectiveColor = if (enabled) baseColor else baseColor.copy(alpha = 0.38f)
+            val disabledSemantics = if (!enabled) {
+                Modifier.semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    disabled()
+                }
+            } else {
+                Modifier
+            }
             MiuixIconButton(
                 onClick = onClick,
-                modifier = modifier,
+                modifier = modifier.then(disabledSemantics),
                 enabled = enabled,
                 backgroundColor = Color.Transparent,
             ) {

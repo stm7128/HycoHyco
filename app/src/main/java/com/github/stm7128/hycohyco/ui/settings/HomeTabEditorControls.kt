@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -192,6 +194,7 @@ internal fun HomeTabEditorLoadStatusBlock(
 }
 
 /** 保存失敗エラー案内とシート下部の初期化・キャンセル・保存操作行。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HomeTabEditorFooter(
     uiState: HomeTabEditorUiState,
@@ -228,10 +231,10 @@ internal fun HomeTabEditorFooter(
         }
     }
 
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         HycoTextButton(
             text = "初期状態に戻す",

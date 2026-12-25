@@ -84,10 +84,16 @@ class OperationGuideReplayAndroidTest {
         advanceGuideClockUntil(composeRule, description = "初回自動再生開始") {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
+        composeRule.mainClock.advanceTimeBy(400L)
 
         // 停止後に「デモ本体が約 40%（部分表示・60% 未満）」となる位置へ実測スクロール
+        val stopControlBounds = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoControlButton(target))
+        val stopViewport = measureListViewportBounds(composeRule)
         composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
-        advanceGuideClockUntil(composeRule, description = "停止完了") {
+        advanceGuideClockUntil(
+            composeRule,
+            description = "停止完了 (phase=${readDemoPhaseOrNull(composeRule, target)}, btn=$stopControlBounds, vp=$stopViewport)",
+        ) {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.STOPPED
         }
         val viewport = measureListViewportBounds(composeRule)
@@ -172,10 +178,20 @@ class OperationGuideReplayAndroidTest {
         advanceGuideClockUntil(composeRule, description = "低高画面で PLAYING になること") {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.PLAYING
         }
+        composeRule.mainClock.advanceTimeBy(400L)
 
         // 停止 → デモ本体が画面下外・ボタンのみ可視の位置へ移動し、再実演直後に手動ドラッグ開始で中断
+        var compactStopBtn = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoControlButton(target))
+        val compactVp = measureListViewportBounds(composeRule)
+        if (compactStopBtn == null || compactStopBtn.height <= 0f) {
+            scrollGuideListToItem(composeRule, testScope, listState, 4)
+            compactStopBtn = fetchNodeBoundsOrNull(composeRule, OperationGuideTags.demoControlButton(target))
+        }
         composeRule.onNodeWithTag(OperationGuideTags.demoControlButton(target)).performClick()
-        advanceGuideClockUntil(composeRule, description = "停止完了") {
+        advanceGuideClockUntil(
+            composeRule,
+            description = "停止完了 (phase=${readDemoPhaseOrNull(composeRule, target)}, btn=$compactStopBtn, vp=$compactVp)",
+        ) {
             readDemoPhaseOrNull(composeRule, target) == GuideDemoPhase.STOPPED
         }
         val viewport = measureListViewportBounds(composeRule)

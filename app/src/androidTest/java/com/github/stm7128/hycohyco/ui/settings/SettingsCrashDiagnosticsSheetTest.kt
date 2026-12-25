@@ -7,11 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.data.diagnostics.CRASH_DIAGNOSTICS_SCHEMA_VERSION
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticFrame
@@ -126,7 +129,18 @@ class SettingsCrashDiagnosticsSheetTest {
         composeRule.onNodeWithText("クラッシュ診断").assertIsDisplayed()
 
         // 小画面・長文 32 フレームでも対象操作までスクロールできることを確認する
-        composeRule.onNodeWithText("内容をコピー").performScrollTo().assertIsDisplayed().performClick()
+        val targetCopy = composeRule.onNodeWithText("内容をコピー")
+        if (themeMode == AppThemeMode.HYPER_OS) {
+            val scroller = composeRule.onAllNodes(hasScrollAction())[0]
+            repeat(12) {
+                if (targetCopy.fetchSemanticsNode().boundsInRoot.height > 0f) return@repeat
+                scroller.performTouchInput { swipeUp() }
+                composeRule.waitForIdle()
+            }
+        } else {
+            targetCopy.performScrollTo()
+        }
+        targetCopy.assertIsDisplayed().performClick()
         assertEquals(1, copyCount)
 
         composeRule.onNodeWithText("記録を削除").performScrollTo().assertIsDisplayed().performClick()

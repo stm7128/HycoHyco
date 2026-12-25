@@ -1,9 +1,11 @@
 package com.github.stm7128.hycohyco.ui.guide
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -18,6 +20,7 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoOverlayHost
+import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +96,10 @@ class OperationGuideLifecycleAndroidTest {
 
     @Test
     fun rapidItemSwitchingKeepsOnlyLatestExpanded() = withManualGuideClock(composeRule) {
+        val listState = LazyListState()
+        lateinit var testScope: CoroutineScope
         composeRule.setContent {
+            testScope = rememberCoroutineScope()
             CompositionLocalProvider(LocalGuideAnimationScaleOverride provides 1f) {
                 HycoTheme(themeSettings = ThemeSettings(themeMode = AppThemeMode.MATERIAL_YOU)) {
                     HycoOverlayHost {
@@ -102,20 +108,25 @@ class OperationGuideLifecycleAndroidTest {
                             entryContext = GuideEntryContext.SETTINGS,
                             gestureMode = PlayerGestureMode.FULLSCREEN_ONLY,
                             onDismissRequest = {},
+                            listState = listState,
                         )
                     }
                 }
             }
         }
         composeRule.mainClock.advanceTimeBy(300)
+        scrollGuideListToItem(composeRule, testScope, listState, 1)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.HOME_TABS)).performClick()
         composeRule.mainClock.advanceTimeBy(100)
+        scrollGuideListToItem(composeRule, testScope, listState, 6)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.SETTINGS_SEARCH)).performClick()
         composeRule.mainClock.advanceTimeBy(100)
+        scrollGuideListToItem(composeRule, testScope, listState, 2)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.LONG_PRESS)).performClick()
         composeRule.mainClock.advanceTimeBy(100)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.LONG_PRESS)).performClick()
         composeRule.mainClock.advanceTimeBy(100)
+        scrollGuideListToItem(composeRule, testScope, listState, 4)
         composeRule.onNodeWithTag(OperationGuideTags.itemHeader(GuideItemId.PLAYBACK_QUEUE)).performClick()
         composeRule.mainClock.advanceTimeBy(400)
         composeRule.onNodeWithTag(OperationGuideTags.itemBody(GuideItemId.HOME_TABS)).assertDoesNotExist()
@@ -125,7 +136,7 @@ class OperationGuideLifecycleAndroidTest {
     }
 
     private class TestLifecycleOwner(initialState: Lifecycle.State) : LifecycleOwner {
-        private val registry = LifecycleRegistry(this).apply { currentState = initialState }
+        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = initialState }
         override val lifecycle: Lifecycle get() = registry
         fun handleEvent(event: Lifecycle.Event) = registry.handleLifecycleEvent(event)
     }

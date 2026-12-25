@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
@@ -62,10 +64,15 @@ fun HycoSwitch(
         }
 
         AppThemeMode.MATERIAL_YOU -> {
+            val disabledSemantics = if (!enabled && onCheckedChange == null) {
+                Modifier.semantics { disabled() }
+            } else {
+                Modifier
+            }
             MaterialSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
-                modifier = modifier,
+                modifier = modifier.then(disabledSemantics),
                 enabled = enabled,
                 thumbContent = if (checked) {
                     {
