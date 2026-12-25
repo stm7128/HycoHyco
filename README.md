@@ -95,6 +95,13 @@
 
 **すでに使っている方**　v1.4.0 以降は「設定 ＞ サポート・フィードバック ＞ アップデートを確認」から更新できます。GitHub で配布しているリリース版同士なら、最新の APK を開いて上書き更新もできます。
 
+### Obtainium で更新を管理する
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2Fstm7128%2FHycoHyco"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Obtainium で入手" height="54" /></a>
+
+- **ワンクリック追加**　Obtainium をインストール済みの端末で上のバッジをタップすると、追加画面が開きます。
+- **手動登録**　Obtainium の「アプリを追加」にリポジトリ URL `https://github.com/stm7128/HycoHyco` を入力して登録します。各リリースの単一 APK（`HycoHyco-vX.Y.Z.apk`）をそのまま取得できます。
+
 ## 主な機能
 
 | やりたいこと | できること |

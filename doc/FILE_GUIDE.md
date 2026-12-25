@@ -674,9 +674,10 @@
 | `ui/settings/SettingsCrashDiagnosticsViewModel.kt` | 共有 `CrashDiagnosticsController` の状態購読とシート開閉・確認ダイアログ・一時通知管理 ViewModel |
 | `ui/settings/SettingsCrashDiagnosticsRecordCard.kt` | クラッシュ診断シート内の保存済み記録・隔離・破損・読込失敗表示カード |
 | `ui/settings/SettingsCrashDiagnosticsSheet.kt` | 説明・切替・保留失敗/一時エラー別カード・削除確認を備えた両テーマ対応ボトムシート |
-| `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・Debug 表示）セクション |
+| `ui/settings/SettingsChangelogSheet.kt` | 直近安定版のリリース履歴を一覧・要点・GitHub 導線・再試行付きで表示する両テーマ対応ボトムシート |
+| `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・更新履歴入口・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本51項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本53項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |

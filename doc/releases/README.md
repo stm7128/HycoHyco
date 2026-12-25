@@ -73,6 +73,7 @@
 - [ ] `【…】` の仮文や空の見出しが残っていない。Markdown のプレビューで見出し、注意枠、画像を確認した。
 - [ ] 末尾の JSON を解析でき、本文と案内の内容・件数・注意事項が一致する。
 - [ ] [公開ワークフロー](../../.github/workflows/release.yml) が付けるリリース名、自動生成ノート、APK の入手方法、[使い方ガイド](../guide.md)、通常・非公開の報告先を重複させていない。
+- [ ] **Obtainium 互換の APK 命名規則**: 公開 Release に添付する配布物は単一 APK とし、ファイル名 `HycoHyco-vX.Y.Z.apk` を維持する（Obtainium やアプリ内更新がタグと配布物を安定して解決するため）。
 - [ ] リリースビルド（上限 60 分・再試行なし・Gradle キャッシュ読み取り専用）と公開ジョブ（上限 15 分・タグ別直列化・自動取消なし）が成功し、失敗要約成果物（`release-failure-summary-*`、7 日保持）と公開用成果物（`signed-release-*`）が分離されていることを確認する。
 - [ ] **R8 `mapping.txt` 非公開保管**: ビルドと同一の `mapping.txt` が gzip 圧縮・`mapping-manifest-*.json` 生成・専用 Private リポジトリ `hycohyco-mappings` の同一タグ Release への非上書き保管・再取得照合まで成功し、公開 Release・Actions 成果物・ログに平文や対応表が含まれていないことを確認する。
 
