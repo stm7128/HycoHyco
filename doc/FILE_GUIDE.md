@@ -136,14 +136,15 @@
 | `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
 | `data/local/db/WatchHistorySyncRecordCodec.kt` | 取り込み視聴履歴レコードの挿入・欠損補完マージ・差分比較ヘルパー |
 | `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
-| `data/local/db/PlaybackStatsDao.kt` | 日別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・削除 DAO（DB v8→v9） |
+| `data/local/db/PlaybackStatsDao.kt` | 日別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・バックアップ書き出し取得・削除 DAO（DB v8→v9） |
 | `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
 | `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
 | `data/sync/WatchHistoryAutoSyncCoordinator.kt` | 起動時同期・アカウント切替時の予約整合・設定変更反映を統括するコーディネーター |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
-| `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ検証と書き出し用ラッパー |
+| `data/backup/BackupPlaybackStatsValidation.kt` | 再生統計バックアップ行の日付・動画 ID・空行除外および視聴時間/再生回数範囲クランプ検証ヘルパー |
+| `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ・セクション存在判定と書き出し用ラッパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
 | `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
 | `data/diagnostics/CrashDiagnosticRecord.kt` | クラッシュ診断の許可項目モデル・`PendingDeletion` 隔離結果・R8 難読化記号対応サニタイズ・`retrace` 互換整形・Debug 用合成サンプル生成 |

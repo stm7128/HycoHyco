@@ -61,6 +61,7 @@ class BackupImportValidationTest {
         assertFalse(prepared.presentSections.playlists)
         assertFalse(prepared.presentSections.watchHistory)
         assertFalse(prepared.presentSections.searchHistory)
+        assertFalse(prepared.presentSections.playbackStats)
         assertTrue(prepared.root.themeSettings.isAmoledBlack)
     }
 

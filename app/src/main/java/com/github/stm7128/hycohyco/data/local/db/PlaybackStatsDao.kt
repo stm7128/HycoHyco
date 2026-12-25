@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.local.db
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.github.stm7128.hycohyco.data.backup.BackupPlaybackStatsDto
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsDelta
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsTotal
 import java.time.LocalDate
@@ -85,6 +86,29 @@ class PlaybackStatsDao(
             }
         }
         return deletedRows
+    }
+
+    /** バックアップ書き出し用に全統計行を日付昇順・動画 ID 昇順で返す。 */
+    fun getAllForBackup(): List<BackupPlaybackStatsDto> {
+        val result = mutableListOf<BackupPlaybackStatsDto>()
+        val sql = """
+            SELECT $COL_WATCH_DATE, $COL_VIDEO_ID, $COL_WATCH_DURATION_MS, $COL_PLAY_COUNT
+            FROM $TABLE_NAME
+            ORDER BY $COL_WATCH_DATE ASC, $COL_VIDEO_ID ASC
+        """.trimIndent()
+        dbHelper.readableDatabase.rawQuery(sql, null).use { cursor ->
+            while (cursor.moveToNext()) {
+                result.add(
+                    BackupPlaybackStatsDto(
+                        watchDate = cursor.getString(0),
+                        videoId = cursor.getString(1),
+                        watchDurationMs = cursor.getLong(2),
+                        playCount = cursor.getInt(3),
+                    )
+                )
+            }
+        }
+        return result
     }
 
     /** 統計テーブルの全行を削除し、削除行数を返す。 */

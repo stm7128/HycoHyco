@@ -42,7 +42,7 @@
 - `[SettingsScreen.kt:SettingsScreen]` は `PlayerPreferencesDataSource`・`NgPreferencesDataSource` へ非同期保存し、`AuthRepository.logout()` を呼び出す。
 - `[LoginSheet.kt:LoginSheet]` は `AuthRepository.importSessionCookie` を呼び出してセッション検証と暗号化保存を実行する。
 - `[NicoWebLoginView.kt:NicoWebLoginView]` は `WebView` 上で認証ページを読み込み、`CookieManager` 有効化および抽出・破棄時の `clearWebLoginCookies()` 呼び出しを行う。
-- `[SettingsBackupSection.kt:SettingsBackupSection]`・`[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` は SAF ドキュメントピッカーでファイル選択後まず `BackupManager.previewImportBackup` で検証・件数算出を行い、項目別 `HycoCheckbox`・件数・除外/補正理由を確認した後にのみ選択セクションへ `BackupManager.applyPreparedImport` を実行して結果を `Toast` 表示する。
+- `[SettingsBackupSection.kt:SettingsBackupSection]`・`[SettingsBackupConfirmDialog.kt:SettingsBackupConfirmDialog]` は SAF ドキュメントピッカーでファイル選択後まず `BackupManager.previewImportBackup` で検証・件数算出を行い、全 8 セクション（再生統計を含む）の項目別 `HycoCheckbox`・件数・除外/補正理由を確認した後にのみ選択セクションへ `BackupManager.applyPreparedImport` を実行して結果を `Toast` 表示する。エクスポート説明文と復元完了トーストに再生統計を含む。
 - `[SettingsAppInfoSection.kt:SettingsAppInfoSection]` と `[IssueFeedbackHelper.kt:IssueFeedbackHelper]` は `PackageManager.getPackageInfo` 参照・`HycoShareUtils.copyToClipboard`・`openExternalWebLink` 経由のブラウザ起動を行い、`[SettingsCrashDiagnosticsViewModel.kt:SettingsCrashDiagnosticsViewModel]` は `CrashDiagnosticsController` を介して `noBackupFilesDir/crash_diagnostics/` の読み書き・削除を行う。
 
 ## Verification

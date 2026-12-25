@@ -1,14 +1,16 @@
 # backup
 
 ## Overview
-アプリ内の設定（テーマ・プレイヤー・弾幕・NG 設定）およびローカルライブラリデータ（プレイリスト・視聴履歴・検索履歴）を JSON 形式で SAF URI へ一括エクスポート／インポートするバックアップ機能パッケージ。
+アプリ内の設定（テーマ・プレイヤー・弾幕・NG 設定）およびローカルライブラリデータ（プレイリスト・視聴履歴・検索履歴・再生統計）を JSON 形式で SAF URI へ一括エクスポート／インポートするバックアップ機能パッケージ。
 
 ## Interface
 - `[BackupManager.kt:BackupManager]`: `exportBackup(context, uri): Result<Int>`, `exportBackupWithReport(context, uri): Result<BackupExportSummary>`, `previewImportBackup(context, uri): Result<BackupImportPreview>`, `applyPreparedImport(preview, selectedSections): Result<BackupRestoreSummary>`, `importBackup(context, uri): Result<BackupRestoreSummary>` を提供する。
 - `[BackupPreferencesCoordinator.kt:BackupPreferencesCoordinator]`: テーマ・プレイヤー・弾幕・NG 設定の共有 `DataStore<Preferences>` に対して選択済みかつファイル含有セクションのキーのみをスナップショット退避・単一 `edit` 適用・`rollback()` を行う（未含有・未選択キーは非変更、全省略・全未選択時は空スナップショットで書き込みスキップ）。`themeSettings` の復元では `homeTabOrder` と `hiddenHomeTabs` の双方が揃っている場合のみ配置を正規化適用し、旧形式や片方欠損時は端末配置を維持して `defaultHomeMode` のみ端末配置で補正する。
-- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`: バックアップ構造判定、容量/件数/ID/文字列長/画像URL/安全構造正規表現/再生設定/ホームタブ配列上限検証と除外・補正サマリ算出を行う。
+- `[BackupImportValidation.kt:prepareValidatedBackup]`・`[BackupImportValidation.kt:encodeValidatedBackupForExport]`・`[BackupImportValidation.kt:decodePreparedBackupForImport]`: バックアップ構造判定、容量/件数（`playbackStats` 合算 5 万件）/ID/文字列長/画像URL/安全構造正規表現/再生設定/ホームタブ配列上限検証と除外・補正サマリ算出を行う。
+- `[BackupPlaybackStatsValidation.kt:sanitizePlaybackStats]`: 再生統計行の検証・正規化（動画 ID・日付 `2000-01-01`〜`2100-01-01`・視聴時間 `0..86_400_000`・再生回数 `0..100_000`・空行除外）とレポート生成を行う。
+- `[BackupValidationLimits.kt:hasBackupSection]`: JSON ルート内の非 `null` セクション存在判定ヘルパー。
 - `[domain/util/SafeNgRegex.kt:compileSafeNgRegex]`: 通常のNG設定保存・読込とバックアップ復元が共有する正規表現検証。
-- `[BackupModels.kt:BackupRootDto]`, `[BackupModels.kt:BackupThemeDto]`, `[BackupModels.kt:BackupPlayerDto]`, `[BackupModels.kt:BackupDanmakuDto]`, `[BackupModels.kt:BackupNgDto]`, `[BackupModels.kt:BackupPlaylistDto]`, `[BackupModels.kt:BackupPlaylistItemDto]`, `[BackupModels.kt:BackupWatchHistoryDto]`, `[BackupModels.kt:BackupSearchHistoryDto]`: `@Serializable` なバックアップ JSON スキーマ DTO 群。
+- `[BackupModels.kt:BackupRootDto]`, `[BackupModels.kt:BackupThemeDto]`, `[BackupModels.kt:BackupPlayerDto]`, `[BackupModels.kt:BackupDanmakuDto]`, `[BackupModels.kt:BackupNgDto]`, `[BackupModels.kt:BackupPlaylistDto]`, `[BackupModels.kt:BackupPlaylistItemDto]`, `[BackupModels.kt:BackupWatchHistoryDto]`, `[BackupModels.kt:BackupSearchHistoryDto]`, `[BackupModels.kt:BackupPlaybackStatsDto]`: `@Serializable` なバックアップ JSON スキーマ DTO 群（`version = 1` を維持し、旧版 JSON で `playbackStats` が未含有の場合は既存統計を維持）。
 - `[BackupModels.kt:BackupImportSections]`, `[BackupModels.kt:BackupValidationReport]`, `[BackupModels.kt:BackupSectionReports]`, `[BackupModels.kt:BackupExportSummary]`, `[BackupModels.kt:BackupRestoreSummary]`, `[BackupModels.kt:BackupImportPreview]`: 実在／選択セクション管理、セクション別検証サマリ、および書き出し/復元サマリモデル（有効 NG 正規表現数合算含む）。
 - `[BackupImportConfirmation.kt:BackupImportSectionKind]`, `[BackupImportConfirmation.kt:BackupImportConfirmRow]`, `[BackupImportConfirmation.kt:buildBackupImportConfirmRows]`, `[BackupImportConfirmation.kt:buildBackupImportValidationNotice]`, `[BackupImportConfirmation.kt:buildBackupImportConfirmMessage]`, `[BackupImportConfirmation.kt:countValidNgEntries]`, `[BackupImportConfirmation.kt:buildBackupImportPreview]`: 確認ダイアログ UI・確認テキスト生成・プレビュー生成および有効 NG 件数計算で共有する純粋モデル群。
 
@@ -26,7 +28,7 @@
 
 ## Side Effects
 - `[BackupManager.kt:exportBackup]`: `context.contentResolver.openOutputStream(uri)` 経由で指定 URI に UTF-8 JSON を書き込む。
-- `[BackupManager.kt:importBackup]`: SAF のファイル記述子から申告サイズを取得し、`decodeBackupForImport` で実際の UTF-8 入力も 16 MiB に制限する。形式バージョン 1、プレイリストと収録動画と履歴の合計 5 万件、NG 設定の合計 2 千件を反映前に検証し、通過後に DataStore と SQLite を更新する。復元完了後は `libraryRepository?.notifyDataChanged()` で通知する。
+- `[BackupManager.kt:importBackup]`: SAF のファイル記述子から申告サイズを取得し、`decodeBackupForImport` で実際の UTF-8 入力も 16 MiB に制限する。形式バージョン 1、プレイリストと収録動画と履歴と再生統計の合計 5 万件、NG 設定の合計 2 千件を反映前に検証し、通過後に DataStore と SQLite を更新する。再生統計は選択時のみ API 26 互換の `MAX` 統合で復元し、視聴履歴のみの復元では増減させない。復元完了後は `libraryRepository?.notifyDataChanged()` で通知する。
 
 ## Verification
 - Run: `./gradlew assembleDebug`

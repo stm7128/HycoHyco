@@ -15,7 +15,8 @@ enum class BackupImportSectionKind(
     NG_CONFIG("NG設定", "上書き", "上書き", dividerAfter = true),
     PLAYLISTS("プレイリスト", "統合・同ID上書き", "統合"),
     WATCH_HISTORY("視聴履歴", "統合・同ID上書き", "統合"),
-    SEARCH_HISTORY("検索履歴", "統合", "統合");
+    SEARCH_HISTORY("検索履歴", "統合", "統合"),
+    PLAYBACK_STATS("再生統計", "統合・大きい値を保持", "統合");
 
     fun isEnabledIn(sections: BackupImportSections): Boolean = when (this) {
         THEME_SETTINGS -> sections.themeSettings
@@ -25,6 +26,7 @@ enum class BackupImportSectionKind(
         PLAYLISTS -> sections.playlists
         WATCH_HISTORY -> sections.watchHistory
         SEARCH_HISTORY -> sections.searchHistory
+        PLAYBACK_STATS -> sections.playbackStats
     }
 
     fun withSelectedIn(sections: BackupImportSections, selected: Boolean): BackupImportSections = when (this) {
@@ -35,6 +37,7 @@ enum class BackupImportSectionKind(
         PLAYLISTS -> sections.copy(playlists = selected)
         WATCH_HISTORY -> sections.copy(watchHistory = selected)
         SEARCH_HISTORY -> sections.copy(searchHistory = selected)
+        PLAYBACK_STATS -> sections.copy(playbackStats = selected)
     }
 
     fun countDetail(preview: BackupImportPreview): String? = when (this) {
@@ -43,6 +46,7 @@ enum class BackupImportSectionKind(
         PLAYLISTS -> "${preview.playlistCount} 件"
         WATCH_HISTORY -> "${preview.watchHistoryCount} 件"
         SEARCH_HISTORY -> "${preview.searchHistoryCount} 件"
+        PLAYBACK_STATS -> "${preview.playbackStatsCount} 件"
     }
 }
 
@@ -61,7 +65,7 @@ data class BackupImportConfirmRow(
 }
 
 /**
- * バックアップ確認ダイアログ・テキスト双方向けの全 7 セクション行モデルを構築する
+ * バックアップ確認ダイアログ・テキスト双方向けの全 8 セクション行モデルを構築する
  */
 fun buildBackupImportConfirmRows(
     preview: BackupImportPreview,
@@ -143,6 +147,7 @@ internal fun buildBackupImportPreview(prepared: PreparedBackupPayload): BackupIm
         playlistCount = root.playlists.size,
         watchHistoryCount = root.watchHistory.size,
         searchHistoryCount = root.searchHistory.size,
+        playbackStatsCount = root.playbackStats.size,
         ngWordCount = countValidNgEntries(root.ngConfig, prepared.compiledNgRegexes.size),
         excludedItemCount = previewReport.excludedItemCount,
         adjustedFieldCount = previewReport.adjustedFieldCount,
