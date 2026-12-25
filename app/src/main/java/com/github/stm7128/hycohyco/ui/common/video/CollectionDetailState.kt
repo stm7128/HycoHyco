@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -196,7 +196,7 @@ fun rememberCollectionDetailState(
     accountSessionTracker: AccountSessionTracker? = null,
 ): CollectionDetailState {
     val coroutineScope = rememberCoroutineScope()
-    val sessionGeneration = accountSessionTracker?.state?.collectAsState()?.value?.generation ?: 0L
+    val sessionGeneration = accountSessionTracker?.state?.collectAsStateWithLifecycle()?.value?.generation ?: 0L
     val state = remember(repo, accountSessionTracker) {
         CollectionDetailState(
             repo = repo,

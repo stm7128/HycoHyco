@@ -12,7 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -91,14 +91,14 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val uiState by mainViewModel.uiState.collectAsState()
-            val firstLaunchState by mainViewModel.firstLaunchState.collectAsState()
-            val selectedTab by mainViewModel.selectedTab.collectAsState()
-            val gestureMode by mainViewModel.gestureMode.collectAsState()
-            val showShortsBottomTab by mainViewModel.showShortsBottomTab.collectAsState()
-            val openedUserId by mainViewModel.openedUserId.collectAsState()
-            val openedMylistId by mainViewModel.openedMylistId.collectAsState()
-            val openedSeriesId by mainViewModel.openedSeriesId.collectAsState()
+            val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val firstLaunchState by mainViewModel.firstLaunchState.collectAsStateWithLifecycle()
+            val selectedTab by mainViewModel.selectedTab.collectAsStateWithLifecycle()
+            val gestureMode by mainViewModel.gestureMode.collectAsStateWithLifecycle()
+            val showShortsBottomTab by mainViewModel.showShortsBottomTab.collectAsStateWithLifecycle()
+            val openedUserId by mainViewModel.openedUserId.collectAsStateWithLifecycle()
+            val openedMylistId by mainViewModel.openedMylistId.collectAsStateWithLifecycle()
+            val openedSeriesId by mainViewModel.openedSeriesId.collectAsStateWithLifecycle()
 
             CompositionLocalProvider(
                 LocalIsInPipMode provides isInPipMode,

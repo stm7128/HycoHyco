@@ -3,7 +3,7 @@ package com.github.stm7128.hycohyco.ui.user
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -265,7 +265,7 @@ fun rememberUserDetailState(
     visible: Boolean = true,
 ): UserDetailState {
     val coroutineScope = rememberCoroutineScope()
-    val sessionState = accountSessionTracker?.state?.collectAsState()?.value
+    val sessionState = accountSessionTracker?.state?.collectAsStateWithLifecycle()?.value
     val sessionGeneration = sessionState?.generation ?: 0L
     val state = remember(userId, sessionGeneration) {
         UserDetailState(

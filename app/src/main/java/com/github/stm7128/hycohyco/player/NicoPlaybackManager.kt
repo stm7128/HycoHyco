@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -267,9 +268,8 @@ class NicoPlaybackManager(
     fun release() {
         statsBridge.closeSession()
         transitionGuard.clear()
-        stopPositionPolling()
-        exoPlayer.removeListener(playerListener)
-        exoPlayer.release()
+        stopPositionPolling(); scope.cancel()
+        exoPlayer.removeListener(playerListener); exoPlayer.release()
         _playbackState.value = PlaybackState.Idle
         snapshotStore?.reset()
     }

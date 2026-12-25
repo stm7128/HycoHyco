@@ -18,6 +18,13 @@
 - [PlayerExternalStopOperations](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerExternalStopOperations.kt) は遷移中、詳細の ID と準備済み ID が異なる場合、初回 READY 未到達の場合を保存から除外する。保存用の値を確保してから進行中の要求、タイマーの動画終了待ち、UI とキューをリセットし、位置を非同期保存する。
 - [PlayerPlaybackTransitions](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/PlayerPlaybackTransitions.kt) の動画切替時の履歴保存と区別する。[PlaybackSnapshotStore](../../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackSnapshotStore.kt) はウィジェットなどに渡す再生状態で、履歴の永続化とは用途が異なる。PiP は遷移中の操作可否も確認する。
 
+## 所有権・寿命・サービス再接続
+
+- **NicoPlaybackManager（プロセス寿命）**: Koin `single` として `ExoPlayer` と内部 `CoroutineScope` を所有する。`release()` は `stopPositionPolling()` とともに `scope.cancel()` を呼び、`ExoPlayer` を解放する。
+- **HycoPlaybackService（サービス寿命）**: `MediaSession`・`QueueAwareSessionPlayer`・`serviceScope` を所有する。`onDestroy()` では `serviceScope.cancel()`、`mediaSession.release()`、`sessionPlayer.dispose()` のみを実行し、共有 `ExoPlayer` は破棄しない。
+- **サービス再接続契約**: `QueueAwareSessionPlayer.dispose()` が登録済みリスナーを全解除して `ExoPlayer` の非所有状態を保つため、再生成された `HycoPlaybackService` は同一 `ExoPlayer` へ新しいラッパーを再接続できる（`QueueAwareSessionPlayerTest` で検証済み）。
+- **SleepTimerManager（プロセス寿命）**: `NicoPlaybackManager` と同じくプロセス寿命で動作し、`Dispatchers.Main` 上のカウントダウンジョブを管理する。
+
 ## 視聴統計の記録と削除
 
 - [NicoPlaybackManager](../../app/src/main/java/com/github/stm7128/hycohyco/player/NicoPlaybackManager.kt) は [PlaybackStatsPlaybackBridge](../../app/src/main/java/com/github/stm7128/hycohyco/player/PlaybackStatsPlaybackBridge.kt) 経由で確定済みの再生元だけを [PlaybackStatsRecorder](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/PlaybackStatsRecorder.kt) へ渡す。HLS は受理済み `VideoStreamSession.videoId`、ローカルは `LocalMediaSourceFactory.normalizeMediaId` の ID を使い、ID 不明時は計測しない。
