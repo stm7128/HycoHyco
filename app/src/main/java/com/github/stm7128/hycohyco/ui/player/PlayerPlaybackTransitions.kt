@@ -112,13 +112,30 @@ internal fun resolvePlaybackEndAction(
     return PlaybackEndAction.STOP_AT_END
 }
 
+/**
+ * `uiState.playbackState` を更新すべきか判定する。
+ * `Ready` / `Buffering` 継続中の再生位置・バッファ位置のみの変化では `PlayerUiState` を再コピーしない。
+ */
+internal fun shouldUpdateUiPlaybackState(
+    previous: PlaybackState,
+    next: PlaybackState,
+): Boolean = when {
+    previous is PlaybackState.Ready && next is PlaybackState.Ready ->
+        previous.isPlaying != next.isPlaying || previous.durationMs != next.durationMs
+    previous is PlaybackState.Buffering && next is PlaybackState.Buffering ->
+        previous.durationMs != next.durationMs || previous.playWhenReady != next.playWhenReady
+    else -> previous != next
+}
+
 /** [PlayerViewModel] 側の再生状態更新と終了遷移処理を集約する。 */
 internal fun PlayerViewModel.handlePlaybackStateUpdate(state: PlaybackState) {
     val current = uiState.value
     if (current.displayMode == PlayerDisplayMode.HIDDEN && current.videoDetail == null) {
         return
     }
-    updatePlayerUiState { it.copy(playbackState = state) }
+    if (shouldUpdateUiPlaybackState(current.playbackState, state)) {
+        updatePlayerUiState { it.copy(playbackState = state) }
+    }
     val resolvedId = uiState.value.resolvedCurrentVideoId
     when (state) {
         is PlaybackState.Ready -> {
@@ -183,7 +200,7 @@ internal fun PlayerViewModel.saveProgressWithSnapshot(
     ) return
     val snapshot = PlayerResumeHelper.captureProgressSnapshot(
         detail = detail,
-        playbackState = uiState.value.playbackState,
+        playbackState = playbackManager.playbackState.value,
         livePositionMs = playbackManager.currentPositionMs,
         liveDurationMs = playbackManager.durationMs,
     )

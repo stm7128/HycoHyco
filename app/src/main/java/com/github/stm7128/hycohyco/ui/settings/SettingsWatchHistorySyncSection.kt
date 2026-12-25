@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.UserSession
@@ -31,7 +31,7 @@ internal fun SettingsWatchHistorySyncSection(
     viewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
     externalUiState: SettingsWatchHistorySyncUiState? = null,
 ) {
-    val uiState = externalUiState ?: viewModel.uiState.collectAsState().value
+    val uiState = externalUiState ?: viewModel.uiState.collectAsStateWithLifecycle().value
 
     SettingsWatchHistorySyncSectionContent(
         userSession = userSession,

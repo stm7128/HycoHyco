@@ -151,7 +151,7 @@ internal fun SettingsBackupSectionContent(
     ) {
         HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.BACKUP_EXPORT),
-            summary = "設定、NG、プレイリスト、端末共通の視聴履歴を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
+            summary = "設定、NG、プレイリスト、端末共通の視聴履歴、再生統計を保存します（クラウド取り込み履歴・同期設定は含まれず、クラウドから消えた項目は別端末で再取得できません）",
             enabled = !isProcessing,
             onClick = onExportClick,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.BACKUP_EXPORT)),
@@ -196,5 +196,5 @@ private fun formatRestoreSuccessToast(summary: BackupRestoreSummary): String {
         }
     }
     val extraText = if (extras.isNotEmpty()) " [${extras.joinToString("・")}]" else ""
-    return "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, NG:${summary.ngWordCount})$extraText"
+    return "データを復元しました (プレイリスト:${summary.playlistCount}, 履歴:${summary.watchHistoryCount}, 統計:${summary.playbackStatsCount}, NG:${summary.ngWordCount})$extraText"
 }

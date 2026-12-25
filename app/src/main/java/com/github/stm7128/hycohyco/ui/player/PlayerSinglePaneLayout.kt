@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.domain.model.CommentItem
@@ -18,6 +19,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 縦画面スマートフォン向けの通常の1ペイン縦スクロール展開プレイヤーレイアウト
@@ -53,6 +55,7 @@ fun PlayerSinglePaneLayout(
     tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         renderSurface()
@@ -129,6 +132,7 @@ fun PlayerSinglePaneLayout(
                         secondaryColor = secondaryColor,
                         currentPositionMs = uiState.playbackState.currentPositionMs,
                         isPlaying = uiState.playbackState.isPlaying,
+                        playbackStateFlow = playbackStateFlow,
                         onAddNgUserId = onAddNgUserId,
                         onAddNgWord = onAddNgWord,
                         onDeleteComment = onDeleteComment,

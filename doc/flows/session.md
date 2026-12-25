@@ -6,8 +6,8 @@
 
 ## セッションの所有者
 
-1. [NicoWebLoginNavigation](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginNavigation.kt) がログイン画面の遷移先を判定する。[NicoWebLoginView](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginView.kt) は認証のため一時的に WebView を使用し、セッション抽出後に破棄する。認証情報の値をログや UI の監視キーに含めない。
-2. [AuthRepositoryImpl](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/AuthRepositoryImpl.kt) の `importSessionCookie` は入力を正規化し、プロフィールを取得して保存する。[AuthPreferencesDataSource](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/AuthPreferencesDataSource.kt) が認証用の永続化を担う。ログアウトでは保存セッションと Web ログイン用 Cookie を消去する。
+1. [NicoWebLoginNavigation](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginNavigation.kt) がログイン画面の遷移先を判定する。[NicoWebLoginView](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/NicoWebLoginView.kt) は初回ロード前に [WebLoginCookies](../../app/src/main/java/com/github/stm7128/hycohyco/util/WebLoginCookies.kt) で残留 Cookie の消去完了と結果を待機し、開始失敗・残留時は WebView を生成せず再試行導線を出す（元から Cookie がない場合は正常扱い）。[LoginSheet](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/LoginSheet.kt) は [LoginSheetAttemptController](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/LoginSheetAttemptController.kt) で離脱・再認証時の進行中試行をキャンセル／無効化し、表示中のみ `FLAG_SECURE` を付与し、Cookie 手動入力のマスク・離脱時クリア・固定文言エラー表示を行う。認証情報の値をログ（Debug を含む）や UI の監視キーに含めない。
+2. [AuthRepositoryImpl](../../app/src/main/java/com/github/stm7128/hycohyco/data/repository/AuthRepositoryImpl.kt) の `importSessionCookie` は入力を正規化し、プロフィールを取得して保存する。操作世代と `stateMutex`・取消確認で、古いログインやプロフィール更新が新しいセッションやログアウト状態を永続化層で上書きしないよう防ぐ。ログイン開始後に旧アカウントのプロフィール更新が始まると操作世代が一致するため、保存直前に利用者 ID と Cookie も照合する。[AuthPreferencesDataSource](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/AuthPreferencesDataSource.kt) が認証用の永続化を担う。ログアウトでは世代更新後に保存セッションと Web ログイン用 Cookie を消去する。
 3. [AccountSessionTracker](../../app/src/main/java/com/github/stm7128/hycohyco/domain/session/AccountSessionTracker.kt) は利用者と認証状態の変化を監視する。明示的なログイン成功・ログアウトでは `markExplicitSessionTransition` が世代を進める。同じ利用者 ID でも前のガードを再利用できない。世代番号の増分を固定値と仮定せず、一致を確認する。
 
 ## 変更操作の確認点

@@ -11,9 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
@@ -26,14 +29,16 @@ fun BoxScope.PlayerFeedbackOverlay(
     isShareSheetVisible: Boolean,
     onDismissShareSheet: () -> Unit,
     onClearUserFeedbackMessage: () -> Unit,
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     HycoAnimatedOverlaySlot(
         targetState = if (isShareSheetVisible) uiState.videoDetail else null
     ) { visible, detail, onDismissFinished ->
+        val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: uiState.playbackState
         PlayerShareSheet(
             visible = visible,
             detail = detail,
-            currentPositionMs = uiState.playbackState.currentPositionMs,
+            currentPositionMs = livePlaybackState.currentPositionMs,
             useNicovideoGay = uiState.useNicovideoGay,
             onDismissRequest = onDismissShareSheet,
             onDismissFinished = onDismissFinished

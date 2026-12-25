@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -50,6 +51,7 @@ import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -80,7 +82,9 @@ fun FloatingMiniPlayer(
     containerHeight: Dp,
     modifier: Modifier = Modifier,
     isSurfaceActive: Boolean = true,
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
+    val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     // ホストの制約は IME の余白を差し引いた後のサイズ。
     val density = LocalDensity.current
     val miniWidth = (containerWidth * MINI_WIDTH_FRACTION).coerceIn(180.dp, 240.dp)
@@ -100,8 +104,8 @@ fun FloatingMiniPlayer(
 
     // ExoPlayer の実再生位置に 120fps/60fps 完全同期する弾幕位置
     var livePositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
-    LaunchedEffect(playbackState.isPlaying) {
-        if (!playbackState.isPlaying) return@LaunchedEffect
+    LaunchedEffect(livePlaybackState.isPlaying) {
+        if (!livePlaybackState.isPlaying) return@LaunchedEffect
         while (isActive) {
             withFrameMillis {
                 livePositionMs = exoPlayer.currentPosition
@@ -140,7 +144,7 @@ fun FloatingMiniPlayer(
             )
             .clickable { onExpand() }
     ) {
-        val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)
+        val shouldKeepScreenOn = isSurfaceActive && (livePlaybackState.isPlaying || livePlaybackState.isBuffering)
         // 1. ExoPlayer 映像サーフェス (排他アタッチ制御 & リリース時 null 化)
         AndroidView(
             factory = { ctx ->
@@ -173,14 +177,14 @@ fun FloatingMiniPlayer(
         if (danmakuSettings.isEnabled) {
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                positionProvider = { danmakuPositionMs(playbackState, livePositionMs) },
+                positionProvider = { danmakuPositionMs(livePlaybackState, livePositionMs) },
                 settings = danmakuSettings,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
         // バッファリングインジケーター
-        if (playbackState.isBuffering) {
+        if (livePlaybackState.isBuffering) {
             HycoProgressIndicator(
                 modifier = Modifier
                     .size(24.dp)
@@ -190,7 +194,7 @@ fun FloatingMiniPlayer(
             )
         }
 
-        val isControlActive = playbackState.isActiveOrBuffering
+        val isControlActive = livePlaybackState.isActiveOrBuffering
         MiniPlayerButton(
             icon = if (isControlActive) HycoIcons.Pause else HycoIcons.PlayArrow,
             description = if (isControlActive) "一時停止" else "再生",

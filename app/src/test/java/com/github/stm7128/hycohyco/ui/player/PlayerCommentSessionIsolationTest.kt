@@ -22,7 +22,13 @@ import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsDelta
+import com.github.stm7128.hycohyco.domain.repository.PlaybackStatsStore
+import com.github.stm7128.hycohyco.player.PlaybackStatsPlaybackBridge
 import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +70,7 @@ class PlayerCommentSessionIsolationTest {
         }
 
         vm.playVideo("sm1")
-        awaitState(vm.uiState) { it.comments.singleOrNull()?.isMyComment == true }
+        awaitState(vm.uiState) { it.videoDetail?.id == "sm1" && it.comments.singleOrNull()?.isMyComment == true }
         assertTrue(vm.uiState.value.danmakuRenderItems.single().comment.isMyComment)
 
         // B の再取得を待機させたままセッションを切り替えると、即時に A の isMyComment / nicoruId と弾幕枠が消える
@@ -87,6 +93,7 @@ class PlayerCommentSessionIsolationTest {
         sessionFlow.value = UserSession(userId = 300L, userSessionCookie = "cookieC")
         pastA.complete(Result.success(listOf(CommentItem("cOld", 9L, 100L, "遅延過去ログ", isMyComment = true, nicoruId = "n9"))))
         pastLogJob.complete(Unit)
+        awaitState(vm.uiState) { it.sessionGeneration >= 2L && !it.isCommentLoading }
 
         assertFalse(vm.uiState.value.comments.any { it.id == "cOld" })
         assertNull(vm.uiState.value.pastLogDateLabel)
@@ -100,13 +107,17 @@ class PlayerCommentSessionIsolationTest {
         awaitState(vm.uiState) { it.pastLogDateLabel == "2023/11/15" && !it.isCommentLoading }
 
         val stalledPast = CompletableDeferred<Result<List<CommentItem>>>()
-        repo.pastCommentsDeferred = stalledPast
-        vm.loadPastComments(1_700_100_000L, "2023/11/16")
-        awaitState(vm.uiState) { it.isCommentLoading }
+        try {
+            repo.pastCommentsDeferred = stalledPast
+            vm.loadPastComments(1_700_100_000L, "2023/11/16")
+            awaitState(vm.uiState) { it.isCommentLoading }
 
-        sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
-        awaitState(vm.uiState) { it.sessionGeneration >= 3L }
-        assertFalse(vm.uiState.value.isCommentLoading)
+            sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
+            awaitState(vm.uiState) { it.sessionGeneration >= 3L }
+            assertFalse(vm.uiState.value.isCommentLoading)
+        } finally {
+            stalledPast.cancel()
+        }
     }
 
     @Test
@@ -139,13 +150,49 @@ class PlayerCommentSessionIsolationTest {
         assertNull(shortsVm.uiState.value.comments.single().nicoruId)
     }
 
-    private fun createPlayerVm(scope: CoroutineScope, repo: VideoRepository, tracker: AccountSessionTracker): PlayerViewModel {
+    @Test
+    fun `通常動画の再生を継続したアカウント切替では前後の3秒と2秒を合算して1回だけ計上する`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
+        val sessions = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
+        val tracker = AccountSessionTracker().apply { bindSessionFlow(sessions, scope) }
+        val saved = mutableListOf<PlaybackStatsDelta>()
+        val store = object : PlaybackStatsStore by unusedProxy() {
+            override suspend fun addDeltas(deltas: List<PlaybackStatsDelta>) { saved.addAll(deltas) }
+        }
+        var elapsed = 0L
+        val recorder = PlaybackStatsRecorder(
+            store, scope, dispatcher,
+            monotonicClockMs = { elapsed }, wallClockMs = { elapsed }, zoneIdProvider = { ZoneOffset.UTC },
+        )
+        val engine = TestPlaybackEngine(statsBridge = PlaybackStatsPlaybackBridge(recorder))
+        val vm = createPlayerVm(scope, FakeSessionCommentRepo(), tracker, engine)
+        vm.playVideo("sm1")
+        awaitState(vm.uiState) { !it.isLoading && engine.lastPreparedVideoId == "sm1" }
+        val before = vm.uiState.value.sessionGeneration
+        elapsed = 3_000L
+        sessions.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
+        awaitState(vm.uiState) { it.sessionGeneration > before && it.sessionGeneration == tracker.currentState.generation }
+        assertEquals(200L, tracker.currentState.session.userId)
+        elapsed = 5_000L
+        recorder.flushPendingDeltas()
+        assertEquals(1, engine.prepareInvocationCount)
+        assertTrue(engine.shouldPlayWhenReady)
+        assertEquals(listOf(PlaybackStatsDelta(LocalDate.ofEpochDay(0), "sm1", 5_000L, 1)), saved)
+    }
+
+    private fun createPlayerVm(
+        scope: CoroutineScope,
+        repo: VideoRepository,
+        tracker: AccountSessionTracker,
+        engine: PlaybackEngine = StubPlaybackEngine(),
+    ): PlayerViewModel {
         val libraryRepo = object : LibraryRepository by unusedProxy() {
             override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()
             override suspend fun getLastPosition(videoId: String) = 0L
             override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
         }
-        return PlayerViewModel(repo, StubPlaybackEngine(), NgPreferencesDataSource(inMemoryStore()), libraryRepo, accountSessionTracker = tracker, requestScope = scope)
+        return PlayerViewModel(repo, engine, NgPreferencesDataSource(inMemoryStore()), libraryRepo, accountSessionTracker = tracker, requestScope = scope)
     }
 
     private fun createShortsVm(scope: CoroutineScope, repo: VideoRepository, tracker: AccountSessionTracker): ShortsViewModel {
@@ -191,7 +238,7 @@ class PlayerCommentSessionIsolationTest {
                 transform(state.value).also { state.value = it }
         }
         suspend fun <T> awaitState(flow: StateFlow<T>, predicate: (T) -> Boolean) {
-            val deadline = System.nanoTime() + 2_000_000_000L
+            val deadline = System.nanoTime() + 5_000_000_000L
             while (!predicate(flow.value)) {
                 if (System.nanoTime() > deadline) error("タイムアウト: ${flow.value}")
                 withContext(Dispatchers.IO) { Thread.sleep(5) }

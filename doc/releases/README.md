@@ -106,25 +106,25 @@
 
 ### 復元・照合・`retrace` 手順
 
-1. 対象リリースの公開 APK の SHA-256 を確認し、`hycohyco-mappings` の同一タグ Release から先頭 12 桁が一致する 2 ファイル（`mapping-<tag>-<apk12>.txt.gz` と `mapping-manifest-<tag>-<apk12>.json`）を取得する。
+1. 対象リリースの公開 APK の SHA-256 を確認し、`hycohyco-mappings` の同一タグ Release から先頭 12 桁が一致する 2 ファイル（`mapping-<tag>-<apk12>.txt.gz` と `mapping-manifest-<tag>-<apk12>.json`）をリポジトリルートの `.diagnostics/` 配下へ取得する（Git 除外対象）。
 2. 展開と整合性照合を実行する。
 
 ```powershell
 python -B .github/scripts/r8_mapping_archive.py verify `
-  --mapping-gz mapping-<tag>-<apk12>.txt.gz `
-  --manifest mapping-manifest-<tag>-<apk12>.json `
+  --mapping-gz .diagnostics/mapping-<tag>-<apk12>.txt.gz `
+  --manifest .diagnostics/mapping-manifest-<tag>-<apk12>.json `
   --apk HycoHyco-<tag>.apk `
-  --extract-to mapping-restored.txt
+  --extract-to .diagnostics/mapping-restored.txt
 ```
 
-3. 照合が成功したら、クラッシュ診断のテキストを `trace.txt` に保存して `retrace` を実行する（別ビルドの対応表は使わない）。Android SDK に `cmdline-tools` がない場合は `build-tools\<ver>\lib\d8.jar` の `Retrace` も利用できる。
+3. 照合が成功したら、クラッシュ診断のテキストを `.diagnostics/trace.txt` に保存して `retrace` を実行する（別ビルドの対応表は使わない）。Android SDK に `cmdline-tools` がない場合は `build-tools\<ver>\lib\d8.jar` の `Retrace` も利用できる。
 
 ```powershell
 java -cp "$env:ANDROID_HOME\build-tools\37.0.0\lib\d8.jar" `
-  com.android.tools.r8.retrace.Retrace mapping-restored.txt trace.txt
+  com.android.tools.r8.retrace.Retrace .diagnostics/mapping-restored.txt .diagnostics/trace.txt
 ```
 
-4. 調査が終わったら、ローカルに展開した `mapping-restored.txt` と `trace.txt` を削除する。
+4. 調査が終わったら、ローカルの `.diagnostics/`（ルート直下に置いた場合は `mapping-restored.txt` と `trace.txt`）を削除する。
 
 ### 失敗時の再試行と切り分け
 

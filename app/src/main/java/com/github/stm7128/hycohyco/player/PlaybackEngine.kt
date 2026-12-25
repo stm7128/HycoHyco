@@ -39,6 +39,7 @@ interface PlaybackEngine {
         targetTitle: String = "",
         targetArtist: String = "",
         desiredPlayWhenReady: Boolean = true,
+        isRetry: Boolean = false,
     ) {}
     fun abortTransition(transitionToken: Long) {}
     /** PiP 表示用の `(isPlaying, isControlActive)` を返す。 */
@@ -73,4 +74,6 @@ interface PlaybackEngine {
     fun setPlaybackSpeed(speed: Float)
     fun setRepeatOne(enabled: Boolean)
     fun stop()
+    /** 同一動画の再試行用に、停止しても視聴統計の計測セッションを維持する。 */
+    fun stopPreservingPlaybackStatsSession() = stop()
 }

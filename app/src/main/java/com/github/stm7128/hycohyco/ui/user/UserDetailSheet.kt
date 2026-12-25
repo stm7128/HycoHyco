@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +68,7 @@ fun UserDetailSheet(
 
     var userStack by remember(userId) { mutableStateOf(listOf(userId)) }
     val currentUserId = userStack.lastOrNull() ?: userId
-    val sessionGeneration by accountSessionTracker.state.collectAsState()
+    val sessionGeneration by accountSessionTracker.state.collectAsStateWithLifecycle()
 
     val state = rememberUserDetailState(
         userId = currentUserId,

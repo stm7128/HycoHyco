@@ -4,6 +4,8 @@ import com.github.stm7128.hycohyco.data.api.isHostInDomain
 import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 
 /** バックアップ検証で使う上限値と、項目単位の検証ヘルパー。 */
 
@@ -51,6 +53,11 @@ internal fun validatedThumbnailUrl(value: String): String {
     return value.takeIf {
         url.port == 443 && (isHostInDomain(url.host, "nicovideo.jp") || isHostInDomain(url.host, "nimg.jp"))
     } ?: ""
+}
+
+internal fun JsonObject.hasBackupSection(key: String): Boolean {
+    val element = this[key] ?: return false
+    return element !is JsonNull
 }
 
 internal fun encodeBackupForExport(

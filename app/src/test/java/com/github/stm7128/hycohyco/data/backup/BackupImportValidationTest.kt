@@ -51,6 +51,21 @@ class BackupImportValidationTest {
     }
 
     @Test
+    fun `未知キーを無視し未含有セクションをfalseのまま保持する`() {
+        val rawJson = """{"version":1,"unknownKey":"ignored","futureSection":{"a":1},"themeSettings":{"isAmoledBlack":true}}"""
+        val prepared = decodePreparedBackupForImport(json, rawJson.length.toLong()) { rawJson.byteInputStream() }
+        assertTrue(prepared.presentSections.themeSettings)
+        assertFalse(prepared.presentSections.playerSettings)
+        assertFalse(prepared.presentSections.danmakuSettings)
+        assertFalse(prepared.presentSections.ngConfig)
+        assertFalse(prepared.presentSections.playlists)
+        assertFalse(prepared.presentSections.watchHistory)
+        assertFalse(prepared.presentSections.searchHistory)
+        assertFalse(prepared.presentSections.playbackStats)
+        assertTrue(prepared.root.themeSettings.isAmoledBlack)
+    }
+
+    @Test
     fun `未対応の形式バージョンを拒否する`() {
         for (version in listOf(0, 2)) {
             assertThrows(IllegalArgumentException::class.java) { read("""{"version":$version}""") }

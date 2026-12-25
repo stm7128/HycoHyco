@@ -211,6 +211,7 @@ class BackupRoundTripAndRollbackTest {
                 playlists = true,
                 watchHistory = false,
                 searchHistory = false,
+                playbackStats = false,
             ),
             playlistPrepared.presentSections,
         )

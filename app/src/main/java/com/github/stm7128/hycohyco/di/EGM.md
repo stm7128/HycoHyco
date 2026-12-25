@@ -4,7 +4,7 @@
 アプリケーション全体で使用する DataStore、SQLite ヘルパー、HTTP クライアント、Repository、メディア／ダウンロード管理、および各 ViewModel の Koin DI モジュール定義を提供するパッケージ。
 
 ## Interface
-- `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`BackupManager`・`CrashDiagnosticsStore`・`CrashDiagnosticsController`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
+- `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`PlaybackStatsDao`・`PlaybackStatsStore`・`PlaybackStatsRecorder`・`BackupManager`・`CrashDiagnosticsStore`・`CrashDiagnosticsController`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
 - `[PlaybackModule.kt:playbackModule]`: 再生キューと `MediaSession` 連携用の `PlaybackQueueBridge` シングルトンを提供する Koin モジュール。
 - `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `SettingsCrashDiagnosticsViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
 - `[WatchHistorySyncModule.kt:watchHistorySyncModule]`: 視聴履歴同期用の `WatchHistorySyncStateDao`・`WatchHistorySyncRepository`・`SyncWatchHistoryUseCase`・`WorkManagerWatchHistorySyncScheduler`・`WatchHistoryAutoSyncCoordinator`（`bind WatchHistorySyncSettingsController::class`）を定義するモジュール。
@@ -12,7 +12,7 @@
 ## Invariants
 - `[AppModule.kt:PREFERENCES_NAME]`: テーマ・プレイヤー・NG 設定の各 DataStore で単一の `"hycohyco_preferences"` インスタンスを共有し、認証情報のみ暗号化専用ストアへ隔離する。
 - `[AppModule.kt:appModule]`: `HycoHttpClientProvider.sharedOkHttpClient` と `sharedKtorClient` を単一インスタンスとして全 API クライアントおよび `OfflineDownloader` に共有する。
-- `[AppModule.kt:appModule]`: `PlayerViewModel` の `onCleared` ベストエフォート保存向けにプロセス寿命の `named("applicationIoScope")`（`SupervisorJob() + Dispatchers.IO`）を提供し、プロセス寿命の `SleepTimerManager` シングルトン生成直後に `manager.sleepTimerManager = timer` を設定して循環依存を回避する。
+- `[AppModule.kt:appModule]`: `PlayerViewModel` の `onCleared` ベストエフォート保存向けにプロセス寿命の `named("applicationIoScope")`（`SupervisorJob() + Dispatchers.IO`）を提供し、プロセス寿命の `SleepTimerManager` シングルトン生成直後に `manager.sleepTimerManager = timer` を設定して循環依存を回避する。単一の `PlaybackStatsRecorder` を `PlaybackStatsStore` と `applicationIoScope` から生成し、`NicoPlaybackManager` と `LibraryRepositoryImpl` の双方へ同じインスタンスを注入する。
 - `[ViewModelModule.kt:viewModelModule]`: `PlayerViewModel`（`cloudLibraryRepository`, `sleepTimerManager`, `onClearedSaveScope`, `playbackQueueBridge`）および `ShortsViewModel`（`cloudLibraryRepository`, `offlineDownloadManager`, `playbackQueueBridge`）の任意依存に `getOrNull()` または明示登録モジュールを使用する。
 
 ## Side Effects

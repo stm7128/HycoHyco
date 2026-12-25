@@ -14,6 +14,7 @@ import com.github.stm7128.hycohyco.data.local.*
 import com.github.stm7128.hycohyco.data.local.db.*
 import com.github.stm7128.hycohyco.data.repository.LibraryLocalDataSource
 import com.github.stm7128.hycohyco.data.repository.LibraryRepositoryImpl
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
 import com.github.stm7128.hycohyco.data.sync.WatchHistoryAutoSyncCoordinator
 import com.github.stm7128.hycohyco.data.update.*
 import com.github.stm7128.hycohyco.domain.model.*
@@ -92,6 +93,7 @@ class KoinModulesVerificationTest {
             AccountSessionTracker::class, PlaybackQueueBridge::class, PlaybackSnapshotStore::class,
             CommentDraftStore::class, NicoPlaybackManager::class, PlaybackCommandDispatcher::class,
             SleepTimerManager::class, HycoDatabaseHelper::class, DownloadDao::class,
+            PlaybackStatsDao::class, PlaybackStatsStore::class, PlaybackStatsRecorder::class,
             WatchHistorySyncStateDao::class, OfflinePlaybackResolver::class, SyncWatchHistoryUseCase::class,
             ThemeRepository::class, AuthRepository::class, CloudLibraryRepository::class,
             DownloadRepository::class, InteractionRepository::class, VideoRepository::class,

@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
 import com.github.stm7128.hycohyco.data.local.db.importLibraryBackup
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
@@ -26,13 +27,14 @@ class BackupManager(
     private val ngPreferences: NgPreferencesDataSource,
     private val libraryRepository: LibraryRepository? = null,
 ) {
+    private val playbackStatsDao = PlaybackStatsDao(dbHelper)
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    /** 全設定・プレイリスト・視聴履歴・検索履歴を検証付き JSON として指定 URI へ書き出す */
+    /** 全設定・プレイリスト・視聴履歴・検索履歴・再生統計を検証付き JSON として指定 URI へ書き出す */
     suspend fun exportBackup(context: Context, uri: Uri): Result<Int> =
         exportBackupWithReport(context, uri).map { it.exportedCount }
 
@@ -51,7 +53,7 @@ class BackupManager(
                 } ?: throw IllegalStateException("出力ストリームを開けませんでした")
 
                 BackupExportSummary(
-                    exportedCount = prepared.root.playlists.size + prepared.root.watchHistory.size,
+                    exportedCount = prepared.root.playlists.size + prepared.root.watchHistory.size + prepared.root.playbackStats.size,
                     excludedItemCount = prepared.report.excludedItemCount,
                     adjustedFieldCount = prepared.report.adjustedFieldCount,
                     exclusionReasons = prepared.report.exclusionReasons,
@@ -104,6 +106,7 @@ class BackupManager(
         val playlistsToImport = if (sections.playlists) validatedRoot.playlists else emptyList()
         val historyToImport = if (sections.watchHistory) validatedRoot.watchHistory else emptyList()
         val searchesToImport = if (sections.searchHistory) validatedRoot.searchHistory else emptyList()
+        val playbackStatsToImport = if (sections.playbackStats) validatedRoot.playbackStats else emptyList()
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
                     themePreferences = themePreferences,
@@ -119,6 +122,7 @@ class BackupManager(
                         playlistsToImport,
                         historyToImport,
                         searchesToImport,
+                        playbackStatsToImport,
                     )
                 } catch (ce: CancellationException) {
                     withContext(NonCancellable) { runCatching { snapshot.rollback() } }
@@ -158,6 +162,7 @@ class BackupManager(
             } else {
                 0
             },
+            playbackStatsCount = playbackStatsToImport.size,
             excludedItemCount = appliedReport.excludedItemCount,
             adjustedFieldCount = appliedReport.adjustedFieldCount,
             exclusionReasons = appliedReport.exclusionReasons,
@@ -221,6 +226,7 @@ class BackupManager(
             )
         }
 
+        val playbackStats = playbackStatsDao.getAllForBackup()
         val layout = theme.homeTabLayout
         return BackupRootDto(
             version = 1,
@@ -263,6 +269,7 @@ class BackupManager(
             ),
             playlists = playlists,
             watchHistory = history,
+            playbackStats = playbackStats,
         )
     }
 }

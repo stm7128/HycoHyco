@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.domain.model.CommentItem
@@ -25,6 +26,7 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import kotlinx.coroutines.flow.StateFlow
 
 private const val MAX_TWO_PANE_VIDEO_HEIGHT_FRACTION = 0.75f
 private const val TWO_PANE_VIDEO_ASPECT_RATIO = 16f / 9f
@@ -63,6 +65,7 @@ fun PlayerResponsiveLayout(
     tagActions: VideoTagActions,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     if (isWideScreen) {
         PlayerTwoPaneLayout(
@@ -96,6 +99,7 @@ fun PlayerResponsiveLayout(
             isContentTreeLoading = uiState.isContentTreeLoading,
             onOpenContentTreeMore = onOpenContentTreeMore,
             onOpenQueueSheet = onOpenQueueSheet,
+            playbackStateFlow = playbackStateFlow,
         )
     } else {
         PlayerSinglePaneLayout(
@@ -127,6 +131,7 @@ fun PlayerResponsiveLayout(
             tagActions = tagActions,
             onOpenContentTreeMore = onOpenContentTreeMore,
             onOpenQueueSheet = onOpenQueueSheet,
+            playbackStateFlow = playbackStateFlow,
         )
     }
 }
@@ -167,6 +172,7 @@ fun PlayerTwoPaneLayout(
     isContentTreeLoading: Boolean = false,
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     Row(
         modifier = modifier.fillMaxSize()
@@ -261,6 +267,7 @@ fun PlayerTwoPaneLayout(
                         secondaryColor = secondaryColor,
                         currentPositionMs = uiState.playbackState.currentPositionMs,
                         isPlaying = uiState.playbackState.isPlaying,
+                        playbackStateFlow = playbackStateFlow,
                         onAddNgUserId = onAddNgUserId,
                         onAddNgWord = onAddNgWord,
                         onDeleteComment = onDeleteComment,

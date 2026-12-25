@@ -137,6 +137,7 @@ class ShortsPageRaceAndCacheTest {
     fun `先読みは重複取得を抑止しキャッシュ再利用と離脱後やアカウント切替後の汚染を防ぐ`() = runTest {
         val h = createHarness(testScheduler)
         val stalePrefetch = CompletableDeferred<Result<VideoDetail>>()
+        val reloadGateSs2 = CompletableDeferred<Result<VideoDetail>>()
         try {
             val prefetchGate = CompletableDeferred<Result<VideoDetail>>()
             h.repo.detailGates["ss2"] = prefetchGate
@@ -164,6 +165,7 @@ class ShortsPageRaceAndCacheTest {
             val oldJob = checkNotNull(h.vm.prefetchJobs["ss3"])
             assertEquals(1, h.repo.detailCallsById("ss3"))
 
+            h.repo.detailGates["ss2"] = reloadGateSs2
             h.authFlow.value = UserSession(userId = 2L, userSessionCookie = "s2")
             runCurrent()
             assertNull(h.vm.getPageCache("ss2"))
@@ -174,6 +176,7 @@ class ShortsPageRaceAndCacheTest {
             assertTrue(h.repo.prefetchReturned.isCompleted)
             assertNull(h.vm.getPageCache("ss3"))
         } finally {
+            reloadGateSs2.cancel()
             stalePrefetch.cancel()
             h.close()
         }
@@ -182,6 +185,7 @@ class ShortsPageRaceAndCacheTest {
     @Test
     fun `履歴保存が失敗してもショート再生は継続しアカウント切替でコメント所有情報を消去する`() = runTest {
         val h = createHarness(testScheduler, failHistory = true)
+        val reloadGateSs1 = CompletableDeferred<Result<VideoDetail>>()
         try {
             h.repo.commentsById["ss1"] = listOf(
                 CommentItem(
@@ -199,12 +203,14 @@ class ShortsPageRaceAndCacheTest {
             assertTrue(h.vm.uiState.value.comments.single().isMyComment)
 
             val detailCallsBeforeSwitch = h.repo.detailCalls
+            h.repo.detailGates["ss1"] = reloadGateSs1
             h.authFlow.value = UserSession(userId = 2L, userSessionCookie = "s2")
             runCurrent()
             assertTrue(h.vm.uiState.value.comments.none { it.isMyComment || it.nicoruId != null })
             assertNull(h.vm.getPageCache("ss1"))
             assertTrue(h.repo.detailCalls > detailCallsBeforeSwitch)
         } finally {
+            reloadGateSs1.cancel()
             h.close()
         }
     }

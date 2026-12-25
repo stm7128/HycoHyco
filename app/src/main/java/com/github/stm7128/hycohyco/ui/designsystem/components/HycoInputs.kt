@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,9 +56,16 @@ fun HycoTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     label: String? = null,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    isError: Boolean = false
+    isError: Boolean = false,
+    isObscured: Boolean = false
 ) {
     val themeMode = LocalAppThemeMode.current
+    @Suppress("DEPRECATION")
+    val resolvedVisualTransformation = if (isObscured) {
+        PasswordVisualTransformation()
+    } else {
+        VisualTransformation.None
+    }
 
     when (themeMode) {
         AppThemeMode.HYPER_OS -> {
@@ -93,7 +102,8 @@ fun HycoTextField(
                 leadingIcon = paddedLeading,
                 trailingIcon = paddedTrailing,
                 singleLine = singleLine,
-                maxLines = maxLines
+                maxLines = maxLines,
+                visualTransformation = resolvedVisualTransformation
             )
         }
 
@@ -109,6 +119,7 @@ fun HycoTextField(
                 singleLine = singleLine,
                 maxLines = maxLines,
                 isError = isError,
+                visualTransformation = resolvedVisualTransformation,
                 shape = OutlinedTextFieldDefaults.shape,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions

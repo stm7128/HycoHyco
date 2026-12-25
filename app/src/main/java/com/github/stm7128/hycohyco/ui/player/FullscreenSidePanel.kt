@@ -28,10 +28,12 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import kotlinx.coroutines.flow.StateFlow
 
 private val SIDE_PANEL_BG = Color(0xFF141414)
 private val MUTED_TEXT = Color(0xFFA6A6A6)
@@ -68,6 +70,7 @@ fun FullscreenSidePanel(
     tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     val safeEndInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.End + WindowInsetsSides.Vertical)
@@ -179,6 +182,7 @@ fun FullscreenSidePanel(
                         secondaryColor = MUTED_TEXT,
                         currentPositionMs = uiState.playbackState.currentPositionMs,
                         isPlaying = uiState.playbackState.isPlaying,
+                        playbackStateFlow = playbackStateFlow,
                         onAddNgUserId = onAddNgUserId,
                         onAddNgWord = onAddNgWord,
                         onDeleteComment = onDeleteComment,

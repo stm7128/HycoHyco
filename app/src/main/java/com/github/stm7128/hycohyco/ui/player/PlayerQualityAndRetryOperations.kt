@@ -1,7 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.content.Context
-import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -129,13 +128,14 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
 
 fun PlayerViewModel.retryCurrentVideo(context: Context? = null) {
     val saved = requestCoordinator.retryRequest() ?: return
-    val resumePositionMs = uiState.value.playbackState.currentPositionMs.takeIf { it > 0L } ?: saved.initialPositionMs
+    val resumePositionMs = playbackManager.currentPositionMs.takeIf { it > 0L } ?: saved.initialPositionMs
     playVideo(
         videoId = saved.videoId,
         context = context,
         forceOffline = saved.forceOffline,
         initialPositionMs = resumePositionMs,
         queueMode = PlaybackStartQueueMode.KEEP_EXISTING,
+        isRetry = true,
     )
 }
 
@@ -164,7 +164,6 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                 val wasInitialPreparation = !requestCoordinator.hasPreparedCurrentVideo
                 val initialStartPositionMs = requestCoordinator.lastPlayRequest?.initialPositionMs
                 val livePositionMs = playbackManager.currentPositionMs.takeIf { it > 0L }
-                    ?: uiState.value.playbackState.currentPositionMs.takeIf { it > 0L }
                     ?: initialStartPositionMs?.takeIf { wasInitialPreparation && it > 0L }
                     ?: 0L
                 val shouldPlay = if (wasInitialPreparation) true else playbackManager.shouldPlayWhenReady

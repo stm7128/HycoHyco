@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.ui.player
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -164,17 +165,20 @@ internal fun PlayerOverlayCenterControls(
         horizontalArrangement = Arrangement.spacedBy(CenterControlSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HycoIconButton(
-            onClick = onPlayPreviousInQueue,
-            enabled = hasPreviousInQueue,
-            modifier = Modifier.size(CenterSkipButtonSize),
-        ) {
-            HycoIcon(
-                imageVector = HycoIcons.SkipPrevious,
-                contentDescription = "前の動画",
-                tint = Color.White,
-                modifier = Modifier.size(CenterSkipIconSize),
-            )
+        if (hasPreviousInQueue) {
+            HycoIconButton(
+                onClick = onPlayPreviousInQueue,
+                modifier = Modifier.size(CenterSkipButtonSize),
+            ) {
+                HycoIcon(
+                    imageVector = HycoIcons.SkipPrevious,
+                    contentDescription = "前の動画",
+                    tint = Color.White,
+                    modifier = Modifier.size(CenterSkipIconSize),
+                )
+            }
+        } else {
+            Spacer(Modifier.size(CenterSkipButtonSize))
         }
 
         HycoIconButton(
@@ -189,17 +193,20 @@ internal fun PlayerOverlayCenterControls(
             )
         }
 
-        HycoIconButton(
-            onClick = onPlayNextInQueue,
-            enabled = hasNextInQueue,
-            modifier = Modifier.size(CenterSkipButtonSize),
-        ) {
-            HycoIcon(
-                imageVector = HycoIcons.SkipNext,
-                contentDescription = "次の動画",
-                tint = Color.White,
-                modifier = Modifier.size(CenterSkipIconSize),
-            )
+        if (hasNextInQueue) {
+            HycoIconButton(
+                onClick = onPlayNextInQueue,
+                modifier = Modifier.size(CenterSkipButtonSize),
+            ) {
+                HycoIcon(
+                    imageVector = HycoIcons.SkipNext,
+                    contentDescription = "次の動画",
+                    tint = Color.White,
+                    modifier = Modifier.size(CenterSkipIconSize),
+                )
+            }
+        } else {
+            Spacer(Modifier.size(CenterSkipButtonSize))
         }
     }
 }

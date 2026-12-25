@@ -15,10 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * [PlayerSheetContent] 用の映像サーフェス描画スロット（ヒートマップ計算＋状態接続）
@@ -50,6 +52,7 @@ internal fun PlayerSheetSurfaceSlot(
     onOpenQueueSheet: () -> Unit = {},
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
     val effectiveDurationMs = if (uiState.playbackState.durationMs > 0L) {
@@ -67,6 +70,7 @@ internal fun PlayerSheetSurfaceSlot(
     VideoPlayerSurface(
         exoPlayer = exoPlayer,
         playbackState = uiState.playbackState,
+        playbackStateFlow = playbackStateFlow,
         isControlsVisible = if (isInPip) false else uiState.isControlsVisible,
         isLoading = uiState.isLoading,
         onToggleControls = if (isInPip) ({}) else onToggleControls,

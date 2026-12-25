@@ -12,13 +12,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
-import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.domain.util.resolveExternalNicoIntent
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
 import com.github.stm7128.hycohyco.player.model.isActiveOrBuffering
 import com.github.stm7128.hycohyco.player.service.HycoPlaybackService
@@ -82,21 +82,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIncomingIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
         pipAutoEnterCoordinator.attach()
         if (savedInstanceState == null) {
             autoSyncCoordinator.triggerOnAppLaunch()
         }
 
         setContent {
-            val uiState by mainViewModel.uiState.collectAsState()
-            val firstLaunchState by mainViewModel.firstLaunchState.collectAsState()
-            val selectedTab by mainViewModel.selectedTab.collectAsState()
-            val gestureMode by mainViewModel.gestureMode.collectAsState()
-            val showShortsBottomTab by mainViewModel.showShortsBottomTab.collectAsState()
-            val openedUserId by mainViewModel.openedUserId.collectAsState()
-            val openedMylistId by mainViewModel.openedMylistId.collectAsState()
-            val openedSeriesId by mainViewModel.openedSeriesId.collectAsState()
+            val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val firstLaunchState by mainViewModel.firstLaunchState.collectAsStateWithLifecycle()
+            val selectedTab by mainViewModel.selectedTab.collectAsStateWithLifecycle()
+            val gestureMode by mainViewModel.gestureMode.collectAsStateWithLifecycle()
+            val showShortsBottomTab by mainViewModel.showShortsBottomTab.collectAsStateWithLifecycle()
+            val openedUserId by mainViewModel.openedUserId.collectAsStateWithLifecycle()
+            val openedMylistId by mainViewModel.openedMylistId.collectAsStateWithLifecycle()
+            val openedSeriesId by mainViewModel.openedSeriesId.collectAsStateWithLifecycle()
 
             CompositionLocalProvider(
                 LocalIsInPipMode provides isInPipMode,
@@ -158,12 +160,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val text = when (intent?.action) {
-            Intent.ACTION_VIEW -> intent.data?.toString()
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
-            else -> null
-        } ?: return
-        when (val parsed = NicoUrlParser.parse(text) ?: return) {
+        val parsed = resolveExternalNicoIntent(
+            action = intent?.action,
+            viewData = intent?.data?.toString(),
+            sendText = intent?.getStringExtra(Intent.EXTRA_TEXT),
+        ) ?: return
+        when (parsed) {
             is NicoParsedIntent.PlayVideo -> {
                 releaseShortsForStandardPlayback(shortsViewModel, mainViewModel.selectedTab.value, mainViewModel::selectTab)
                 playerViewModel.playVideo(parsed.videoId, this, initialPositionMs = parsed.startPositionMs.takeIf { it > 0L })

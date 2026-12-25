@@ -109,6 +109,8 @@ object HycoIcons {
     val PlayCircleOutline: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.playCircleOutline
     val Videocam: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.videocam, HycoMaterialIconMap.videocam)
     val ViewSidebar: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.viewSidebar, HycoMaterialIconMap.viewSidebar)
+    val Visibility: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.visibility
+    val VisibilityOff: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.visibilityOff
     val VolumeDown: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.volumeDown
     val VolumeMute: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.volumeMute, HycoMaterialIconMap.volumeMute)
     val VolumeUp: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.volumeUp, HycoMaterialIconMap.volumeUp)
