@@ -11,6 +11,7 @@ object HycoDatabaseMigrations {
     const val TABLE_PLAYLISTS = "playlists"
     const val TABLE_PLAYLIST_ITEMS = "playlist_items"
     const val TABLE_SEARCH_HISTORY = "search_history"
+    const val TABLE_PLAYBACK_STATS_DAILY = PlaybackStatsDao.TABLE_NAME
 
     fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -64,6 +65,7 @@ object HycoDatabaseMigrations {
         createWatchHistoryIndex(db)
         DownloadDao.createTable(db)
         WatchHistorySyncSchema.createTables(db)
+        PlaybackStatsDao.createTable(db)
     }
 
     fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -110,6 +112,9 @@ object HycoDatabaseMigrations {
         }
         if (oldVersion < 8 && newVersion >= 8) {
             WatchHistorySyncSchema.migrateFromV7(db)
+        }
+        if (oldVersion < 9 && newVersion >= 9) {
+            PlaybackStatsDao.createTable(db)
         }
     }
 

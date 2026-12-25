@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 全画面（フルスクリーン）表示時のプレイヤー本体コンテナ
@@ -69,6 +71,7 @@ fun FullscreenPlayerContainer(
     tagActions: VideoTagActions = VideoTagActions(),
     onOpenContentTreeMore: (isParents: Boolean) -> Unit = {},
     onOpenQueueSheet: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     var isSidePanelOpen by remember { mutableStateOf(false) }
     var activeSidePanelTab by remember { mutableStateOf(FullscreenSidePanelTab.RECOMMENDS) }
@@ -146,6 +149,7 @@ fun FullscreenPlayerContainer(
                     tagActions = tagActions,
                     onOpenContentTreeMore = onOpenContentTreeMore,
                     onOpenQueueSheet = onOpenQueueSheet,
+                    playbackStateFlow = playbackStateFlow,
                     modifier = Modifier.width(sidePanelWidth)
                 )
             }

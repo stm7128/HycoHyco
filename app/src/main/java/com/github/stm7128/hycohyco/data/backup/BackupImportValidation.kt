@@ -6,7 +6,6 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
@@ -26,8 +25,9 @@ internal fun prepareValidatedBackup(
     presentSections: BackupImportSections = BackupImportSections(),
 ): PreparedBackupPayload {
     require(root.version == SUPPORTED_BACKUP_VERSION) { "このバージョンのバックアップには対応していません" }
-    val records = root.playlists.sumOf { 1L + it.items.size } + root.watchHistory.size + root.searchHistory.size
-    require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴の合計件数が上限を超えています" }
+    val records = root.playlists.sumOf { 1L + it.items.size } +
+        root.watchHistory.size + root.searchHistory.size + root.playbackStats.size
+    require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴・統計の合計件数が上限を超えています" }
     val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
     require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
     validateBackupThemeTabFields(root.themeSettings)
@@ -63,17 +63,13 @@ internal fun decodePreparedBackupForImport(
         playlists = jsonObject.hasBackupSection("playlists"),
         watchHistory = jsonObject.hasBackupSection("watchHistory"),
         searchHistory = jsonObject.hasBackupSection("searchHistory"),
+        playbackStats = jsonObject.hasBackupSection("playbackStats"),
     )
     require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
     }
     val root = json.decodeFromJsonElement<BackupRootDto>(jsonObject)
     return prepareValidatedBackup(root, presentSections)
-}
-
-private fun JsonObject.hasBackupSection(key: String): Boolean {
-    val element = this[key] ?: return false
-    return element !is JsonNull
 }
 
 internal fun encodeValidatedBackupForExport(
@@ -202,6 +198,7 @@ private fun sanitizeBackupPayload(
         }
     }
 
+    val playbackStatsResult = sanitizePlaybackStats(root.playbackStats)
     val clampedAlpha = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
     val clampedScale = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
     val clampedSpeed = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
@@ -258,6 +255,7 @@ private fun sanitizeBackupPayload(
                 if (adjustedSearchFields > 0) "検索履歴の文字列長補正:${adjustedSearchFields}件" else null,
             ),
         ),
+        playbackStats = playbackStatsResult.report,
     )
     val aggregatedReport = sectionReports.aggregateFor(presentSections)
     val sanitizedRoot = root.copy(
@@ -276,6 +274,7 @@ private fun sanitizeBackupPayload(
         playlists = sanitizedPlaylists,
         watchHistory = sanitizedHistory,
         searchHistory = sanitizedSearch,
+        playbackStats = playbackStatsResult.items,
     )
     return PreparedBackupPayload(
         root = sanitizedRoot,

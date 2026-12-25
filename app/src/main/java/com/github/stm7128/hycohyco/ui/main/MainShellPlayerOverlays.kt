@@ -77,6 +77,17 @@ internal fun MainShellPlayerOverlays(
         )
     }
 
+    val tagActions = remember(playerViewModel, onSearchTag) {
+        VideoTagActions(
+            onTagClick = onSearchTag,
+            onAddTag = playerViewModel::addTag,
+            onDeleteTag = playerViewModel::deleteTag,
+            onToggleTagLock = playerViewModel::toggleTagLock,
+            onBatchOperations = playerViewModel::executeTagBatch,
+            onClearEditFeedback = playerViewModel::clearTagEditFeedback
+        )
+    }
+
     // 展開プレイヤー（EXPANDED モードまたは PiP モード時に表示）
     AnimatedVisibility(
         visible = (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isInPip) &&
@@ -92,6 +103,7 @@ internal fun MainShellPlayerOverlays(
         PlayerSheetContent(
             exoPlayer = requireNotNull(playerViewModel.playbackManager.platformPlayer),
             uiState = playerUiState,
+            playbackStateFlow = playerViewModel.playbackState,
             hasActiveOverlay = hasActiveOverlay,
             modifier = Modifier.playerPredictiveBackGraphics(predictiveBackState),
             onToggleControls = { playerViewModel.toggleControlsVisibility() },
@@ -108,7 +120,7 @@ internal fun MainShellPlayerOverlays(
                         activity = act,
                         aspectRatioWidth = w,
                         aspectRatioHeight = h,
-                        isPlaying = playerUiState.playbackState.isPlaying,
+                        isPlaying = playerViewModel.playbackManager.playbackState.value.isPlaying,
                     )
                 }
             },
@@ -169,14 +181,7 @@ internal fun MainShellPlayerOverlays(
             onClearUserFeedbackMessage = { playerViewModel.clearUserFeedbackMessage() },
             onLoadPastComments = { ts, label -> playerViewModel.loadPastComments(ts, label) },
             onResetToLatestComments = { playerViewModel.resetToLatestComments() },
-            tagActions = VideoTagActions(
-                onTagClick = onSearchTag,
-                onAddTag = playerViewModel::addTag,
-                onDeleteTag = playerViewModel::deleteTag,
-                onToggleTagLock = playerViewModel::toggleTagLock,
-                onBatchOperations = playerViewModel::executeTagBatch,
-                onClearEditFeedback = playerViewModel::clearTagEditFeedback
-            ),
+            tagActions = tagActions,
             queueActions = queueActions,
         )
     }
@@ -192,6 +197,7 @@ internal fun MainShellPlayerOverlays(
             FloatingMiniPlayer(
                 exoPlayer = requireNotNull(playerViewModel.playbackManager.platformPlayer),
                 playbackState = playerUiState.playbackState,
+                playbackStateFlow = playerViewModel.playbackState,
                 danmakuItems = playerUiState.danmakuRenderItems,
                 danmakuSettings = playerUiState.danmakuSettings,
                 playbackSpeed = playerUiState.playbackSpeed,

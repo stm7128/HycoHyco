@@ -20,7 +20,8 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoCard.kt:HycoCard]` - `onLongClick`（Haptic フィードバック付き・M3 側は内部 `Box` に `combinedClickable`／`detectTapGestures`＋`semantics` を配置しリップルと長押し意味論を維持）・`contentPadding`（既定 `16.dp`）対応のデュアルテーマ共通カード（`LocalInOverlaySheet` かつ `LocalIsDarkTheme` 時 HyperOS では `surfaceContainerHighest`、Material You シート内では `surfaceContainerHigh` へ持ち上げ）。
 - `[HycoButtons.kt:HycoButton]`, `[HycoButtons.kt:HycoTextButton]` - 文字列版・`RowScope` スロット版・アウトライン／破壊的 (`isDestructive`) 強調表示対応ボタン群（HyperOS 塗りボタンは `HyperOsFilledButtonBlue` / `HyperOsFilledButtonDestructiveRed` × 白文字で WCAG AA ≥ 4.5:1）。
 - `[HycoControls.kt:HycoSwitch]`, `[HycoControls.kt:HycoCheckbox]` - 共通トグルスイッチおよびチェックボックス（および `internal` M3 設定行ヘルパー `HycoPreferenceRow`）。
-- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - HyperOS 時 Miuix 純正 `TextField`（シート内 `secondaryContainer` / 画面上 `surfaceContainer`）・シート内 `LocalIsDarkTheme` 連動のライト/ダーク別フィルターチップ。
+- `[HycoInputs.kt:HycoTextField]`, `[HycoInputs.kt:HycoFilterChip]` - HyperOS 時 Miuix 純正 `TextField`（シート内 `secondaryContainer` / 画面上 `surfaceContainer`）・伏せ字入力 `isObscured` 対応・シート内 `LocalIsDarkTheme` 連動のライト/ダーク別フィルターチップ。
+- `[HycoSecureWindowEffect.kt:HycoSecureWindowEffect]` - 表示中の認証画面に限定して対象 `Window`（M3 `ModalBottomSheet` の `Dialog` および親 `Activity`）へ `FLAG_SECURE` を参照カウント管理で付与し、離脱時に元のフラグ状態へ復元する効果。
 - `[HycoNavigation.kt:HycoNavIcon]`, `[HycoNavigation.kt:HycoTopBar]`, `[HycoNavigation.kt:HycoBottomBar]`, `[HycoNavigation.kt:HycoBottomBarItem]` - ナビゲーションアイコン・バー群。
 - `[HycoPullToRefresh.kt:HycoPullToRefreshBox]` - デュアルテーマ対応 Pull-to-Refresh コンテナ。
 - `[HycoText.kt:HycoText]` - `String` / `AnnotatedString` 両対応のデュアルテーマ共通テキスト。
@@ -35,7 +36,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoOverlayHost.kt]` 内の純粋スロット状態遷移関数（`reduceOverlaySlotOnTarget`, `reduceOverlaySlotOnDismissFinished`）、`[HycoDropdownPreference.kt]` のインデックス解決関数（`resolveDropdownSelectionIndex`, `resolveFloatOptionIndex`）、`[HycoBlur.kt:resolveChromeBlurMode]`、`[HycoSheetHeightMath.kt]` の自由高さ計算関数群、および `[PastCommentDatePickerUtils.kt]` は JVM 単体テストで検証される。
 
 ## Side Effects
-- UI 描画および `LocalOverlayCount` の増減追跡以外の副作用（通信・ストレージ永続化・Android Context 操作）は持たない。
+- UI 描画および `LocalOverlayCount` の増減追跡以外の副作用（通信・ストレージ永続化）は持たない。`[HycoSecureWindowEffect.kt:HycoSecureWindowEffect]` のみ表示中限定で対象 `Window` の `FLAG_SECURE` を操作し離脱時に元へ戻す。
 
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`

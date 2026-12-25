@@ -7,7 +7,66 @@
 - ローカルの検証、Android CI、リリースでは Gradle の実行に Temurin JDK 27 を使う。`JAVA_HOME` または個人の Gradle 設定 `org.gradle.java.home` で指定し、`./gradlew --version` で実行環境を確認する。Java と Kotlin のコンパイルターゲットは 17 に揃える。
 - Android SDK は Git 管理外の `local.properties` の `sdk.dir` または `ANDROID_HOME` で指定する。端末接続が必要な場合は SDK の `platform-tools` を PATH に置く。個人環境の絶対パス、署名鍵、Cookie はコミットしない。
 - [依存バージョン](../../gradle/libs.versions.toml) と [アプリのビルド設定](../../app/build.gradle.kts) で導入版を確認する。Kotlin、Compose、Koin、Ktor、kotlinx.serialization、Media3 を使用。設定と認証は DataStore、ライブラリは [SQLiteOpenHelper](../../app/src/main/java/com/github/stm7128/hycohyco/data/local/db/HycoDatabaseHelper.kt) で管理する。
-- Android CLI がある場合は `android-cli` スキルも利用する。Media3・Compose・PiP・戻る操作などの仕様は `android docs search "検索語"` で調べ、結果の URI を `android docs fetch` に渡す。使用中の版のソースと照合する。構成や成果物には `android describe`、専門スキルの確認には `android skills list`、必要な追加には `android skills add <skill-id>` を使う。インストールには `android install` または `adb install` を使い、端末操作の制限を守る。
+- 端末操作は [開発規約](../../AGENTS.md) の範囲に限定する。調査・レビューだけの依頼では端末に接続しない。
+
+## Android CLI と専門スキル
+
+Android 作業では `android-cli` を利用し、次の表で該当する専門スキルの `SKILL.md` を着手前に読む。エージェントの一覧に出ない場合も、リポジトリ直下の `.agents/skills/<ID>/SKILL.md` を直接確認する。必要な手順を既存構成に合わせ、無関係な基盤の導入や権限拡大は行わない。
+
+| 作業 | 優先するスキルと確認内容 |
+| --- | --- |
+| 性能計測・メモリ調査 | `android-profiler` で取得条件と解析方法を選ぶ。トレースとメモリ計測を区別し、専用依存が必要な機能は構成を確認する |
+| Compose の描画遅延 | `jetpack-compose-performance` で状態の読み取り位置・再コンポジション・描画を確認し、実測には `android-profiler` を併用 |
+| 応答停止 | `anr-audit-and-fix` でメインスレッドの待機とロック経路を確認 |
+| テスト設計・実機自動化 | `testing-setup` で既存テストと不足部分を調査。Koin・JUnit4・コルーチンテスト・Compose AndroidTest を活用し、実機操作と保存結果を照合 |
+
+### プロジェクト限定の導入
+
+リポジトリ直下で実行する。次は Codex・Gemini・Antigravity を対象にする PowerShell の例。必要な対象だけを選び、既存分は上書きしない。
+
+```powershell
+android skills list --agent=codex,gemini,antigravity --project=.
+foreach ($id in 'android-profiler','jetpack-compose-performance','anr-audit-and-fix','testing-setup') {
+    if (-not (Test-Path -LiteralPath ".agents/skills/$id/SKILL.md")) {
+        android skills add $id --agent=codex,gemini,antigravity --project=.
+    }
+}
+android skills list --agent=codex,gemini,antigravity --project=.
+```
+
+追加・更新・削除は必ず `--project=.` と `--agent` を指定する。対象指定に対応しない版ではユーザー全体へ導入しない。配布物はローカル管理とし直接改変しない。CLI の一覧と実際の読み込みは別に確認する。新規セッションで該当作業のスキル名と参照先を確認し、モデル名から対応を推測しない。未導入の候補は `android skills find` で調べる。R8 は `r8-analyzer`、Glance は `glance-appwidget-updates-and-memory`、Intent・権限は `android-intent-security`・`android-permissions-security` が候補。
+
+### 操作の選び方
+
+| 目的 | 最初に使う手段 |
+| --- | --- |
+| Android 仕様・構成 | `android docs search` → `android docs fetch` で Media3・Compose・PiP 等の公式資料を調べ、利用版のソースと照合。`android info`・`android describe` で環境・構成を確認 |
+| ビルド・テスト | 既存 Gradle Wrapper。通常は Debug コンパイルと対象 JVM テストを行う。AndroidTest の実行前に下記の隔離条件を確認する |
+| インストール・起動 | `android install`・`android run`。既に起動中なら再配置不要 |
+| UI 操作 | `android layout --flat` → `android input` → 再度レイアウトを取得。視覚確認が必要なら `android screen` |
+| 描画・成果物・性能 | 対応する関数がある場合に `android preview list`・`android preview render`。APK 等は `android analyze`、実測は `android profiler` |
+
+端末指定は `--device`、adb は `-s` を使う。Debug のパッケージは `com.github.stm7128.hycohyco.debug`。ウィンドウと操作対象を絞り、同名要素があれば一覧順と `--match=first` の順序が同じと仮定しない。操作結果と遷移先を確認し、対象が曖昧なまま座標入力や再実行をしない。
+
+### 利用者の実機での操作
+
+- デバッグ接続された実機の Debug 版で、起動・終了、画面操作、検索・再生、PiP、検証用ダウンロード、復元できるアプリ内設定の変更、必要な撮影・ログ・統計 DB 読み取り・性能計測を行える。通信や履歴送信が発生する試験は先に伝える。通常版・他アプリ・認証画面に移ったら入力と収集を止める。
+- 探索前に必要な対象数と操作の上限を決める。指定がなければ候補探索は各試験で最大 5 件または 5 スワイプの早い方までとし、見つからなければ未確認として報告する。反応がない操作を繰り返さない。自分が作成したと識別できる試験データだけを片付け、変更したアプリ内設定を復元する。
+- アカウント操作、投稿・いいね・フォロー、クラウド一覧の変更、既存の履歴やダウンロードの削除は対象と範囲を指定した個別許可が必要。端末設定は戻せる場合も事前許可を得る。`cmd window user-rotation` や `settings put` 等で回転を固定する場合も同様。許可された設定は元の値を記録し、復元結果を確認する。
+- **実機で禁止**　`adb uninstall`、`pm uninstall`、`pm clear`、`uninstallDebug`、`uninstallAll`、アプリ領域の直接消去・上書き、同等の UI 操作。テスト本体だけでなく、Gradle・IDE・スクリプトの準備、失敗時処理、終了後の後片付けも確認する。個別の履歴削除許可をアプリ全体の初期化に流用しない。
+- インストールは既存データを保持できる場合だけ行う。署名不一致・ダウングレード・`INSTALL_FAILED_USER_RESTRICTED` 等では削除や設定変更で回避せず、失敗内容を報告する。予期しないアプリ消失・データ消去・外部変更があれば即時停止し、影響範囲、確認済みの事実、未確認事項、復旧用コピーの有無を報告する。再インストールや復元を独断で行わず、既にある復旧候補は上書き・破棄・外部送信しない。
+
+### AndroidTest の隔離確認
+
+1. AndroidTest のコンパイル・APK 組み立て・端末実行は別々に判定する。実機上では `connectedDebugAndroidTest`、`connectedAndroidTest`、`connectedCheck`、`am instrument`、これらを呼ぶラッパーや IDE 実行を禁止する。クラス単体に絞っても、準備や後処理でアプリが削除され得る。
+2. 端末実行には、個人アカウントや既存データのない使い捨て AVD を使う。DB 移行や初期化は試験用データで行う。手動 AndroidTest CI のように専用環境で走らせる場合も同じ条件とする。
+3. 実行直前に Gradle と同じ環境で `adb devices -l` を確認し、意図した検証用エミュレータ 1 台だけが見えている場合に限り `:app:connectedDebugAndroidTest` を実行する。実機の USB・無線接続、別の AVD、未認証・オフライン・不明な端末があれば実行しない。別コマンドの `-s`、`--device` や環境変数だけで隔離済みと判断しない。利用者の接続は勝手に切らず、隔離できなければ端末実行を未実施と記録する。
+
+### adb の例外と結果の扱い
+
+端末列挙・無線接続、`run-as`、`logcat` 等、手元の Android CLI に必要な機能がない場合や、具体的なエラーで利用できない場合のみ adb に切り替える。速度・慣れだけを理由に `android input` や `android screen` を省略しない。切替前に対象と操作済みの状態を再確認し、重複操作や権限制限の回避を防ぐ。
+
+DB は [再生の確認手順](../flows/playback.md) を参照し、実行中のコピーは WAL を含めて整合を確認する。画像・DB・ヒープ等は必要最小限を Git 管理外の一時領域に置き、事故時の復旧候補を除いて検証後に破棄する。結果には使ったスキル、実測値、adb の理由、未検証事項を簡潔に残す。
 
 ## 作業別の確認
 
@@ -15,13 +74,36 @@
 | --- | --- |
 | 読み取り専用 | 指定範囲の差分と既存成果物を調査する。成果物の確認と再実行を区別する |
 | 文書のみ | 差分、相対リンク、見出し、規約の移管先、説明と実装の一致を確認する。無視対象の計画は別途読み戻す |
-| コード・ビルド設定・検査スクリプト | Gradle ビルドに加え、変更を通るテストと該当検査を実行する。失敗したら原因を直し、最終変更後に再確認する |
-| AndroidTest・端末依存経路 | `:app:compileDebugAndroidTestKotlin`、通常 CI では `:app:assembleDebugAndroidTest`。コンパイル・組み立てと端末上の合格を区別する |
-| 横断変更・公開前 | 下記の CI 相当の検査に加えて、影響に応じて `:app:lintRelease` や AndroidTest の組み立てを行う。実機確認は独立して記録する |
+| 検査スクリプトのみ | 変更した検査と対応する回帰テストを実行する |
+| コード・ビルド設定 | 以下の段階に応じて検証する。失敗時は原因を調べ、修正後に影響する検査を再実行する |
+
+### コード変更の検証段階
+
+| 段階 | 必須 | 必要時のみ |
+| --- | --- | --- |
+| 通常実装 | コード監査・差分確認、Debug コンパイル、対象 JVM テスト、該当する静的・規約検査 | 下記の例外に応じた追加検証 |
+| push 前 | 通常実装の検査を含め、全 JVM テスト、`:app:lintDebug`、`:app:compileDebugAndroidTestKotlin` | AndroidTest APK 組み立て、専用 AVD での AndroidTest、Release ビルド、実機確認 |
+| Release 前 | push 前の検査に加え、`:app:assembleDebugAndroidTest`、専用 AVD での AndroidTest、`:app:assembleRelease`、実機動作確認 | 性能計測、影響に応じた `:app:lintRelease` |
+
+通常実装では AndroidTest のコンパイル・APK 組み立て・端末実行を毎回行わない。DB 移行、Android 固有 API の挙動変更、UI・ジェスチャーの大幅変更、実機限定の不具合、性能調査では、対象に必要な検証だけを追加する。AndroidTest 自体を編集した場合は対象をコンパイルする。隔離できず Release 前の端末試験を省略した場合は未完了と明記する。実機確認は開発規約の許可範囲で行う。
+
+同一コミットで対象ファイル（未コミット差分を含む）・依存関係・検証環境・実行条件が変わらず、成功を確認できる検査は再利用する。対象コミットと検査範囲を記録し、不足分だけを実行する。対象 JVM テストの成功を全件合格に、APK 組み立ての成功を端末試験の合格に読み替えない。CI の自動実行条件は変更しない。
 
 ## 実行例
 
-Windows PowerShell では各コマンドの終了値を確認する。PowerShell 5.1 では `&&` を使わない。以下は Android CI の主要タスクを手元でまとめて実行する例。
+Windows PowerShell では各コマンドの終了値を確認する。PowerShell 5.1 では `&&` を使わない。通常実装では次の例のテスト名を変更対象に合わせ、実行件数を確認する。該当する静的検査を併用する。
+
+```powershell
+.\gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest --tests '*LibraryCloudReloadFollowUpTest' --console=plain
+```
+
+push 前に追加する Gradle 検査の例。直前に同じ条件で合格したタスクは省略できる。
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin --console=plain
+```
+
+以下は Release 前にビルドと検査をまとめて行う例。専用 AVD での AndroidTest と実機確認は別途行う。
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --console=plain
@@ -36,7 +118,7 @@ python -B .github/scripts/check_kotlin_boundaries.py
 if ($LASTEXITCODE -ne 0) { throw "Kotlin の行数制限またはレイヤー境界違反があります" }
 ```
 
-macOS・Linux では `./gradlew` と `python3` を使う。対象を限定するときは、例えば `./gradlew :app:assembleDebug :app:testDebugUnitTest --tests '*LibraryCloudReloadFollowUpTest'` で対象名と実行件数を確認する。
+macOS・Linux では `./gradlew` と `python3` を使う。
 
 300 行制限・レイヤー境界検査は [check_kotlin_boundaries.py](../../.github/scripts/check_kotlin_boundaries.py) が Git 追跡対象の `app/src` 配下 `.kt` 全件（`main`・`debug`・`release`・`test`・`androidTest` 等）を検査する。空ファイル・LF/CRLF・末尾改行有無・日本語・コメント/文字列除外・別名 import・ワイルドカード import・完全修飾参照に対応し、パッケージ部分一致の誤検出を避ける。`data → ui / Compose`、`domain → data / ui / android.* / androidx.*`、`ui/designsystem → 機能側 UI` を禁止する（Python 字句除去＋正規表現ベースのため、別ファイル `typealias`・ワイルドカード後のシンボル解決・リフレクション・推移依存は検出対象外）。
 

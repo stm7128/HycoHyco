@@ -14,7 +14,9 @@ import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
 import com.github.stm7128.hycohyco.data.local.db.WatchHistorySyncStateDao
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
 import com.github.stm7128.hycohyco.domain.repository.*
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.NicoPlaybackManager
@@ -62,6 +64,7 @@ class KoinGraphAndroidTest {
 
         listOf(
             HycoDatabaseHelper::class, DownloadDao::class, WatchHistorySyncStateDao::class,
+            PlaybackStatsDao::class, PlaybackStatsStore::class, PlaybackStatsRecorder::class,
             BackupManager::class, StorageCacheManager::class, AuthPreferencesDataSource::class,
             OfflineDownloader::class, OfflineDownloadManager::class,
             PlaybackCommandDispatcher::class, WatchHistorySyncRepository::class,

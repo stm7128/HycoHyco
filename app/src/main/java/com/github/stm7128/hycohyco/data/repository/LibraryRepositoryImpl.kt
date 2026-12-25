@@ -31,18 +31,14 @@ import java.util.UUID
 class LibraryRepositoryImpl private constructor(
     private val dbHelper: LibraryLocalDataSource,
     private val accountSessionTracker: AccountSessionTracker? = null,
+    private val playbackStatsRecorder: PlaybackStatsRecorder? = null,
 ) : LibraryRepository, WatchHistoryLocalProgressStore {
-
-    constructor(
-        dbHelper: HycoDatabaseHelper,
-        accountSessionTracker: AccountSessionTracker? = null,
-    ) : this(HycoLibraryLocalDataSource(dbHelper), accountSessionTracker)
+    constructor(dbHelper: HycoDatabaseHelper, accountSessionTracker: AccountSessionTracker? = null, playbackStatsRecorder: PlaybackStatsRecorder? = null) :
+        this(HycoLibraryLocalDataSource(dbHelper), accountSessionTracker, playbackStatsRecorder)
 
     internal companion object {
-        fun createForTesting(
-            localDataSource: LibraryLocalDataSource,
-            accountSessionTracker: AccountSessionTracker? = null,
-        ): LibraryRepositoryImpl = LibraryRepositoryImpl(localDataSource, accountSessionTracker)
+        fun createForTesting(localDataSource: LibraryLocalDataSource, accountSessionTracker: AccountSessionTracker? = null, playbackStatsRecorder: PlaybackStatsRecorder? = null): LibraryRepositoryImpl =
+            LibraryRepositoryImpl(localDataSource, accountSessionTracker, playbackStatsRecorder)
     }
 
     // データの変更を購読者へ即座に通知するためのシグナル Flow
@@ -152,7 +148,7 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun deleteWatchHistoriesForScope(videoIds: Collection<String>, scope: WatchHistoryDeleteScope): Int =
         runIfDeleteScopeMatches(scope, 0) {
-            val deleted = dbHelper.deleteMergedWatchHistories(videoIds, scope.accountId)
+            val deleted = deleteWatchHistoriesWithStats(videoIds, scope, dbHelper, playbackStatsRecorder, ::matchesDeleteScope)
             if (deleted > 0) historyUpdateSignal.emit(Unit)
             deleted
         }
@@ -163,9 +159,9 @@ class LibraryRepositoryImpl private constructor(
 
     override suspend fun clearAllWatchHistoryForScope(scope: WatchHistoryDeleteScope): Boolean =
         runIfDeleteScopeMatches(scope, false) {
-            dbHelper.clearMergedWatchHistory(scope.accountId)
-            historyUpdateSignal.emit(Unit)
-            true
+            val cleared = clearAllWatchHistoryWithStats(scope, dbHelper, playbackStatsRecorder, ::matchesDeleteScope)
+            if (cleared) historyUpdateSignal.emit(Unit)
+            cleared
         }
 
     override suspend fun clearImportedWatchHistory(accountId: Long, expectedSessionGeneration: Long?): Boolean {

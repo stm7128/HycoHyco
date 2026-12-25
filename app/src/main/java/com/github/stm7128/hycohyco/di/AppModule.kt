@@ -39,12 +39,15 @@ import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
+import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
 import com.github.stm7128.hycohyco.data.repository.AppUpdateRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.AuthRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.CloudLibraryRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.DownloadRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.InteractionRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.LibraryRepositoryImpl
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsStoreImpl
 import com.github.stm7128.hycohyco.data.repository.ThemeRepositoryImpl
 import com.github.stm7128.hycohyco.data.repository.VideoRepositoryImpl
 import com.github.stm7128.hycohyco.data.update.ApkInstallCoordinator
@@ -55,6 +58,7 @@ import com.github.stm7128.hycohyco.domain.repository.CloudLibraryRepository
 import com.github.stm7128.hycohyco.domain.repository.DownloadRepository
 import com.github.stm7128.hycohyco.domain.repository.InteractionRepository
 import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
+import com.github.stm7128.hycohyco.domain.repository.PlaybackStatsStore
 import com.github.stm7128.hycohyco.domain.repository.WatchHistoryLocalProgressStore
 import com.github.stm7128.hycohyco.domain.repository.ThemeRepository
 import com.github.stm7128.hycohyco.domain.repository.VideoRepository
@@ -103,9 +107,10 @@ val appModule = module {
     single { AuthPreferencesDataSource(dataStore = androidContext().authDataStore, cipher = get()) }
 
     // ローカル SQLite DB
-    single {
-        HycoDatabaseHelper(context = androidContext())
-    }
+    single { HycoDatabaseHelper(context = androidContext()) }
+    single { PlaybackStatsDao(dbHelper = get()) }
+    single<PlaybackStatsStore> { PlaybackStatsStoreImpl(dao = get()) }
+    single { PlaybackStatsRecorder(store = get(), scope = get(org.koin.core.qualifier.named("applicationIoScope"))) }
 
     // バックアップマネージャー
     single {
@@ -119,9 +124,7 @@ val appModule = module {
     }
 
     // オフラインダウンロード DAO & リポジトリ
-    single {
-        DownloadDao(dbHelper = get())
-    }
+    single { DownloadDao(dbHelper = get()) }
 
     single<DownloadRepository> {
         DownloadRepositoryImpl(downloadDao = get())
@@ -158,21 +161,15 @@ val appModule = module {
         )
     }
 
-    single {
-        OfflinePlaybackResolver(
-            downloadRepository = get()
-        )
-    }
+    single { OfflinePlaybackResolver(downloadRepository = get()) }
 
     // ライブラリリポジトリ
     single {
-        LibraryRepositoryImpl(dbHelper = get(), accountSessionTracker = get())
+        LibraryRepositoryImpl(dbHelper = get(), accountSessionTracker = get(), playbackStatsRecorder = get())
     } binds arrayOf(LibraryRepository::class, WatchHistoryLocalProgressStore::class)
 
     // リポジトリ
-    single<ThemeRepository> {
-        ThemeRepositoryImpl(preferencesDataSource = get())
-    }
+    single<ThemeRepository> { ThemeRepositoryImpl(preferencesDataSource = get()) }
 
     // API クライアント (共通 HttpClient を注入)
     single { NicoWatchApiClient(httpClient = get()) }
@@ -272,6 +269,7 @@ val appModule = module {
         NicoPlaybackManager(
             context = androidContext(),
             snapshotStore = get(),
+            playbackStatsRecorder = get(),
         )
     }
 

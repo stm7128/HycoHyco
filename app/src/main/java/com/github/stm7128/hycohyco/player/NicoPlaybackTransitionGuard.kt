@@ -129,6 +129,8 @@ internal class NicoPlaybackTransitionGuard(
         onVideoEnded: () -> Unit,
         onRepeatCycleEnded: () -> Unit,
         onPlayingChanged: (Boolean) -> Unit,
+        onSeek: (Long) -> Unit,
+        onPlayWhenReadyChanged: (Boolean) -> Unit,
         onSnapshotAffectingEvents: (Player) -> Unit,
         onPlayerError: (String) -> Unit,
     ): Player.Listener = object : Player.Listener {
@@ -151,7 +153,19 @@ internal class NicoPlaybackTransitionGuard(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (!isTransitioning) onUpdateState()
+            if (isTransitioning) return
+            onUpdateState()
+            onPlayWhenReadyChanged(playWhenReady)
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (!isTransitioning && reason == Player.DISCONTINUITY_REASON_SEEK) {
+                onSeek(newPosition.positionMs)
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {

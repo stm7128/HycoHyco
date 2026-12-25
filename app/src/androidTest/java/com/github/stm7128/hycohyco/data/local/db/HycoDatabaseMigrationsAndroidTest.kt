@@ -5,6 +5,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsDelta
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsTotal
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,6 +108,23 @@ class HycoDatabaseMigrationsAndroidTest {
         context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
             db.execSQL(
                 """
+                CREATE TABLE watch_history (
+                    video_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    thumbnail_url TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL,
+                    last_position_ms INTEGER NOT NULL,
+                    last_watched_at INTEGER NOT NULL,
+                    owner_name TEXT NOT NULL DEFAULT '',
+                    view_counter INTEGER NOT NULL DEFAULT 0,
+                    comment_counter INTEGER NOT NULL DEFAULT 0,
+                    like_counter INTEGER NOT NULL DEFAULT 0,
+                    mylist_counter INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
                 CREATE TABLE ${DownloadDao.TABLE_NAME} (
                     video_id TEXT PRIMARY KEY,
                     title TEXT NOT NULL,
@@ -176,10 +196,11 @@ class HycoDatabaseMigrationsAndroidTest {
         }
 
         val db = helper.writableDatabase
-        assertEquals(8, db.version)
+        assertEquals(HycoDatabaseHelper.DATABASE_VERSION, db.version)
         assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_IMPORTED_WATCH_HISTORY))
         assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_WATCH_HISTORY_SYNC_STATE))
         assertTrue(hasSchemaEntry(db, "table", WatchHistorySyncSchema.TABLE_WATCH_HISTORY_TOMBSTONES))
+        assertTrue(hasSchemaEntry(db, "table", PlaybackStatsDao.TABLE_NAME))
         assertTrue(hasSchemaEntry(db, "index", WatchHistorySyncSchema.INDEX_IMPORTED_ACCOUNT_WATCHED))
         val items = helper.getAllWatchHistory()
         assertEquals(1, items.size)
@@ -197,6 +218,63 @@ class HycoDatabaseMigrationsAndroidTest {
         assertFalse(state.wifiOnly)
         assertEquals(com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus.FAILED, state.lastSyncStatus)
         assertEquals(5000L, state.clearCutoffAt)
+    }
+
+    @Test
+    fun `v8からv9への移行で既存履歴を保持し空テーブルを追加して再加算と削除を検証する`() {
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL(
+                "CREATE TABLE watch_history (video_id TEXT PRIMARY KEY, title TEXT NOT NULL, thumbnail_url TEXT NOT NULL, " +
+                    "duration_ms INTEGER NOT NULL, last_position_ms INTEGER NOT NULL, last_watched_at INTEGER NOT NULL, " +
+                    "owner_name TEXT NOT NULL DEFAULT '', view_counter INTEGER NOT NULL DEFAULT 0, " +
+                    "comment_counter INTEGER NOT NULL DEFAULT 0, like_counter INTEGER NOT NULL DEFAULT 0, " +
+                    "mylist_counter INTEGER NOT NULL DEFAULT 0, content_type TEXT NOT NULL DEFAULT 'UNKNOWN')"
+            )
+            db.execSQL("INSERT INTO watch_history VALUES ('sm8', 'v8履歴', '', 10000, 3000, 888, '投稿者', 1, 2, 3, 4, 'VIDEO')")
+            db.version = 8
+        }
+        val db = helper.writableDatabase
+        assertEquals(HycoDatabaseHelper.DATABASE_VERSION, db.version)
+        assertTrue(hasSchemaEntry(db, "table", PlaybackStatsDao.TABLE_NAME))
+        assertEquals("sm8", helper.getAllWatchHistory().single().videoId)
+
+        val dao = PlaybackStatsDao(helper)
+        val d1 = LocalDate.of(2026, 12, 22)
+        val d2 = LocalDate.of(2026, 12, 23)
+        assertTrue(dao.getTotalsByPeriod(d1, d2).isEmpty())
+
+        dao.addDeltas(listOf(PlaybackStatsDelta(d1, "sm8", 5_000L, 1), PlaybackStatsDelta(d1, "sm9", 2_000L, 0)))
+        dao.addDeltas(listOf(PlaybackStatsDelta(d1, "sm8", 3_000L, 0), PlaybackStatsDelta(d2, "sm8", 4_000L, 1)))
+        assertEquals(
+            listOf(PlaybackStatsTotal("sm8", 12_000L, 2), PlaybackStatsTotal("sm9", 2_000L, 0)),
+            dao.getTotalsByPeriod(d1, d2),
+        )
+        assertEquals(listOf(PlaybackStatsTotal("sm8", 4_000L, 1)), dao.getTotalsByPeriod(d2, d2))
+        assertEquals(2, dao.deleteByVideoIds(listOf("sm8")))
+        assertEquals(listOf(PlaybackStatsTotal("sm9", 2_000L, 0)), dao.getTotalsByPeriod(d1, d2))
+        assertEquals(1, dao.clearAll())
+        assertTrue(dao.getTotalsByPeriod(d1, d2).isEmpty())
+        assertEquals("sm8", helper.getAllWatchHistory().single().videoId)
+    }
+
+    @Test
+    fun `DBダウングレード試行時はSQLiteExceptionを送出し既存データを保持する`() {
+        val futureVersion = HycoDatabaseHelper.DATABASE_VERSION + 1
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE watch_history (video_id TEXT PRIMARY KEY, title TEXT NOT NULL)")
+            db.execSQL("INSERT INTO watch_history VALUES ('sm999', '保護対象')")
+            db.version = futureVersion
+        }
+        val error = assertThrows(SQLiteException::class.java) { helper.writableDatabase }
+        assertTrue(error.message.orEmpty().contains("ダウングレード"))
+        context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+            assertEquals(futureVersion, db.version)
+            db.rawQuery("SELECT video_id, title FROM watch_history", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("sm999", it.getString(0))
+                assertEquals("保護対象", it.getString(1))
+            }
+        }
     }
 
     private fun assertConnectionSettings(db: SQLiteDatabase) {

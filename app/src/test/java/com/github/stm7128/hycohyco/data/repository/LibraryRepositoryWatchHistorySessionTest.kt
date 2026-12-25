@@ -2,12 +2,15 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.domain.model.ImportedWatchHistoryRecord
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsDelta
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsTotal
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.SearchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryDeleteScope
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryMerger
+import com.github.stm7128.hycohyco.domain.repository.PlaybackStatsStore
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -127,9 +131,52 @@ class LibraryRepositoryWatchHistorySessionTest {
         assertEquals(emptyList<String>(), fakeDb.importedByAccount[100L]?.map { it.videoId })
     }
 
+    @Test
+    fun `端末履歴の単件複数全削除に統計削除を連動し取り込み分のみ削除と旧世代要求では変更しない`() = runTest {
+        val sessionFlow = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
+        val trackerScope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val tracker = AccountSessionTracker().apply { bindSessionFlow(sessionFlow, trackerScope) }
+        val fakeDb = InMemoryWatchHistoryLocalDataSource().apply {
+            locals += WatchHistoryItem("smLocal", "端末動画", "", 60_000L, 10_000L, 1000L)
+            importedByAccount[100L] = mutableListOf(
+                ImportedWatchHistoryRecord(100L, "smA", "A動画", "", 60_000L, 25_000L, true, 2000L)
+            )
+        }
+        val statsStore = object : PlaybackStatsStore {
+            override suspend fun addDeltas(deltas: List<PlaybackStatsDelta>) = Unit
+            override suspend fun getTotalsByPeriod(startDate: LocalDate, endDate: LocalDate): List<PlaybackStatsTotal> = emptyList()
+            override suspend fun deleteByVideoIds(videoIds: Collection<String>): Int = videoIds.size
+            override suspend fun clearAll(): Int = 1
+        }
+        val recorder = PlaybackStatsRecorder(
+            store = statsStore,
+            scope = trackerScope,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        val repo = LibraryRepositoryImpl.createForTesting(fakeDb, tracker, recorder)
+
+        val oldScope = WatchHistoryDeleteScope(100L, tracker.currentState.generation)
+        sessionFlow.value = UserSession(userId = 200L, userSessionCookie = "cookieB")
+        assertEquals(false, repo.deleteWatchHistoryForScope("smLocal", oldScope))
+        assertEquals(emptyList<List<String>>(), fakeDb.deletedStatsBatches)
+
+        val currentScope = WatchHistoryDeleteScope(200L, tracker.currentState.generation)
+        assertEquals(true, repo.deleteWatchHistoryForScope("smLocal", currentScope))
+        assertEquals(listOf(listOf("smLocal")), fakeDb.deletedStatsBatches)
+        assertEquals(0, repo.deleteWatchHistoriesForScope(listOf("smA", "smB"), currentScope))
+        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), fakeDb.deletedStatsBatches)
+        assertEquals(true, repo.clearImportedWatchHistory(200L, currentScope.sessionGeneration))
+        assertEquals(listOf(listOf("smLocal"), listOf("smA", "smB")), fakeDb.deletedStatsBatches)
+        assertEquals(0, fakeDb.clearStatsCalls)
+        assertEquals(true, repo.clearAllWatchHistoryForScope(currentScope))
+        assertEquals(1, fakeDb.clearStatsCalls)
+    }
+
     private class InMemoryWatchHistoryLocalDataSource : LibraryLocalDataSource {
         val locals = mutableListOf<WatchHistoryItem>()
         val importedByAccount = mutableMapOf<Long, MutableList<ImportedWatchHistoryRecord>>()
+        val deletedStatsBatches = mutableListOf<List<String>>()
+        var clearStatsCalls = 0
 
         override fun getAllWatchHistory(): List<WatchHistoryItem> = locals.toList()
         override fun getLastPosition(videoId: String): Long = locals.firstOrNull { it.videoId == videoId }?.lastPositionMs ?: 0L
@@ -168,10 +215,20 @@ class LibraryRepositoryWatchHistorySessionTest {
             }
             return count
         }
+        override fun deleteMergedWatchHistoriesAndStats(videoIds: Collection<String>, accountId: Long?): Int {
+            val normalizedIds = videoIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            deletedStatsBatches += normalizedIds
+            return deleteMergedWatchHistories(normalizedIds, accountId)
+        }
         override fun clearWatchHistory() { locals.clear() }
         override fun clearMergedWatchHistory(accountId: Long?) {
             locals.clear()
             if (accountId != null && accountId > 0L) importedByAccount[accountId]?.clear()
+        }
+        override fun clearMergedWatchHistoryAndStats(accountId: Long?): Int {
+            clearStatsCalls++
+            clearMergedWatchHistory(accountId)
+            return 1
         }
         override fun clearImportedWatchHistoryOnly(accountId: Long) {
             importedByAccount[accountId]?.clear()

@@ -15,6 +15,7 @@ internal fun ShortsViewModel.loadPageInternal(
     index: Int,
     context: Context?,
     forceReload: Boolean,
+    preservePlaybackStatsSession: Boolean = false,
 ) {
     val current = uiState.value
     val target = current.items.getOrNull(index) ?: return
@@ -38,7 +39,7 @@ internal fun ShortsViewModel.loadPageInternal(
     danmakuLayoutGeneration++
     cancelInteractionJobs()
     cancelTagEdit()
-    playbackManager.stop()
+    if (preservePlaybackStatsSession) playbackManager.stopPreservingPlaybackStatsSession() else playbackManager.stop()
 
     val guard = currentSessionGuard()
     val targetGeneration = ++activeShortGeneration

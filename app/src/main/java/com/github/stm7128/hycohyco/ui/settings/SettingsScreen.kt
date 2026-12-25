@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,20 +81,20 @@ fun SettingsScreen(
     syncViewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
     homeTabEditorViewModel: HomeTabEditorViewModel = koinViewModel(),
 ) {
-    val userSession by authRepository.userSession.collectAsState(initial = UserSession())
-    val syncUiState by syncViewModel.uiState.collectAsState()
+    val userSession by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
+    val syncUiState by syncViewModel.uiState.collectAsStateWithLifecycle()
     val updateUiState by appUpdateController.uiState.collectAsStateWithLifecycle()
-    val useNicovideoGay by playerPreferencesDataSource.useNicovideoGay.collectAsState(initial = false)
-    val defaultQualityWifi by playerPreferencesDataSource.defaultQualityWifi.collectAsState(initial = QualityPreference.AUTO)
-    val defaultQualityCellular by playerPreferencesDataSource.defaultQualityCellular.collectAsState(initial = QualityPreference.P360)
-    val isAutoplayEnabled by playerPreferencesDataSource.autoplayEnabled.collectAsState(initial = true)
-    val isResumePlaybackEnabled by playerPreferencesDataSource.isResumePlaybackEnabled.collectAsState(initial = true)
-    val doubleTapSeekSeconds by playerPreferencesDataSource.doubleTapSeekSeconds.collectAsState(initial = 10)
-    val isAutoEnterPip by playerPreferencesDataSource.autoEnterPip.collectAsState(initial = true)
-    val isCoexistAudio by playerPreferencesDataSource.coexistAudio.collectAsState(initial = false)
-    val showShortsBottomTab by playerPreferencesDataSource.showShortsBottomTab.collectAsState(initial = true)
-    val danmakuSettings by playerPreferencesDataSource.danmakuSettings.collectAsState(initial = DanmakuDisplaySettings())
-    val ngConfig by ngPreferencesDataSource.ngConfig.collectAsState(initial = CommentNgConfig())
+    val useNicovideoGay by playerPreferencesDataSource.useNicovideoGay.collectAsStateWithLifecycle(initialValue = false)
+    val defaultQualityWifi by playerPreferencesDataSource.defaultQualityWifi.collectAsStateWithLifecycle(initialValue = QualityPreference.AUTO)
+    val defaultQualityCellular by playerPreferencesDataSource.defaultQualityCellular.collectAsStateWithLifecycle(initialValue = QualityPreference.P360)
+    val isAutoplayEnabled by playerPreferencesDataSource.autoplayEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val isResumePlaybackEnabled by playerPreferencesDataSource.isResumePlaybackEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val doubleTapSeekSeconds by playerPreferencesDataSource.doubleTapSeekSeconds.collectAsStateWithLifecycle(initialValue = 10)
+    val isAutoEnterPip by playerPreferencesDataSource.autoEnterPip.collectAsStateWithLifecycle(initialValue = true)
+    val isCoexistAudio by playerPreferencesDataSource.coexistAudio.collectAsStateWithLifecycle(initialValue = false)
+    val showShortsBottomTab by playerPreferencesDataSource.showShortsBottomTab.collectAsStateWithLifecycle(initialValue = true)
+    val danmakuSettings by playerPreferencesDataSource.danmakuSettings.collectAsStateWithLifecycle(initialValue = DanmakuDisplaySettings())
+    val ngConfig by ngPreferencesDataSource.ngConfig.collectAsStateWithLifecycle(initialValue = CommentNgConfig())
 
     var activeQualitySheet by remember { mutableStateOf<QualitySheetTarget?>(null) }
     var isLoginSheetVisible by remember { mutableStateOf(false) }
@@ -129,7 +128,7 @@ fun SettingsScreen(
 
     val anchorRegistry = remember { SettingsAnchorRegistry() }
     val searchStateHolder = remember { SettingsSearchStateHolder(initialContext = availabilityContext) }
-    val searchUiState by searchStateHolder.uiState.collectAsState()
+    val searchUiState by searchStateHolder.uiState.collectAsStateWithLifecycle()
     val editorUiState by homeTabEditorViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(availabilityContext) {

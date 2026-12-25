@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.local.db
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
@@ -21,13 +22,14 @@ class HycoDatabaseHelper(
 
     companion object {
         const val DATABASE_NAME = "hycohyco_library.db"
-        const val DATABASE_VERSION = 8
+        const val DATABASE_VERSION = 9
 
         // テーブル名
         const val TABLE_WATCH_HISTORY = HycoDatabaseMigrations.TABLE_WATCH_HISTORY
         const val TABLE_PLAYLISTS = HycoDatabaseMigrations.TABLE_PLAYLISTS
         const val TABLE_PLAYLIST_ITEMS = HycoDatabaseMigrations.TABLE_PLAYLIST_ITEMS
         const val TABLE_SEARCH_HISTORY = HycoDatabaseMigrations.TABLE_SEARCH_HISTORY
+        const val TABLE_PLAYBACK_STATS_DAILY = HycoDatabaseMigrations.TABLE_PLAYBACK_STATS_DAILY
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -35,12 +37,15 @@ class HycoDatabaseHelper(
         db.setForeignKeyConstraintsEnabled(true)
     }
 
-    override fun onCreate(db: SQLiteDatabase) {
-        HycoDatabaseMigrations.onCreate(db)
-    }
+    override fun onCreate(db: SQLiteDatabase) = HycoDatabaseMigrations.onCreate(db)
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
         HycoDatabaseMigrations.onUpgrade(db, oldVersion, newVersion)
+
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        throw SQLiteException(
+            "データベースのダウングレードは未対応のため既存データを保護します (v$oldVersion -> v$newVersion)"
+        )
     }
 
     // --- 視聴履歴 CRUD ---
@@ -110,13 +115,9 @@ class HycoDatabaseHelper(
         return result
     }
 
-    fun deleteWatchHistory(videoId: String) {
-        writableDatabase.delete(TABLE_WATCH_HISTORY, "video_id = ?", arrayOf(videoId))
-    }
+    fun deleteWatchHistory(videoId: String) { writableDatabase.delete(TABLE_WATCH_HISTORY, "video_id = ?", arrayOf(videoId)) }
 
-    fun clearWatchHistory() {
-        writableDatabase.delete(TABLE_WATCH_HISTORY, null, null)
-    }
+    fun clearWatchHistory() { writableDatabase.delete(TABLE_WATCH_HISTORY, null, null) }
 
     // --- プレイリスト CRUD ---
 
@@ -188,9 +189,7 @@ class HycoDatabaseHelper(
         }
     }
 
-    fun deletePlaylistItem(playlistId: String, videoId: String) {
-        writableDatabase.delete(TABLE_PLAYLIST_ITEMS, "playlist_id = ? AND video_id = ?", arrayOf(playlistId, videoId))
-    }
+    fun deletePlaylistItem(playlistId: String, videoId: String) { writableDatabase.delete(TABLE_PLAYLIST_ITEMS, "playlist_id = ? AND video_id = ?", arrayOf(playlistId, videoId)) }
 
     fun getPlaylistVideos(playlistId: String): List<PlaylistVideoItem> {
         val result = mutableListOf<PlaylistVideoItem>()
@@ -246,9 +245,7 @@ class HycoDatabaseHelper(
         }
     }
 
-    fun setSearchPinned(keyword: String, isPinned: Boolean) {
-        writableDatabase.updateSearchPinned(keyword, isPinned)
-    }
+    fun setSearchPinned(keyword: String, isPinned: Boolean) { writableDatabase.updateSearchPinned(keyword, isPinned) }
 
     private fun SQLiteDatabase.updateSearchPinned(keyword: String, isPinned: Boolean) {
         val values = ContentValues().apply { put("is_pinned", if (isPinned) 1 else 0) }
@@ -287,11 +284,7 @@ class HycoDatabaseHelper(
         return result
     }
 
-    fun deleteSearch(keyword: String) {
-        writableDatabase.delete(TABLE_SEARCH_HISTORY, "keyword = ?", arrayOf(keyword))
-    }
+    fun deleteSearch(keyword: String) { writableDatabase.delete(TABLE_SEARCH_HISTORY, "keyword = ?", arrayOf(keyword)) }
 
-    fun clearSearchHistory() {
-        writableDatabase.delete(TABLE_SEARCH_HISTORY, "is_pinned = 0", null)
-    }
+    fun clearSearchHistory() { writableDatabase.delete(TABLE_SEARCH_HISTORY, "is_pinned = 0", null) }
 }

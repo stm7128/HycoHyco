@@ -24,9 +24,11 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagActions
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 展開時のプレイヤー画面全体コンテンツ
@@ -98,6 +100,7 @@ fun PlayerSheetContent(
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
     queueActions: PlayerQueueActions = PlayerQueueActions(),
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     val isInPip = LocalIsInPipMode.current
     val backgroundColor = HycoTheme.colors.background
@@ -158,6 +161,7 @@ fun PlayerSheetContent(
             onOpenQueueSheet = queueActions.onOpenQueueSheet,
             onPlayPreviousInQueue = queueActions.onPlayPreviousInQueue,
             onPlayNextInQueue = queueActions.onPlayNextInQueue,
+            playbackStateFlow = playbackStateFlow,
             modifier = surfMod
         )
     }
@@ -205,6 +209,7 @@ fun PlayerSheetContent(
                 tagActions = tagActions,
                 onOpenContentTreeMore = openContentTreeMore,
                 onOpenQueueSheet = queueActions.onOpenQueueSheet,
+                playbackStateFlow = playbackStateFlow,
             )
         } else {
             Column(
@@ -256,6 +261,7 @@ fun PlayerSheetContent(
                             tagActions = tagActions,
                             onOpenContentTreeMore = openContentTreeMore,
                             onOpenQueueSheet = queueActions.onOpenQueueSheet,
+                            playbackStateFlow = playbackStateFlow,
                         )
                     }
                 }
@@ -284,6 +290,7 @@ fun PlayerSheetContent(
             isShareSheetVisible = isShareSheetVisible,
             onDismissShareSheet = { isShareSheetVisible = false },
             onClearUserFeedbackMessage = onClearUserFeedbackMessage,
+            playbackStateFlow = playbackStateFlow,
         )
     }
 }

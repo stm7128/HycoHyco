@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.player.model.PlaybackSnapshot
 import com.github.stm7128.hycohyco.player.model.PlaybackState
@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,13 +36,14 @@ internal fun shouldNotifyRepeatSleepTimer(reason: Int): Boolean =
 class NicoPlaybackManager(
     private val context: Context,
     private val snapshotStore: PlaybackSnapshotStore? = null,
-) : PlaybackEngine, PlaybackSessionControlDelegate {
-    companion object {
-        private const val POSITION_POLL_INTERVAL_MS = 200L
-    }
+    playbackStatsRecorder: PlaybackStatsRecorder? = null,
+) : PlaybackEngine {
+    private val statsBridge = PlaybackStatsPlaybackBridge(playbackStatsRecorder)
+    companion object { private const val POSITION_POLL_INTERVAL_MS = 200L }
 
+    val sessionControlDelegate: PlaybackSessionControlDelegate = NicoPlaybackSessionControlDelegate(this)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val transitionGuard = NicoPlaybackTransitionGuard()
+    internal val transitionGuard = NicoPlaybackTransitionGuard()
     private var pollJob: Job? = null
     private var fallbackDurationMs: Long = 0L
 
@@ -53,15 +55,21 @@ class NicoPlaybackManager(
     override val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
     override val isTransitioning: Boolean get() = transitionGuard.isTransitioning
-    override val transitionStateVersion: StateFlow<Long> get() = transitionGuard.version
+    val transitionStateVersion: StateFlow<Long> get() = transitionGuard.version
 
     private val playerListener = transitionGuard.createExoPlayerListener(
         onUpdateState = ::updateState,
-        onVideoEnded = { sleepTimerManager?.onVideoEnded() },
-        onRepeatCycleEnded = { sleepTimerManager?.onRepeatCycleEnded() },
-        onPlayingChanged = { isPlaying -> if (isPlaying) startPositionPolling() else stopPositionPolling() },
+        onVideoEnded = { statsBridge.onEnded(); sleepTimerManager?.onVideoEnded() },
+        onRepeatCycleEnded = { statsBridge.onLoopCompleted(); sleepTimerManager?.onRepeatCycleEnded() },
+        onPlayingChanged = { isPlaying ->
+            statsBridge.onPlayingChanged(isPlaying)
+            if (isPlaying) startPositionPolling() else stopPositionPolling()
+        },
+        onSeek = { positionMs -> statsBridge.onSeek(positionMs) },
+        onPlayWhenReadyChanged = { playWhenReady -> if (!playWhenReady) statsBridge.onPauseRequested() },
         onSnapshotAffectingEvents = { player -> snapshotStore?.updateFromPlayer(player) },
         onPlayerError = { message ->
+            statsBridge.onError()
             stopPositionPolling()
             _playbackState.value = PlaybackState.Error(message)
         },
@@ -86,8 +94,10 @@ class NicoPlaybackManager(
         targetTitle: String,
         targetArtist: String,
         desiredPlayWhenReady: Boolean,
+        isRetry: Boolean,
     ) {
         stopPositionPolling()
+        statsBridge.beginTransition(targetVideoId, isRetry)
         exoPlayer.pause()
         transitionGuard.beginTransition(transitionToken, targetVideoId, targetTitle, targetArtist, desiredPlayWhenReady)
         _playbackState.value = PlaybackState.Buffering(currentPositionMs = 0L, playWhenReady = desiredPlayWhenReady)
@@ -100,9 +110,7 @@ class NicoPlaybackManager(
 
     override fun attachExternalStopHandler(owner: Any, onExternalStop: (ExternalStopSnapshot) -> Unit) =
         transitionGuard.attachExternalStopHandler(owner, onExternalStop)
-
-    override fun detachExternalStopHandler(owner: Any) =
-        transitionGuard.detachExternalStopHandler(owner)
+    override fun detachExternalStopHandler(owner: Any) = transitionGuard.detachExternalStopHandler(owner)
 
     /** 現在状態（`Transitioning` 中は切替先状態）を [PlaybackSnapshotStore] へ同期する。 */
     fun syncSnapshot(): PlaybackSnapshot? {
@@ -147,6 +155,7 @@ class NicoPlaybackManager(
         _playbackState.value = PlaybackState.Buffering(currentPositionMs = initialPositionMs.coerceAtLeast(0L), playWhenReady = intendedPlay)
         ensurePlaybackServiceStarted()
         val hlsSource = NicoPlaybackSourceBuilder.buildDomandHlsSource(session, title, artist, thumbnailUrl, artworkData)
+        statsBridge.prepareVideo(session.videoId, 0L, initialPositionMs)
         finishPrepareAndApplyPlayIntent(hlsSource, initialPositionMs, playWhenReady, transitionToken)
         return true
     }
@@ -171,6 +180,7 @@ class NicoPlaybackManager(
         fallbackDurationMs = durationMs
         _playbackState.value = PlaybackState.Buffering(durationMs = durationMs, playWhenReady = intendedPlay)
         ensurePlaybackServiceStarted()
+        statsBridge.prepareVideo(LocalMediaSourceFactory.normalizeMediaId(videoId), durationMs, 0L)
         finishPrepareAndApplyPlayIntent(source, 0L, true, transitionToken)
         return true
     }
@@ -179,7 +189,7 @@ class NicoPlaybackManager(
 
     override fun play() = updateTransitionOrExoPlay(playWhenReady = true)
 
-    private fun updateTransitionOrExoPlay(playWhenReady: Boolean) {
+    internal fun updateTransitionOrExoPlay(playWhenReady: Boolean) {
         if (transitionGuard.updateDesiredPlayWhenReady(playWhenReady)) {
             _playbackState.value = PlaybackState.Buffering(currentPositionMs = 0L, playWhenReady = playWhenReady)
             transitionGuard.toSnapshot()?.let { snapshotStore?.update(it) }
@@ -192,6 +202,7 @@ class NicoPlaybackManager(
             exoPlayer.play()
         } else {
             exoPlayer.pause()
+            statsBridge.onPauseRequested()
         }
         updateState()
     }
@@ -227,10 +238,12 @@ class NicoPlaybackManager(
     override fun setRepeatOne(enabled: Boolean) { exoPlayer.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }
 
     override fun stop() = stopInternal(notifyExternal = false)
+    override fun stopPreservingPlaybackStatsSession() = stopInternal(notifyExternal = false, preservePlaybackStatsSession = true)
 
-    private fun stopInternal(notifyExternal: Boolean) {
+    internal fun stopInternal(notifyExternal: Boolean, preservePlaybackStatsSession: Boolean = false) {
         // 停止・メディア消去より前に停止直前の再生位置・動画長を同期採取して進捗欠落を防ぐ
         val preStopSnapshot = if (notifyExternal) capturePreStopSnapshot() else ExternalStopSnapshot()
+        if (preservePlaybackStatsSession) statsBridge.onPlayingChanged(false) else statsBridge.closeSession()
         transitionGuard.clear()
         stopPositionPolling()
         exoPlayer.stop()
@@ -253,34 +266,21 @@ class NicoPlaybackManager(
     }
 
     fun release() {
+        statsBridge.closeSession()
         transitionGuard.clear()
-        stopPositionPolling()
-        exoPlayer.removeListener(playerListener)
-        exoPlayer.release()
+        stopPositionPolling(); scope.cancel()
+        exoPlayer.removeListener(playerListener); exoPlayer.release()
         _playbackState.value = PlaybackState.Idle
         snapshotStore?.reset()
     }
-
-    // PlaybackSessionControlDelegate（OS/MediaSession 経路の Transitioning ガード）
-    override fun handleSessionPlay(): Boolean = handleSessionTransitionPlayWhenReady(true)
-    override fun handleSessionPause(): Boolean = handleSessionTransitionPlayWhenReady(false)
-    override fun handleSessionSetPlayWhenReady(playWhenReady: Boolean): Boolean = handleSessionTransitionPlayWhenReady(playWhenReady)
-    private fun handleSessionTransitionPlayWhenReady(playWhenReady: Boolean): Boolean =
-        if (transitionGuard.isTransitioning) { updateTransitionOrExoPlay(playWhenReady); true } else false
-    override fun handleSessionPrepare(): Boolean = transitionGuard.isTransitioning
-    override fun handleSessionSeek(): Boolean = transitionGuard.isTransitioning
-    override fun handleSessionStop(): Boolean { stopInternal(notifyExternal = true); return true }
-    override fun resolveSessionPlaybackState(baseState: Int): Int = if (transitionGuard.isTransitioning) Player.STATE_BUFFERING else baseState
-    override fun resolveSessionPlayWhenReady(basePlayWhenReady: Boolean): Boolean = transitionGuard.current?.desiredPlayWhenReady ?: basePlayWhenReady
-    override fun resolveSessionIsPlaying(baseIsPlaying: Boolean): Boolean = if (transitionGuard.isTransitioning) false else baseIsPlaying
-    override fun resolveSessionMediaMetadata(baseMetadata: MediaMetadata): MediaMetadata = transitionGuard.resolveSessionMediaMetadata(baseMetadata)
-    override fun resolveSessionVideoId(baseMediaId: String?): String? = transitionGuard.resolveSessionVideoId(baseMediaId)
 
     private fun getResolvedDuration(): Long = exoPlayer.duration.takeIf { it > 0L } ?: fallbackDurationMs
 
     private fun updateState() {
         if (transitionGuard.isTransitioning) return
-        val next = NicoPlaybackSourceBuilder.resolvePlaybackState(exoPlayer, _playbackState.value, getResolvedDuration())
+        val resolvedDuration = getResolvedDuration()
+        statsBridge.updateDuration(resolvedDuration)
+        val next = NicoPlaybackSourceBuilder.resolvePlaybackState(exoPlayer, _playbackState.value, resolvedDuration)
         if (next is PlaybackState.Ended) stopPositionPolling()
         _playbackState.value = next
     }

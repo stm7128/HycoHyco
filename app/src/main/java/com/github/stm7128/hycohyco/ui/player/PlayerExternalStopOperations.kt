@@ -43,7 +43,7 @@ private fun PlayerViewModel.captureExternalStopProgressSnapshot(
     }
     return PlayerResumeHelper.captureProgressSnapshot(
         detail = detail,
-        playbackState = uiState.value.playbackState,
+        playbackState = playbackManager.playbackState.value,
         livePositionMs = snapshot.positionMs,
         liveDurationMs = snapshot.durationMs,
     )

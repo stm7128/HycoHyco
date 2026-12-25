@@ -39,8 +39,16 @@ class NicoWebLoginNavigationTest {
     @Test
     fun `サブリソースは HTTPS と内部 URL を使えて平文とファイルは使えない`() {
         assertTrue(isNicoLoginResourceAllowed("https", "https://www.gstatic.com/recaptcha/demo.js"))
+        assertTrue(isNicoLoginResourceAllowed("HTTPS", "https://www.gstatic.com/recaptcha/demo.js"))
+        assertTrue(isNicoLoginResourceAllowed("blob", "blob:https://account.nicovideo.jp/id"))
+        assertTrue(isNicoLoginResourceAllowed("data", "data:image/png;base64,AAAA"))
         assertTrue(isNicoLoginResourceAllowed("about", "about:blank"))
+        assertTrue(isNicoLoginResourceAllowed("about", "about:srcdoc"))
+        assertFalse(isNicoLoginResourceAllowed("about", "about:config"))
         assertFalse(isNicoLoginResourceAllowed("http", "http://example.test/frame"))
         assertFalse(isNicoLoginResourceAllowed("file", "file:///local"))
+        assertFalse(isNicoLoginResourceAllowed("content", "content://media/external/file"))
+        assertFalse(isNicoLoginResourceAllowed("javascript", "javascript:alert(1)"))
+        assertFalse(isNicoLoginResourceAllowed(null, "https://example.test/frame"))
     }
 }

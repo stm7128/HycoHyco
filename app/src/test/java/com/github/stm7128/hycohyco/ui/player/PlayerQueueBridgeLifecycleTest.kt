@@ -32,10 +32,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,8 +50,8 @@ import org.junit.Test
 class PlayerQueueBridgeLifecycleTest {
 
     @Test
-    fun `通常再生からショート遷移後の遅延通知では再有効化されず通常復帰とスキップ先が一致する`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+    fun `通常再生からショート遷移後の遅延通知では再有効化されず通常復帰とスキップ先が一致する`() = runTest(timeout = 5.seconds) {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler))
         val bridge = PlaybackQueueBridge()
         val repo = DelayedQueueVideoRepo()
         val libRepo = FakeLifecycleLibraryRepo()
@@ -65,39 +67,39 @@ class PlayerQueueBridgeLifecycleTest {
 
         val plan = threeItemPlan()
         playerVm.playQueueWithPlan(plan)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = true), bridge.availability.value)
 
         // ショート開始で Bridge がクリアされる
         shortsVm.openShortById("ss1", context = null)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
 
         // ショート開始後に通常再生の遅延詳細・コメントが到着しても可否が復活しない
         sm2Detail.complete(Result.success(sampleDetail("sm2")))
         sm2Comments.complete(Result.success(emptyList()))
-        advanceUntilIdle()
-        withTimeout(WAIT_TIMEOUT_MS) {
-            playerVm.uiState.first { it.videoDetail?.id == "sm2" && !it.isCommentLoading }
-        }
+        runCurrent()
+        // コメント処理は Dispatchers.Default も使うため、仮想時間の期限を設けず runTest の実時間制限で待つ。
+        playerVm.uiState.first { it.videoDetail?.id == "sm2" && !it.isCommentLoading }
+        runCurrent()
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
 
         // 通常再生へ復帰すると再有効化され、前後スキップが正しい動画へ遷移する
         playerVm.playQueueWithPlan(plan)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = true), bridge.availability.value)
         assertTrue(bridge.requestSkipNext())
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("sm3", playerVm.uiState.value.resolvedCurrentVideoId)
         assertEquals(QueueSkipAvailability(isQueueActive = true, canSkipPrevious = true, canSkipNext = false), bridge.availability.value)
 
         assertTrue(bridge.requestSkipPrevious())
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("sm2", playerVm.uiState.value.resolvedCurrentVideoId)
 
         // 終了で無効化される
         playerVm.closePlayer()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
     }
 
@@ -248,7 +250,6 @@ class PlayerQueueBridgeLifecycleTest {
     }
 
     private companion object {
-        const val WAIT_TIMEOUT_MS = 5_000L
         fun sampleDetail(id: String) = VideoDetail(id, id, "", 60L, "", 1L, 0L, 0L, 0L, ownerName = "u")
         inline fun <reified T> unusedProxy(): T = T::class.java.let { t ->
             t.cast(Proxy.newProxyInstance(t.classLoader, arrayOf(t)) { _, m, _ -> error("想定外: ${m.name}") })!!

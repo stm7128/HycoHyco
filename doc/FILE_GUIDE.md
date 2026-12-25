@@ -26,7 +26,7 @@
 | `gradle.properties` | Gradle JVM ヒープ・並列実行・Build Cache・Configuration Cache・Kotlin インクリメンタルビルド設定 |
 | `gradle/libs.versions.toml` | Kotlin・Compose BOM・Miuix・Media3・Ktor・Koin・Glance 等のバージョンカタログ |
 | `app/build.gradle.kts` | アプリモジュール設定（`compileSdk=37.1` / `minSdk=26` / `targetSdk=37`、`AarMetadata` 検査有効、Debug ビルド用 `applicationIdSuffix = ".debug"` & `versionNameSuffix = "-debug"`、R8 縮小、Release 署名、IR 並列コンパイル `-Xbackend-threads=4`） |
-| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Koin / Shizuku・Shevery UserService） |
+| `app/proguard-rules.pro` | R8 縮小・難読化向け keep ルール（Kotlin Serialization / Ktor / Media3 / Room・WorkManager・Glance / Shizuku・Shevery UserService、OkHttp・Okio の `-dontwarn`。Koin・OkHttp の広域 keep は M75 第3段階で削除・実機採否保留） |
 | `app/src/androidTest/` | 実 `AndroidKeyStore`・Android SQLite・Compose UI（`PlaybackQueueSheetTest` / `AppUpdateSheetTest`）統合テスト群 |
 | `keystore.properties.example` | ローカル Release 署名用 `keystore.properties` テンプレート |
 | `app/src/main/AndroidManifest.xml` | 権限（通信・FGS・通知・`REQUEST_INSTALL_PACKAGES`）、Deep Link（`nicovideo.jp` / `nico.ms` / `nicovideo.gay`）、`FileProvider`・`ShizukuProvider`・`SheveryProvider`、`<queries>`、`HycoPlaybackService`、`OfflineDownloadService`、ウィジェットレシーバー定義 |
@@ -50,13 +50,13 @@
 | ファイル | 役割・概要 |
 | :--- | :--- |
 | `HycoHycoApp.kt` | `Application` クラス。アプリ起動時の Koin DI コンテナ初期化（`appModule`, `playbackModule`, `viewModelModule`）、ウィジェット監視開始、起動時オフライン DL 復旧を行う |
-| `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
+| `di/AppModule.kt` | DataStore（設定・認証・NG）、HTTP クライアント、各 API クライアント、SQLite DB、視聴統計の保存・記録担当、Repository、`NicoPlaybackManager`、`OfflineDownloadManager`、`BackupManager` 等の Koin シングルトン定義 |
 | `di/PlaybackModule.kt` | 再生キュー・MediaSession 連携用 Koin DI モジュール（`PlaybackQueueBridge`） |
 | `di/ViewModelModule.kt` | `MainViewModel`、`HomeViewModel`、`SearchViewModel`、`PlayerViewModel`、`ShortsViewModel`、`LibraryViewModel` の Koin `viewModel` 定義 |
 | `di/WatchHistorySyncModule.kt` | 視聴履歴同期（DAO・Repository・UseCase・WorkManager スケジューラ）の DI モジュール |
 | `util/NetworkHelper.kt` | `ConnectivityManager` を用いた Wi-Fi / 有線 LAN 接続判定ヘルパー（画質自動切替用） |
-| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/サニタイズ要約のみ出力し、Cookie・トークン・生例外全文を漏らさない共通ログ出力ヘルパー |
-| `util/WebLoginCookies.kt` | WebView 認証後の `CookieManager` 全 Cookie 非同期消去＋`flush()` ヘルパー |
+| `util/SafeLog.kt` | Release ではデバッグログ抑止＋例外種別/要約のみ、Debug でも未加工 `Throwable` を渡さず原因例外・`suppressed` をマスクした文字列のみ出力する共通ログ出力ヘルパー |
+| `util/WebLoginCookies.kt` | WebView 認証の `CookieManager` 全 Cookie 消去を直列化・残留確認・結果通知（`CLEARED`/`START_FAILED`/`COOKIES_REMAIN`）するヘルパー |
 
 ---
 
@@ -136,13 +136,15 @@
 | `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
 | `data/local/db/WatchHistorySyncRecordCodec.kt` | 取り込み視聴履歴レコードの挿入・欠損補完マージ・差分比較ヘルパー |
 | `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
+| `data/local/db/PlaybackStatsDao.kt` | 日別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・バックアップ書き出し取得・削除 DAO（DB v8→v9） |
 | `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
 | `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
 | `data/sync/WatchHistoryAutoSyncCoordinator.kt` | 起動時同期・アカウント切替時の予約整合・設定変更反映を統括するコーディネーター |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
-| `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ検証と書き出し用ラッパー |
+| `data/backup/BackupPlaybackStatsValidation.kt` | 再生統計バックアップ行の日付・動画 ID・空行除外および視聴時間/再生回数範囲クランプ検証ヘルパー |
+| `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ・セクション存在判定と書き出し用ラッパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
 | `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
 | `data/diagnostics/CrashDiagnosticRecord.kt` | クラッシュ診断の許可項目モデル・`PendingDeletion` 隔離結果・R8 難読化記号対応サニタイズ・`retrace` 互換整形・Debug 用合成サンプル生成 |
@@ -176,6 +178,7 @@
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
 | `data/update/IntentApkInstaller.kt` | `FileProvider` URI を用いた標準インストーラー／InstallerX Revived 起動および権限画面遷移 |
 | `data/update/PrivilegedApkInstaller.kt` | `Shizuku` / `SheveryPrivilege` の権限取得・UserService バインド・非対話更新実行 |
+| `data/update/HycoSheveryProvider.kt` | 起動時 `onCreate()` での再帰接続を抑制する `SheveryProvider` サブクラス |
 | `data/update/ShizukuInstallUserService.kt` | 呼び出し元 UID が現在のビルドのパッケージだけに対応することを確認し、権限付きプロセスで APK を転送・確定し、未確定の `pm` セッションを破棄する AIDL UserService |
 
 ### 3.4 Repository 実装 & マッパー (`data/repository/`)
@@ -193,8 +196,11 @@
 | `SessionVerificationHelper.kt` | HTTP 送信直前に `SessionRequestGuard` と現在認証セッション／世代の一致を検証する共通ヘルパー |
 | `DownloadRepositoryImpl.kt` | `DownloadDao` を通じた保存済みダウンロード管理およびストレージ削除実装 |
 | `InteractionRepositoryImpl.kt` | いいね・コメント投稿/削除・ニコる・フォローおよびクラウド各種履歴操作の実装 |
-| `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装 |
-| `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装 |
+| `LibraryRepositoryImpl.kt` | 端末視聴履歴・アカウント別統合履歴・レジューム位置・ローカルプレイリスト・検索履歴のリポジトリ実装（端末履歴削除に視聴統計削除を連動） |
+| `LibraryLocalDataSource.kt` | `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装（履歴・統計の同一トランザクション削除を含む） |
+| `LibraryWatchHistoryDeleteOperations.kt` | 端末履歴削除と統計削除を記録担当の保存・削除 Mutex 内で一体実行する内部ヘルパー |
+| `PlaybackStatsStoreImpl.kt` | `PlaybackStatsDao` を IO 上で Mutex 直列実行する視聴統計ストア実装 |
+| `PlaybackStatsRecorder.kt` | 再生イベント集計・30 秒定期／境界保存・失敗復元・キャンセル再送出・統計削除直列化・再生中のみの定期ジョブ制御を担う記録担当 |
 | `WatchHistorySyncConditions.kt` | 同期のセッション・設定版・Wi-Fi 条件を検査する |
 | `WatchHistorySyncPageExecutor.kt` | `WatchHistorySyncRepositoryImpl` のページ巡回取得・再送前検証・失敗理由判定ヘルパー |
 | `WatchHistorySyncRepositoryImpl.kt` | クラウド視聴履歴の一方向取り込み・差分同期リポジトリ実装（単一フライト・セッションガード・429/リトライ制御） |
@@ -230,6 +236,8 @@
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |
+| `PlaybackStatsModels.kt` | 視聴統計の計測時刻・日別差分・期間別合計ドメインモデル（アカウント ID 非保持） |
+| `PlaybackStatsTracker.kt` | 単調時計・日付境界分割・5 秒／短尺完了ルールを扱う純粋 Kotlin 視聴統計集計器 |
 | `WatchHistorySyncModels.kt` | アカウント別取り込み履歴レコード・同期間隔・状態・進捗・結果サマリモデル |
 | `WatchHistoryMerger.kt` | 端末共通履歴とアカウント別取り込み履歴の純粋統合規則（一覧・再開位置共通） |
 | `WatchHistoryQuery.kt` | 端末視聴履歴の検索・5軸絞り込み・10種並び替え条件モデル |
@@ -257,6 +265,7 @@
 | `domain/repository/DownloadRepository.kt` | オフライン保存一覧・容量・削除契約 |
 | `domain/repository/InteractionRepository.kt` | いいね・コメント・ニコる・フォロー・クラウド履歴契約 |
 | `domain/repository/LibraryRepository.kt` | 端末視聴履歴・ローカルプレイリスト・検索履歴契約 |
+| `domain/repository/PlaybackStatsStore.kt` | 日別・動画別視聴統計の差分加算・期間集計・削除保存契約 |
 | `domain/repository/WatchHistorySyncRepository.kt` | クラウド視聴履歴の取り込み・差分同期・設定管理契約 |
 | `domain/repository/WatchHistorySyncScheduler.kt` | 視聴履歴の定期同期予約・解除契約および自動同期ポリシー |
 | `domain/repository/ThemeRepository.kt` | テーマ・初期ホームタブ設定契約 |
@@ -266,6 +275,7 @@
 | `domain/usecase/SyncWatchHistoryUseCase.kt` | 手動・起動時・定期で共通利用する視聴履歴同期ユースケース |
 | `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
+| `domain/util/NicoUrlStartTime.kt` | 外部 `ACTION_VIEW` / `ACTION_SEND` 解析経路の分離 (`resolveExternalNicoIntent`) および安全な開始時刻パース (`parseNicoStartMs`) |
 | `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
 | `domain/util/SafeNgRegex.kt` | 設定保存・読込とバックアップ復元で共通の NG 正規表現検証（文字数上限・ReDoS 耐性の静的構造検査とコンパイル） |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
@@ -276,11 +286,13 @@
 
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能） |
+| `PlaybackEngine.kt` | ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（テストダブル注入可能、再試行時の統計セッション維持用 `stopPreservingPlaybackStatsSession` を含む） |
 | `NicoPlaybackSourceBuilder.kt` | Domand HLS 再生用 `HlsMediaSource` ビルダー |
 | `NicoHlsHttp.kt` | HLS の全リソース要求を許可済み HTTPS 配信先に限定し、`domand_bid` Cookie を Domand 配信先だけへ送る OkHttp クライアント |
-| `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード |
-| `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期を統合制御 |
+| `NicoPlaybackTransitionGuard.kt` | 動画切替 `Transitioning` 状態機械と `transitionToken` 世代ガード、再生イベント通知 |
+| `NicoPlaybackManager.kt` | `PlaybackEngine` 実装の Media3 `ExoPlayer` ラッパー。HLS/ローカル再生準備・サービス起動統制・再生速度・リピート・AudioFocus 共存・進捗監視・`PlaybackSnapshotStore` 同期・視聴統計記録へのイベント橋渡しを統合制御 |
+| `NicoPlaybackSessionControlDelegate.kt` | `NicoPlaybackManager` の切替ガードと停止処理を MediaSession 経路へ公開する委譲実装 |
+| `PlaybackStatsPlaybackBridge.kt` | 確定済み再生元 ID と同一動画の再試行／再準備時のセッション維持を判定し、再生イベントを視聴統計記録担当へ橋渡しするヘルパー |
 | `PlaybackSnapshotStore.kt` | 200ms ポーリングを除外した再生状態スナップショット（`PlaybackSnapshot`）の保持・重複排除公開ストア |
 | `PlaybackCommandDispatcher.kt` | Main スレッド統一と `MediaController` 優先でウィジェット等からの再生操作・サービス起動を集約するディスパッチャ |
 | `PlaybackCommandPolicies.kt` | ウィジェット後処理結果判定・トグル/シーク目標位置計算・`Transitioning` 中操作判定を集約するポリシーヘルパー |
@@ -398,7 +410,8 @@
 | `components/HycoDropdownPreference.kt` | `OverlayDropdownPreference` / M3 `DropdownMenu` 切替ドロップダウン設定行＋純粋選択インデックス解決関数 |
 | `components/HycoIcon.kt` | デュアルテーマ共通アイコン描画（`HycoIcon`） |
 | `components/HycoIconButton.kt` | デュアルテーマ共通アイコンボタン（`HycoIconButton`） |
-| `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`, `HycoFilterChip`） |
+| `components/HycoInputs.kt` | 共通テキスト入力フィールド・フィルターチップ（`HycoTextField`・`isObscured` 対応, `HycoFilterChip`） |
+| `components/HycoSecureWindowEffect.kt` | 認証画面表示中に限定して対象 `Window` の `FLAG_SECURE` を参照カウント管理・復元する効果 |
 | `components/HycoMaterialTwoStageSheet.kt` | Material You 用の二段階・自由高さ調整ボトムシート本体（`Dialog` + `MutableTransitionState` 閉鎖アニメ同期） |
 | `components/HycoNavigation.kt` | 共通 TopAppBar・BottomBar・アイコンペア定義 `HycoNavIcon` |
 | `components/HycoOverlayHost.kt` | 単一ルート `MiuixScaffold` による最前面オーバーレイ統合ホスト・`HycoAnimatedOverlaySlot`・表示数追跡 |
@@ -634,7 +647,8 @@
 | `ui/settings/SettingsQualitySection.kt` | 回線別デフォルト画質設定セクションと画質選択シートオーバーレイ配線 |
 | `ui/settings/NicoAccountCard.kt` | ログイン状態表示・ログイン/ログアウト/マイプロフィール遷移カード |
 | `ui/settings/LoginSheet.kt` | WebView 自動認証および `user_session` 手動入力を切り替えるログインシート |
-| `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（Cookie 抽出後即破棄・2FA/reCAPTCHA 対応） |
+| `ui/settings/LoginSheetAttemptController.kt` | `LoginSheet` の認証試行キャンセル・世代管理により離脱・再認証時の遅延上書きを防ぐコントローラ |
+| `ui/settings/NicoWebLoginView.kt` | 公式ログイン画面用 WebView（消去失敗・残留時は読込停止＆再試行、Cookie 抽出後即破棄） |
 | `ui/settings/NicoWebLoginNavigation.kt` | ログイン WebView の許可 HTTPS 遷移先・サブリソーススキーム・公式 Cookie 抽出オリジン定義 |
 | `ui/settings/SettingsThemeSection.kt` | デザインシステム・ダークモード・Dynamic Color・AMOLED 設定セクション |
 | `ui/settings/SettingsGeneralSection.kt` | ホーム画面設定（タブ編集入口・表示順連動起動先・下部ショート）・プレイヤー操作/再生設定・共有設定の個別セクション群 |

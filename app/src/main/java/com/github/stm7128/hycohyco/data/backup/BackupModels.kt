@@ -33,6 +33,9 @@ data class BackupRootDto(
 
     /** 検索履歴・ピン留めタグ一覧 */
     val searchHistory: List<BackupSearchHistoryDto> = emptyList(),
+
+    /** 日別再生統計一覧 */
+    val playbackStats: List<BackupPlaybackStatsDto> = emptyList(),
 )
 
 @Serializable
@@ -125,6 +128,14 @@ data class BackupSearchHistoryDto(
     val searchedAt: Long = 0L,
 )
 
+@Serializable
+data class BackupPlaybackStatsDto(
+    val watchDate: String = "",
+    val videoId: String = "",
+    val watchDurationMs: Long = 0L,
+    val playCount: Int = 0,
+)
+
 /**
  * バックアップ書き出し結果サマリ
  */
@@ -143,6 +154,7 @@ data class BackupRestoreSummary(
     val watchHistoryCount: Int,
     val searchHistoryCount: Int,
     val ngWordCount: Int,
+    val playbackStatsCount: Int = 0,
     val excludedItemCount: Int = 0,
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),
@@ -160,12 +172,13 @@ data class BackupImportSections(
     val playlists: Boolean = true,
     val watchHistory: Boolean = true,
     val searchHistory: Boolean = true,
+    val playbackStats: Boolean = true,
 ) {
     val hasPreferenceSections: Boolean
         get() = themeSettings || playerSettings || danmakuSettings || ngConfig
 
     val hasLibrarySections: Boolean
-        get() = playlists || watchHistory || searchHistory
+        get() = playlists || watchHistory || searchHistory || playbackStats
 
     val hasAnySelected: Boolean
         get() = hasPreferenceSections || hasLibrarySections
@@ -178,6 +191,7 @@ data class BackupImportSections(
         playlists = playlists && other.playlists,
         watchHistory = watchHistory && other.watchHistory,
         searchHistory = searchHistory && other.searchHistory,
+        playbackStats = playbackStats && other.playbackStats,
     )
 
     companion object {
@@ -189,6 +203,7 @@ data class BackupImportSections(
             playlists = false,
             watchHistory = false,
             searchHistory = false,
+            playbackStats = false,
         )
     }
 }
@@ -213,6 +228,7 @@ data class BackupSectionReports(
     val playlists: BackupValidationReport = BackupValidationReport(),
     val watchHistory: BackupValidationReport = BackupValidationReport(),
     val searchHistory: BackupValidationReport = BackupValidationReport(),
+    val playbackStats: BackupValidationReport = BackupValidationReport(),
 ) {
     fun aggregateFor(sections: BackupImportSections): BackupValidationReport {
         val active = buildList {
@@ -223,6 +239,7 @@ data class BackupSectionReports(
             if (sections.playlists) add(playlists)
             if (sections.watchHistory) add(watchHistory)
             if (sections.searchHistory) add(searchHistory)
+            if (sections.playbackStats) add(playbackStats)
         }
         return BackupValidationReport(
             excludedItemCount = active.sumOf { it.excludedItemCount },
@@ -240,6 +257,7 @@ data class BackupImportPreview(
     val watchHistoryCount: Int,
     val searchHistoryCount: Int,
     val ngWordCount: Int,
+    val playbackStatsCount: Int = 0,
     val excludedItemCount: Int = 0,
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),

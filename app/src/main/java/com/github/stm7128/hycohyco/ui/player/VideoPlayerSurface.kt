@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -44,6 +45,7 @@ import com.github.stm7128.hycohyco.player.model.isBuffering
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 
 private const val DANMAKU_RESYNC_THRESHOLD_MS = 300L
@@ -96,7 +98,9 @@ fun VideoPlayerSurface(
     hasNextInQueue: Boolean = false,
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
+    val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     val context = LocalContext.current
     val playerView = remember {
         PlayerView(context).apply {
@@ -121,11 +125,11 @@ fun VideoPlayerSurface(
     }
 
     var animPositionMs by remember { mutableLongStateOf(0L) }
-    val currentPosState by rememberUpdatedState(playbackState.currentPositionMs)
+    val currentPosState by rememberUpdatedState(livePlaybackState.currentPositionMs)
     val playbackSpeedState by rememberUpdatedState(playbackSpeed)
 
-    LaunchedEffect(playbackState.isPlaying) {
-        if (playbackState.isPlaying) {
+    LaunchedEffect(livePlaybackState.isPlaying) {
+        if (livePlaybackState.isPlaying) {
             var basePlayerPos = currentPosState
             var baseRealTime = SystemClock.uptimeMillis()
             animPositionMs = basePlayerPos
@@ -149,8 +153,8 @@ fun VideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(isControlsVisible, playbackState.isPlaying, previewPositionMs) {
-        if (isControlsVisible && playbackState.isPlaying && previewPositionMs == null) {
+    LaunchedEffect(isControlsVisible, livePlaybackState.isPlaying, previewPositionMs) {
+        if (isControlsVisible && livePlaybackState.isPlaying && previewPositionMs == null) {
             delay(3000L)
             onToggleControls()
         }
@@ -186,7 +190,7 @@ fun VideoPlayerSurface(
                 .reportPipSourceRect(PipSurfaceSource.MAIN, isActive = isSurfaceActive),
             contentAlignment = Alignment.Center,
         ) {
-            val shouldKeepScreenOn = isSurfaceActive && (playbackState.isPlaying || playbackState.isBuffering)
+            val shouldKeepScreenOn = isSurfaceActive && (livePlaybackState.isPlaying || livePlaybackState.isBuffering)
             AndroidView(
                 factory = { playerView },
                 update = { view ->
@@ -206,26 +210,26 @@ fun VideoPlayerSurface(
 
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                positionProvider = { danmakuPositionMs(playbackState, animPositionMs) },
+                positionProvider = { danmakuPositionMs(livePlaybackState, animPositionMs) },
                 settings = danmakuSettings,
                 modifier = Modifier.fillMaxSize(),
             )
 
             VideoPlayerStatusOverlay(
-                playbackState = playbackState,
+                playbackState = livePlaybackState,
                 isLoading = isLoading,
                 onRetry = onTogglePlayPause,
             )
 
-            val effectiveDurationMs = if (playbackState.durationMs > 0L) playbackState.durationMs else totalDurationFallbackMs
+            val effectiveDurationMs = if (livePlaybackState.durationMs > 0L) livePlaybackState.durationMs else totalDurationFallbackMs
 
             // 1. コントロール表示時: フル操作オーバーレイ
             VideoPlayerControlsOverlay(
                 isVisible = isControlsVisible,
-                isPlaying = playbackState.isActiveOrBuffering,
-                currentPositionMs = playbackState.currentPositionMs,
+                isPlaying = livePlaybackState.isActiveOrBuffering,
+                currentPositionMs = livePlaybackState.currentPositionMs,
                 durationMs = effectiveDurationMs,
-                bufferedPositionMs = playbackState.bufferedPositionMs,
+                bufferedPositionMs = livePlaybackState.bufferedPositionMs,
                 previewPositionMs = previewPositionMs,
                 isFullscreen = isFullscreen,
                 isAutoplayEnabled = isAutoplayEnabled,
@@ -255,9 +259,9 @@ fun VideoPlayerSurface(
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー
             if (!isControlsVisible) {
                 InteractiveMiniBottomSeekBar(
-                    currentPositionMs = playbackState.currentPositionMs,
+                    currentPositionMs = livePlaybackState.currentPositionMs,
                     durationMs = effectiveDurationMs,
-                    bufferedPositionMs = playbackState.bufferedPositionMs,
+                    bufferedPositionMs = livePlaybackState.bufferedPositionMs,
                     onSeekTo = onSeekTo,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )

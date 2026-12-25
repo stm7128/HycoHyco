@@ -55,7 +55,7 @@ class HycoPlaybackService : MediaSessionService() {
         val wrappedPlayer = QueueAwareSessionPlayer(
             player = playbackManager.exoPlayer,
             queueBridge = playbackQueueBridge,
-            controlDelegate = playbackManager,
+            controlDelegate = playbackManager.sessionControlDelegate,
         )
         sessionPlayer = wrappedPlayer
         val session = MediaSession.Builder(this, wrappedPlayer)

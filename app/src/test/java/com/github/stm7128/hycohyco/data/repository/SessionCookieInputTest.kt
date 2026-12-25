@@ -13,7 +13,22 @@ class SessionCookieInputTest {
 
     @Test
     fun rejectsExtraCookiesAndHeaderCharacters() {
-        listOf("", "deleted", "user_session=", "other=value", "user_session=a; other=b", "a b", "a\r\nb")
-            .forEach { assertNull(normalizeSessionCookie(it)) }
+        listOf(
+            "",
+            "   ",
+            "deleted",
+            "DELETED",
+            "user_session=deleted",
+            "user_session=DELETED",
+            "user_session=",
+            "other=value",
+            "user_session=a; other=b",
+            "user_session=\"abc\"",
+            "user_session=a,b",
+            "user_session=a\\b",
+            "user_session=日本語",
+            "a b",
+            "a\r\nb",
+        ).forEach { assertNull(it, normalizeSessionCookie(it)) }
     }
 }
