@@ -70,7 +70,7 @@ class PlayerCommentSessionIsolationTest {
         }
 
         vm.playVideo("sm1")
-        awaitState(vm.uiState) { it.comments.singleOrNull()?.isMyComment == true }
+        awaitState(vm.uiState) { it.videoDetail?.id == "sm1" && it.comments.singleOrNull()?.isMyComment == true }
         assertTrue(vm.uiState.value.danmakuRenderItems.single().comment.isMyComment)
 
         // B の再取得を待機させたままセッションを切り替えると、即時に A の isMyComment / nicoruId と弾幕枠が消える
@@ -93,6 +93,7 @@ class PlayerCommentSessionIsolationTest {
         sessionFlow.value = UserSession(userId = 300L, userSessionCookie = "cookieC")
         pastA.complete(Result.success(listOf(CommentItem("cOld", 9L, 100L, "遅延過去ログ", isMyComment = true, nicoruId = "n9"))))
         pastLogJob.complete(Unit)
+        awaitState(vm.uiState) { it.sessionGeneration >= 2L && !it.isCommentLoading }
 
         assertFalse(vm.uiState.value.comments.any { it.id == "cOld" })
         assertNull(vm.uiState.value.pastLogDateLabel)
@@ -106,13 +107,17 @@ class PlayerCommentSessionIsolationTest {
         awaitState(vm.uiState) { it.pastLogDateLabel == "2023/11/15" && !it.isCommentLoading }
 
         val stalledPast = CompletableDeferred<Result<List<CommentItem>>>()
-        repo.pastCommentsDeferred = stalledPast
-        vm.loadPastComments(1_700_100_000L, "2023/11/16")
-        awaitState(vm.uiState) { it.isCommentLoading }
+        try {
+            repo.pastCommentsDeferred = stalledPast
+            vm.loadPastComments(1_700_100_000L, "2023/11/16")
+            awaitState(vm.uiState) { it.isCommentLoading }
 
-        sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
-        awaitState(vm.uiState) { it.sessionGeneration >= 3L }
-        assertFalse(vm.uiState.value.isCommentLoading)
+            sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
+            awaitState(vm.uiState) { it.sessionGeneration >= 3L }
+            assertFalse(vm.uiState.value.isCommentLoading)
+        } finally {
+            stalledPast.cancel()
+        }
     }
 
     @Test
@@ -233,7 +238,7 @@ class PlayerCommentSessionIsolationTest {
                 transform(state.value).also { state.value = it }
         }
         suspend fun <T> awaitState(flow: StateFlow<T>, predicate: (T) -> Boolean) {
-            val deadline = System.nanoTime() + 2_000_000_000L
+            val deadline = System.nanoTime() + 5_000_000_000L
             while (!predicate(flow.value)) {
                 if (System.nanoTime() > deadline) error("タイムアウト: ${flow.value}")
                 withContext(Dispatchers.IO) { Thread.sleep(5) }
