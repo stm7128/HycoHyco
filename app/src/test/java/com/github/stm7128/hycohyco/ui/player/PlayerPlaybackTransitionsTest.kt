@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.SleepTimerMode
+import com.github.stm7128.hycohyco.player.model.PlaybackState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -204,5 +205,59 @@ class PlayerPlaybackTransitionsTest {
             fetchedMap = mapOf("sm20" to summary("sm20", "最新取得")),
         )
         assertEquals("最新取得", validResult.queueVideoSummaries["sm20"]?.title)
+    }
+
+    @Test
+    fun `再生中の位置更新のみではuiStateを更新せず遷移や動画長変化では更新する`() {
+        val playingStart = PlaybackState.Ready(
+            isPlaying = true,
+            currentPositionMs = 1_000L,
+            durationMs = 60_000L,
+            bufferedPositionMs = 10_000L,
+        )
+        val playingAdvanced = playingStart.copy(
+            currentPositionMs = 1_200L,
+            bufferedPositionMs = 12_000L,
+        )
+        assertFalse(shouldUpdateUiPlaybackState(playingStart, playingAdvanced))
+
+        assertTrue(
+            shouldUpdateUiPlaybackState(
+                playingStart,
+                playingStart.copy(durationMs = 61_000L),
+            )
+        )
+        assertTrue(
+            shouldUpdateUiPlaybackState(
+                playingStart,
+                playingStart.copy(isPlaying = false),
+            )
+        )
+        assertTrue(shouldUpdateUiPlaybackState(playingStart, PlaybackState.Ended))
+        assertTrue(shouldUpdateUiPlaybackState(PlaybackState.Idle, PlaybackState.Buffering()))
+
+        val bufferingStart = PlaybackState.Buffering(
+            currentPositionMs = 500L,
+            durationMs = 60_000L,
+            playWhenReady = true,
+        )
+        assertFalse(
+            shouldUpdateUiPlaybackState(
+                bufferingStart,
+                bufferingStart.copy(currentPositionMs = 700L),
+            )
+        )
+        assertTrue(
+            shouldUpdateUiPlaybackState(
+                bufferingStart,
+                bufferingStart.copy(playWhenReady = false),
+            )
+        )
+        assertTrue(
+            shouldUpdateUiPlaybackState(
+                PlaybackState.Error("失敗1"),
+                PlaybackState.Error("失敗2"),
+            )
+        )
     }
 }

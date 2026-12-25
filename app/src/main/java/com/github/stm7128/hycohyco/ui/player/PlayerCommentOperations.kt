@@ -4,7 +4,6 @@ import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
-import com.github.stm7128.hycohyco.player.model.currentPositionMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +48,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
     val accountKey = resolveCommentAccountKey(guard)
     val targetVideoId = detail.id
     val playGen = requestCoordinator.playbackGeneration
-    val currentVpos = uiState.value.playbackState.currentPositionMs
+    val currentVpos = playbackManager.currentPositionMs
     val tempId = "temp_my_${System.currentTimeMillis()}"
     val parsed = CommentCommandParser.parse(commands)
 

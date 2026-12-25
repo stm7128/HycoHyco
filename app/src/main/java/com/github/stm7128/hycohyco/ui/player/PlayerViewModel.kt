@@ -58,6 +58,9 @@ class PlayerViewModel(
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+    /** 200ms 更新のライブ再生状態。最上位 `uiState` の再コンポジションを避け、末端 UI で直接購読する。 */
+    val playbackState: StateFlow<com.github.stm7128.hycohyco.player.model.PlaybackState>
+        get() = playbackManager.playbackState
     internal val mutableUiState: MutableStateFlow<PlayerUiState>
         get() = _uiState
     internal var seriesCountdownJob: Job? = null

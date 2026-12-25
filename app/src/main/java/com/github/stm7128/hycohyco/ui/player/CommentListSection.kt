@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentListFilter
 import com.github.stm7128.hycohyco.domain.model.CommentListFilterOption
@@ -35,10 +36,14 @@ import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.domain.model.canAutoScrollComments
 import com.github.stm7128.hycohyco.domain.model.resolveCurrentPlayingCommentId
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.model.PlaybackState
+import com.github.stm7128.hycohyco.player.model.currentPositionMs
+import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 
 private const val AUTO_SCROLL_THROTTLE_MS = 1000L
@@ -75,7 +80,11 @@ fun CommentListSection(
     pastLogDateLabel: String? = null,
     onLoadPastComments: (Long, String) -> Unit = { _, _ -> },
     onResetToLatestComments: () -> Unit = {},
+    playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
+    val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value
+    val effectivePositionMs = livePlaybackState?.currentPositionMs ?: currentPositionMs
+    val effectiveIsPlaying = livePlaybackState?.isPlaying ?: isPlaying
     var isSettingsExpanded by remember { mutableStateOf(false) }
     var selectedCommentForNg by remember { mutableStateOf<CommentItem?>(null) }
     var commentToDelete by remember { mutableStateOf<CommentItem?>(null) }
@@ -119,8 +128,8 @@ fun CommentListSection(
         isUserScrollingPaused = false
     }
 
-    val currentPlayingId = remember(displayComments, currentPositionMs, filterOption) {
-        resolveCurrentPlayingCommentId(displayComments, currentPositionMs, filterOption)
+    val currentPlayingId = remember(displayComments, effectivePositionMs, filterOption) {
+        resolveCurrentPlayingCommentId(displayComments, effectivePositionMs, filterOption)
     }
     val indicesById = remember(displayComments) {
         buildMap { displayComments.forEachIndexed { index, item -> put(item.id, index) } }
@@ -133,8 +142,8 @@ fun CommentListSection(
         canFollow,
         isAutoScrollEnabled,
         isUserScrollingPaused,
-        isPlaying,
-        if (!isPlaying) currentIndex else 0
+        effectiveIsPlaying,
+        if (!effectiveIsPlaying) currentIndex else 0
     ) {
         if (!canFollow || !isAutoScrollEnabled || isUserScrollingPaused) return@LaunchedEffect
         while (isActive) {
@@ -143,7 +152,7 @@ fun CommentListSection(
                 lastAutoScrolledTarget = targetIndex
                 listState.animateScrollToItem(targetIndex)
             }
-            if (!isPlaying) break
+            if (!effectiveIsPlaying) break
             delay(AUTO_SCROLL_THROTTLE_MS)
         }
     }
