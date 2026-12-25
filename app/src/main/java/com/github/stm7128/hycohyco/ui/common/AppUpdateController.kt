@@ -154,6 +154,7 @@ class AppUpdateController(
                 context = appContext,
                 tagName = release.tagName,
                 downloadUrl = release.downloadUrl,
+                expectedSha256 = release.apkSha256,
                 onProgress = { progress ->
                     _uiState.update {
                         if (downloadContext.isActive) it.copy(updatePhase = AppUpdatePhase.Downloading(progress)) else it
@@ -217,9 +218,18 @@ class AppUpdateController(
     }
 
     private suspend fun verifyInstallApk(context: Context, apkFile: File): Boolean {
-        val verification = withContext(Dispatchers.IO) { ApkPackageVerifier.verifyApkFile(context, apkFile) }
-        if (verification is ApkVerificationResult.Invalid) {
-            setUpdatePhase(AppUpdatePhase.Error(verification.reason))
+        val expectedSha256 = _uiState.value.activeRelease?.apkSha256
+        val errorReason = withContext(Dispatchers.IO) {
+            val verification = ApkPackageVerifier.verifyApkFile(context, apkFile)
+            when {
+                verification is ApkVerificationResult.Invalid -> verification.reason
+                !ApkUpdateDownloader.matchesExpectedSha256(apkFile, expectedSha256) ->
+                    "APK の SHA-256 ダイジェストが一致しません"
+                else -> null
+            }
+        }
+        if (errorReason != null) {
+            setUpdatePhase(AppUpdatePhase.Error(errorReason))
             return false
         }
         return true

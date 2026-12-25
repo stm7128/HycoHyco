@@ -101,4 +101,29 @@ class ApkInstallerLogicTest {
             (failure as ApkInstallOutcome.Failed).message
         )
     }
+
+    @Test
+    fun `標準NATIVE方式は非自アプリのシステムインストーラーを優先し無ければnullを返す`() {
+        val self = "com.github.stm7128.hycohyco"
+        val candidates = listOf(
+            ApkInstallerCandidate(packageName = self, isSystemApp = true),
+            ApkInstallerCandidate(packageName = "com.example.installer", isSystemApp = false),
+            ApkInstallerCandidate(packageName = "com.google.android.packageinstaller", isSystemApp = true),
+        )
+        assertEquals(
+            "com.google.android.packageinstaller",
+            selectPreferredNativeInstallerPackage(candidates, self)
+        )
+        assertNull(
+            selectPreferredNativeInstallerPackage(
+                listOf(
+                    ApkInstallerCandidate(packageName = self, isSystemApp = true),
+                    ApkInstallerCandidate(packageName = "   ", isSystemApp = true),
+                    ApkInstallerCandidate(packageName = "com.example.installer", isSystemApp = false),
+                ),
+                self
+            )
+        )
+        assertNull(selectPreferredNativeInstallerPackage(emptyList(), self))
+    }
 }

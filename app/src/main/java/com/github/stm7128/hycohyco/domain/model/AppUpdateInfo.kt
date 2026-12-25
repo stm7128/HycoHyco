@@ -83,6 +83,7 @@ data class AppReleaseInfo(
     val publishedAtIso: String,
     val displayDate: String,
     val notes: ParsedReleaseNotes,
+    val apkSha256: String? = null,
 )
 
 /**

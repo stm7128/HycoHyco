@@ -16,6 +16,7 @@ internal object GitHubReleaseMapper {
 
     private const val ALLOWED_HOST = "github.com"
     private const val ALLOWED_RELEASE_PATH_PREFIX = "/stm7128/hycohyco/releases/"
+    private val SHA256_DIGEST_REGEX = Regex("""^sha256:([0-9a-fA-F]{64})$""")
 
     fun toDomainResult(dto: GitHubReleaseDto): Result<AppReleaseInfo> {
         if (dto.draft || dto.prerelease) {
@@ -29,14 +30,12 @@ internal object GitHubReleaseMapper {
         if (!isAllowedGitHubReleaseUrl(htmlUrl)) {
             return Result.failure(IllegalStateException("許可されないリリース URL です"))
         }
-        val apkUrl = dto.assets
-            .firstOrNull { asset ->
-                asset.name.trim().endsWith(".apk", ignoreCase = true) &&
-                    isAllowedGitHubReleaseUrl(asset.browserDownloadUrl.trim())
-            }
-            ?.browserDownloadUrl
-            ?.trim()
-            ?: htmlUrl
+        val apkAsset = dto.assets.firstOrNull { asset ->
+            asset.name.trim().endsWith(".apk", ignoreCase = true) &&
+                isAllowedGitHubReleaseUrl(asset.browserDownloadUrl.trim())
+        }
+        val apkUrl = apkAsset?.browserDownloadUrl?.trim() ?: htmlUrl
+        val apkSha256 = parseSha256Digest(apkAsset?.digest)
 
         return Result.success(
             AppReleaseInfo(
@@ -47,8 +46,16 @@ internal object GitHubReleaseMapper {
                 publishedAtIso = dto.publishedAt.trim(),
                 displayDate = AppUpdatePolicy.formatDisplayDate(dto.publishedAt),
                 notes = ReleaseNotesParser.parse(dto.body),
+                apkSha256 = apkSha256,
             )
         )
+    }
+
+    /** GitHub Releases の `digest`（`sha256:<64hex>`）を小文字 64 桁 16 進数へ正規化する */
+    internal fun parseSha256Digest(raw: String?): String? {
+        val trimmed = raw?.trim() ?: return null
+        val match = SHA256_DIGEST_REGEX.matchEntire(trimmed) ?: return null
+        return match.groupValues[1].lowercase()
     }
 
     fun isAllowedGitHubReleaseUrl(value: String): Boolean {
@@ -59,6 +66,7 @@ internal object GitHubReleaseMapper {
         }
         return uri.scheme.equals("https", ignoreCase = true) &&
             uri.host.equals(ALLOWED_HOST, ignoreCase = true) &&
+            (uri.port == -1 || uri.port == 443) &&
             uri.rawUserInfo == null &&
             (uri.path ?: "").startsWith(ALLOWED_RELEASE_PATH_PREFIX, ignoreCase = true)
     }

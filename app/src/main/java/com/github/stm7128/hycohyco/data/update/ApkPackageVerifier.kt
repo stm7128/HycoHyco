@@ -28,7 +28,11 @@ internal data class ApkSigningProfile(
  */
 object ApkPackageVerifier {
 
-    fun verifyApkFile(context: Context, apkFile: File): ApkVerificationResult {
+    fun verifyApkFile(
+        context: Context,
+        apkFile: File,
+        allowSameVersion: Boolean = false,
+    ): ApkVerificationResult {
         if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) {
             return ApkVerificationResult.Invalid("APK ファイルが見つからないか破損しています")
         }
@@ -45,6 +49,7 @@ object ApkPackageVerifier {
             archivePackageName = archiveInfo.packageName.orEmpty(),
             archiveVersionCode = PackageInfoCompat.getLongVersionCode(archiveInfo),
             archiveSigning = extractSigningProfile(archiveInfo),
+            allowSameVersion = allowSameVersion,
         )
     }
 
@@ -56,6 +61,7 @@ object ApkPackageVerifier {
         archivePackageName: String,
         archiveVersionCode: Long,
         archiveSignerDigests: Set<String>,
+        allowSameVersion: Boolean = false,
     ): ApkVerificationResult {
         return verifyMetadata(
             expectedPackageName = expectedPackageName,
@@ -70,6 +76,7 @@ object ApkPackageVerifier {
                 hasMultipleSigners = archiveSignerDigests.size > 1,
                 signerDigests = archiveSignerDigests.toList(),
             ),
+            allowSameVersion = allowSameVersion,
         )
     }
 
@@ -81,12 +88,16 @@ object ApkPackageVerifier {
         archivePackageName: String,
         archiveVersionCode: Long,
         archiveSigning: ApkSigningProfile,
+        allowSameVersion: Boolean = false,
     ): ApkVerificationResult {
         if (archivePackageName != expectedPackageName) {
             return ApkVerificationResult.Invalid("別パッケージの APK のため中止しました ($archivePackageName)")
         }
         if (archiveVersionCode < installedVersionCode) {
             return ApkVerificationResult.Invalid("現在の版より古い APK へはダウングレードできません")
+        }
+        if (!allowSameVersion && archiveVersionCode == installedVersionCode) {
+            return ApkVerificationResult.Invalid("現在と同じバージョンの APK は通常更新できません")
         }
         if (installedSigning.signerDigests.isEmpty() || archiveSigning.signerDigests.isEmpty()) {
             return ApkVerificationResult.Invalid("APK の署名証明書を確認できませんでした")

@@ -11,6 +11,7 @@ data class GitHubReleaseAssetDto(
     val name: String = "",
     @SerialName("browser_download_url")
     val browserDownloadUrl: String = "",
+    val digest: String? = null,
 )
 
 /**

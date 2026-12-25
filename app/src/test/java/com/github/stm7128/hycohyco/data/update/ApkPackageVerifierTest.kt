@@ -54,4 +54,21 @@ class ApkPackageVerifierTest {
         assertTrue(ApkPackageVerifier.verifyMetadata(pkg, 11L, installedRotated, pkg, 12L, oldOnlyArchive) is ApkVerificationResult.Invalid)
         assertTrue(ApkPackageVerifier.verifyMetadata(pkg, 11L, installedRotated, pkg, 12L, reversedLineage) is ApkVerificationResult.Invalid)
     }
+
+    @Test
+    fun `通常更新では同一versionCodeを拒否しallowSameVersion指定時のみ許可する`() {
+        val signer = ApkSigningProfile(hasMultipleSigners = false, signerDigests = listOf("k1"))
+        assertTrue(
+            ApkPackageVerifier.verifyMetadata(pkg, 10L, signer, pkg, 10L, signer)
+                is ApkVerificationResult.Invalid
+        )
+        assertTrue(
+            ApkPackageVerifier.verifyMetadata(pkg, 10L, signer, pkg, 10L, signer, allowSameVersion = true)
+                is ApkVerificationResult.Valid
+        )
+        assertTrue(
+            ApkPackageVerifier.verifyMetadata(pkg, 10L, signer, pkg, 9L, signer, allowSameVersion = true)
+                is ApkVerificationResult.Invalid
+        )
+    }
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ApkUpdateVerificationTest {
 
@@ -75,5 +76,54 @@ class ApkUpdateVerificationTest {
         assertEquals(AppInstallMethod.NATIVE, AppInstallMethod.fromName("unknown"))
         assertEquals("HycoHyco-v1.3.4.apk", ApkUpdateDownloader.buildApkFileName("v1.3.4"))
         assertEquals("HycoHyco-.._.._bad.apk", ApkUpdateDownloader.buildApkFileName("../../bad"))
+    }
+
+    @Test
+    fun `非443ポートの明示指定を初期URLとリダイレクト先の両方で拒否する`() {
+        assertTrue(
+            ApkUpdateDownloader.isAllowedInitialApkUrl(
+                "https://github.com:443/stm7128/HycoHyco/releases/download/v1.3.4/HycoHyco-v1.3.4.apk"
+            )
+        )
+        assertFalse(
+            ApkUpdateDownloader.isAllowedInitialApkUrl(
+                "https://github.com:8443/stm7128/HycoHyco/releases/download/v1.3.4/HycoHyco-v1.3.4.apk"
+            )
+        )
+        assertTrue(
+            ApkUpdateDownloader.isAllowedDownloadHopUrl(
+                "https://release-assets.githubusercontent.com:443/foo.apk",
+                isInitial = false
+            )
+        )
+        assertFalse(
+            ApkUpdateDownloader.isAllowedDownloadHopUrl(
+                "https://release-assets.githubusercontent.com:8443/foo.apk",
+                isInitial = false
+            )
+        )
+    }
+
+    @Test
+    fun `SHA256ダイジェスト照合とキャッシュ再利用判定が一貫して機能する`() {
+        val tempFile = File.createTempFile("hyco-apk-test-", ".apk")
+        try {
+            tempFile.writeText("sample-apk-bytes")
+            val actualSha = ApkUpdateDownloader.computeSha256Hex(tempFile)
+            val wrongSha = "0".repeat(64)
+
+            assertTrue(ApkUpdateDownloader.matchesExpectedSha256(tempFile, actualSha))
+            assertTrue(ApkUpdateDownloader.matchesExpectedSha256(tempFile, actualSha.uppercase()))
+            assertTrue(ApkUpdateDownloader.matchesExpectedSha256(tempFile, null))
+            assertFalse(ApkUpdateDownloader.matchesExpectedSha256(tempFile, wrongSha))
+            assertFalse(ApkUpdateDownloader.matchesExpectedSha256(tempFile, "invalid-sha"))
+
+            assertTrue(ApkUpdateDownloader.isValidCachedApk(tempFile, actualSha, isPackageValid = true))
+            assertTrue(ApkUpdateDownloader.isValidCachedApk(tempFile, null, isPackageValid = true))
+            assertFalse(ApkUpdateDownloader.isValidCachedApk(tempFile, wrongSha, isPackageValid = true))
+            assertFalse(ApkUpdateDownloader.isValidCachedApk(tempFile, actualSha, isPackageValid = false))
+        } finally {
+            tempFile.delete()
+        }
     }
 }

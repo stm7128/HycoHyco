@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.repository
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseAssetDto
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,6 +68,46 @@ class GitHubReleaseMapperTest {
         assertEquals(
             "https://github.com/stm7128/HycoHyco/releases/tag/v1.3.3",
             fallback.getOrThrow().downloadUrl
+        )
+    }
+
+    @Test
+    fun `sha256ダイジェストは小文字正規化され未提供や未対応形式はnullになる`() {
+        val upperHex = "A".repeat(64)
+        val validDto = GitHubReleaseDto(
+            tagName = "v1.3.4",
+            htmlUrl = "https://github.com/stm7128/HycoHyco/releases/tag/v1.3.4",
+            assets = listOf(
+                GitHubReleaseAssetDto(
+                    name = "HycoHyco-v1.3.4.apk",
+                    browserDownloadUrl = "https://github.com/stm7128/HycoHyco/releases/download/v1.3.4/HycoHyco-v1.3.4.apk",
+                    digest = "sha256:$upperHex",
+                )
+            ),
+        )
+        assertEquals(upperHex.lowercase(), GitHubReleaseMapper.toDomainResult(validDto).getOrThrow().apkSha256)
+
+        val missingDto = validDto.copy(
+            assets = listOf(validDto.assets.first().copy(digest = null))
+        )
+        assertNull(GitHubReleaseMapper.toDomainResult(missingDto).getOrThrow().apkSha256)
+
+        assertNull(GitHubReleaseMapper.parseSha256Digest("sha512:${"a".repeat(64)}"))
+        assertNull(GitHubReleaseMapper.parseSha256Digest("sha256:abcd"))
+        assertNull(GitHubReleaseMapper.parseSha256Digest("sha256:${"g".repeat(64)}"))
+    }
+
+    @Test
+    fun `GitHubリリースURLは443以外の明示ポートを拒否する`() {
+        assertTrue(
+            GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
+                "https://github.com:443/stm7128/HycoHyco/releases/tag/v1.3.4"
+            )
+        )
+        assertTrue(
+            GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
+                "https://github.com:8443/stm7128/HycoHyco/releases/tag/v1.3.4"
+            ).not()
         )
     }
 }

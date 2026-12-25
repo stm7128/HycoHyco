@@ -15,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 
 /**
  * APK ダウンロード進捗情報
@@ -42,6 +43,8 @@ class ApkUpdateDownloader(
         context: Context,
         tagName: String,
         downloadUrl: String,
+        expectedSha256: String? = null,
+        allowSameVersion: Boolean = false,
         onProgress: (ApkDownloadProgress) -> Unit,
     ): Result<File> = withContext(Dispatchers.IO) {
         try {
@@ -51,11 +54,16 @@ class ApkUpdateDownloader(
             val updatesDir = getUpdatesDir(context).apply { mkdirs() }
             val targetFile = File(updatesDir, buildApkFileName(tagName))
 
-            // 同一タグの検証済み APK が既にある場合は再ダウンロードせずそのまま使う
-            if (targetFile.exists() && ApkPackageVerifier.verifyApkFile(context, targetFile) is ApkVerificationResult.Valid) {
-                val len = targetFile.length()
-                onProgress(ApkDownloadProgress(len, len))
-                return@withContext Result.success(targetFile)
+            // 同一タグの検証済み APK が既にある場合はダイジェスト一致も確認した上で再利用する
+            if (targetFile.exists()) {
+                val isPackageValid =
+                    ApkPackageVerifier.verifyApkFile(context, targetFile, allowSameVersion) is ApkVerificationResult.Valid
+                if (isValidCachedApk(targetFile, expectedSha256, isPackageValid)) {
+                    val len = targetFile.length()
+                    onProgress(ApkDownloadProgress(len, len))
+                    return@withContext Result.success(targetFile)
+                }
+                targetFile.delete()
             }
 
             cleanupOldFiles(updatesDir)
@@ -76,8 +84,15 @@ class ApkUpdateDownloader(
                 throw t
             }
 
-            when (val verification = ApkPackageVerifier.verifyApkFile(context, targetFile)) {
-                is ApkVerificationResult.Valid -> Result.success(targetFile)
+            when (val verification = ApkPackageVerifier.verifyApkFile(context, targetFile, allowSameVersion)) {
+                is ApkVerificationResult.Valid -> {
+                    if (!matchesExpectedSha256(targetFile, expectedSha256)) {
+                        targetFile.delete()
+                        Result.failure(SecurityException("ダウンロードした APK の SHA-256 ダイジェストが一致しません"))
+                    } else {
+                        Result.success(targetFile)
+                    }
+                }
                 is ApkVerificationResult.Invalid -> {
                     targetFile.delete()
                     Result.failure(SecurityException(verification.reason))
@@ -175,6 +190,7 @@ class ApkUpdateDownloader(
         private const val UPDATES_DIR_NAME = "updates"
         private const val MAX_REDIRECTS = 5
         private const val PROGRESS_THROTTLE_MS = 100L
+        private val SHA256_HEX_REGEX = Regex("""^[0-9a-f]{64}$""")
         internal const val MAX_APK_BYTES = 200L * 1024L * 1024L
 
         internal fun isAllowedInitialApkUrl(url: String): Boolean {
@@ -187,9 +203,40 @@ class ApkUpdateDownloader(
             if (isInitial) return isAllowedInitialApkUrl(url)
             val uri = runCatching { URI(url) }.getOrNull() ?: return false
             val host = uri.host?.lowercase() ?: return false
-            if (!uri.scheme.equals("https", ignoreCase = true) || uri.rawUserInfo != null) return false
+            if (!uri.scheme.equals("https", ignoreCase = true) ||
+                (uri.port != -1 && uri.port != 443) ||
+                uri.rawUserInfo != null
+            ) {
+                return false
+            }
             return host == "github.com" ||
                 host.endsWith(".githubusercontent.com")
+        }
+
+        internal fun isValidCachedApk(
+            file: File,
+            expectedSha256: String?,
+            isPackageValid: Boolean,
+        ): Boolean = isPackageValid && matchesExpectedSha256(file, expectedSha256)
+
+        internal fun matchesExpectedSha256(file: File, expectedSha256: String?): Boolean {
+            if (expectedSha256 == null) return true
+            val normalized = expectedSha256.trim().lowercase()
+            if (!SHA256_HEX_REGEX.matches(normalized)) return false
+            return computeSha256Hex(file) == normalized
+        }
+
+        internal fun computeSha256Hex(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count == -1) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString(separator = "") { "%02x".format(it) }
         }
 
         internal fun buildApkFileName(tagName: String): String {
