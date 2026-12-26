@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsAnalyticsBuilder
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsEntrySummary
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -38,12 +39,30 @@ fun SettingsPlaybackStatsEntry(
     viewModel: PlaybackStatsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val summary = uiState.entrySummary
-    val colors = HycoTheme.colors
 
     LaunchedEffect(Unit) {
         viewModel.loadEntrySummary()
     }
+
+    SettingsPlaybackStatsEntryContent(
+        summary = uiState.entrySummary,
+        isLoading = uiState.isEntryLoading,
+        onOpenStats = onOpenStats,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 視聴統計入口カードのステートレス本体（AndroidTest での Koin 非依存描画に対応）。
+ */
+@Composable
+fun SettingsPlaybackStatsEntryContent(
+    summary: PlaybackStatsEntrySummary,
+    isLoading: Boolean,
+    onOpenStats: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = HycoTheme.colors
 
     HycoCard(
         onClick = onOpenStats,
@@ -78,7 +97,7 @@ fun SettingsPlaybackStatsEntry(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (!summary.hasAnyRecord && !uiState.isEntryLoading) {
+            if (!summary.hasAnyRecord && !isLoading) {
                 HycoText(
                     text = "動画を再生すると視聴時間や好みがここに集計されます",
                     style = HycoTheme.typography.bodySmall,

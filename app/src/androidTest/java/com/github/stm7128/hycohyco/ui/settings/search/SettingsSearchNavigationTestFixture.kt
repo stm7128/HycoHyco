@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsAnalyticsBuilder
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsEntrySummary
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
@@ -40,6 +42,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHasOtherAc
 import com.github.stm7128.hycohyco.ui.settings.DiagnosticInfo
 import com.github.stm7128.hycohyco.ui.settings.SettingsAppInfoAndSupportContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsBackupSectionContent
+import com.github.stm7128.hycohyco.ui.settings.SettingsPlaybackStatsEntryContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsSectionsColumn
 import com.github.stm7128.hycohyco.ui.settings.SettingsStorageSectionContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncSectionContent
@@ -52,27 +55,15 @@ import org.junit.Assert.assertTrue
  * 設定画面の12種類の副作用コールバックを監視するスパイ。
  */
 internal class SettingsSearchSideEffectSpy {
-    var login = 0
-    var profile = 0
-    var logout = 0
-    var theme = 0
-    var playbackOrQuality = 0
-    var ng = 0
-    var backupExport = 0
-    var backupImport = 0
-    var syncNow = 0
-    var clearImported = 0
-    var clearCache = 0
-    var updateCheckOrInstall = 0
-    var externalLink = 0
-    var copyDiagnostics = 0
-    var homeTabEditor = 0
-    var operationGuide = 0
-    var crashDiagnostics = 0
+    var login = 0; var profile = 0; var logout = 0; var theme = 0; var playbackOrQuality = 0
+    var ng = 0; var backupExport = 0; var backupImport = 0; var syncNow = 0; var clearImported = 0
+    var clearCache = 0; var updateCheckOrInstall = 0; var externalLink = 0; var copyDiagnostics = 0
+    var homeTabEditor = 0; var operationGuide = 0; var crashDiagnostics = 0; var playbackStats = 0
 
     fun total(): Int = login + profile + logout + theme + playbackOrQuality + ng +
         backupExport + backupImport + syncNow + clearImported + clearCache +
-        updateCheckOrInstall + externalLink + copyDiagnostics + homeTabEditor + operationGuide + crashDiagnostics
+        updateCheckOrInstall + externalLink + copyDiagnostics + homeTabEditor + operationGuide +
+        crashDiagnostics + playbackStats
 }
 
 /**
@@ -216,6 +207,14 @@ internal fun setUpSettingsSearchNavigationHarness(
                                 onLoginClick = { spy.login++ }, onLogoutClick = { spy.logout++ }, onProfileClick = { spy.profile++ },
                                 onOpenHomeTabEditor = { spy.homeTabEditor++ },
                                 leadingContent = { SettingsSearchEntryRow(onClick = holder::openSheet) },
+                                playbackStatsSlot = {
+                                    SettingsPlaybackStatsEntryContent(
+                                        summary = PlaybackStatsEntrySummary(0L, 0, List(PlaybackStatsAnalyticsBuilder.ENTRY_RECENT_DAYS) { 0L }, false),
+                                        isLoading = false,
+                                        onOpenStats = { spy.playbackStats++ },
+                                        modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.PLAYBACK_STATS)),
+                                    )
+                                },
                                 watchHistorySyncSlot = {
                                     SettingsWatchHistorySyncSectionContent(
                                         userSession = userSession,
