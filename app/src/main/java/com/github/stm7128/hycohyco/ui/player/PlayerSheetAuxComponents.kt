@@ -63,6 +63,9 @@ internal fun PlayerSheetSurfaceSlot(
     val heatmapDensity = remember(uiState.comments, effectiveDurationMs) {
         DanmakuHeatmapHelper.calculateHeatmapDensity(uiState.comments, effectiveDurationMs)
     }
+    val highlightPeaks = remember(heatmapDensity, effectiveDurationMs) {
+        DanmakuHeatmapHelper.extractHighlightPeaks(heatmapDensity, effectiveDurationMs)
+    }
     val queueNav = remember(uiState.playbackQueue, uiState.resolvedCurrentVideoId) {
         resolveQueueNavigation(uiState.playbackQueue, uiState.resolvedCurrentVideoId)
     }
@@ -97,6 +100,7 @@ internal fun PlayerSheetSurfaceSlot(
         onPlayNextVideo = onPlayNextVideo,
         doubleTapSeekSeconds = uiState.doubleTapSeekSeconds,
         heatmapDensity = heatmapDensity,
+        highlightPeaks = highlightPeaks,
         isSurfaceActive = isInPip || uiState.displayMode == PlayerDisplayMode.EXPANDED,
         isSidePanelOpen = isSidePanelOpen,
         isOverviewPanelActive = isOverviewPanelActive,

@@ -275,7 +275,7 @@ fun PlayerTwoPaneLayout(
                         pastLogDateLabel = uiState.pastLogDateLabel,
                         onLoadPastComments = onLoadPastComments,
                         onResetToLatestComments = onResetToLatestComments,
-                        maxHeight = null, // フルハイト表示
+                        maxHeight = null, highlightPeaks = rememberPlayerHighlightPeaks(uiState),
                         modifier = Modifier.fillMaxSize()
                     )
                 }

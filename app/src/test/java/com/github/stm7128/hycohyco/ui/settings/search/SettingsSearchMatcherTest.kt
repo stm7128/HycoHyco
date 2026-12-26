@@ -50,6 +50,10 @@ class SettingsSearchMatcherTest {
         assertTrue(matcher.search("チュートリアル", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
         assertTrue(matcher.search("初めて", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
         assertTrue(matcher.search("操作方法", defaultContext).any { it.sourceId == SettingId.SUPPORT_OPERATION_GUIDE })
+        assertTrue(matcher.search("密度", defaultContext).any { it.sourceId == SettingId.DANMAKU_MAX_VISIBLE_COMMENTS })
+        assertTrue(matcher.search("重い", defaultContext).any { it.sourceId == SettingId.DANMAKU_MAX_VISIBLE_COMMENTS })
+        assertTrue(matcher.search("ue", defaultContext).any { it.sourceId == SettingId.DANMAKU_SHOW_FIXED_COMMENTS })
+        assertTrue(matcher.search("shita", defaultContext).any { it.sourceId == SettingId.DANMAKU_SHOW_FIXED_COMMENTS })
     }
 
     @Test

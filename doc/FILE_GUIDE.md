@@ -585,9 +585,10 @@
 | `CommentListSection.kt` | NG 適用後の絞り込み、再生位置ハイライトと自動追従、弾幕設定を統合する共通コメント欄 |
 | `CommentListHeader.kt` | コメント件数・検索開閉・過去ログ日付選択・設定開閉・追従操作 |
 | `CommentListFilterBar.kt` | 再生順・ニコる順・新着順、自コメント抽出、本文検索と空結果の操作 |
+| `CommentListHighlightRow.kt` | コメント一覧上部の横スクロール盛り上がり時刻チップ行とピーク算出ヘルパー |
 | `CommentListDialogs.kt` | 過去ログバナーと日付選択、NG 登録、コメント削除確認のホスト |
 | `CommentRowItem.kt` | ニコるヒートマップ背景・ニコるボタン・長押し NG 登録対応のコメント行アイテム |
-| `DanmakuHeatmapHelper.kt` | コメント密度を 60 バケットに集計・平滑化するヒートマップ計算ヘルパー |
+| `DanmakuHeatmapHelper.kt` | コメント密度を 60 バケットに集計・平滑化し、盛り上がりピーク抽出・次ピーク選択・波形/マーカー描画を行うヘルパー |
 | `DanmakuSettingsPanel.kt` | プレイヤー内で展開する弾幕カスタマイズ＆簡易 NG 設定パネル |
 | `CommentInputBar.kt` | コメント一覧下部に配置するコンパクトなコメント入力起動バー |
 | `CommentDraftStore.kt` | `(accountKey, videoId)` 単位のコメント下書きストア（送信成功時のみ消去・失敗時保持） |
@@ -679,7 +680,7 @@
 | `ui/settings/SettingsChangelogSheet.kt` | 直近安定版のリリース履歴を一覧・要点・GitHub 導線・再試行付きで表示する両テーマ対応ボトムシート |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・更新履歴入口・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本53項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本55項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |

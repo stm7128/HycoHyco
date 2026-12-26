@@ -153,6 +153,18 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "表示領域",
         aliases = listOf("範囲", "エリア", "字幕", "重ならない"),
     ),
+    catalogEntry(
+        id = SettingId.DANMAKU_MAX_VISIBLE_COMMENTS,
+        category = SettingsCategoryId.DANMAKU,
+        title = "同時表示数の上限",
+        aliases = listOf("密度", "最大数", "重い", "制限", "上限", "同時表示"),
+    ),
+    catalogEntry(
+        id = SettingId.DANMAKU_SHOW_FIXED_COMMENTS,
+        category = SettingsCategoryId.DANMAKU,
+        title = "固定コメント (上・下) を表示",
+        aliases = listOf("ue", "shita", "固定", "字幕", "上", "下"),
+    ),
 
     // 7. コメント NG フィルター
     catalogEntry(

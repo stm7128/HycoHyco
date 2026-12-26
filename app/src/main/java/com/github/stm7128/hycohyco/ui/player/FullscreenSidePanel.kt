@@ -190,6 +190,7 @@ fun FullscreenSidePanel(
                         pastLogDateLabel = uiState.pastLogDateLabel,
                         onLoadPastComments = onLoadPastComments,
                         onResetToLatestComments = onResetToLatestComments,
+                        highlightPeaks = rememberPlayerHighlightPeaks(uiState),
                         maxHeight = null,
                         modifier = Modifier
                             .weight(1f)

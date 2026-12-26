@@ -45,7 +45,8 @@ fun HycoVideoSeekBar(
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onPreviewPositionMs: (Long?) -> Unit = {},
-    heatmapDensity: FloatArray? = null
+    heatmapDensity: FloatArray? = null,
+    highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
@@ -125,7 +126,8 @@ fun HycoVideoSeekBar(
                         playedRatio = displayRatio,
                         topY = 0f,
                         bottomY = waveBottom,
-                        accentColor = primaryColor
+                        accentColor = primaryColor,
+                        highlightPeaks = highlightPeaks,
                     )
                 }
             }

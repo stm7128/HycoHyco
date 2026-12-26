@@ -21,7 +21,7 @@ enum class SettingsCategoryId(val title: String) {
 }
 
 /**
- * 検索および自動スクロール移動先の安定設定項目 ID（基本53項目）。
+ * 検索および自動スクロール移動先の安定設定項目 ID（基本55項目）。
  * 列挙順を保存値や座標計算へ使ってはならない。
  */
 enum class SettingId {
@@ -52,12 +52,14 @@ enum class SettingId {
     DEFAULT_QUALITY_WIFI,
     DEFAULT_QUALITY_CELLULAR,
 
-    // 6. 弾幕・コメント表示設定 (5)
+    // 6. 弾幕・コメント表示設定 (7)
     DANMAKU_ENABLED,
     DANMAKU_ALPHA,
     DANMAKU_FONT_SCALE,
     DANMAKU_SPEED_SCALE,
     DANMAKU_AREA_MODE,
+    DANMAKU_MAX_VISIBLE_COMMENTS,
+    DANMAKU_SHOW_FIXED_COMMENTS,
 
     // 7. コメント NG フィルター (4)
     NG_HIDE_184,

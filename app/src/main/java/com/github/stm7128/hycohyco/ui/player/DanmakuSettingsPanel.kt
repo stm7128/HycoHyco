@@ -142,7 +142,67 @@ fun DanmakuSettingsPanel(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 5. 184 コメント非表示トグル
+        // 5. 同時表示数の上限
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HycoText(
+                text = "同時表示数",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = textColor,
+                modifier = Modifier.width(68.dp)
+            )
+            listOf(
+                0 to "無制限",
+                40 to "40",
+                80 to "80",
+                120 to "120"
+            ).forEach { (limit, label) ->
+                HycoFilterChip(
+                    selected = danmakuSettings.maxVisibleComments == limit,
+                    onClick = { onUpdateDanmakuSettings(danmakuSettings.copy(maxVisibleComments = limit)) },
+                    label = label
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 6. 固定コメント (上・下) を表示トグル
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                HycoText(
+                    text = "固定コメント (上・下) を表示",
+                    color = textColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                HycoText(
+                    text = "ue / shita コマンドの固定コメントを表示",
+                    color = secondaryColor,
+                    fontSize = 11.sp
+                )
+            }
+            HycoSwitch(
+                checked = danmakuSettings.showFixedComments,
+                onCheckedChange = { show ->
+                    onUpdateDanmakuSettings(danmakuSettings.copy(showFixedComments = show))
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 7. 184 コメント非表示トグル
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

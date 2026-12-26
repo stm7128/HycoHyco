@@ -35,7 +35,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[PipRemoteActions.kt:PipControlButton]`, `[PipRemoteActions.kt:PipRemoteActions]` (`resolveControlButtons`, `buildActionsForActivity`, `buildActions`, `createControlReceiver`)
   - `[PipAutoEnterPolicy.kt:PipSurfaceSource]`, `[PipAutoEnterPolicy.kt:PipRect]`, `[PipAutoEnterPolicy.kt:PipAutoEnterSpec]`（`isControlActive` で操作ボタン表示状態を保持）, `[PipAutoEnterPolicy.kt:PipAutoEnterPolicy]` (`resolveExpectedSource`, `resolveSpec`)
   - `[PipAutoEnterCoordinator.kt:LocalPipSourceRectReporter]`, `[PipAutoEnterCoordinator.kt:PipAutoEnterCoordinator]`, `[PipAutoEnterCoordinator.kt:reportPipSourceRect]`
-  - `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` (`BUCKET_COUNT`, `calculateHeatmapDensity`, `drawHeatmapWave(accentColor)`)
+  - `[DanmakuHeatmapHelper.kt:DanmakuHighlightPeak]`, `[DanmakuHeatmapHelper.kt:DanmakuHeatmapHelper]` (`BUCKET_COUNT`, `calculateHeatmapDensity`, `extractHighlightPeaks`, `findNextHighlightJumpMs`, `drawHeatmapWave(accentColor, highlightPeaks)`)
   - `[DescriptionLinkParser.kt:DescriptionLinkHandlers]`, `[DescriptionLinkParser.kt:DescriptionLinkParser]` (`parseDescription(..., linkColor: Color)`)
   - `[VideoChapterBar.kt:ChapterItem]`, `[VideoChapterBar.kt:ChapterParser]` (`parse`), `[VideoChapterBar.kt:VideoChapterBar]`
 - **Containers, Layouts & Surfaces**:
@@ -52,7 +52,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
 - **Info, Comments, Recommends & Sheets/Dialogs**:
   - `[VideoInfoSection.kt:VideoInfoSection]`, `[VideoDescriptionCard.kt:DescriptionCard]`, `[ContentTreeSection.kt:ContentTreeSection]`, `[ContentTreeSheet.kt:ContentTreeSheet]`, `[VideoOwnerCard.kt:VideoOwnerCard]`, `[SeriesSection.kt:SeriesSection]`, `[PlayerBottomTabs.kt:PlayerBottomTabs]`, `[RecommendVideoSection.kt:RecommendVideoSection]`
   - `[CommentListSection.kt:CommentListSection]`, `[CommentListHeader.kt:CommentListHeader]`, `[CommentRowItem.kt:CommentRowItem]`, `[CommentInputBar.kt:CommentInputBar]`, `[DanmakuSettingsPanel.kt:DanmakuSettingsPanel]`
-  - `[CommentListFilterBar.kt:CommentListFilterBar]` は並び順・自コメント抽出・本文検索を操作し、`[CommentListDialogs.kt:CommentListDialogs]` は過去ログ・NG・削除のオーバーレイをまとめる。
+  - `[CommentListFilterBar.kt:CommentListFilterBar]` は並び順・自コメント抽出・本文検索を操作し、`[CommentListHighlightRow.kt:CommentListHighlightRow]`（`rememberPlayerHighlightPeaks` 含む）は盛り上がり時刻チップ行を表示し、`[CommentListDialogs.kt:CommentListDialogs]` は過去ログ・NG・削除のオーバーレイをまとめる。
   - `[PlayerDialogsAndSheets.kt:PlayerDialogsAndSheets]`, `[PlayerSettingsSheet.kt:PlayerSettingsSheet]` (`HycoPreferenceSection` カードUI＋`allowPartialExpand = true`), `[PlayerSettingsTimerSection.kt:PlayerSettingsTimerSection]`, `[PlayerSettingsPlaybackOptionsSection.kt:PlayerSettingsPlaybackOptionsSection]`, `[PlayerSettingsDownloadSection.kt:PlayerSettingsDownloadSection]`, `[PlayerSettingsQualitySection.kt:PlayerSettingsQualitySection]`
   - `[AddToPlaylistSheet.kt:AddToPlaylistSheet]`, `[PlaybackQueueSheet.kt:PlaybackQueueSheet]`, `[PlaybackQueueItemRow.kt:PlaybackQueueItemRow]`, `[CommentDraftStore.kt:CommentDraftStore]`, `[CommentInputSheet.kt:CommentInputSheet]`, `[CommentNgSheet.kt:CommentNgSheet]`, `[CommentDeleteDialog.kt:CommentDeleteDialog]`, `[LikeThanksDialog.kt:LikeThanksDialog]`, `[PastCommentDatePickerDialog.kt:PastLogActiveBanner]`, `[PastCommentDatePickerDialog.kt:PastCommentDatePickerDialog]`, `[PlayerShareSheet.kt:PlayerShareSheet]`
 

@@ -140,6 +140,7 @@ fun PlayerSinglePaneLayout(
                         pastLogDateLabel = uiState.pastLogDateLabel,
                         onLoadPastComments = onLoadPastComments,
                         onResetToLatestComments = onResetToLatestComments,
+                        highlightPeaks = rememberPlayerHighlightPeaks(uiState),
                     )
                 }
                 PlayerBottomTab.RECOMMENDS -> {

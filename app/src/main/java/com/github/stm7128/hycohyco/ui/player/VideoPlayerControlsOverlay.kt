@@ -65,6 +65,7 @@ fun VideoPlayerControlsOverlay(
     onPreviewPositionMs: (Long?) -> Unit,
     modifier: Modifier = Modifier,
     heatmapDensity: FloatArray? = null,
+    highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
     isSidePanelOpen: Boolean = false,
     isOverviewPanelActive: Boolean = false,
     onToggleSidePanel: () -> Unit = {},
@@ -178,6 +179,7 @@ fun VideoPlayerControlsOverlay(
                     onSeekTo = onSeekTo,
                     onPreviewPositionMs = onPreviewPositionMs,
                     heatmapDensity = heatmapDensity,
+                    highlightPeaks = highlightPeaks,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -208,6 +210,26 @@ fun VideoPlayerControlsOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 12.dp else 8.dp)
                     ) {
+                        if (highlightPeaks.isNotEmpty()) {
+                            HycoSurface(
+                                onClick = {
+                                    DanmakuHeatmapHelper.findNextHighlightJumpMs(highlightPeaks, currentPositionMs)
+                                        ?.let(onSeekTo)
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.16f),
+                                modifier = Modifier.heightIn(min = if (isFullscreen) 38.dp else 32.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = if (isFullscreen) 12.dp else 10.dp, vertical = if (isFullscreen) 8.dp else 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    HycoIcon(HycoIcons.Bolt, "次の盛り上がりへジャンプ", tint = HycoTheme.colors.primary, modifier = Modifier.size(if (isFullscreen) 16.dp else 14.dp))
+                                    HycoText("盛り上がり", color = Color.White, fontSize = if (isFullscreen) 12.sp else 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
                         if (isFullscreen) {
                             HycoSurface(
                                 onClick = onToggleSidePanel,

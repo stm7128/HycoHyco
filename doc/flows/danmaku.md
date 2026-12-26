@@ -38,6 +38,23 @@
 4. **満杯時の決定論的フォールバック**: ランダム Y 配置は採用せず、最速解消位置への決定論的フォールバックを維持する。
 5. **対象外**: Flash 時代のレガシー挙動（`gulim`/`simsun` フォント変化、旧 `512×385` 計算、特殊スペース互換テーブル）およびニコスクリプト実行（`@ジャンプ`・`@ボタン`・`@置換`・`@デフォルト` 等）は対象外。
 
+## 盛り上がりピーク抽出・ジャンプ導線
+
+通常動画プレイヤー（縦型ショートは対象外）では、[DanmakuHeatmapHelper](../../app/src/main/java/com/github/stm7128/hycohyco/ui/player/DanmakuHeatmapHelper.kt) が NG フィルタ後のコメント密度（60 バケット・3 点移動平均）から盛り上がりピークを抽出する。
+
+- `extractHighlightPeaks(density, durationMs)`: 局所最大（前後バケット以上）かつ密度 `0.55f` 以上を候補とし、密度降順に並べて最小間隔 `maxOf(15_000L, durationMs / 10L)` 未満の近接候補を除外しつつ最大 5 件採用し、最後に時刻昇順へ並べる。各着地時刻 `jumpPositionMs` はピークの 2 秒前（`0ms` 以上）。
+- `findNextHighlightJumpMs(peaks, currentPositionMs)`: `jumpPositionMs > currentPositionMs + 2_000L` を満たす最初のピークへ進み、末尾付近では先頭ピークへ循環する。
+- **導線**:
+  1. `HycoVideoSeekBar`: ヒートマップ波形頂点上にピークマーカー点をゼロアロケーション描画する。
+  2. `VideoPlayerControlsOverlay`: ピーク非空時のみ下部コントロール行（縦・全画面両対応）に「盛り上がり」ジャンプチップを表示し、タップで `findNextHighlightJumpMs` へシークする。
+  3. `CommentListHighlightRow`（`CommentListSection` 上部）: ピーク非空時のみ横スクロール可能な時刻チップ行を表示し、タップで該当 `jumpPositionMs` へシークする。
+
+## 同時表示数の上限と固定コメント表示切替
+
+- `DanmakuDisplaySettings.maxVisibleComments`（既定 `0` = 無制限、許容範囲 `0..500`、UI プリセット `0` / `40` / `80` / `120`）が `0` より大きいとき、`DanmakuCanvas` は通常コメント（`!isMyComment && fork != OWNER`）のフレーム内描画件数を制限する。投稿者コメント（`OWNER`）と自コメント（`isMyComment`）は上限にカウントせず優先描画する。
+- `DanmakuDisplaySettings.showFixedComments`（既定 `true`）が `false` のとき、`DanmakuCanvas` は固定コメント（`UE` / `SHITA`）の描画をスキップする。
+- いずれの設定変更も `DanmakuScaleMetrics.fromSettings` のレイアウト再計算を発生させず、描画時フィルタで即時反映する（ゼロアロケーション維持）。
+
 ## 確認
 
-[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)、[DanmakuHtml5MetricsTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuHtml5MetricsTest.kt)、[DanmakuCommentArtRegressionTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCommentArtRegressionTest.kt) で冒頭の時刻、臨界改行、`ender`、連続 Y 衝突判定、固定 `200ms` 猶予、`invisible`、`@秒数`、縦型ショート回帰を確認する。
+[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)、[DanmakuHtml5MetricsTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuHtml5MetricsTest.kt)、[DanmakuCommentArtRegressionTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCommentArtRegressionTest.kt)、[DanmakuHighlightPeakTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/DanmakuHighlightPeakTest.kt)、[DanmakuVisibilityLimitTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuVisibilityLimitTest.kt) で冒頭の時刻、臨界改行、`ender`、連続 Y 衝突判定、固定 `200ms` 猶予、`invisible`、`@秒数`、縦型ショート回帰、盛り上がりピーク抽出・次ピーク選択、上限/固定コメント描画判定を確認する。

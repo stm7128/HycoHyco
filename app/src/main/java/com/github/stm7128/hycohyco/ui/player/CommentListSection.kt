@@ -81,6 +81,7 @@ fun CommentListSection(
     onLoadPastComments: (Long, String) -> Unit = { _, _ -> },
     onResetToLatestComments: () -> Unit = {},
     playbackStateFlow: StateFlow<PlaybackState>? = null,
+    highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value
     val effectivePositionMs = livePlaybackState?.currentPositionMs ?: currentPositionMs
@@ -181,6 +182,7 @@ fun CommentListSection(
                 onToggleSearch = { isSearchExpanded = !isSearchExpanded }
             )
             CommentListFilterBar(selection, searchText, isSearchExpanded, { selection = it }, textColor, secondaryColor)
+            CommentListHighlightRow(highlightPeaks, onSeekTo, textColor, secondaryColor)
             CommentListPastLogBanner(pastLogDateLabel, onResetToLatestComments)
             AnimatedVisibility(visible = isSettingsExpanded) {
                 DanmakuSettingsPanel(

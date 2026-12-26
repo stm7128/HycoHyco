@@ -94,4 +94,23 @@ class SettingsCatalogTest {
         val repoTargets = matcher.search("リポジトリ", context).map { it.target }
         assertTrue(repoTargets.contains(SettingsSearchTarget.Item(SettingId.SUPPORT_GITHUB_REPOSITORY)))
     }
+
+    @Test
+    fun danmakuLimitAndFixedCommentEntriesAreSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+
+        val maxVisibleTargets = matcher.search("同時表示", context).map { it.target }
+        assertTrue(maxVisibleTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_MAX_VISIBLE_COMMENTS)))
+
+        val fixedTargets = matcher.search("固定コメント", context).map { it.target }
+        assertTrue(fixedTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_SHOW_FIXED_COMMENTS)))
+    }
 }
