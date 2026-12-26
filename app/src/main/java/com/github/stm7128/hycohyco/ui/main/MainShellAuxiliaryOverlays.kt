@@ -57,7 +57,9 @@ internal fun MainShellAuxiliaryOverlays(
     onPlayVideoFromSeries: (String) -> Unit = {},
     onPlayCollectionFromSeries: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
     isStatsSheetVisible: Boolean = false,
+    isStatsStoryVisible: Boolean = false,
     onDismissStatsSheet: () -> Unit = {},
+    onOpenStatsStory: (() -> Unit)? = null,
     onPlayVideoFromStats: (String) -> Unit = {},
     onSearchTagFromStats: (String) -> Unit = {},
     onOpenUserFromStats: (Long) -> Unit = {},
@@ -207,12 +209,13 @@ internal fun MainShellAuxiliaryOverlays(
         )
     }
 
-    // 視聴統計ダッシュボードシート（常駐 visible 契約）
+    // 視聴統計ダッシュボードシート（常駐 visible 契約・ストーリー表示中は背後へ退避）
     PlaybackStatsSheet(
-        visible = isStatsSheetVisible && !isInPip,
+        visible = isStatsSheetVisible && !isStatsStoryVisible && !isInPip,
         onDismissRequest = onDismissStatsSheet,
         onPlayVideo = onPlayVideoFromStats,
         onSearchTag = onSearchTagFromStats,
         onOpenUser = onOpenUserFromStats,
+        onOpenStory = onOpenStatsStory,
     )
 }

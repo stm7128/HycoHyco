@@ -38,6 +38,7 @@ import com.github.stm7128.hycohyco.ui.settings.LoginSheet
 import com.github.stm7128.hycohyco.ui.settings.SettingsScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsStoryOverlay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -83,33 +84,22 @@ fun MainShellScreen(
     var isFullscreen by remember { mutableStateOf(false) }
     var isGlobalLoginSheetVisible by remember { mutableStateOf(false) }
     var isStatsSheetVisible by remember { mutableStateOf(false) }
+    var isStatsStoryVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(isInPip) { if (isInPip) { isStatsStoryVisible = false; isStatsSheetVisible = false } }
     val shellAuthRepository: AuthRepository = koinInject()
     val activity = context as? Activity
     val isPortraitVideo = playerUiState.videoDetail?.isPortraitVideo == true
 
     val toggleFullscreen: () -> Unit = {
-        val next = !isFullscreen
-        isFullscreen = next
-        applyFullscreenSystemState(activity, next, isPortraitVideo)
+        val next = !isFullscreen; isFullscreen = next; applyFullscreenSystemState(activity, next, isPortraitVideo)
     }
-
-    LaunchedEffect(isFullscreen, isPortraitVideo) {
-        if (isFullscreen) {
-            applyFullscreenSystemState(activity, true, isPortraitVideo)
-        }
-    }
+    LaunchedEffect(isFullscreen, isPortraitVideo) { if (isFullscreen) applyFullscreenSystemState(activity, true, isPortraitVideo) }
     LaunchedEffect(playerUiState.displayMode) {
         if (playerUiState.displayMode != PlayerDisplayMode.EXPANDED && isFullscreen) {
-            isFullscreen = false
-            applyFullscreenSystemState(activity, false, false)
+            isFullscreen = false; applyFullscreenSystemState(activity, false, false)
         }
     }
-
-    LaunchedEffect(showShortsBottomTab, selectedTab) {
-        if (!showShortsBottomTab && selectedTab == MainTab.SHORTS) {
-            onSelectTab(MainTab.HOME)
-        }
-    }
+    LaunchedEffect(showShortsBottomTab, selectedTab) { if (!showShortsBottomTab && selectedTab == MainTab.SHORTS) onSelectTab(MainTab.HOME) }
     LaunchedEffect(selectedTab, shortsUiState.isActiveOverlay) {
         if (!shortsUiState.isActiveOverlay) {
             if (selectedTab == MainTab.SHORTS) {
@@ -244,7 +234,7 @@ fun MainShellScreen(
                             onOpenShort = actions.openShort,
                             onOpenPlaybackStats = { isStatsSheetVisible = true },
                             externalOverlayActive = playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
-                                shortsUiState.isActiveOverlay || isStatsSheetVisible ||
+                                shortsUiState.isActiveOverlay || isStatsSheetVisible || isStatsStoryVisible ||
                                 openedUserId != null || openedMylistId != null || openedSeriesId != null,
                             contentPadding = innerPadding
                         )
@@ -267,10 +257,12 @@ fun MainShellScreen(
             openedSeriesId = openedSeriesId, onCloseSeries = onCloseSeries,
             onPlayVideoFromSeries = { id -> actions.playStandardOrShort(id, null, false) },
             onPlayCollectionFromSeries = actions.playCollectionItem,
-            isStatsSheetVisible = isStatsSheetVisible, onDismissStatsSheet = { isStatsSheetVisible = false },
-            onPlayVideoFromStats = { id -> isStatsSheetVisible = false; actions.playStandardOrShort(id, null, false) },
-            onSearchTagFromStats = { tag -> isStatsSheetVisible = false; actions.searchVideoTag(tag) },
-            onOpenUserFromStats = { userId -> isStatsSheetVisible = false; onOpenUserPage(userId) },
+            isStatsSheetVisible = isStatsSheetVisible, isStatsStoryVisible = isStatsStoryVisible,
+            onDismissStatsSheet = { isStatsStoryVisible = false; isStatsSheetVisible = false },
+            onOpenStatsStory = { isStatsStoryVisible = true },
+            onPlayVideoFromStats = { id -> isStatsStoryVisible = false; isStatsSheetVisible = false; actions.playStandardOrShort(id, null, false) },
+            onSearchTagFromStats = { tag -> isStatsStoryVisible = false; isStatsSheetVisible = false; actions.searchVideoTag(tag) },
+            onOpenUserFromStats = { userId -> isStatsStoryVisible = false; isStatsSheetVisible = false; onOpenUserPage(userId) },
         )
 
         HycoDarkThemeScope(enabled = isFullscreen) {
@@ -284,6 +276,11 @@ fun MainShellScreen(
                 onOpenSeries = onOpenSeries, context = context
             )
         }
+        PlaybackStatsStoryOverlay(
+            visible = isStatsStoryVisible && !isInPip,
+            onDismissRequest = { isStatsStoryVisible = false },
+            onReplayVideo = { id -> isStatsStoryVisible = false; isStatsSheetVisible = false; actions.playStandardOrShort(id, null, false) },
+        )
         LoginSheet(
             visible = isGlobalLoginSheetVisible,
             authRepository = shellAuthRepository,
