@@ -45,7 +45,7 @@ import org.junit.Test
 class SharedEnginePlaybackSwitchTest {
 
     private class RecordingEngine : TestPlaybackEngine() {
-        val ops = mutableListOf<String>()
+        val ops = java.util.concurrent.CopyOnWriteArrayList<String>()
         override fun prepareAndPlay(
             session: VideoStreamSession,
             title: String,
@@ -126,7 +126,11 @@ class SharedEnginePlaybackSwitchTest {
         shortsVm.openShortById("ss1", context = null)
         withContext(Dispatchers.Default) {
             withTimeout(WAIT_TIMEOUT_MS) {
-                while (shortsVm.uiState.value.activeDetail?.id != "ss1" || shortsVm.uiState.value.isLoadingCurrentVideo) {
+                while (
+                    shortsVm.uiState.value.activeDetail?.id != "ss1" ||
+                    shortsVm.uiState.value.isLoadingCurrentVideo ||
+                    engine.lastPreparedVideoId != "ss1"
+                ) {
                     kotlinx.coroutines.yield()
                 }
             }

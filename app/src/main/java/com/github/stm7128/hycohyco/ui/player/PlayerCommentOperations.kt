@@ -167,6 +167,7 @@ private fun PlayerViewModel.rollbackComment(
         val restored = current.comments.filterNot { it.id == tempId }
         current.copy(
             comments = restored,
+            danmakuRenderItems = current.danmakuRenderItems.filterNot { it.comment.id == tempId },
             isCommentSubmitting = false,
             userFeedbackMessage = errorMsg,
         )

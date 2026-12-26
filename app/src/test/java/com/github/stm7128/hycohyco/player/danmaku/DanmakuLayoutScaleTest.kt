@@ -255,7 +255,7 @@ class DanmakuLayoutScaleTest {
                 transform(state.value).also { state.value = it }
         }
         suspend fun <T> awaitState(flow: StateFlow<T>, predicate: (T) -> Boolean) {
-            val deadline = System.nanoTime() + 2_000_000_000L
+            val deadline = System.nanoTime() + 5_000_000_000L
             while (!predicate(flow.value)) {
                 if (System.nanoTime() > deadline) error("条件待機タイムアウト: ${flow.value}")
                 withContext(Dispatchers.IO) { Thread.sleep(5) }

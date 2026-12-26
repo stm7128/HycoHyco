@@ -19,17 +19,17 @@ internal open class TestPlaybackEngine(
     private val statsBridge: PlaybackStatsPlaybackBridge? = null,
 ) : PlaybackEngine {
     override val playbackState = MutableStateFlow(initialState)
-    private var repeatOneState: Boolean = false
+    @Volatile private var repeatOneState: Boolean = false
     override val isRepeatOne: Boolean get() = repeatOneState
-    override var currentPlaybackSpeed: Float = 1.0f
+    @Volatile override var currentPlaybackSpeed: Float = 1.0f
     override val currentPositionMs: Long get() = if (isTransitioning) 0L else livePositionMs
     override val durationMs: Long get() = if (isTransitioning) 0L else liveDurationMs
-    override var shouldPlayWhenReady: Boolean = true
-    override var isTransitioning: Boolean = false
-    var lastTransitionToken: Long? = null
-    var lastAbortedToken: Long? = null
-    var lastPreparedVideoId: String? = null
-    var prepareInvocationCount: Int = 0
+    @Volatile override var shouldPlayWhenReady: Boolean = true
+    @Volatile override var isTransitioning: Boolean = false
+    @Volatile var lastTransitionToken: Long? = null
+    @Volatile var lastAbortedToken: Long? = null
+    @Volatile var lastPreparedVideoId: String? = null
+    @Volatile var prepareInvocationCount: Int = 0
     private val externalStopHandlers = IdentityHashMap<Any, (ExternalStopSnapshot) -> Unit>()
 
     override fun ensurePlaybackServiceStarted(): Boolean = true

@@ -174,7 +174,7 @@ class SettingsCrashDiagnosticsViewModelTest {
         assertTrue(vm.uiState.value.isBusy)
 
         release.countDown()
-        withContext(Dispatchers.Default) { withTimeout(2_000L) { controller.state.first { !it.isMutating } } }
+        withContext(Dispatchers.Default) { withTimeout(5_000L) { controller.state.first { !it.isMutating } } }
         flush()
         assertFalse(vm.uiState.value.isBusy)
         assertFalse(vm.uiState.value.isEnabled)

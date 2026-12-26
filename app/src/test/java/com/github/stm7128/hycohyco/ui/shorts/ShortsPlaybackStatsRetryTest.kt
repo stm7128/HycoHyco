@@ -53,8 +53,9 @@ class ShortsPlaybackStatsRetryTest {
         private val recorder: PlaybackStatsRecorder,
     ) : TestPlaybackEngine(initialState = PlaybackState.Idle) {
         private val bridge = PlaybackStatsPlaybackBridge(recorder)
-        var preservingStops = 0
-        var closingStops = 0
+        val completedPrepareCount = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile var preservingStops = 0
+        @Volatile var closingStops = 0
 
         override fun prepareAndPlay(
             session: VideoStreamSession,
@@ -73,6 +74,7 @@ class ShortsPlaybackStatsRetryTest {
                 bridge.prepareVideo(session.videoId, 0L, initialPositionMs)
                 bridge.onPlayingChanged(true)
                 playbackState.value = PlaybackState.Ready(true, initialPositionMs, liveDurationMs, initialPositionMs)
+                completedPrepareCount.incrementAndGet()
             }
             return prepared
         }
@@ -156,7 +158,7 @@ class ShortsPlaybackStatsRetryTest {
                 while (
                     h.vm.uiState.value.activeDetail?.id != "ss1" ||
                     h.vm.uiState.value.isLoadingCurrentVideo ||
-                    h.engine.prepareInvocationCount < expectedPrepareCount
+                    h.engine.completedPrepareCount.get() < expectedPrepareCount
                 ) {
                     kotlinx.coroutines.yield()
                 }

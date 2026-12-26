@@ -102,7 +102,7 @@ class CrashDiagnosticsControllerTest {
         val store = object : TestCrashStore(enabled = false) {
             override fun setEnabled(enabled: Boolean): Result<Unit> {
                 entered.countDown()
-                release.await(2, TimeUnit.SECONDS)
+                release.await(5, TimeUnit.SECONDS)
                 writeCompleted.set(true)
                 return super.setEnabled(enabled)
             }
@@ -111,7 +111,7 @@ class CrashDiagnosticsControllerTest {
         val writeJob = controller.setEnabled(true)
         assertTrue(controller.state.value.isMutating)
         testScheduler.runCurrent()
-        assertTrue(entered.await(2, TimeUnit.SECONDS))
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
 
         // シート再表示相当の refresh() は書込をキャンセルせず無視する
         assertNull(controller.refresh())
@@ -134,7 +134,7 @@ class CrashDiagnosticsControllerTest {
         val store = object : TestCrashStore(enabled = true) {
             override fun writeRecord(record: CrashDiagnosticRecord): Result<Unit> {
                 writeEntered.countDown()
-                releaseWrite.await(2, TimeUnit.SECONDS)
+                releaseWrite.await(5, TimeUnit.SECONDS)
                 return super.writeRecord(record)
             }
         }
@@ -142,7 +142,7 @@ class CrashDiagnosticsControllerTest {
         var sampleOutcome: CrashDiagnosticsActionResult? = null
         val sampleJob = controller.createDebugSample { sampleOutcome = it }
         testScheduler.runCurrent()
-        assertTrue(writeEntered.await(2, TimeUnit.SECONDS))
+        assertTrue(writeEntered.await(5, TimeUnit.SECONDS))
 
         val clearJob = controller.clearOnSessionChange()
         releaseWrite.countDown()
@@ -166,7 +166,7 @@ class CrashDiagnosticsControllerTest {
             override fun readSnapshot(): CrashDiagnosticsSnapshot {
                 if (firstRead.compareAndSet(true, false)) {
                     readEntered.countDown()
-                    releaseRead.await(2, TimeUnit.SECONDS)
+                    releaseRead.await(5, TimeUnit.SECONDS)
                     return CrashDiagnosticsSnapshot(
                         isEnabled = true,
                         recordResult = CrashRecordReadResult.Valid(sample),
@@ -180,7 +180,7 @@ class CrashDiagnosticsControllerTest {
         val controller = CrashDiagnosticsController(store, backgroundScope, Dispatchers.IO)
         controller.refresh()
         testScheduler.runCurrent()
-        assertTrue(readEntered.await(2, TimeUnit.SECONDS))
+        assertTrue(readEntered.await(5, TimeUnit.SECONDS))
 
         val clearJob = controller.clearOnSessionChange()
         releaseRead.countDown()

@@ -56,7 +56,7 @@ class ShortsPageRaceAndCacheTest {
     private fun createHarness(testScheduler: kotlinx.coroutines.test.TestCoroutineScheduler, failHistory: Boolean = false): Harness {
         val vmScope = kotlinx.coroutines.CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
         val authFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
-        val savedIds = mutableListOf<String>()
+        val savedIds = java.util.concurrent.CopyOnWriteArrayList<String>()
         val repo = RaceShortRepo()
         val engine = TestPlaybackEngine()
         val lib = object : LibraryRepository by Fixtures.RaceLibraryRepo() {
@@ -106,7 +106,12 @@ class ShortsPageRaceAndCacheTest {
             h.vm.openShortById("ssA", context = null, initialQueue = queue)
             h.vm.onPageSettled(1, context = null)
             h.vm.onPageSettled(2, context = null)
-            awaitWallTime { h.vm.uiState.value.activeDetail?.id == "ssC" && !h.vm.uiState.value.isLoadingCurrentVideo }
+            awaitWallTime {
+                h.vm.uiState.value.activeDetail?.id == "ssC" &&
+                    !h.vm.uiState.value.isLoadingCurrentVideo &&
+                    h.engine.lastPreparedVideoId == "ssC" &&
+                    h.savedHistoryIds.isNotEmpty()
+            }
             runCurrent()
 
             assertEquals("ssC", h.vm.uiState.value.activeDetail?.id)
@@ -156,7 +161,12 @@ class ShortsPageRaceAndCacheTest {
             h.repo.detailGates["ss3"] = stalePrefetch
             h.repo.useNonCancellable = true
             h.vm.onPageSettled(1, context = null)
-            awaitWallTime { h.vm.uiState.value.activeDetail?.id == "ss2" && !h.vm.uiState.value.isLoadingCurrentVideo }
+            awaitWallTime {
+                h.vm.uiState.value.activeDetail?.id == "ss2" &&
+                    !h.vm.uiState.value.isLoadingCurrentVideo &&
+                    h.repo.prefetchEntered.isCompleted &&
+                    h.vm.prefetchJobs["ss3"] != null
+            }
             assertEquals("ss2", h.vm.uiState.value.activeDetail?.id)
             assertEquals(1, h.repo.detailCallsById("ss2"))
 
@@ -219,8 +229,8 @@ class ShortsPageRaceAndCacheTest {
         val detailGates = mutableMapOf<String, CompletableDeferred<Result<VideoDetail>>>()
         val commentGates = mutableMapOf<String, CompletableDeferred<Result<List<CommentItem>>>>()
         val commentsById = mutableMapOf<String, List<CommentItem>>()
-        private val detailCounts = mutableMapOf<String, Int>()
-        var detailCalls = 0
+        private val detailCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        @Volatile var detailCalls = 0
         var useNonCancellable = false
         val prefetchEntered = CompletableDeferred<Unit>()
         val prefetchReturned = CompletableDeferred<Unit>()

@@ -223,7 +223,7 @@ class OfflineDownloadRecoveryTest {
         assertEquals(expectedKeys, w2.await().getOrThrow())
 
         // syncMutex 直列化確認: 2つの同期要求が同時に confirmQueueSync 内へ入らない
-        val batchDb = linkedMapOf<String, DownloadedVideoItem>()
+        val batchDb = java.util.concurrent.ConcurrentHashMap<String, DownloadedVideoItem>()
         val batchRepo = object : DownloadRepository by unusedProxy() {
             override fun getAllDownloads() = MutableStateFlow(batchDb.values.toList())
             override fun getDownload(videoId: String) = batchDb[videoId]
