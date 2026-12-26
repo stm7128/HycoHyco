@@ -1,5 +1,5 @@
 (() => {
-  // 1. ライト／ダークテーマ切替（OS 既定を追従し、手動切替時のみ session 記憶）
+  // 1. ライト／ダークテーマ切替（OS 既定を追従し、手動切替時のみ記憶）
   const root = document.documentElement;
   const themeBtn = document.getElementById("themeToggle");
   const savedTheme = localStorage.getItem("hyco_site_theme");
@@ -17,22 +17,28 @@
     });
   }
 
-  // 2. スクリーンショットギャラリーのタブ切替
-  const tabButtons = document.querySelectorAll("[data-gallery-tab]");
-  const panels = document.querySelectorAll("[data-gallery-panel]");
-  tabButtons.forEach((btn) => {
+  // 2. ヒーロー内スクリーンショット切替
+  const previewButtons = document.querySelectorAll("[data-preview-btn]");
+  const previewImg = document.getElementById("previewImg");
+  const previewCap = document.getElementById("previewCap");
+  const previewTrigger = document.getElementById("previewTrigger");
+  previewButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.getAttribute("data-gallery-tab");
-      tabButtons.forEach((b) => {
+      const src = btn.getAttribute("data-src");
+      const cap = btn.getAttribute("data-cap") || "";
+      if (!src || !previewImg) return;
+      previewButtons.forEach((b) => {
         const active = b === btn;
         b.classList.toggle("is-active", active);
         b.setAttribute("aria-selected", String(active));
       });
-      panels.forEach((panel) => {
-        const show = panel.getAttribute("data-gallery-panel") === target;
-        panel.hidden = !show;
-        panel.classList.toggle("is-active", show);
-      });
+      previewImg.src = src;
+      previewImg.alt = cap;
+      if (previewCap) previewCap.textContent = cap;
+      if (previewTrigger) {
+        previewTrigger.setAttribute("data-src", src);
+        previewTrigger.setAttribute("data-caption", cap);
+      }
     });
   });
 
@@ -61,7 +67,7 @@
       lightboxCaption.textContent = caption;
       lightbox.hidden = false;
       document.body.style.overflow = "hidden";
-      const closeBtn = lightbox.querySelector(".lightbox-close");
+      const closeBtn = lightbox.querySelector(".lb-close");
       if (closeBtn) closeBtn.focus();
     });
   });
@@ -92,15 +98,17 @@
   }
 
   // 5. GitHub Releases API から最新タグ名のみ軽量補完（失敗時は静的テキストを維持）
-  const versionLabel = document.getElementById("latestVersionLabel");
-  if (versionLabel) {
+  const versionNodes = document.querySelectorAll("[data-latest-version]");
+  if (versionNodes.length > 0) {
     fetch("https://api.github.com/repos/stm7128/HycoHyco/releases/latest", {
       headers: { Accept: "application/vnd.github+json" },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && typeof data.tag_name === "string" && /^v[0-9]+\.[0-9]+\.[0-9]+/.test(data.tag_name)) {
-          versionLabel.textContent = data.tag_name;
+          versionNodes.forEach((node) => {
+            node.textContent = data.tag_name;
+          });
         }
       })
       .catch(() => {});
