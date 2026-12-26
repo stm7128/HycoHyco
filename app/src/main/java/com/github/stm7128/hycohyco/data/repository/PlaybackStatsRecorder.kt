@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsClockSample
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsTracker
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsVideoMeta
 import com.github.stm7128.hycohyco.domain.repository.PlaybackStatsStore
 import com.github.stm7128.hycohyco.util.safeLogW
 import java.time.ZoneId
@@ -99,6 +100,35 @@ class PlaybackStatsRecorder(
     fun scheduleSave() {
         scope.launch {
             flushPendingDeltas()
+        }
+    }
+
+    /** 動画メタデータを非同期で非破壊保存する。再生を止めず、キャンセルは再送出、例外はログのみ。 */
+    fun recordVideoMeta(meta: PlaybackStatsVideoMeta) {
+        val videoId = meta.videoId.trim()
+        if (videoId.isEmpty()) return
+        val normalized = meta.copy(
+            videoId = videoId,
+            updatedAt = if (meta.updatedAt > 0L) meta.updatedAt else wallClockMs(),
+        )
+        scope.launch {
+            persistVideoMeta(normalized)
+        }
+    }
+
+    /** 動画メタデータを統計保存・削除と直列化して永続化する。 */
+    suspend fun persistVideoMeta(meta: PlaybackStatsVideoMeta) {
+        persistMutex.withLock {
+            try {
+                withContext(NonCancellable + ioDispatcher) {
+                    store.upsertVideoMeta(meta)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW(TAG, "視聴統計の動画メタデータ保存に失敗しました: videoId=${meta.videoId}", e)
+            }
+            currentCoroutineContext().ensureActive()
         }
     }
 

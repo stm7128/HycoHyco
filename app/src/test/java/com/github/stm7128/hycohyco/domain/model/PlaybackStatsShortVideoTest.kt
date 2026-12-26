@@ -25,7 +25,7 @@ class PlaybackStatsShortVideoTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smShort", 3_000L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smShort", 3_000L, 1, hour = 12)),
             deltas,
         )
     }
@@ -43,7 +43,7 @@ class PlaybackStatsShortVideoTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smLoop", 6_000L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smLoop", 6_000L, 1, hour = 12)),
             deltas,
         )
     }
@@ -74,8 +74,8 @@ class PlaybackStatsShortVideoTest {
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smSeek", 300L, 0),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smMid", 1_000L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smSeek", 300L, 0, hour = 12),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smMid", 1_000L, 0, hour = 12),
             ),
             deltas,
         )
@@ -91,7 +91,7 @@ class PlaybackStatsShortVideoTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm5s", 2_000L, 0)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm5s", 2_000L, 0, hour = 12)),
             deltas,
         )
     }
@@ -107,7 +107,7 @@ class PlaybackStatsShortVideoTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smLate", 3_500L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smLate", 3_500L, 1, hour = 12)),
             deltas,
         )
     }
@@ -140,9 +140,9 @@ class PlaybackStatsShortVideoTest {
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinySeek", 20L, 0),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyStart", 50L, 0),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyFull", 200L, 1),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinySeek", 20L, 0, hour = 12),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyStart", 50L, 0, hour = 12),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyFull", 200L, 1, hour = 12),
             ),
             deltas,
         )
@@ -165,7 +165,7 @@ class PlaybackStatsShortVideoTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyLate", 10L, 0)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smTinyLate", 10L, 0, hour = 12)),
             deltas,
         )
     }

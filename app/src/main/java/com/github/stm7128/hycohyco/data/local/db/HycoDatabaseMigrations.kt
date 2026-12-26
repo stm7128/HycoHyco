@@ -12,6 +12,7 @@ object HycoDatabaseMigrations {
     const val TABLE_PLAYLIST_ITEMS = "playlist_items"
     const val TABLE_SEARCH_HISTORY = "search_history"
     const val TABLE_PLAYBACK_STATS_DAILY = PlaybackStatsDao.TABLE_NAME
+    const val TABLE_PLAYBACK_STATS_VIDEO_META = PlaybackStatsVideoMetaDao.TABLE_NAME
 
     fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -66,6 +67,7 @@ object HycoDatabaseMigrations {
         DownloadDao.createTable(db)
         WatchHistorySyncSchema.createTables(db)
         PlaybackStatsDao.createTable(db)
+        PlaybackStatsVideoMetaDao.createTable(db)
     }
 
     fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -115,6 +117,13 @@ object HycoDatabaseMigrations {
         }
         if (oldVersion < 9 && newVersion >= 9) {
             PlaybackStatsDao.createTable(db)
+        }
+        if (oldVersion < 10 && newVersion >= 10) {
+            if (oldVersion >= 9) {
+                PlaybackStatsDao.migrateFromV9(db)
+            } else {
+                PlaybackStatsVideoMetaDao.createTable(db)
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
 import com.github.stm7128.hycohyco.domain.model.DownloadType
 import com.github.stm7128.hycohyco.domain.model.feedbackMessage
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -49,6 +50,7 @@ class PlayerViewModel(
     private val onClearedSaveScope: CoroutineScope? = null,
     internal val isWifiConnected: (() -> Boolean)? = null,
     internal val playbackQueueBridge: PlaybackQueueBridge? = null,
+    internal val playbackStatsRecorder: PlaybackStatsRecorder? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope

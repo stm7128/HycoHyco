@@ -110,6 +110,7 @@ class BackupManager(
         val historyToImport = if (sections.watchHistory) validatedRoot.watchHistory else emptyList()
         val searchesToImport = if (sections.searchHistory) validatedRoot.searchHistory else emptyList()
         val playbackStatsToImport = if (sections.playbackStats) validatedRoot.playbackStats else emptyList()
+        val playbackStatsMetaToImport = if (sections.playbackStats) validatedRoot.playbackStatsVideoMeta else emptyList()
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
                     themePreferences = themePreferences,
@@ -126,6 +127,7 @@ class BackupManager(
                         historyToImport,
                         searchesToImport,
                         playbackStatsToImport,
+                        playbackStatsMetaToImport,
                     )
                 } catch (ce: CancellationException) {
                     withContext(NonCancellable) { runCatching { snapshot.rollback() } }
@@ -231,6 +233,7 @@ class BackupManager(
         }
 
         val playbackStats = playbackStatsDao.getAllForBackup()
+        val playbackStatsVideoMeta = playbackStatsDao.getAllVideoMetasForBackup()
         val layout = theme.homeTabLayout
         return BackupRootDto(
             version = 1,
@@ -276,6 +279,7 @@ class BackupManager(
             playlists = playlists,
             watchHistory = history,
             playbackStats = playbackStats,
+            playbackStatsVideoMeta = playbackStatsVideoMeta,
         )
     }
 }

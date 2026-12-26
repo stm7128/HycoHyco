@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
+import com.github.stm7128.hycohyco.domain.model.toPlaybackStatsVideoMeta
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
@@ -140,6 +141,7 @@ internal fun ShortsViewModel.loadPageInternal(
             thumbnailUrl = detail.thumbnailUrl,
         )
         saveHistoryIfNeeded(detail)
+        playbackStatsRecorder?.recordVideoMeta(detail.toPlaybackStatsVideoMeta())
         refreshOwnerFollowState(detail.ownerId, detail.id, targetGeneration)
         enrichTagsWithNicodic(detail.id, detail.tags)
         prefetchNextShort(index + 1, context)

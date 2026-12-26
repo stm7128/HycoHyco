@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.backup
 
+import com.github.stm7128.hycohyco.domain.model.PLAYBACK_STATS_UNKNOWN_HOUR
 import kotlinx.serialization.Serializable
 
 /**
@@ -36,6 +37,9 @@ data class BackupRootDto(
 
     /** 日別再生統計一覧 */
     val playbackStats: List<BackupPlaybackStatsDto> = emptyList(),
+
+    /** 視聴統計用の動画メタデータ一覧 */
+    val playbackStatsVideoMeta: List<BackupPlaybackStatsVideoMetaDto> = emptyList(),
 )
 
 @Serializable
@@ -137,6 +141,7 @@ data class BackupPlaybackStatsDto(
     val videoId: String = "",
     val watchDurationMs: Long = 0L,
     val playCount: Int = 0,
+    val watchHour: Int = PLAYBACK_STATS_UNKNOWN_HOUR,
 )
 
 /**

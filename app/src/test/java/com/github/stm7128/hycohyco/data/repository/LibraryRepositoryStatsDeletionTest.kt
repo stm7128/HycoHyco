@@ -129,7 +129,7 @@ class LibraryRepositoryStatsDeletionTest {
             wall[0] += 2_000L
             recorder.flushPendingDeltas()
             assertEquals(
-                listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smFail", 5_000L, 1))),
+                listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smFail", 5_000L, 1, hour = 12))),
                 store.added,
             )
         } finally {
@@ -183,7 +183,7 @@ class LibraryRepositoryStatsDeletionTest {
             runCurrent()
             saveJob.join()
             assertEquals(
-                listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smCancel", 3_000L, 0))),
+                listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smCancel", 3_000L, 0, hour = 12))),
                 store.added,
             )
         } finally {

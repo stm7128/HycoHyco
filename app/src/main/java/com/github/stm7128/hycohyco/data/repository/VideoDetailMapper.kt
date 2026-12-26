@@ -81,6 +81,11 @@ object VideoDetailMapper {
 
         val tagRoot = payload.tag
         val tags = tagRoot?.items.orEmpty().mapNotNull { it.toDomainOrNull() }
+        val genre = payload.genre
+            ?.takeUnless { it.isNotSet || it.key.equals("none", ignoreCase = true) }
+            ?.label
+            ?.trim()
+            .orEmpty()
 
         return VideoDetail(
             id = videoDto.id,
@@ -118,7 +123,8 @@ object VideoDetailMapper {
             isTagEditable = tagRoot?.edit?.isEditable ?: false,
             tagUneditableReason = tagRoot?.edit?.uneditableReason?.takeIf { it.isNotBlank() },
             tagEditKey = tagRoot?.edit?.editKey?.takeIf { it.isNotBlank() },
-            isOwner = videoDto.viewer?.isOwner ?: false
+            isOwner = videoDto.viewer?.isOwner ?: false,
+            genre = genre,
         )
     }
 }

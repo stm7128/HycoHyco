@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
+import com.github.stm7128.hycohyco.data.repository.PlaybackStatsRecorder
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
@@ -46,6 +47,7 @@ class ShortsViewModel(
     internal val commentDraftStore: CommentDraftStore = CommentDraftStore(),
     requestScope: CoroutineScope? = null,
     internal val playbackQueueBridge: PlaybackQueueBridge? = null,
+    internal val playbackStatsRecorder: PlaybackStatsRecorder? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope

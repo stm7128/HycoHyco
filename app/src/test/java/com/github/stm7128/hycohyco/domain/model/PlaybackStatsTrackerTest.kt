@@ -27,7 +27,7 @@ class PlaybackStatsTrackerTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm1", 10_000L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm1", 10_000L, 1, hour = 12)),
             deltas,
         )
     }
@@ -42,7 +42,7 @@ class PlaybackStatsTrackerTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm2", 2_000L, 0)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm2", 2_000L, 0, hour = 12)),
             deltas,
         )
     }
@@ -62,7 +62,7 @@ class PlaybackStatsTrackerTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm3", 15_000L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "sm3", 15_000L, 1, hour = 12)),
             deltas,
         )
     }
@@ -90,8 +90,8 @@ class PlaybackStatsTrackerTest {
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 15_000L, 3),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smB", 2_000L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 15_000L, 3, hour = 12),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smB", 2_000L, 0, hour = 12),
             ),
             deltas,
         )
@@ -110,7 +110,7 @@ class PlaybackStatsTrackerTest {
 
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smPrev", 3_000L, 0)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smPrev", 3_000L, 0, hour = 12)),
             deltas,
         )
     }
@@ -127,8 +127,8 @@ class PlaybackStatsTrackerTest {
         val nextDayDeltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smNextDay", 3_000L, 0),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smNextDay", 2_000L, 1),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smNextDay", 3_000L, 0, hour = 23),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smNextDay", 2_000L, 1, hour = 0),
             ),
             nextDayDeltas,
         )
@@ -141,8 +141,8 @@ class PlaybackStatsTrackerTest {
         val prevDayDeltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smPrevDay", 6_000L, 1),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smPrevDay", 4_000L, 0),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smPrevDay", 6_000L, 1, hour = 23),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smPrevDay", 4_000L, 0, hour = 0),
             ),
             prevDayDeltas,
         )
@@ -179,7 +179,7 @@ class PlaybackStatsTrackerTest {
         tracker.restorePendingDeltas(first)
 
         assertEquals(
-            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smRetry", 7_000L, 1)),
+            listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smRetry", 7_000L, 1, hour = 12)),
             tracker.drainPendingDeltas(),
         )
     }
@@ -196,10 +196,85 @@ class PlaybackStatsTrackerTest {
         val deltas = tracker.drainPendingDeltas()
         assertEquals(
             listOf(
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smMidnight", 5_000L, 0),
-                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smMidnight", 0L, 1),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smMidnight", 5_000L, 0, hour = 23),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 23), "smMidnight", 0L, 1, hour = 0),
             ),
             deltas,
         )
+    }
+
+    @Test
+    fun `同一日の1時間境界で視聴時間を分割し再生回数は成立時間帯へ計上する`() {
+        val tracker = tracker()
+        val startWall = epochMs(2026, 12, 22, 13, 59, 57)
+        tracker.openVideo("smHour", 60_000L, PlaybackStatsClockSample(0L, startWall))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(0L, startWall))
+        tracker.onTick(PlaybackStatsClockSample(5_000L, startWall + 5_000L))
+        tracker.closeSession(PlaybackStatsClockSample(5_000L, startWall + 5_000L))
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smHour", 3_000L, 0, hour = 13),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smHour", 2_000L, 1, hour = 14),
+            ),
+            tracker.drainPendingDeltas(),
+        )
+
+        val exactStart = epochMs(2026, 12, 22, 13, 59, 55)
+        tracker.openVideo("smHourExact", 60_000L, PlaybackStatsClockSample(10_000L, exactStart))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(10_000L, exactStart))
+        tracker.onTick(PlaybackStatsClockSample(15_000L, exactStart + 5_000L))
+        tracker.closeSession(PlaybackStatsClockSample(15_000L, exactStart + 5_000L))
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smHourExact", 5_000L, 0, hour = 13),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smHourExact", 0L, 1, hour = 14),
+            ),
+            tracker.drainPendingDeltas(),
+        )
+    }
+
+    @Test
+    fun `複数時間にまたがる視聴とサマータイム切替でも負値や重複なく分割する`() {
+        val tracker = tracker()
+        val startWall = epochMs(2026, 12, 22, 10, 30, 0)
+        val totalMs = 2L * 3_600_000L
+        tracker.openVideo("smSpan", totalMs, PlaybackStatsClockSample(0L, startWall))
+        tracker.onPlayingChanged(true, PlaybackStatsClockSample(0L, startWall))
+        tracker.onTick(PlaybackStatsClockSample(totalMs, startWall + totalMs))
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smSpan", 1_800_000L, 1, hour = 10),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smSpan", 3_600_000L, 0, hour = 11),
+                PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smSpan", 1_800_000L, 0, hour = 12),
+            ),
+            tracker.drainPendingDeltas(),
+        )
+
+        val ny = ZoneId.of("America/New_York")
+        val dstTracker = PlaybackStatsTracker(zoneIdProvider = { ny })
+        // 夏時間開始: 01:59:55 EST -> +10s -> 03:00:05 EDT
+        val springStart = LocalDateTime.of(2026, 3, 8, 1, 59, 55).atZone(ny).toInstant().toEpochMilli()
+        dstTracker.openVideo("smSpring", 60_000L, PlaybackStatsClockSample(0L, springStart))
+        dstTracker.onPlayingChanged(true, PlaybackStatsClockSample(0L, springStart))
+        dstTracker.onTick(PlaybackStatsClockSample(10_000L, springStart + 10_000L))
+        dstTracker.closeSession(PlaybackStatsClockSample(10_000L, springStart + 10_000L))
+        assertEquals(
+            listOf(
+                PlaybackStatsDelta(LocalDate.of(2026, 3, 8), "smSpring", 5_000L, 0, hour = 1),
+                PlaybackStatsDelta(LocalDate.of(2026, 3, 8), "smSpring", 5_000L, 1, hour = 3),
+            ),
+            dstTracker.drainPendingDeltas(),
+        )
+
+        // 夏時間終了: 01:59:55 EDT -> +10s -> 01:00:05 EST
+        val fallStart = LocalDateTime.of(2026, 11, 1, 1, 59, 55).atZone(ny).toInstant().toEpochMilli() - 3_600_000L
+        dstTracker.openVideo("smFall", 60_000L, PlaybackStatsClockSample(20_000L, fallStart))
+        dstTracker.onPlayingChanged(true, PlaybackStatsClockSample(20_000L, fallStart))
+        dstTracker.onTick(PlaybackStatsClockSample(30_000L, fallStart + 10_000L))
+        dstTracker.closeSession(PlaybackStatsClockSample(30_000L, fallStart + 10_000L))
+        val fallDeltas = dstTracker.drainPendingDeltas()
+        assertEquals(10_000L, fallDeltas.sumOf { it.watchDurationMs })
+        assertEquals(1, fallDeltas.sumOf { it.playCount })
+        assertTrue(fallDeltas.all { it.watchDurationMs >= 0L })
     }
 }

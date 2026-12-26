@@ -94,8 +94,8 @@ class PlaybackStatsRecorderTest {
         store: FakeStore = FakeStore(),
     ): Harness = Harness(store, scope, dispatcher, tokyo, baseWall)
 
-    private fun delta(date: LocalDate, videoId: String, durationMs: Long, playCount: Int) =
-        PlaybackStatsDelta(date, videoId, durationMs, playCount)
+    private fun delta(date: LocalDate, videoId: String, durationMs: Long, playCount: Int, hour: Int = 12) =
+        PlaybackStatsDelta(date, videoId, durationMs, playCount, hour)
 
     @Test
     fun `保存失敗時は差分を復元し次の保存機会に再試行する`() = runTest {

@@ -3,19 +3,23 @@ package com.github.stm7128.hycohyco.domain.model
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 /**
- * 再生イベントと時刻から日別・動画別の未保存視聴統計差分を生成する純粋 Kotlin 集計器。
+ * 再生イベントと時刻から日別・時間帯別・動画別の未保存視聴統計差分を生成する純粋 Kotlin 集計器。
  * 呼び出し元が単一スレッドまたは排他制御下で操作する前提。
  */
 class PlaybackStatsTracker(
     private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
-    private data class DailyKey(val date: LocalDate, val videoId: String)
+    private data class DailyHourKey(val date: LocalDate, val hour: Int, val videoId: String)
+
+    private data class DateHourSegment(val date: LocalDate, val hour: Int, val durationMs: Long)
 
     private class MutableDelta(var watchDurationMs: Long = 0L, var playCount: Int = 0)
 
-    private val pendingDeltas = LinkedHashMap<DailyKey, MutableDelta>()
+    private val pendingDeltas = LinkedHashMap<DailyHourKey, MutableDelta>()
 
     private var activeVideoId: String? = null
     private var activeDurationMs: Long = 0L
@@ -160,6 +164,7 @@ class PlaybackStatsTracker(
                     videoId = key.videoId,
                     watchDurationMs = value.watchDurationMs,
                     playCount = value.playCount,
+                    hour = key.hour,
                 )
             }
         }
@@ -175,7 +180,8 @@ class PlaybackStatsTracker(
             val duration = delta.watchDurationMs.coerceAtLeast(0L)
             val count = delta.playCount.coerceAtLeast(0)
             if (duration == 0L && count == 0) return@forEach
-            val entry = pendingDeltas.getOrPut(DailyKey(delta.date, videoId)) { MutableDelta() }
+            val normalizedHour = if (delta.hour in 0..23) delta.hour else PLAYBACK_STATS_UNKNOWN_HOUR
+            val entry = pendingDeltas.getOrPut(DailyHourKey(delta.date, normalizedHour, videoId)) { MutableDelta() }
             entry.watchDurationMs += duration
             entry.playCount += count
         }
@@ -195,23 +201,24 @@ class PlaybackStatsTracker(
 
         lastPlayingSample = sample
         val zoneId = zoneIdProvider()
-        val segments = splitByLocalDate(elapsedMs, sample.wallEpochMs, zoneId)
+        val segments = splitByLocalDateHour(elapsedMs, sample.wallEpochMs, zoneId)
         var cursorEpochMs = sample.wallEpochMs - elapsedMs
-        for ((date, durationMs) in segments) {
-            if (durationMs <= 0L) continue
-            val entry = pendingDeltas.getOrPut(DailyKey(date, videoId)) { MutableDelta() }
-            entry.watchDurationMs += durationMs
+        for (segment in segments) {
+            if (segment.durationMs <= 0L) continue
+            val entry = pendingDeltas.getOrPut(DailyHourKey(segment.date, segment.hour, videoId)) { MutableDelta() }
+            entry.watchDurationMs += segment.durationMs
             val previousPlayedMs = cumulativePlayedMs
-            cumulativePlayedMs += durationMs
+            cumulativePlayedMs += segment.durationMs
             playedSinceShortStartReset = true
             if (!countedInSession && cumulativePlayedMs >= PLAY_COUNT_THRESHOLD_MS) {
                 val msToThreshold = (PLAY_COUNT_THRESHOLD_MS - previousPlayedMs).coerceAtLeast(0L)
-                val thresholdDate = toLocalDate(cursorEpochMs + msToThreshold, zoneId)
-                val countEntry = pendingDeltas.getOrPut(DailyKey(thresholdDate, videoId)) { MutableDelta() }
+                val thresholdZoned = toZonedDateTime(cursorEpochMs + msToThreshold, zoneId)
+                val countKey = DailyHourKey(thresholdZoned.toLocalDate(), thresholdZoned.hour, videoId)
+                val countEntry = pendingDeltas.getOrPut(countKey) { MutableDelta() }
                 countEntry.playCount += 1
                 countedInSession = true
             }
-            cursorEpochMs += durationMs
+            cursorEpochMs += segment.durationMs
         }
     }
 
@@ -221,32 +228,35 @@ class PlaybackStatsTracker(
         val isShortVideo = activeDurationMs in 1L until PLAY_COUNT_THRESHOLD_MS
         if (!isShortVideo || !shortCompletionEligible || !playedSinceShortStartReset) return
 
-        val completionDate = toLocalDate(sample.wallEpochMs, zoneIdProvider())
-        val entry = pendingDeltas.getOrPut(DailyKey(completionDate, videoId)) { MutableDelta() }
+        val completionZoned = toZonedDateTime(sample.wallEpochMs, zoneIdProvider())
+        val key = DailyHourKey(completionZoned.toLocalDate(), completionZoned.hour, videoId)
+        val entry = pendingDeltas.getOrPut(key) { MutableDelta() }
         entry.playCount += 1
         countedInSession = true
     }
 
-    private fun splitByLocalDate(
+    private fun splitByLocalDateHour(
         elapsedMs: Long,
         wallEndEpochMs: Long,
         zoneId: ZoneId,
-    ): List<Pair<LocalDate, Long>> {
-        // 壁時計の急変で経過時間を増減させないため、実経過時間を終端から逆算して日付分割する
+    ): List<DateHourSegment> {
+        // 壁時計の急変やサマータイムでも経過時間を増減・重複させないため、実経過時間を終端から逆算して 1 時間境界で分割する
         var cursorEpochMs = wallEndEpochMs - elapsedMs
         var remainingMs = elapsedMs
-        val segments = ArrayList<Pair<LocalDate, Long>>(2)
+        val segments = ArrayList<DateHourSegment>(2)
         while (remainingMs > 0L) {
-            val date = toLocalDate(cursorEpochMs, zoneId)
-            val nextMidnightEpochMs = date.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val untilMidnightMs = nextMidnightEpochMs - cursorEpochMs
-            if (untilMidnightMs <= 0L || remainingMs <= untilMidnightMs) {
-                segments.add(date to remainingMs)
+            val zoned = toZonedDateTime(cursorEpochMs, zoneId)
+            val date = zoned.toLocalDate()
+            val hour = zoned.hour
+            val nextHourEpochMs = zoned.truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant().toEpochMilli()
+            val untilNextHourMs = nextHourEpochMs - cursorEpochMs
+            if (untilNextHourMs <= 0L || remainingMs <= untilNextHourMs) {
+                segments.add(DateHourSegment(date, hour, remainingMs))
                 break
             }
-            segments.add(date to untilMidnightMs)
-            cursorEpochMs = nextMidnightEpochMs
-            remainingMs -= untilMidnightMs
+            segments.add(DateHourSegment(date, hour, untilNextHourMs))
+            cursorEpochMs = nextHourEpochMs
+            remainingMs -= untilNextHourMs
         }
         return segments
     }
@@ -260,8 +270,8 @@ class PlaybackStatsTracker(
         return positionMs <= toleranceMs
     }
 
-    private fun toLocalDate(epochMs: Long, zoneId: ZoneId): LocalDate =
-        Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate()
+    private fun toZonedDateTime(epochMs: Long, zoneId: ZoneId): ZonedDateTime =
+        Instant.ofEpochMilli(epochMs).atZone(zoneId)
 
     companion object {
         const val PLAY_COUNT_THRESHOLD_MS = 5_000L

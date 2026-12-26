@@ -4,10 +4,13 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.github.stm7128.hycohyco.data.backup.BackupPlaybackStatsDto
+import com.github.stm7128.hycohyco.data.backup.BackupPlaybackStatsVideoMetaDto
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistItemDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
+import com.github.stm7128.hycohyco.domain.model.PLAYBACK_STATS_UNKNOWN_HOUR
+import com.github.stm7128.hycohyco.domain.model.PlaybackStatsVideoMeta
 import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
@@ -22,13 +25,17 @@ internal fun HycoDatabaseHelper.importLibraryBackup(
     watchHistory: List<BackupWatchHistoryDto>,
     searchHistory: List<BackupSearchHistoryDto>,
     playbackStats: List<BackupPlaybackStatsDto> = emptyList(),
+    playbackStatsVideoMeta: List<BackupPlaybackStatsVideoMetaDto> = emptyList(),
 ) {
-    if (playlists.isEmpty() && watchHistory.isEmpty() && searchHistory.isEmpty() && playbackStats.isEmpty()) return
+    if (playlists.isEmpty() && watchHistory.isEmpty() && searchHistory.isEmpty() &&
+        playbackStats.isEmpty() && playbackStatsVideoMeta.isEmpty()
+    ) return
     writableDatabase.transaction {
         importPlaylistsBatch(playlists)
         importWatchHistoryBatch(watchHistory)
         importSearchHistoryBatch(searchHistory)
         importPlaybackStatsBatch(playbackStats)
+        importPlaybackStatsVideoMetaBatch(playbackStatsVideoMeta)
     }
 }
 
@@ -244,22 +251,46 @@ private fun SQLiteDatabase.importPlaybackStatsBatch(items: List<BackupPlaybackSt
         val videoId = item.videoId.trim()
         val durationMs = item.watchDurationMs.coerceAtLeast(0L)
         val playCount = item.playCount.coerceAtLeast(0)
+        if (item.watchHour !in PLAYBACK_STATS_UNKNOWN_HOUR..23) continue
         if (dateText.isEmpty() || videoId.isEmpty() || (durationMs == 0L && playCount == 0)) continue
         // API 26 以降の旧 SQLite 互換のため ON CONFLICT DO UPDATE は使わず、
         // 同一トランザクション内で INSERT OR IGNORE と MAX 統合 UPDATE を実行する。
         execSQL(
             "INSERT OR IGNORE INTO ${PlaybackStatsDao.TABLE_NAME} " +
-                "(${PlaybackStatsDao.COL_WATCH_DATE}, ${PlaybackStatsDao.COL_VIDEO_ID}, " +
+                "(${PlaybackStatsDao.COL_WATCH_DATE}, ${PlaybackStatsDao.COL_WATCH_HOUR}, ${PlaybackStatsDao.COL_VIDEO_ID}, " +
                 "${PlaybackStatsDao.COL_WATCH_DURATION_MS}, ${PlaybackStatsDao.COL_PLAY_COUNT}) " +
-                "VALUES (?, ?, 0, 0)",
-            arrayOf<Any>(dateText, videoId),
+                "VALUES (?, ?, ?, 0, 0)",
+            arrayOf<Any>(dateText, item.watchHour, videoId),
         )
         execSQL(
             "UPDATE ${PlaybackStatsDao.TABLE_NAME} " +
                 "SET ${PlaybackStatsDao.COL_WATCH_DURATION_MS} = MAX(${PlaybackStatsDao.COL_WATCH_DURATION_MS}, ?), " +
                 "${PlaybackStatsDao.COL_PLAY_COUNT} = MAX(${PlaybackStatsDao.COL_PLAY_COUNT}, ?) " +
-                "WHERE ${PlaybackStatsDao.COL_WATCH_DATE} = ? AND ${PlaybackStatsDao.COL_VIDEO_ID} = ?",
-            arrayOf<Any>(durationMs, playCount, dateText, videoId),
+                "WHERE ${PlaybackStatsDao.COL_WATCH_DATE} = ? AND ${PlaybackStatsDao.COL_WATCH_HOUR} = ? AND ${PlaybackStatsDao.COL_VIDEO_ID} = ?",
+            arrayOf<Any>(durationMs, playCount, dateText, item.watchHour, videoId),
+        )
+    }
+}
+
+private fun SQLiteDatabase.importPlaybackStatsVideoMetaBatch(items: List<BackupPlaybackStatsVideoMetaDto>) {
+    for (item in items) {
+        val videoId = item.videoId.trim()
+        if (videoId.isEmpty()) continue
+        PlaybackStatsVideoMetaDao.upsertInTransaction(
+            db = this,
+            meta = PlaybackStatsVideoMeta(
+                videoId = videoId,
+                title = item.title,
+                thumbnailUrl = item.thumbnailUrl,
+                ownerId = item.ownerId,
+                ownerName = item.ownerName,
+                genre = item.genre,
+                tags = item.tags,
+                contentType = item.contentType,
+                durationSec = item.durationSec,
+                updatedAt = item.updatedAt,
+            ),
+            onlyWhenNewer = true,
         )
     }
 }

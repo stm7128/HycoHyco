@@ -33,7 +33,15 @@ data class WatchDataDto(
     val like: WatchLikeDto? = null,
     val series: WatchSeriesDto? = null,
     val baseVideo: WatchBaseVideoDto? = null,
-    val tag: WatchTagRootDto? = null
+    val tag: WatchTagRootDto? = null,
+    val genre: WatchGenreDto? = null,
+)
+
+@Serializable
+data class WatchGenreDto(
+    val key: String = "",
+    val label: String = "",
+    val isNotSet: Boolean = false,
 )
 
 @Serializable

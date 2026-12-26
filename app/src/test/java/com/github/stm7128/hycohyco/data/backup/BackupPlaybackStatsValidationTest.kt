@@ -143,4 +143,98 @@ class BackupPlaybackStatsValidationTest {
         assertEquals(1, statsReport.excludedItemCount)
         assertTrue(statsReport.exclusionReasons.any { it.contains("不正な日付(再生統計):1件") })
     }
+
+    @Test
+    fun `watchHourの検証と時間帯別上限クランプおよび動画メタデータ往復を検証する`() {
+        val rawJson = """
+            {
+              "version": 1,
+              "playbackStats": [
+                {"watchDate":"2026-12-25","watchHour":14,"videoId":"sm9","watchDurationMs":9999999,"playCount":2},
+                {"watchDate":"2026-12-25","watchHour":-1,"videoId":"sm10","watchDurationMs":999999999,"playCount":1},
+                {"watchDate":"2026-12-25","watchHour":-2,"videoId":"sm11","watchDurationMs":1000,"playCount":1},
+                {"watchDate":"2026-12-25","watchHour":24,"videoId":"sm12","watchDurationMs":1000,"playCount":1}
+              ],
+              "playbackStatsVideoMeta": [
+                {
+                  "videoId": "sm9",
+                  "title": "${"あ".repeat(320)}",
+                  "thumbnailUrl": "http://insecure.example/t.jpg",
+                  "ownerId": -5,
+                  "ownerName": "${"投".repeat(120)}",
+                  "genre": "${"ジ".repeat(80)}",
+                  "tags": ["  タグ1  ", "タグ1", "", ${List(25) { "\"${it}_${"タ".repeat(70)}\"" }.joinToString(",")}],
+                  "contentType": "SHORT",
+                  "durationSec": -10,
+                  "updatedAt": -20
+                },
+                {"videoId": "../invalid", "title": "除外対象"}
+              ]
+            }
+        """.trimIndent()
+        val bytes = rawJson.encodeToByteArray()
+        val prepared = decodePreparedBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }
+
+        assertEquals(
+            listOf(
+                BackupPlaybackStatsDto("2026-12-25", "sm9", MAX_BACKUP_PLAYBACK_STATS_HOUR_DURATION_MS, 2, watchHour = 14),
+                BackupPlaybackStatsDto("2026-12-25", "sm10", MAX_BACKUP_PLAYBACK_STATS_DURATION_MS, 1, watchHour = -1),
+            ),
+            prepared.root.playbackStats,
+        )
+        val meta = prepared.root.playbackStatsVideoMeta.single()
+        assertEquals("sm9", meta.videoId)
+        assertEquals(MAX_BACKUP_STATS_META_TITLE_LENGTH, meta.title.length)
+        assertEquals("", meta.thumbnailUrl)
+        assertEquals(0L, meta.ownerId)
+        assertEquals(MAX_BACKUP_STATS_META_OWNER_LENGTH, meta.ownerName.length)
+        assertEquals(MAX_BACKUP_STATS_META_GENRE_LENGTH, meta.genre.length)
+        assertEquals(MAX_BACKUP_STATS_META_TAGS, meta.tags.size)
+        assertTrue(meta.tags.all { it.length <= MAX_BACKUP_STATS_META_TAG_LENGTH })
+        assertEquals("short", meta.contentType)
+        assertEquals(0L, meta.durationSec)
+        assertEquals(0L, meta.updatedAt)
+
+        val reasons = prepared.sectionReports.playbackStats.exclusionReasons
+        assertTrue(reasons.any { it.contains("不正な時間帯(再生統計):2件") })
+        assertTrue(reasons.any { it.contains("不正な動画ID(再生統計メタ):1件") })
+        assertTrue(reasons.any { it.contains("再生統計メタの補正:1件") })
+    }
+
+    @Test
+    fun `メタデータのみ含有するバックアップでも再生統計セクションが有効になり全8セクションを維持する`() {
+        val metaOnly = """
+            {
+              "version": 1,
+              "playbackStatsVideoMeta": [
+                {
+                  "videoId": "sm9",
+                  "title": "テスト",
+                  "thumbnailUrl": "https://nicovideo.cdn.nimg.jp/thumbnails/9/9.jpg",
+                  "ownerId": 42,
+                  "ownerName": "作者",
+                  "genre": "音楽",
+                  "tags": ["ボカロ"],
+                  "contentType": "long",
+                  "durationSec": 180,
+                  "updatedAt": 1700000000000
+                }
+              ]
+            }
+        """.trimIndent().encodeToByteArray()
+        val prepared = decodePreparedBackupForImport(json, metaOnly.size.toLong()) { metaOnly.inputStream() }
+        assertTrue(prepared.presentSections.playbackStats)
+        assertEquals(1, prepared.root.playbackStatsVideoMeta.size)
+        val preview = buildBackupImportPreview(prepared)
+        assertEquals(8, buildBackupImportConfirmRows(preview, preview.presentSections).size)
+    }
+
+    @Test
+    fun `動画メタデータ件数もMAX_BACKUP_RECORDSへ合算して上限超過を拒否する`() {
+        val metas = List(MAX_BACKUP_RECORDS) { """{"videoId":"sm$it","title":"t"}""" }.joinToString(",")
+        val overLimit = """{"version":1,"playbackStats":[{"watchDate":"2026-12-25","videoId":"sm1","watchDurationMs":1000,"playCount":1}],"playbackStatsVideoMeta":[$metas]}""".encodeToByteArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            decodePreparedBackupForImport(json, overLimit.size.toLong()) { overLimit.inputStream() }
+        }
+    }
 }

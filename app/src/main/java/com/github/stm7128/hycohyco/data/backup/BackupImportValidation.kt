@@ -34,7 +34,8 @@ internal fun prepareValidatedBackup(
 ): PreparedBackupPayload {
     require(root.version == SUPPORTED_BACKUP_VERSION) { "このバージョンのバックアップには対応していません" }
     val records = root.playlists.sumOf { 1L + it.items.size } +
-        root.watchHistory.size + root.searchHistory.size + root.playbackStats.size
+        root.watchHistory.size + root.searchHistory.size +
+        root.playbackStats.size + root.playbackStatsVideoMeta.size
     require(records <= MAX_BACKUP_RECORDS) { "バックアップのプレイリスト・動画・履歴・統計の合計件数が上限を超えています" }
     val ngEntries = root.ngConfig.ngUserIds.size + root.ngConfig.ngWords.size + root.ngConfig.ngRegexPatterns.size
     require(ngEntries <= MAX_BACKUP_NG_ENTRIES) { "バックアップのNG設定の件数が上限を超えています" }
@@ -71,7 +72,7 @@ internal fun decodePreparedBackupForImport(
         playlists = jsonObject.hasBackupSection("playlists"),
         watchHistory = jsonObject.hasBackupSection("watchHistory"),
         searchHistory = jsonObject.hasBackupSection("searchHistory"),
-        playbackStats = jsonObject.hasBackupSection("playbackStats"),
+        playbackStats = jsonObject.hasBackupSection("playbackStats") || jsonObject.hasBackupSection("playbackStatsVideoMeta"),
     )
     require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
@@ -207,6 +208,7 @@ private fun sanitizeBackupPayload(
     }
 
     val playbackStatsResult = sanitizePlaybackStats(root.playbackStats)
+    val playbackStatsMetaResult = sanitizePlaybackStatsVideoMeta(root.playbackStatsVideoMeta)
     val clampedAlpha = normalizeDanmakuAlpha(root.danmakuSettings.alpha)
     val clampedScale = normalizeDanmakuScale(root.danmakuSettings.scale)
     val clampedSpeed = normalizeDanmakuSpeedScale(root.danmakuSettings.speedScale)
@@ -255,27 +257,18 @@ private fun sanitizeBackupPayload(
                 if (adjustedSearchFields > 0) "検索履歴の文字列長補正:${adjustedSearchFields}件" else null,
             ),
         ),
-        playbackStats = playbackStatsResult.report,
+        playbackStats = mergeBackupValidationReports(playbackStatsResult.report, playbackStatsMetaResult.report),
     )
     val aggregatedReport = sectionReports.aggregateFor(presentSections)
     val sanitizedRoot = root.copy(
-        danmakuSettings = root.danmakuSettings.copy(
-            alpha = clampedAlpha,
-            scale = clampedScale,
-            speedScale = clampedSpeed,
-            maxVisibleComments = clampedMaxVisible,
-        ),
+        danmakuSettings = root.danmakuSettings.copy(alpha = clampedAlpha, scale = clampedScale, speedScale = clampedSpeed, maxVisibleComments = clampedMaxVisible),
         playerSettings = root.playerSettings.copy(doubleTapSeekSeconds = safeSeekSeconds),
-        ngConfig = root.ngConfig.copy(
-            minScoreThreshold = safeMinScoreThreshold,
-            ngUserIds = uniqueUserIds,
-            ngWords = uniqueWords,
-            ngRegexPatterns = validRegexPatterns,
-        ),
+        ngConfig = root.ngConfig.copy(minScoreThreshold = safeMinScoreThreshold, ngUserIds = uniqueUserIds, ngWords = uniqueWords, ngRegexPatterns = validRegexPatterns),
         playlists = sanitizedPlaylists,
         watchHistory = sanitizedHistory,
         searchHistory = sanitizedSearch,
         playbackStats = playbackStatsResult.items,
+        playbackStatsVideoMeta = playbackStatsMetaResult.items,
     )
     return PreparedBackupPayload(
         root = sanitizedRoot,

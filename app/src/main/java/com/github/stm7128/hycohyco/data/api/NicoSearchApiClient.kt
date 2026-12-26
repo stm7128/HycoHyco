@@ -20,7 +20,7 @@ class NicoSearchApiClient(
     companion object {
         private const val BASE_URL = "https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search"
         private const val CONTEXT_NAME = "HycoHyco"
-        private const val SEARCH_FIELDS = "contentId,title,userId,viewCounter,commentCounter,likeCounter,mylistCounter,lengthSeconds,thumbnailUrl,startTime"
+        private const val SEARCH_FIELDS = "contentId,title,userId,viewCounter,commentCounter,likeCounter,mylistCounter,lengthSeconds,thumbnailUrl,startTime,genre,tags"
     }
 
     /**

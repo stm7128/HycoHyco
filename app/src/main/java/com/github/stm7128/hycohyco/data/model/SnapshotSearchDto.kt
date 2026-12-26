@@ -3,6 +3,8 @@ package com.github.stm7128.hycohyco.data.model
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import kotlinx.serialization.Serializable
 
+private val TAG_SEPARATOR_REGEX = Regex("[\\s\\u3000]+")
+
 /**
  * ニコニコ スナップショット検索 API v2 のレスポンスルート DTO
  */
@@ -36,7 +38,9 @@ data class SnapshotSearchItemDto(
     val mylistCounter: Int = 0,
     val lengthSeconds: Int = 0,
     val thumbnailUrl: String = "",
-    val startTime: String = ""
+    val startTime: String = "",
+    val genre: String? = null,
+    val tags: String? = null,
 ) {
     /**
      * ドメインモデル [VideoSummary] への変換
@@ -50,6 +54,14 @@ data class SnapshotSearchItemDto(
         }
 
         val ownerDisplay = if (userId != null && userId > 0) "ID: $userId" else ""
+        val parsedTags = tags
+            ?.split(TAG_SEPARATOR_REGEX)
+            ?.asSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?.toList()
+            ?: emptyList()
 
         return VideoSummary(
             contentId = contentId,
@@ -62,7 +74,9 @@ data class SnapshotSearchItemDto(
             thumbnailUrl = safeThumbnailUrl,
             startTime = startTime,
             ownerName = ownerDisplay,
-            ownerId = userId?.toString().orEmpty()
+            ownerId = userId?.toString().orEmpty(),
+            genre = genre?.trim().orEmpty(),
+            tags = parsedTags,
         )
     }
 }

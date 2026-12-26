@@ -47,7 +47,8 @@ data class VideoDetail(
     val isTagEditable: Boolean = false,
     val tagUneditableReason: String? = null,
     val tagEditKey: String? = null,
-    val isOwner: Boolean = false
+    val isOwner: Boolean = false,
+    val genre: String = "",
 ) {
     /** ニコニコショート対象動画かどうか */
     val isShort: Boolean

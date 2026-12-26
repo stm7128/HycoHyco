@@ -61,7 +61,7 @@ class PlaybackStatsPlaybackBridgeTest {
         bridge.prepareVideo("smA", 60_000L, 3_000L)
         advance(2_000L)
         recorder.flushPendingDeltas()
-        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 5_000L, 1))), store.added)
+        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 5_000L, 1, hour = 12))), store.added)
 
         // エラー後の再試行でも同じ動画の累計回数を維持する
         bridge.onError()
@@ -70,7 +70,7 @@ class PlaybackStatsPlaybackBridgeTest {
         bridge.onPlayingChanged(true)
         advance(6_000L)
         recorder.flushPendingDeltas()
-        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 6_000L, 0), store.added.last().single())
+        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 6_000L, 0, hour = 12), store.added.last().single())
 
         // 明示的な開き直しは新しいセッションとして再生回数を数え直す
         bridge.beginTransition("smA", isRetry = false)
@@ -78,7 +78,7 @@ class PlaybackStatsPlaybackBridgeTest {
         bridge.onPlayingChanged(true)
         advance(5_000L)
         recorder.flushPendingDeltas()
-        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 5_000L, 1), store.added.last().single())
+        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 5_000L, 1, hour = 12), store.added.last().single())
 
         // 別動画への切替は旧区間を閉じてから新しい動画へ紐付ける
         bridge.beginTransition("smB", isRetry = false)
@@ -86,7 +86,7 @@ class PlaybackStatsPlaybackBridgeTest {
         bridge.onPlayingChanged(true)
         advance(5_000L)
         recorder.flushPendingDeltas()
-        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smB", 5_000L, 1), store.added.last().single())
+        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smB", 5_000L, 1, hour = 12), store.added.last().single())
     }
 
     @Test
@@ -117,7 +117,7 @@ class PlaybackStatsPlaybackBridgeTest {
         bridge.onError()
         bridge.closeSession()
         recorder.flushPendingDeltas()
-        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0))), store.added)
+        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0, hour = 12))), store.added)
 
         // 失敗後は計測対象がなく、再生イベントだけでは新しい計測を始めない
         bridge.onPlayingChanged(true)
@@ -153,7 +153,7 @@ class PlaybackStatsPlaybackBridgeTest {
         // アカウント切替に伴う停止・解放で旧動画の計測を終了する
         bridge.closeSession()
         recorder.flushPendingDeltas()
-        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0))), store.added)
+        assertEquals(listOf(listOf(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 3_000L, 0, hour = 12))), store.added)
 
         // 切替後の新規再生は別セッションとして計測し、2 秒では回数を加算しない
         bridge.beginTransition("smA", isRetry = false)
@@ -163,7 +163,7 @@ class PlaybackStatsPlaybackBridgeTest {
         wall += 2_000L
         bridge.onPlayingChanged(false)
         recorder.flushPendingDeltas()
-        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 2_000L, 0), store.added.last().single())
+        assertEquals(PlaybackStatsDelta(LocalDate.of(2026, 12, 22), "smA", 2_000L, 0, hour = 12), store.added.last().single())
         assertEquals(0, store.added.flatten().sumOf { it.playCount })
     }
 }

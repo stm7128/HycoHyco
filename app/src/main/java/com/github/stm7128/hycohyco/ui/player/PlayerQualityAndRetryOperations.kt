@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.content.Context
+import com.github.stm7128.hycohyco.domain.model.toPlaybackStatsVideoMeta
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -54,6 +55,7 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
     }
     syncOwnerFollowStatus(detail.ownerId)
     enrichTagsWithNicodic(detail.id, detail.tags)
+    playbackStatsRecorder?.recordVideoMeta(detail.toPlaybackStatsVideoMeta())
 
     val qualityPref = PlayerQualityResolver.resolveQualityPreference(
         context = context,

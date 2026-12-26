@@ -29,7 +29,9 @@ data class VideoSummary(
     val ownerId: String = "",
     val cloudItemId: Long? = null,
     val contentType: String = "long",
-    val shortThumbnailUrl: String = ""
+    val shortThumbnailUrl: String = "",
+    val genre: String = "",
+    val tags: List<String> = emptyList(),
 ) {
     /** ニコニコショート対象動画かどうか */
     val isShort: Boolean

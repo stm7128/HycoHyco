@@ -44,6 +44,7 @@ val viewModelModule = module {
             onClearedSaveScope = getOrNull(org.koin.core.qualifier.named("applicationIoScope")),
             isWifiConnected = { NetworkHelper.isWifiConnected(appContext) },
             playbackQueueBridge = getOrNull(),
+            playbackStatsRecorder = getOrNull(),
         )
     }
 
@@ -112,6 +113,7 @@ val viewModelModule = module {
             accountSessionTracker = getOrNull(),
             commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
             playbackQueueBridge = getOrNull(),
+            playbackStatsRecorder = getOrNull(),
         )
     }
 }

@@ -178,7 +178,7 @@ class PlayerCommentSessionIsolationTest {
         recorder.flushPendingDeltas()
         assertEquals(1, engine.prepareInvocationCount)
         assertTrue(engine.shouldPlayWhenReady)
-        assertEquals(listOf(PlaybackStatsDelta(LocalDate.ofEpochDay(0), "sm1", 5_000L, 1)), saved)
+        assertEquals(listOf(PlaybackStatsDelta(LocalDate.ofEpochDay(0), "sm1", 5_000L, 1, hour = 0)), saved)
     }
 
     private fun createPlayerVm(
