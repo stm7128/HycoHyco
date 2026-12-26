@@ -140,7 +140,11 @@ class NicoInteractionApiClient(
                 isTranslucent = parsed.isTranslucent,
                 is184 = parsed.is184,
                 userId = "",
-                isMyComment = true
+                isMyComment = true,
+                isFull = parsed.isFull,
+                isEnder = parsed.isEnder,
+                isInvisible = parsed.isInvisible,
+                customDurationMs = parsed.customDurationMs
             )
         }
     }

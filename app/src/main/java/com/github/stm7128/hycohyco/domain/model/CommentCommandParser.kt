@@ -9,13 +9,26 @@ data class ParsedCommentCommands(
     val colorInt: Int = 0xFFFFFFFF.toInt(),
     val font: CommentFont = CommentFont.DEFONT,
     val isTranslucent: Boolean = false,
-    val is184: Boolean = false
+    val is184: Boolean = false,
+    val isFull: Boolean = false,
+    val isEnder: Boolean = false,
+    val isInvisible: Boolean = false,
+    val customDurationMs: Long? = null
 )
 
 /**
  * ニコニコ動画のコメントコマンドパーサー
  */
 object CommentCommandParser {
+
+    /** `@秒数` コマンドの下限表示時間 (ミリ秒) */
+    private const val MIN_CUSTOM_DURATION_MS = 100L
+
+    /** `@秒数` コマンドの上限表示時間 (ミリ秒) */
+    private const val MAX_CUSTOM_DURATION_MS = 60_000L
+
+    /** 秒からミリ秒への換算係数 */
+    private const val MS_PER_SECOND = 1000.0
 
     // ニコニコ公式カラーテーブル
     private val COLOR_MAP = mapOf(
@@ -64,6 +77,10 @@ object CommentCommandParser {
         var font = CommentFont.DEFONT
         var isTranslucent = false
         var is184 = false
+        var isFull = false
+        var isEnder = false
+        var isInvisible = false
+        var customDurationMs: Long? = null
 
         for (cmd in commands) {
             val lower = cmd.trim().lowercase()
@@ -89,11 +106,18 @@ object CommentCommandParser {
                 // 184
                 "184" -> is184 = true
 
-                // カラー解析 (プリセットまたは #HEX)
+                // 互換表示制御フラグ
+                "full" -> isFull = true
+                "ender" -> isEnder = true
+                "invisible" -> isInvisible = true
+
+                // カラー解析 (プリセットまたは #HEX) および @秒数
                 else -> {
                     val presetColor = COLOR_MAP[lower]
                     if (presetColor != null) {
                         colorInt = presetColor
+                    } else if (lower.startsWith("@")) {
+                        parseDurationMs(lower)?.let { customDurationMs = it }
                     } else if (lower.startsWith("#")) {
                         try {
                             colorInt = parseHexColor(lower)
@@ -111,8 +135,27 @@ object CommentCommandParser {
             colorInt = colorInt,
             font = font,
             isTranslucent = isTranslucent,
-            is184 = is184
+            is184 = is184,
+            isFull = isFull,
+            isEnder = isEnder,
+            isInvisible = isInvisible,
+            customDurationMs = customDurationMs
         )
+    }
+
+    /**
+     * `@秒数` コマンドをミリ秒へ変換する（有限な正の数値のみ有効、100ms〜60000ms へクランプ）
+     */
+    private fun parseDurationMs(command: String): Long? {
+        val secondsText = command.removePrefix("@")
+        if (secondsText.isEmpty()) return null
+        val seconds = secondsText.toDoubleOrNull() ?: return null
+        if (!seconds.isFinite() || seconds <= 0.0) return null
+        val rawMs = seconds * MS_PER_SECOND
+        if (!rawMs.isFinite()) return MAX_CUSTOM_DURATION_MS
+        return kotlin.math.round(rawMs)
+            .toLong()
+            .coerceIn(MIN_CUSTOM_DURATION_MS, MAX_CUSTOM_DURATION_MS)
     }
 
     /**

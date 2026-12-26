@@ -58,7 +58,7 @@ import org.junit.Test
 class DanmakuLayoutScaleTest {
 
     @Test
-    fun `文字倍率75_100_125で仮想寸法と固定94パーセント上限と非重複レーンが保たれる`() {
+    fun `文字倍率75_100_125で仮想寸法と固定通常幅512上限と非重複レーンが保たれる`() {
         val scales = listOf(0.75f, 1.0f, 1.25f)
         for (scale in scales) {
             val shortFixed = CommentItem(id = "f1", no = 1L, vposMs = 1000L, body = "短い", position = CommentPosition.UE)
@@ -74,7 +74,7 @@ class DanmakuLayoutScaleTest {
             assertEquals(DanmakuConfig.FONT_SIZE_MEDIUM * scale, items[0].fontSize, 0.01f)
             assertEquals(DanmakuConfig.LINE_HEIGHT_MEDIUM * scale, items[0].lineHeight, 0.01f)
             assertEquals(scale, items[0].appliedScale, 0.001f)
-            assertTrue("固定幅94%上限 (scale=$scale)", items[1].textWidth <= DanmakuConfig.VIRTUAL_WIDTH * 0.94f + 0.05f)
+            assertTrue("固定幅512上限 (scale=$scale)", items[1].textWidth <= DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT + 0.05f)
             val naka = items.drop(2)
             for (a in naka.indices) {
                 assertTrue(naka[a].virtualY >= 0f && naka[a].virtualY + naka[a].totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)

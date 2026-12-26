@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +20,10 @@ class CommentCommandParserTest {
         assertEquals(CommentFont.DEFONT, parsed.font)
         assertFalse(parsed.isTranslucent)
         assertFalse(parsed.is184)
+        assertFalse(parsed.isFull)
+        assertFalse(parsed.isEnder)
+        assertFalse(parsed.isInvisible)
+        assertNull(parsed.customDurationMs)
     }
 
     @Test
@@ -52,5 +57,31 @@ class CommentCommandParserTest {
         val parsed = CommentCommandParser.parse(listOf("unknown_cmd", "ue", "cyan", "custom_flag"))
         assertEquals(CommentPosition.UE, parsed.position)
         assertEquals(0xFF00FFFF.toInt(), parsed.colorInt)
+    }
+
+    @Test
+    fun `full・ender・invisibleフラグを大文字小文字や前後空白込みで解釈する`() {
+        val parsed = CommentCommandParser.parse(listOf(" FULL ", "Ender", "invisible"))
+        assertTrue(parsed.isFull)
+        assertTrue(parsed.isEnder)
+        assertTrue(parsed.isInvisible)
+    }
+
+    @Test
+    fun `秒数指定コマンドは正の有限値のみ100msから60000msへクランプし後勝ちで解釈する`() {
+        assertEquals(3_000L, CommentCommandParser.parse(listOf("@3")).customDurationMs)
+        assertEquals(2_500L, CommentCommandParser.parse(listOf("@2.5")).customDurationMs)
+        assertEquals(100L, CommentCommandParser.parse(listOf("@0.01")).customDurationMs)
+        assertEquals(60_000L, CommentCommandParser.parse(listOf("@999")).customDurationMs)
+        assertEquals(60_000L, CommentCommandParser.parse(listOf("@1e308")).customDurationMs)
+
+        assertNull(CommentCommandParser.parse(listOf("@")).customDurationMs)
+        assertNull(CommentCommandParser.parse(listOf("@0")).customDurationMs)
+        assertNull(CommentCommandParser.parse(listOf("@-2")).customDurationMs)
+        assertNull(CommentCommandParser.parse(listOf("@NaN")).customDurationMs)
+        assertNull(CommentCommandParser.parse(listOf("@Infinity")).customDurationMs)
+        assertNull(CommentCommandParser.parse(listOf("@abc")).customDurationMs)
+
+        assertEquals(4_200L, CommentCommandParser.parse(listOf("@5", "@4.2", "@invalid")).customDurationMs)
     }
 }

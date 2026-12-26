@@ -64,6 +64,10 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
         isTranslucent = parsed.isTranslucent,
         is184 = parsed.is184,
         isMyComment = true,
+        isFull = parsed.isFull,
+        isEnder = parsed.isEnder,
+        isInvisible = parsed.isInvisible,
+        customDurationMs = parsed.customDurationMs,
     )
 
     val optimisticList = (uiState.value.comments + optimisticComment).sortedBy { it.vposMs }

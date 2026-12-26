@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player.danmaku
 
+import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentPosition
 import com.github.stm7128.hycohyco.domain.model.CommentSize
 import kotlin.math.max
@@ -118,7 +119,7 @@ object DanmakuScaleMetrics {
         (usableHeight / baseLaneHeight.coerceAtLeast(1f)).toInt().coerceIn(1, MAX_LANE_COUNT)
 
     /**
-     * 文字倍率および画面縦横安全枠（95%高さ / 固定94%幅）を適用した仮想座標寸法を算出する
+     * 文字倍率・臨界改行縮小および画面縦横安全枠を適用した仮想座標寸法を算出する
      */
     fun computeTextMetrics(
         lines: List<String>,
@@ -128,10 +129,28 @@ object DanmakuScaleMetrics {
         textScale: Float,
         virtualWidth: Float,
         usableHeight: Float,
+        isFull: Boolean = false,
+        isEnder: Boolean = false,
+        font: CommentFont = CommentFont.DEFONT,
+        measureLineWidth: (String, Float, CommentFont) -> Float = ::estimateLineWidth,
     ): ScaledTextMetrics {
         val safeTextScale = normalizeTextScale(textScale)
-        val rawFontSize = DanmakuConfig.getFontSize(size, isPortraitMode) * safeTextScale
-        val rawLineHeight = DanmakuConfig.getLineHeight(size, isPortraitMode) * safeTextScale
+        val unresizedFontSize = DanmakuConfig.getFontSize(size, isPortraitMode)
+        val useResizedMetrics = !isPortraitMode &&
+            !isEnder &&
+            lines.size >= DanmakuConfig.getCriticalLineCount(size)
+        val baseFontSize = if (useResizedMetrics) {
+            DanmakuConfig.getResizedFontSize(size)
+        } else {
+            unresizedFontSize
+        }
+        val baseLineHeight = if (useResizedMetrics) {
+            DanmakuConfig.getResizedLineHeight(size)
+        } else {
+            DanmakuConfig.getLineHeight(size, isPortraitMode)
+        }
+        val rawFontSize = baseFontSize * safeTextScale
+        val rawLineHeight = baseLineHeight * safeTextScale
         val rawTotalHeight = lines.size * rawLineHeight
 
         // 1. 複数行 CA の高さ縮小計算 (安全領域の95%を超える場合は等倍リサイズ)
@@ -142,10 +161,16 @@ object DanmakuScaleMetrics {
             1.0f
         }
 
-        // 2. 固定コメント (UE / SHITA) の横幅オートフィット (仮想幅の94%を超える長文のはみ出し防止)
+        // 2. 固定コメント (UE / SHITA) の横幅オートフィット (16:9 は full で 683f / 通常 512f、縦型は 94%)
         val initialFontSize = rawFontSize * heightScale
-        val initialTextWidth = calculateMaxLineWidth(lines, initialFontSize)
-        val maxSafeWidth = virtualWidth * MAX_FIXED_WIDTH_RATIO
+        val initialTextWidth = calculateMaxLineWidth(lines, initialFontSize, font, measureLineWidth)
+        val maxSafeWidth = if (isPortraitMode) {
+            virtualWidth * MAX_FIXED_WIDTH_RATIO
+        } else if (isFull) {
+            DanmakuConfig.VIRTUAL_WIDTH
+        } else {
+            DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT
+        }
         val widthScale = if (position != CommentPosition.NAKA && initialTextWidth > maxSafeWidth && initialTextWidth > 0f) {
             maxSafeWidth / initialTextWidth
         } else {
@@ -153,34 +178,49 @@ object DanmakuScaleMetrics {
         }
 
         val finalScale = heightScale * widthScale
-        val fontSize = rawFontSize * finalScale
+        val scaledFontSize = rawFontSize * finalScale
+        val minFontSize = minOf(DanmakuConfig.MIN_FONT_SIZE, rawFontSize)
+        val fontSize = if (!isPortraitMode) max(scaledFontSize, minFontSize) else scaledFontSize
         val lineHeight = rawLineHeight * finalScale
         val totalHeight = rawTotalHeight * finalScale
-        val textWidth = calculateMaxLineWidth(lines, fontSize)
+        val textWidth = calculateMaxLineWidth(lines, fontSize, font, measureLineWidth)
+        val effectiveTextScale = if (unresizedFontSize > 0f) fontSize / unresizedFontSize else safeTextScale * finalScale
         return ScaledTextMetrics(
             fontSize = fontSize,
             lineHeight = lineHeight,
             textWidth = textWidth,
             totalHeight = totalHeight,
-            effectiveTextScale = safeTextScale * finalScale,
+            effectiveTextScale = effectiveTextScale,
         )
     }
 
     /**
-     * テキスト行の最大幅を算出する（全角: 1.0em, 半角: 0.55em）
+     * 1 行あたりの文字幅を推定する（全角: 1.0em, 半角: 0.55em）
      */
-    fun calculateMaxLineWidth(lines: List<String>, fontSize: Float): Float {
+    fun estimateLineWidth(line: String, fontSize: Float, font: CommentFont = CommentFont.DEFONT): Float {
+        var width = 0f
+        for (ch in line) {
+            width += if (ch.code <= 0x7F) {
+                fontSize * 0.55f
+            } else {
+                fontSize * 1.0f
+            }
+        }
+        return width
+    }
+
+    /**
+     * テキスト行の最大幅を計測関数で算出する
+     */
+    fun calculateMaxLineWidth(
+        lines: List<String>,
+        fontSize: Float,
+        font: CommentFont = CommentFont.DEFONT,
+        measureLineWidth: (String, Float, CommentFont) -> Float = ::estimateLineWidth,
+    ): Float {
         var maxWidth = 0f
         for (line in lines) {
-            var width = 0f
-            for (ch in line) {
-                width += if (ch.code <= 0x7F) {
-                    fontSize * 0.55f
-                } else {
-                    fontSize * 1.0f
-                }
-            }
-            maxWidth = max(maxWidth, width)
+            maxWidth = max(maxWidth, measureLineWidth(line, fontSize, font))
         }
         return maxWidth
     }

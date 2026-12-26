@@ -114,7 +114,11 @@ fun NvCommentResponseRootDto.toDomainComments(): List<CommentItem> {
                     score = dto.score,
                     nicoruCount = dto.nicoruCount,
                     nicoruId = dto.nicoruId,
-                    isMyComment = dto.isMyPost
+                    isMyComment = dto.isMyPost,
+                    isFull = parsed.isFull,
+                    isEnder = parsed.isEnder,
+                    isInvisible = parsed.isInvisible,
+                    customDurationMs = parsed.customDurationMs
                 )
             )
         }

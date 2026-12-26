@@ -131,7 +131,7 @@ class DanmakuLayoutBoundariesTest {
         assertEquals(pair[0].endMs, pair[1].endMs)
         assertEquals(pair[0].calculateVirtualX(6_000L), pair[1].calculateVirtualX(6_000L), 0.01f)
 
-        // F14: 中央交差時に UE と SHITA の相互重複は許容され、現行行高定数(30px)と 12% 縁取り計算根拠が整合する
+        // F14: 中央交差時に UE と SHITA の相互重複は許容され、公式一次式ベースの行高と 12% 縁取り計算根拠が整合する
         val crossing = buildList {
             for (i in 0 until 8) add(comment("ue_$i", 1_000L, "上$i", CommentPosition.UE, CommentSize.BIG))
             for (i in 0 until 8) add(comment("sh_$i", 1_000L, "下$i", CommentPosition.SHITA, CommentSize.BIG))
@@ -149,9 +149,11 @@ class DanmakuLayoutBoundariesTest {
         for (item in renderedCross) {
             assertTrue(item.virtualY >= 0f && item.virtualY + item.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)
         }
-        assertEquals(27.0f, DanmakuConfig.FONT_SIZE_MEDIUM, 0.001f)
-        assertEquals(30.0f, DanmakuConfig.LINE_HEIGHT_MEDIUM, 0.001f)
-        assertEquals(DanmakuConfig.VIRTUAL_HEIGHT, DanmakuConfig.LINE_HEIGHT_MEDIUM * DanmakuConfig.DEFAULT_LANE_COUNT, 0.01f)
-        assertEquals(27.0f * 0.12f, DanmakuConfig.FONT_SIZE_MEDIUM * DanmakuConfig.STROKE_WIDTH_RATIO, 0.001f)
+        val expectedMediumChar = DanmakuConfig.VIRTUAL_HEIGHT / DanmakuConfig.LINE_COUNT_FOR_CHAR_SIZE_MEDIUM
+        val expectedMediumFont = expectedMediumChar * DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+        val expectedMediumLine = (DanmakuConfig.VIRTUAL_HEIGHT - expectedMediumChar) / (DanmakuConfig.LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM - 1f)
+        assertEquals(expectedMediumFont, DanmakuConfig.FONT_SIZE_MEDIUM, 0.001f)
+        assertEquals(expectedMediumLine, DanmakuConfig.LINE_HEIGHT_MEDIUM, 0.001f)
+        assertEquals(expectedMediumFont * 0.12f, DanmakuConfig.FONT_SIZE_MEDIUM * DanmakuConfig.STROKE_WIDTH_RATIO, 0.001f)
     }
 }

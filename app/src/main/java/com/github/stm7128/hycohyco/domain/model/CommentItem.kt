@@ -70,6 +70,10 @@ enum class CommentFork {
  * @property userId 投稿ユーザーID
  * @property score 荒らし判定等のNGスコア
  * @property nicoruCount ニコル数
+ * @property isFull `full` コマンド指定フラグ（16:9 固定コメント幅上限の拡張）
+ * @property isEnder `ender` コマンド指定フラグ（臨界改行縮小の無効化）
+ * @property isInvisible `invisible` コマンド指定フラグ（描画除外対象）
+ * @property customDurationMs `@秒数` コマンドで指定された表示時間 (ミリ秒・未指定時は null)
  */
 data class CommentItem(
     val id: String,
@@ -87,7 +91,11 @@ data class CommentItem(
     val score: Int = 0,
     val nicoruCount: Int = 0,
     val nicoruId: String? = null,
-    val isMyComment: Boolean = false
+    val isMyComment: Boolean = false,
+    val isFull: Boolean = false,
+    val isEnder: Boolean = false,
+    val isInvisible: Boolean = false,
+    val customDurationMs: Long? = null
 )
 
 /** アカウント交代時に前アカウント固有の所有者・ニコ済み属性を初期化する。 */

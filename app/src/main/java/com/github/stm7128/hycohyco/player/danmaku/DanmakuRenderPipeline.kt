@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player.danmaku
 
+import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
@@ -31,11 +32,13 @@ object DanmakuRenderPipeline {
         filteredComments: List<CommentItem>,
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
+        measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
     ): List<DanmakuRenderItem> =
         DanmakuLayoutEngine.buildRenderItems(
             comments = filteredComments,
             isPortraitMode = isPortraitMode,
             settings = settings,
+            measureLineWidth = measureLineWidth,
         )
 
     /**
@@ -46,12 +49,14 @@ object DanmakuRenderPipeline {
         ngConfig: CommentNgConfig,
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
+        measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
     ): List<DanmakuRenderItem> {
         val filtered = CommentNgFilter.filter(rawComments, ngConfig)
         return buildFromFiltered(
             filteredComments = filtered,
             settings = settings,
             isPortraitMode = isPortraitMode,
+            measureLineWidth = measureLineWidth,
         )
     }
 
@@ -63,12 +68,14 @@ object DanmakuRenderPipeline {
         ngConfig: CommentNgConfig,
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
+        measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
     ): Pair<List<CommentItem>, List<DanmakuRenderItem>> {
         val filtered = CommentNgFilter.filter(rawComments, ngConfig)
         val renderItems = buildFromFiltered(
             filteredComments = filtered,
             settings = settings,
             isPortraitMode = isPortraitMode,
+            measureLineWidth = measureLineWidth,
         )
         return filtered to renderItems
     }

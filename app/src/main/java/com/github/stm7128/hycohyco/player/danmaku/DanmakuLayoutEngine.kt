@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player.danmaku
 
+import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentPosition
 import kotlin.math.max
@@ -23,6 +24,7 @@ object DanmakuLayoutEngine {
         comments: List<CommentItem>,
         isPortraitMode: Boolean = false,
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
+        measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuScaleMetrics::estimateLineWidth,
     ): List<DanmakuRenderItem> {
         val scaleSpec = DanmakuScaleMetrics.fromSettings(settings)
         val renderItems = ArrayList<DanmakuRenderItem>(comments.size)
@@ -49,6 +51,10 @@ object DanmakuLayoutEngine {
                 textScale = scaleSpec.textScale,
                 virtualWidth = virtualWidth,
                 usableHeight = usableHeight,
+                isFull = comment.isFull,
+                isEnder = comment.isEnder,
+                font = comment.font,
+                measureLineWidth = measureLineWidth,
             )
 
             val durationMs = DanmakuScaleMetrics.resolveDurationMs(comment.position, scaleSpec.speedScale)
