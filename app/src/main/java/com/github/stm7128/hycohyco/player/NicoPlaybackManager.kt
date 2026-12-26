@@ -47,7 +47,7 @@ class NicoPlaybackManager(
     private var pollJob: Job? = null
     private var fallbackDurationMs: Long = 0L
 
-    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply { playWhenReady = true }
+    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF).build().apply { playWhenReady = true }
     override val platformPlayer: ExoPlayer get() = exoPlayer
     var sleepTimerManager: SleepTimerManager? = null
 

@@ -15,7 +15,7 @@
 - `[DanmakuCollisionPlacer.kt:DanmakuCollisionPlacer]`: `NAKA` の連続 Y 空き探索（公式 `getStagingY` 準拠・Y 重複 `ε = 1e-4f`・X 追い越し判定・満杯時最速解消フォールバック）および固定 `UE`/`SHITA` の連続 Y 区間衝突判定（`FIXED_REUSE_GRACE_MS = 200L` 終了猶予・インプレース期限除去・満杯時統合）を提供する内部ヘルパー。
 - `[DanmakuLayoutEngine.kt:DanmakuLayoutEngine]`: `buildRenderItems(comments, isPortraitMode, settings, measureLineWidth)` により `vposMs` / `no` 安定整列、`isInvisible` 除外、寸法計算、`@秒数` 反映、`DanmakuCollisionPlacer` での配置、および `startMs` / レイヤー順（`NAKA` < 固定 < `OWNER`） / `no` 昇順整列を実行する。
 - `[DanmakuRenderPipeline.kt:DanmakuRenderPipeline]`, `[DanmakuRenderPipeline.kt:DanmakuRecomputeTarget]`: 全生成経路共通の NG フィルタ＋レイアウト構築（Android 実フォント幅計測関数を受け渡し）および非同期再計算用照合ヘルパー。
-- `[DanmakuCanvas.kt:DanmakuCanvas]`: `remember(renderItems)` の最大表示時間 `maxItemDurationMs` で動的二分探索窓を求め、描画フェーズで `positionProvider: () -> Long` を各フレーム 1 回だけ読んで半開区間 `[startMs, endMs)` をゼロアロケーション描画する。`showFixedComments` による `UE`/`SHITA` 非表示と、`maxVisibleComments`（`0` = 無制限、通常コメントのみ計測し `OWNER`/自コメントは優先描画）の上限制御を描画時フィルタで適用する。
+- `[DanmakuCanvas.kt:DanmakuCanvas]`: `remember(renderItems)` の最大表示時間 `maxItemDurationMs` で動的二分探索窓を求め、描画フェーズで `positionProvider: () -> Long` を各フレーム 1 回だけ読んで半開区間 `[startMs, endMs)` をゼロアロケーション描画する。再生中（`isAnimating = true`）かつ弾幕表示中のみ `Modifier.preferredFrameRate(FrameRateCategory.High)` で Android 15+ Adaptive Refresh Rate に高フレームレートを申告する。`showFixedComments` による `UE`/`SHITA` 非表示と、`maxVisibleComments`（`0` = 無制限、通常コメントのみ計測し `OWNER`/自コメントは優先描画）の上限制御を描画時フィルタで適用する。
 
 ## Invariants
 - `[DanmakuLayoutEngine.kt:buildRenderItems]`: `isInvisible` コメントは除外する。`NAKA` は先行 1 秒時間窓に基づく負 `startMs` を許容し、配置後に `startMs` → レイヤー順 → `no` 昇順で整列する。`[DanmakuCanvas.kt:DanmakuCanvas]` は `maxItemDurationMs` から求めた `minStartMs` で二分探索し、`item.startMs > currentPositionMs` で走査を打ち切る。

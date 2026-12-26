@@ -125,6 +125,7 @@ internal fun ShortPageContent(
                 positionProvider = positionProvider,
                 settings = uiState.danmakuSettings,
                 isPortraitMode = true,
+                isAnimating = playbackState.isPlaying,
                 modifier = Modifier.fillMaxSize()
             )
         }

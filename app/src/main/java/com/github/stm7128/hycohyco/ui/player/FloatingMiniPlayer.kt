@@ -181,6 +181,7 @@ fun FloatingMiniPlayer(
                 positionProvider = { danmakuPositionMs(livePlaybackState, livePositionMs) },
                 settings = danmakuSettings,
                 isPortraitMode = isPortraitMode,
+                isAnimating = livePlaybackState.isPlaying,
                 modifier = Modifier.fillMaxSize()
             )
         }

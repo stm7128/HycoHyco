@@ -148,6 +148,7 @@ internal fun SettingsDanmakuPreviewSheet(
                         positionProvider = { positionMs },
                         settings = effectiveSettings,
                         isPortraitMode = isPortraitMode,
+                        isAnimating = isPlaying,
                     )
                 }
             }

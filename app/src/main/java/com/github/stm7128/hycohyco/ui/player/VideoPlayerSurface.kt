@@ -215,6 +215,7 @@ fun VideoPlayerSurface(
                 positionProvider = { danmakuPositionMs(livePlaybackState, animPositionMs) },
                 settings = danmakuSettings,
                 isPortraitMode = isPortraitMode,
+                isAnimating = livePlaybackState.isPlaying,
                 modifier = Modifier.fillMaxSize(),
             )
 

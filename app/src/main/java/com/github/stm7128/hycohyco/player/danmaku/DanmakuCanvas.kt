@@ -6,8 +6,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.preferredFrameRate
 import androidx.core.graphics.withSave
 import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentFork
@@ -32,7 +34,8 @@ fun DanmakuCanvas(
     positionProvider: () -> Long,
     settings: DanmakuDisplaySettings,
     modifier: Modifier = Modifier,
-    isPortraitMode: Boolean = false
+    isPortraitMode: Boolean = false,
+    isAnimating: Boolean = true,
 ) {
     if (!settings.isEnabled || renderItems.isEmpty()) {
         return
@@ -72,7 +75,13 @@ fun DanmakuCanvas(
         renderItems.maxOfOrNull { (it.endMs - it.startMs).coerceAtLeast(0L) } ?: 0L
     }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    val canvasModifier = if (isAnimating) {
+        modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High)
+    } else {
+        modifier.fillMaxSize()
+    }
+
+    Canvas(modifier = canvasModifier) {
         val currentPositionMs = positionProvider()
         val canvasWidth = size.width
         val canvasHeight = size.height
