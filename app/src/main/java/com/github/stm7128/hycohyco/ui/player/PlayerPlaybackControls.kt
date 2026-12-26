@@ -10,7 +10,6 @@ import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRecomputeTarget
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +68,7 @@ internal fun PlayerViewModel.launchDanmakuRecompute(
     danmakuRecomputeJob?.cancel()
     danmakuRecomputeJob = scope.launch {
         val isPortrait = DanmakuRenderPipeline.isPortraitVideo(expectedVideoId)
-        val renderItems = withContext(Dispatchers.Default) {
+        val renderItems = withContext(danmakuDispatcher) {
             DanmakuRenderPipeline.filterAndBuild(
                 rawComments = rawComments,
                 ngConfig = targetNgConfig,

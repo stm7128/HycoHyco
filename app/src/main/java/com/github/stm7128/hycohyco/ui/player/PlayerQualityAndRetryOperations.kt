@@ -15,7 +15,11 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
 ) {
     val videoId = ticket.videoId
     val guard = currentSessionGuard()
-    commentLoadJob = scope.launch { loadCommentsWithTimestamp(videoId, expectedSession = guard) }
+    launchCommentLoad(
+        videoId = videoId,
+        expectedSession = guard,
+        expectedPlayGeneration = ticket.playbackGeneration,
+    )
     auxiliaryLoadJob = PlayerContentTreeOperations.launchAuxiliaryLoads(
         scope = scope,
         videoRepository = videoRepository,

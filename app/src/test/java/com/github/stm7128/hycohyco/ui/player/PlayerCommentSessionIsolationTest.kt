@@ -30,6 +30,7 @@ import java.lang.reflect.Proxy
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,11 +52,12 @@ class PlayerCommentSessionIsolationTest {
 
     @Test
     fun `アカウント切替時に既存コメントの所有情報とニコ済み状態が即座に初期化され遅延過去ログ応答は破棄される`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
         val sessionFlow = MutableStateFlow(UserSession(userId = 100L, userSessionCookie = "cookieA"))
         val tracker = AccountSessionTracker().apply { bindSessionFlow(sessionFlow, scope) }
         val repo = FakeSessionCommentRepo()
-        val vm = createPlayerVm(scope, repo, tracker)
+        val vm = createPlayerVm(scope, repo, tracker, danmakuDispatcher = dispatcher)
 
         repo.commentsHandler = { _, _, guard ->
             when (guard?.userId) {
@@ -65,6 +67,7 @@ class PlayerCommentSessionIsolationTest {
                 200L -> repo.bCommentsDeferred ?: CompletableDeferred(
                     Result.success(listOf(CommentItem("c1", 1L, 500L, "B視点", isMyComment = false, nicoruId = null)))
                 )
+                300L -> repo.cCommentsDeferred ?: CompletableDeferred(Result.success(emptyList()))
                 else -> CompletableDeferred(Result.success(emptyList()))
             }
         }
@@ -89,22 +92,28 @@ class PlayerCommentSessionIsolationTest {
         bDeferred.complete(Result.success(listOf(CommentItem("cB", 2L, 600L, "B最新", isMyComment = false, nicoruId = null))))
         awaitState(vm.uiState) { it.comments.singleOrNull()?.id == "cB" }
 
+        val genBeforeC = vm.uiState.value.sessionGeneration
+        val delayedCComments = CompletableDeferred<Result<List<CommentItem>>>()
+        repo.cCommentsDeferred = delayedCComments
         vm.loadPastComments(1_700_000_000L, "2023/11/15")
         sessionFlow.value = UserSession(userId = 300L, userSessionCookie = "cookieC")
         pastA.complete(Result.success(listOf(CommentItem("cOld", 9L, 100L, "遅延過去ログ", isMyComment = true, nicoruId = "n9"))))
         pastLogJob.complete(Unit)
-        awaitState(vm.uiState) { it.sessionGeneration >= 2L && !it.isCommentLoading }
+        awaitState(vm.uiState) { it.sessionGeneration > genBeforeC && !it.isCommentLoading }
 
         assertFalse(vm.uiState.value.comments.any { it.id == "cOld" })
         assertNull(vm.uiState.value.pastLogDateLabel)
         assertFalse(vm.uiState.value.isCommentLoading)
 
-        // 過去ログ表示中に別の過去ログを読み込んでいる最中のアカウント切替でも isCommentLoading が残り続けない
+        // セッション切替に伴う通常コメント再取得が遅れて到着しても、後から実行した過去ログ表示を上書きしない
         repo.pastCommentsDeferred = CompletableDeferred(
             Result.success(listOf(CommentItem("cPast", 3L, 200L, "過去ログ表示中", isMyComment = false, nicoruId = null)))
         )
         vm.loadPastComments(1_700_000_000L, "2023/11/15")
         awaitState(vm.uiState) { it.pastLogDateLabel == "2023/11/15" && !it.isCommentLoading }
+        delayedCComments.complete(Result.success(listOf(CommentItem("cLateC", 10L, 400L, "遅延通常C", isMyComment = false, nicoruId = null))))
+        assertEquals("2023/11/15", vm.uiState.value.pastLogDateLabel)
+        assertEquals("cPast", vm.uiState.value.comments.single().id)
 
         val stalledPast = CompletableDeferred<Result<List<CommentItem>>>()
         try {
@@ -112,8 +121,9 @@ class PlayerCommentSessionIsolationTest {
             vm.loadPastComments(1_700_100_000L, "2023/11/16")
             awaitState(vm.uiState) { it.isCommentLoading }
 
+            val genBeforeD = vm.uiState.value.sessionGeneration
             sessionFlow.value = UserSession(userId = 400L, userSessionCookie = "cookieD")
-            awaitState(vm.uiState) { it.sessionGeneration >= 3L }
+            awaitState(vm.uiState) { it.sessionGeneration > genBeforeD }
             assertFalse(vm.uiState.value.isCommentLoading)
         } finally {
             stalledPast.cancel()
@@ -166,7 +176,7 @@ class PlayerCommentSessionIsolationTest {
             monotonicClockMs = { elapsed }, wallClockMs = { elapsed }, zoneIdProvider = { ZoneOffset.UTC },
         )
         val engine = TestPlaybackEngine(statsBridge = PlaybackStatsPlaybackBridge(recorder))
-        val vm = createPlayerVm(scope, FakeSessionCommentRepo(), tracker, engine)
+        val vm = createPlayerVm(scope, FakeSessionCommentRepo(), tracker, engine, danmakuDispatcher = dispatcher)
         vm.playVideo("sm1")
         awaitState(vm.uiState) { !it.isLoading && engine.lastPreparedVideoId == "sm1" }
         val before = vm.uiState.value.sessionGeneration
@@ -186,13 +196,22 @@ class PlayerCommentSessionIsolationTest {
         repo: VideoRepository,
         tracker: AccountSessionTracker,
         engine: PlaybackEngine = StubPlaybackEngine(),
+        danmakuDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ): PlayerViewModel {
         val libraryRepo = object : LibraryRepository by unusedProxy() {
             override fun getPlaylists(): Flow<List<LocalPlaylist>> = emptyFlow()
             override suspend fun getLastPosition(videoId: String) = 0L
             override suspend fun saveWatchProgress(videoId: String, title: String, thumbnailUrl: String, durationMs: Long, positionMs: Long, ownerName: String) = Unit
         }
-        return PlayerViewModel(repo, engine, NgPreferencesDataSource(inMemoryStore()), libraryRepo, accountSessionTracker = tracker, requestScope = scope)
+        return PlayerViewModel(
+            repo,
+            engine,
+            NgPreferencesDataSource(inMemoryStore()),
+            libraryRepo,
+            accountSessionTracker = tracker,
+            requestScope = scope,
+            danmakuDispatcher = danmakuDispatcher,
+        )
     }
 
     private fun createShortsVm(scope: CoroutineScope, repo: VideoRepository, tracker: AccountSessionTracker): ShortsViewModel {
@@ -207,6 +226,7 @@ class PlayerCommentSessionIsolationTest {
 
     private class FakeSessionCommentRepo : VideoRepository by unusedProxy() {
         var bCommentsDeferred: CompletableDeferred<Result<List<CommentItem>>>? = null
+        var cCommentsDeferred: CompletableDeferred<Result<List<CommentItem>>>? = null
         var pastCommentsDeferred: CompletableDeferred<Result<List<CommentItem>>>? = null
         var commentsHandler: (String, Long?, SessionRequestGuard?) -> CompletableDeferred<Result<List<CommentItem>>> = { _, _, _ ->
             CompletableDeferred(Result.success(emptyList()))

@@ -19,7 +19,10 @@ import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackResolver
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +54,7 @@ class PlayerViewModel(
     internal val isWifiConnected: (() -> Boolean)? = null,
     internal val playbackQueueBridge: PlaybackQueueBridge? = null,
     internal val playbackStatsRecorder: PlaybackStatsRecorder? = null,
+    internal val danmakuDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -69,6 +73,7 @@ class PlayerViewModel(
     internal var playJob: Job? = null
     internal var qualityChangeJob: Job? = null
     internal var commentLoadJob: Job? = null
+    internal val commentLoadGeneration = AtomicLong(0L)
     internal var auxiliaryLoadJob: Job? = null
     internal var danmakuSaveJob: Job? = null
     internal var danmakuRecomputeJob: Job? = null
@@ -224,6 +229,7 @@ class PlayerViewModel(
         playJob?.cancel(); playJob = null
         qualityChangeJob?.cancel(); qualityChangeJob = null
         commentLoadJob?.cancel(); commentLoadJob = null
+        commentLoadGeneration.incrementAndGet()
         auxiliaryLoadJob?.cancel(); auxiliaryLoadJob = null
         tagMutationJob?.cancel(); tagMutationJob = null
         likeJob?.cancel(); likeJob = null

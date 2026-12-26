@@ -4,7 +4,6 @@ import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -111,7 +110,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                 }.sortedBy { it.vposMs }
                 val snapshotSettings = snapshot.danmakuSettings
 
-                val newRenderItems = withContext(Dispatchers.Default) {
+                val newRenderItems = withContext(danmakuDispatcher) {
                     DanmakuRenderPipeline.filterAndBuild(
                         rawComments = finalComments,
                         ngConfig = snapshot.ngConfig,
@@ -220,7 +219,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
             val snapshot = uiState.value
             val restoredSnapshotList = insertRestoredComment(snapshot.comments, comment)
             val snapshotSettings = snapshot.danmakuSettings
-            val restoredRender = withContext(Dispatchers.Default) {
+            val restoredRender = withContext(danmakuDispatcher) {
                 DanmakuRenderPipeline.filterAndBuild(
                     rawComments = restoredSnapshotList,
                     ngConfig = snapshot.ngConfig,

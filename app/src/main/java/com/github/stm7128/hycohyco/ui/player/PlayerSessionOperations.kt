@@ -86,6 +86,7 @@ private fun PlayerViewModel.resetSessionBoundState(
     followJob?.cancel(); followJob = null
     followSyncJob?.cancel(); followSyncJob = null
     commentLoadJob?.cancel(); commentLoadJob = null
+    commentLoadGeneration.incrementAndGet()
     danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
     danmakuLayoutGeneration++
     commentSubmitJob?.cancel(); commentSubmitJob = null
@@ -161,14 +162,11 @@ private fun PlayerViewModel.refreshSessionScopedVideoState(videoId: String) {
         syncOwnerFollowStatus(ownerId)
     }
     if (uiState.value.pastLogDateLabel == null) {
-        commentLoadJob?.cancel()
-        commentLoadJob = scope.launch {
-            loadCommentsWithTimestamp(
-                videoId = videoId,
-                expectedSession = guard,
-                expectedPlayGeneration = playGen,
-            )
-        }
+        launchCommentLoad(
+            videoId = videoId,
+            expectedSession = guard,
+            expectedPlayGeneration = playGen,
+        )
     }
     sessionDetailRefreshJob = scope.launch {
         videoRepository.getVideoDetail(videoId, expectedSession = guard).onSuccess { detail ->
