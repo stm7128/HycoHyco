@@ -173,7 +173,7 @@ class DanmakuCommentArtRegressionTest {
     }
 
     @Test
-    fun `縦型ショートモードは既存座標系と安全領域を維持する`() {
+    fun `縦型ショートモードは公式移動幅と表示時間を反映しつつ安全領域を維持する`() {
         val (top, bottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode = true, DanmakuAreaMode.ALL)
         val comments = listOf(
             CommentItem("p_naka", 1L, 1_000L, "縦流れ", CommentPosition.NAKA),
@@ -182,6 +182,13 @@ class DanmakuCommentArtRegressionTest {
         )
         val rendered = DanmakuLayoutEngine.buildRenderItems(comments, isPortraitMode = true)
         assertEquals(3, rendered.size)
+        val byId = rendered.associateBy { it.comment.id }
+        val pNaka = byId.getValue("p_naka")
+        assertEquals(DanmakuConfig.PORTRAIT_FLOW_DURATION_MS, pNaka.endMs - pNaka.startMs)
+        assertEquals(420.0f, pNaka.moveStartX, 0.01f)
+        assertEquals(DanmakuConfig.PORTRAIT_BASE_WIDTH, pNaka.moveTravelWidth, 0.01f)
+        assertEquals(DanmakuConfig.PORTRAIT_FIXED_DURATION_MS, byId.getValue("p_ue").endMs - byId.getValue("p_ue").startMs)
+        assertEquals(DanmakuConfig.PORTRAIT_FIXED_DURATION_MS, byId.getValue("p_shita").endMs - byId.getValue("p_shita").startMs)
         for (item in rendered) {
             assertEquals(DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH, item.virtualCanvasWidth, 0.01f)
             assertTrue(item.virtualY >= top - 0.01f)

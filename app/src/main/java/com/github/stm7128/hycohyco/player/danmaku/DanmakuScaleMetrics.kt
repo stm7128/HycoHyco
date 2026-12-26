@@ -96,19 +96,30 @@ object DanmakuScaleMetrics {
         fromSettings(previous) != fromSettings(next)
 
     /**
-     * コメント種別と速度倍率、`@秒数` 指定に応じた表示時間（ミリ秒）を算出する
+     * コメント種別と速度倍率、`@秒数` 指定、画面向きに応じた表示時間（ミリ秒）を算出する
      */
     fun resolveDurationMs(
         position: CommentPosition,
         speedScale: Float,
         customDurationMs: Long? = null,
+        isPortraitMode: Boolean = false,
     ): Long =
         if (position == CommentPosition.NAKA) {
             val safeSpeed = normalizeSpeedScale(speedScale)
-            val baseDurationMs = DanmakuConfig.FLOW_PRE_APPEAR_MS + (customDurationMs ?: DanmakuConfig.FLOW_POST_APPEAR_MS)
+            val defaultPostAppearMs = if (isPortraitMode) {
+                DanmakuConfig.PORTRAIT_FLOW_POST_APPEAR_MS
+            } else {
+                DanmakuConfig.FLOW_POST_APPEAR_MS
+            }
+            val baseDurationMs = DanmakuConfig.FLOW_PRE_APPEAR_MS + (customDurationMs ?: defaultPostAppearMs)
             (baseDurationMs / safeSpeed).toLong().coerceAtLeast(1L)
         } else {
-            customDurationMs ?: DanmakuConfig.FIXED_DURATION_MS
+            val defaultFixedMs = if (isPortraitMode) {
+                DanmakuConfig.PORTRAIT_FIXED_DURATION_MS
+            } else {
+                DanmakuConfig.FIXED_DURATION_MS
+            }
+            customDurationMs ?: defaultFixedMs
         }
 
     /**
@@ -141,16 +152,15 @@ object DanmakuScaleMetrics {
     ): ScaledTextMetrics {
         val safeTextScale = normalizeTextScale(textScale)
         val unresizedFontSize = DanmakuConfig.getFontSize(size, isPortraitMode)
-        val useResizedMetrics = !isPortraitMode &&
-            !isEnder &&
+        val useResizedMetrics = !isEnder &&
             lines.size >= DanmakuConfig.getCriticalLineCount(size)
         val baseFontSize = if (useResizedMetrics) {
-            DanmakuConfig.getResizedFontSize(size)
+            DanmakuConfig.getResizedFontSize(size, isPortraitMode)
         } else {
             unresizedFontSize
         }
         val baseLineHeight = if (useResizedMetrics) {
-            DanmakuConfig.getResizedLineHeight(size)
+            DanmakuConfig.getResizedLineHeight(size, isPortraitMode)
         } else {
             DanmakuConfig.getLineHeight(size, isPortraitMode)
         }
@@ -166,11 +176,11 @@ object DanmakuScaleMetrics {
             1.0f
         }
 
-        // 2. 固定コメント (UE / SHITA) の横幅オートフィット (16:9 は full で 683f / 通常 512f、縦型は 94%)
+        // 2. 固定コメント (UE / SHITA) の横幅オートフィット (16:9 は full で 683f / 通常 512f、縦型は full で 360f / 通常 94%)
         val initialFontSize = rawFontSize * heightScale
         val initialTextWidth = calculateMaxLineWidth(lines, initialFontSize, font, measureLineWidth)
         val maxSafeWidth = if (isPortraitMode) {
-            virtualWidth * MAX_FIXED_WIDTH_RATIO
+            if (isFull) virtualWidth else virtualWidth * MAX_FIXED_WIDTH_RATIO
         } else if (isFull) {
             DanmakuConfig.VIRTUAL_WIDTH
         } else {
@@ -185,8 +195,8 @@ object DanmakuScaleMetrics {
         val finalScale = heightScale * widthScale
         val scaledFontSize = rawFontSize * finalScale
         val minFontSize = minOf(DanmakuConfig.MIN_FONT_SIZE, rawFontSize)
-        val fontSize = if (!isPortraitMode) max(scaledFontSize, minFontSize) else scaledFontSize
-        val appliedScale = if (!isPortraitMode && fontSize > scaledFontSize && rawFontSize > 0f) {
+        val fontSize = max(scaledFontSize, minFontSize)
+        val appliedScale = if (fontSize > scaledFontSize && rawFontSize > 0f) {
             fontSize / rawFontSize
         } else {
             finalScale

@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 公式 Web プレイヤー本体（`nvpc_next`）準拠の 16:9 行高・臨界改行縮小・`ender`・`full`・計測注入テスト。
+ * 公式 Web プレイヤー本体（`nvpc_next`）準拠の 16:9・縦型ショート行高・臨界改行縮小・`ender`・`full`・表示時間・移動軌跡テスト。
  */
 class DanmakuHtml5MetricsTest {
 
@@ -169,4 +169,104 @@ class DanmakuHtml5MetricsTest {
         )
         assertEquals(metrics.lineHeight * lines.size, metrics.totalHeight, 0.01f)
     }
+
+    @Test
+    fun `縦型ショート仮想座標と公式G_一次式の基準サイズ・行高・表示時間が一致する`() {
+        assertEquals(360.0f, DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH, 0.001f)
+        assertEquals(640.0f, DanmakuConfig.PORTRAIT_VIRTUAL_HEIGHT, 0.001f)
+        assertEquals(480.0f, DanmakuConfig.PORTRAIT_BASE_WIDTH, 0.001f)
+        assertEquals(5_000L, DanmakuConfig.PORTRAIT_FLOW_DURATION_MS)
+        assertEquals(4_000L, DanmakuConfig.PORTRAIT_FIXED_DURATION_MS)
+
+        assertEquals(46.5455f, DanmakuConfig.PORTRAIT_FONT_SIZE_BIG, 0.001f)
+        assertEquals(32.0f, DanmakuConfig.PORTRAIT_FONT_SIZE_MEDIUM, 0.001f)
+        assertEquals(21.7872f, DanmakuConfig.PORTRAIT_FONT_SIZE_SMALL, 0.001f)
+
+        assertEquals(53.3778f, DanmakuConfig.PORTRAIT_LINE_HEIGHT_BIG, 0.001f)
+        assertEquals(34.2857f, DanmakuConfig.PORTRAIT_LINE_HEIGHT_MEDIUM, 0.001f)
+        assertEquals(21.3507f, DanmakuConfig.PORTRAIT_LINE_HEIGHT_SMALL, 0.001f)
+
+        assertEquals(640.0f / 16.0f, DanmakuConfig.getCharSize(CommentSize.MEDIUM, isPortraitMode = true), 0.001f)
+        assertTrue(
+            DanmakuConfig.getResizedLineHeight(CommentSize.MEDIUM, isPortraitMode = true) <
+                DanmakuConfig.PORTRAIT_LINE_HEIGHT_MEDIUM,
+        )
+        assertTrue(
+            DanmakuConfig.getResizedFontSize(CommentSize.MEDIUM, isPortraitMode = true) <
+                DanmakuConfig.PORTRAIT_FONT_SIZE_MEDIUM,
+        )
+    }
+
+    @Test
+    fun `縦型ショートでも臨界改行縮小・ender無効化・最小フォント保護が適用される`() {
+        val cases = listOf(
+            Triple(CommentSize.BIG, 2, 3),
+            Triple(CommentSize.MEDIUM, 4, 5),
+            Triple(CommentSize.SMALL, 6, 7),
+        )
+        for ((size, belowCount, atCount) in cases) {
+            val below = portraitMetrics(List(belowCount) { "あ" }, size)
+            val atCritical = portraitMetrics(List(atCount) { "あ" }, size)
+            assertEquals(DanmakuConfig.getFontSize(size, isPortraitMode = true), below.fontSize, 0.001f)
+            assertEquals(DanmakuConfig.getLineHeight(size, isPortraitMode = true), below.lineHeight, 0.001f)
+            assertEquals(DanmakuConfig.getResizedFontSize(size, isPortraitMode = true), atCritical.fontSize, 0.001f)
+            assertEquals(DanmakuConfig.getResizedLineHeight(size, isPortraitMode = true), atCritical.lineHeight, 0.001f)
+            assertTrue("縦型 size=$size は臨界改行で縮小すること", atCritical.fontSize < below.fontSize)
+        }
+
+        val withEnder = portraitMetrics(List(3) { "あ" }, CommentSize.BIG, isEnder = true)
+        assertEquals(DanmakuConfig.PORTRAIT_FONT_SIZE_BIG, withEnder.fontSize, 0.001f)
+        assertEquals(DanmakuConfig.PORTRAIT_LINE_HEIGHT_BIG, withEnder.lineHeight, 0.001f)
+
+        val denseLines = List(45) { "あ" }
+        val minProtected = portraitMetrics(denseLines, CommentSize.MEDIUM, usableHeight = 400.0f)
+        assertEquals(DanmakuConfig.MIN_FONT_SIZE, minProtected.fontSize, 0.001f)
+        assertTrue(minProtected.lineHeight >= minProtected.fontSize)
+        assertEquals(minProtected.lineHeight * denseLines.size, minProtected.totalHeight, 0.01f)
+    }
+
+    @Test
+    fun `縦型ショートのfull幅上限・表示時間・移動X軌跡が公式準拠である`() {
+        val longLine = "あ".repeat(30)
+        val normal = portraitMetrics(listOf(longLine), CommentSize.MEDIUM, CommentPosition.SHITA, isFull = false)
+        val full = portraitMetrics(listOf(longLine), CommentSize.MEDIUM, CommentPosition.SHITA, isFull = true)
+        assertEquals(338.4f, normal.textWidth, 0.05f)
+        assertEquals(360.0f, full.textWidth, 0.05f)
+        assertTrue(full.fontSize > normal.fontSize)
+
+        assertEquals(5_000L, DanmakuScaleMetrics.resolveDurationMs(CommentPosition.NAKA, 1.0f, isPortraitMode = true))
+        assertEquals(4_000L, DanmakuScaleMetrics.resolveDurationMs(CommentPosition.NAKA, 1.25f, isPortraitMode = true))
+        assertEquals(11_000L, DanmakuScaleMetrics.resolveDurationMs(CommentPosition.NAKA, 1.0f, 10_000L, isPortraitMode = true))
+        assertEquals(4_000L, DanmakuScaleMetrics.resolveDurationMs(CommentPosition.UE, 1.0f, isPortraitMode = true))
+        assertEquals(10_000L, DanmakuScaleMetrics.resolveDurationMs(CommentPosition.SHITA, 1.0f, 10_000L, isPortraitMode = true))
+
+        val item = CommentItem("pn", 1L, 1_000L, "縦移動", CommentPosition.NAKA, CommentSize.MEDIUM)
+        val rendered = DanmakuLayoutEngine.buildRenderItems(listOf(item), isPortraitMode = true).single()
+        assertEquals(0L, rendered.startMs)
+        assertEquals(5_000L, rendered.endMs)
+        assertEquals(420.0f, rendered.moveStartX, 0.001f)
+        assertEquals(480.0f, rendered.moveTravelWidth, 0.001f)
+        assertEquals(420.0f, rendered.calculateVirtualX(0L), 0.01f)
+        assertEquals((360.0f - rendered.textWidth) / 2f, rendered.calculateVirtualX(2_500L), 0.01f)
+        assertEquals(-60.0f - rendered.textWidth, rendered.calculateVirtualX(5_000L), 0.01f)
+    }
+
+    private fun portraitMetrics(
+        lines: List<String>,
+        size: CommentSize,
+        position: CommentPosition = CommentPosition.UE,
+        usableHeight: Float = DanmakuConfig.PORTRAIT_VIRTUAL_HEIGHT,
+        isFull: Boolean = false,
+        isEnder: Boolean = false,
+    ): ScaledTextMetrics = DanmakuScaleMetrics.computeTextMetrics(
+        lines = lines,
+        size = size,
+        position = position,
+        isPortraitMode = true,
+        textScale = 1.0f,
+        virtualWidth = DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH,
+        usableHeight = usableHeight,
+        isFull = isFull,
+        isEnder = isEnder,
+    )
 }

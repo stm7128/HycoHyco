@@ -37,6 +37,8 @@ object DanmakuLayoutEngine {
         val sortedComments = comments.sortedWith(PLACEMENT_COMPARATOR)
         val renderItems = ArrayList<DanmakuRenderItem>(sortedComments.size)
         val virtualWidth = if (isPortraitMode) DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH else DanmakuConfig.VIRTUAL_WIDTH
+        val moveTravelWidth = if (isPortraitMode) DanmakuConfig.PORTRAIT_BASE_WIDTH else virtualWidth
+        val moveStartX = if (isPortraitMode) (virtualWidth + moveTravelWidth) / 2f else virtualWidth
         val (usableTop, usableBottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode, scaleSpec.areaMode)
         val usableHeight = (usableBottom - usableTop).coerceAtLeast(1f)
 
@@ -67,6 +69,7 @@ object DanmakuLayoutEngine {
                 position = comment.position,
                 speedScale = scaleSpec.speedScale,
                 customDurationMs = comment.customDurationMs,
+                isPortraitMode = isPortraitMode,
             )
             val startMs = if (comment.position == CommentPosition.NAKA) {
                 comment.vposMs - preAppearMs
@@ -83,7 +86,7 @@ object DanmakuLayoutEngine {
                     totalHeight = metrics.totalHeight,
                     textWidth = metrics.textWidth,
                     occupancies = nakaOccupancies,
-                    virtualWidth = virtualWidth,
+                    virtualWidth = moveTravelWidth,
                     usableTop = usableTop,
                     usableBottom = usableBottom,
                 )
@@ -122,6 +125,8 @@ object DanmakuLayoutEngine {
                     appliedScale = scaleSpec.textScale,
                     appliedSpeedScale = scaleSpec.speedScale,
                     effectiveTextScale = metrics.effectiveTextScale,
+                    moveStartX = moveStartX,
+                    moveTravelWidth = moveTravelWidth,
                 ),
             )
         }

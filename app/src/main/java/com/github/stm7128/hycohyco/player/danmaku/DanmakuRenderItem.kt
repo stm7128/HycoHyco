@@ -17,6 +17,8 @@ import com.github.stm7128.hycohyco.domain.model.CommentPosition
  * @property appliedScale レイアウト計算時に適用済みのユーザー設定文字倍率
  * @property appliedSpeedScale レイアウト計算時に適用済みの流れる速度倍率
  * @property effectiveTextScale 自動縮小を含めた実効文字倍率（自コメント枠線等に使用）
+ * @property moveStartX 流れるコメントの開始仮想 X 座標（16:9 は `683f`、縦型は `420f`）
+ * @property moveTravelWidth 流れるコメントの基準移動幅（16:9 は `683f`、縦型は `480f`）
  */
 data class DanmakuRenderItem(
     val comment: CommentItem,
@@ -32,6 +34,8 @@ data class DanmakuRenderItem(
     val appliedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
     val appliedSpeedScale: Float = DanmakuScaleMetrics.DEFAULT_SCALE,
     val effectiveTextScale: Float = appliedScale,
+    val moveStartX: Float = virtualCanvasWidth,
+    val moveTravelWidth: Float = virtualCanvasWidth,
 ) {
     /**
      * 指定された再生時刻 [currentMs] と速度倍率 [speedScale] における仮想 X 座標を算出する
@@ -46,8 +50,8 @@ data class DanmakuRenderItem(
                 val relativeSpeed = (targetSpeed / layoutSpeed).coerceAtLeast(0.1f)
                 val duration = (baseDuration / relativeSpeed).coerceAtLeast(1f)
                 val progress = (elapsed / duration).coerceIn(0f, 1f)
-                val totalDistance = virtualCanvasWidth + textWidth
-                virtualCanvasWidth - (totalDistance * progress)
+                val totalDistance = moveTravelWidth + textWidth
+                moveStartX - (totalDistance * progress)
             }
             CommentPosition.UE, CommentPosition.SHITA -> {
                 // 画面中央揃え

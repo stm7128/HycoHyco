@@ -21,6 +21,9 @@ object DanmakuConfig {
     /** 9:16 縦型ショート仮想キャンバスの高さ */
     const val PORTRAIT_VIRTUAL_HEIGHT = 640.0f
 
+    /** 9:16 縦型ショート公式基準幅 (`ceil(640 * 3 / 4)`・移動コメントの基準移動幅) */
+    const val PORTRAIT_BASE_WIDTH = 480.0f
+
     /** 縦型ショート時の上部安全マージン (閉じるボタン/ステータスバー回避) */
     const val PORTRAIT_SAFE_TOP_MARGIN = 52.0f
 
@@ -39,6 +42,15 @@ object DanmakuConfig {
     /** 固定コメント (UE / SHITA) の表示時間 (ミリ秒) */
     const val FIXED_DURATION_MS = 3000L
 
+    /** 縦型ショート時の流れるコメント (NAKA) の基準時刻後の表示継続時間 (ミリ秒・公式 `isShort` 準拠) */
+    const val PORTRAIT_FLOW_POST_APPEAR_MS = 4000L
+
+    /** 縦型ショート時の流れるコメント (NAKA) の画面通過時間 (ミリ秒・公式 `isShort` 準拠) */
+    const val PORTRAIT_FLOW_DURATION_MS = FLOW_PRE_APPEAR_MS + PORTRAIT_FLOW_POST_APPEAR_MS
+
+    /** 縦型ショート時の固定コメント (UE / SHITA) の表示時間 (ミリ秒・公式 `isShort` 準拠) */
+    const val PORTRAIT_FIXED_DURATION_MS = 4000L
+
     /** 固定コメント (UE / SHITA) の終了前再利用猶予時間 (ミリ秒・公式 Web プレイヤー準拠) */
     const val FIXED_REUSE_GRACE_MS = 200L
 
@@ -51,23 +63,38 @@ object DanmakuConfig {
     /** 公式一次式における文字サイズから描画 fontSize への比率 */
     const val CHAR_TO_FONT_SIZE_RATIO = 0.8f
 
-    /** 16:9 最小フォントサイズ保護下限 (仮想キャンバス px) */
+    /** 最小フォントサイズ保護下限 (仮想キャンバス px・16:9 / 縦型共通) */
     const val MIN_FONT_SIZE = 10.0f
 
-    /** 公式 `LINE_COUNT_FOR_CHARACTER_SIZE` 定数 */
+    /** 公式 `LINE_COUNT_FOR_CHARACTER_SIZE` 定数 (16:9) */
     const val LINE_COUNT_FOR_CHAR_SIZE_BIG = 7.8f
     const val LINE_COUNT_FOR_CHAR_SIZE_MEDIUM = 11.3f
     const val LINE_COUNT_FOR_CHAR_SIZE_SMALL = 16.6f
 
-    /** 公式 `LINE_COUNT_FOR_LINE_HEIGHT` 定数 */
+    /** 公式 `LINE_COUNT_FOR_LINE_HEIGHT` 定数 (16:9) */
     const val LINE_COUNT_FOR_LINE_HEIGHT_BIG = 8.4f
     const val LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM = 13.1f
     const val LINE_COUNT_FOR_LINE_HEIGHT_SMALL = 21.0f
 
-    /** 公式 `LINE_COUNT_FOR_LINE_HEIGHT_AT_RESIZE` 定数 */
+    /** 公式 `LINE_COUNT_FOR_LINE_HEIGHT_AT_RESIZE` 定数 (16:9) */
     const val LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_BIG = 16.0f
     const val LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_MEDIUM = 25.4f
     const val LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_SMALL = 38.0f
+
+    /** 公式 `G_` `LINE_COUNT_FOR_CHARACTER_SIZE` 定数 (9:16 縦型ショート `isShort = true`) */
+    const val PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_BIG = 11.0f
+    const val PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_MEDIUM = 16.0f
+    const val PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_SMALL = 23.5f
+
+    /** 公式 `G_` `LINE_COUNT_FOR_LINE_HEIGHT` 定数 (9:16 縦型ショート `isShort = true`) */
+    const val PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_BIG = 11.9f
+    const val PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM = 18.5f
+    const val PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_SMALL = 29.7f
+
+    /** 公式 `G_` `LINE_COUNT_FOR_LINE_HEIGHT_AT_RESIZE` 定数 (9:16 縦型ショート `isShort = true`) */
+    const val PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_BIG = 22.7f
+    const val PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_MEDIUM = 36.0f
+    const val PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_SMALL = 53.8f
 
     /** 公式 臨界改行行数しきい値 */
     const val CRITICAL_LINE_COUNT_BIG = 3
@@ -79,63 +106,101 @@ object DanmakuConfig {
     const val FONT_SIZE_MEDIUM = (VIRTUAL_HEIGHT / LINE_COUNT_FOR_CHAR_SIZE_MEDIUM) * CHAR_TO_FONT_SIZE_RATIO
     const val FONT_SIZE_SMALL = (VIRTUAL_HEIGHT / LINE_COUNT_FOR_CHAR_SIZE_SMALL) * CHAR_TO_FONT_SIZE_RATIO
 
-    /** 縦型ショート時の基準文字サイズ (360x640 基準) */
-    const val PORTRAIT_FONT_SIZE_BIG = 28.0f
-    const val PORTRAIT_FONT_SIZE_MEDIUM = 21.0f
-    const val PORTRAIT_FONT_SIZE_SMALL = 15.0f
+    /** 縦型ショート時の基準文字サイズ (公式 `G_` 一次式・`PORTRAIT_VIRTUAL_HEIGHT` 基準) */
+    const val PORTRAIT_FONT_SIZE_BIG =
+        (PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_BIG) * CHAR_TO_FONT_SIZE_RATIO
+    const val PORTRAIT_FONT_SIZE_MEDIUM =
+        (PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_MEDIUM) * CHAR_TO_FONT_SIZE_RATIO
+    const val PORTRAIT_FONT_SIZE_SMALL =
+        (PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_SMALL) * CHAR_TO_FONT_SIZE_RATIO
 
     /** 16:9 基準行高 (`(VIRTUAL_HEIGHT - charSize) / (s - 1f)`) */
     const val LINE_HEIGHT_BIG = (VIRTUAL_HEIGHT - VIRTUAL_HEIGHT / LINE_COUNT_FOR_CHAR_SIZE_BIG) / (LINE_COUNT_FOR_LINE_HEIGHT_BIG - 1f)
     const val LINE_HEIGHT_MEDIUM = (VIRTUAL_HEIGHT - VIRTUAL_HEIGHT / LINE_COUNT_FOR_CHAR_SIZE_MEDIUM) / (LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM - 1f)
     const val LINE_HEIGHT_SMALL = (VIRTUAL_HEIGHT - VIRTUAL_HEIGHT / LINE_COUNT_FOR_CHAR_SIZE_SMALL) / (LINE_COUNT_FOR_LINE_HEIGHT_SMALL - 1f)
 
-    /** 縦型ショート時の基準行高 (360x640 基準) */
-    const val PORTRAIT_LINE_HEIGHT_BIG = 31.0f
-    const val PORTRAIT_LINE_HEIGHT_MEDIUM = 24.0f
-    const val PORTRAIT_LINE_HEIGHT_SMALL = 17.0f
+    /** 縦型ショート時の基準行高 (公式 `G_` 一次式・`PORTRAIT_VIRTUAL_HEIGHT` 基準) */
+    const val PORTRAIT_LINE_HEIGHT_BIG =
+        (PORTRAIT_VIRTUAL_HEIGHT - PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_BIG) /
+            (PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_BIG - 1f)
+    const val PORTRAIT_LINE_HEIGHT_MEDIUM =
+        (PORTRAIT_VIRTUAL_HEIGHT - PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_MEDIUM) /
+            (PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM - 1f)
+    const val PORTRAIT_LINE_HEIGHT_SMALL =
+        (PORTRAIT_VIRTUAL_HEIGHT - PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_SMALL) /
+            (PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_SMALL - 1f)
 
     /** コメントのアウトライン (黒縁取り) の太さ比率 */
     const val STROKE_WIDTH_RATIO = 0.12f
 
-    /** 16:9 公式 `charSize` を取得する */
-    fun getCharSize(size: CommentSize): Float = VIRTUAL_HEIGHT / when (size) {
-        CommentSize.BIG -> LINE_COUNT_FOR_CHAR_SIZE_BIG
-        CommentSize.MEDIUM -> LINE_COUNT_FOR_CHAR_SIZE_MEDIUM
-        CommentSize.SMALL -> LINE_COUNT_FOR_CHAR_SIZE_SMALL
+    /** 公式 `charSize` を取得する（16:9 / 縦型対応） */
+    fun getCharSize(size: CommentSize, isPortraitMode: Boolean = false): Float {
+        val virtualHeight = if (isPortraitMode) PORTRAIT_VIRTUAL_HEIGHT else VIRTUAL_HEIGHT
+        val lineCount = if (isPortraitMode) {
+            when (size) {
+                CommentSize.BIG -> PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_BIG
+                CommentSize.MEDIUM -> PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_MEDIUM
+                CommentSize.SMALL -> PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_SMALL
+            }
+        } else {
+            when (size) {
+                CommentSize.BIG -> LINE_COUNT_FOR_CHAR_SIZE_BIG
+                CommentSize.MEDIUM -> LINE_COUNT_FOR_CHAR_SIZE_MEDIUM
+                CommentSize.SMALL -> LINE_COUNT_FOR_CHAR_SIZE_SMALL
+            }
+        }
+        return virtualHeight / lineCount
     }
 
-    /** 16:9 臨界改行縮小を発動する行数を取得する */
+    /** 臨界改行縮小を発動する行数を取得する */
     fun getCriticalLineCount(size: CommentSize): Int = when (size) {
         CommentSize.BIG -> CRITICAL_LINE_COUNT_BIG
         CommentSize.MEDIUM -> CRITICAL_LINE_COUNT_MEDIUM
         CommentSize.SMALL -> CRITICAL_LINE_COUNT_SMALL
     }
 
-    /** 16:9 臨界改行縮小後の行高 (`(VIRTUAL_HEIGHT - (s / c) * charSize) / (c - 1f)`) を取得する */
-    fun getResizedLineHeight(size: CommentSize): Float {
-        val charSize = getCharSize(size)
-        val s = getLineHeightCount(size)
-        val c = getResizedLineHeightCount(size)
-        return (VIRTUAL_HEIGHT - (s / c) * charSize) / (c - 1f)
+    /** 臨界改行縮小後の行高 (`(virtualHeight - (s / c) * charSize) / (c - 1f)`) を取得する */
+    fun getResizedLineHeight(size: CommentSize, isPortraitMode: Boolean = false): Float {
+        val virtualHeight = if (isPortraitMode) PORTRAIT_VIRTUAL_HEIGHT else VIRTUAL_HEIGHT
+        val charSize = getCharSize(size, isPortraitMode)
+        val s = getLineHeightCount(size, isPortraitMode)
+        val c = getResizedLineHeightCount(size, isPortraitMode)
+        return (virtualHeight - (s / c) * charSize) / (c - 1f)
     }
 
-    /** 16:9 臨界改行縮小後の描画フォントサイズを取得する */
-    fun getResizedFontSize(size: CommentSize): Float {
-        val baseLineHeight = getLineHeight(size, isPortraitMode = false)
-        val resizedLineHeight = getResizedLineHeight(size)
-        return getFontSize(size, isPortraitMode = false) * (resizedLineHeight / baseLineHeight)
+    /** 臨界改行縮小後の描画フォントサイズを取得する */
+    fun getResizedFontSize(size: CommentSize, isPortraitMode: Boolean = false): Float {
+        val baseLineHeight = getLineHeight(size, isPortraitMode)
+        val resizedLineHeight = getResizedLineHeight(size, isPortraitMode)
+        return getFontSize(size, isPortraitMode) * (resizedLineHeight / baseLineHeight)
     }
 
-    private fun getLineHeightCount(size: CommentSize): Float = when (size) {
-        CommentSize.BIG -> LINE_COUNT_FOR_LINE_HEIGHT_BIG
-        CommentSize.MEDIUM -> LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM
-        CommentSize.SMALL -> LINE_COUNT_FOR_LINE_HEIGHT_SMALL
+    private fun getLineHeightCount(size: CommentSize, isPortraitMode: Boolean): Float = if (isPortraitMode) {
+        when (size) {
+            CommentSize.BIG -> PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_BIG
+            CommentSize.MEDIUM -> PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM
+            CommentSize.SMALL -> PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_SMALL
+        }
+    } else {
+        when (size) {
+            CommentSize.BIG -> LINE_COUNT_FOR_LINE_HEIGHT_BIG
+            CommentSize.MEDIUM -> LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM
+            CommentSize.SMALL -> LINE_COUNT_FOR_LINE_HEIGHT_SMALL
+        }
     }
 
-    private fun getResizedLineHeightCount(size: CommentSize): Float = when (size) {
-        CommentSize.BIG -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_BIG
-        CommentSize.MEDIUM -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_MEDIUM
-        CommentSize.SMALL -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_SMALL
+    private fun getResizedLineHeightCount(size: CommentSize, isPortraitMode: Boolean): Float = if (isPortraitMode) {
+        when (size) {
+            CommentSize.BIG -> PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_BIG
+            CommentSize.MEDIUM -> PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_MEDIUM
+            CommentSize.SMALL -> PORTRAIT_LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_SMALL
+        }
+    } else {
+        when (size) {
+            CommentSize.BIG -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_BIG
+            CommentSize.MEDIUM -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_MEDIUM
+            CommentSize.SMALL -> LINE_COUNT_FOR_RESIZED_LINE_HEIGHT_SMALL
+        }
     }
 
     /**
