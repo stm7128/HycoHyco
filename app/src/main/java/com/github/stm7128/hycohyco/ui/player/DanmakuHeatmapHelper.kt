@@ -1,12 +1,30 @@
 package com.github.stm7128.hycohyco.ui.player
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import kotlin.math.abs
+
+/**
+ * 弾幕ヒートマップから抽出された盛り上がりピーク情報
+ *
+ * @property bucketIndex ヒートマップ密度配列内のバケットインデックス
+ * @property peakPositionMs ピーク中心の再生時刻 (ミリ秒)
+ * @property jumpPositionMs ジャンプ着地時刻 (ピークの 2 秒前、0ms 以上)
+ * @property density 正規化済み密度 (0.0f 〜 1.0f)
+ */
+data class DanmakuHighlightPeak(
+    val bucketIndex: Int,
+    val peakPositionMs: Long,
+    val jumpPositionMs: Long,
+    val density: Float
+)
 
 /**
  * 弾幕盛り上がりヒートマップの集計・正規化および波形描画ヘルパー
@@ -15,6 +33,23 @@ object DanmakuHeatmapHelper {
 
     /** ヒートマップの分割バケット数 (横解像度) */
     const val BUCKET_COUNT = 60
+
+    /** ピーク候補として採用する最小密度しきい値 */
+    const val HIGHLIGHT_MIN_DENSITY = 0.55f
+
+    /** 抽出するピークの最大件数 */
+    const val HIGHLIGHT_MAX_COUNT = 5
+
+    /** ピーク間の最小間隔下限 (ミリ秒) */
+    const val HIGHLIGHT_MIN_GAP_MS = 15_000L
+
+    /** ピーク時刻から手前へ着地させるオフセット (ミリ秒) */
+    const val HIGHLIGHT_PRE_JUMP_MS = 2_000L
+
+    /** 次のピーク探索時に現在位置へ加算する先読み余裕 (ミリ秒) */
+    const val HIGHLIGHT_NEXT_LOOKAHEAD_MS = 2_000L
+
+    private const val HIGHLIGHT_GAP_DIVISOR = 10L
 
     /**
      * コメント一覧と動画長から、0.0f〜1.0f に正規化されたヒートマップ密度配列を計算する
@@ -47,6 +82,70 @@ object DanmakuHeatmapHelper {
         }
     }
 
+    /**
+     * 正規化済みヒートマップ密度配列から盛り上がりピークを最大 5 件抽出する
+     *
+     * 局所最大（前後バケット以上）かつ [HIGHLIGHT_MIN_DENSITY] 以上のバケットを候補とし、
+     * 密度降順に並べて最小間隔 [HIGHLIGHT_MIN_GAP_MS] または動画長の 1/10 のうち大きい方未満の
+     * 近接候補を除外しながら採用し、最後に時刻昇順で返す。
+     */
+    fun extractHighlightPeaks(density: FloatArray, durationMs: Long): List<DanmakuHighlightPeak> {
+        if (density.isEmpty() || durationMs <= 0L) return emptyList()
+
+        val bucketDurationMs = durationMs.toFloat() / density.size
+        val candidates = ArrayList<DanmakuHighlightPeak>()
+        for (i in density.indices) {
+            val curr = density[i]
+            if (curr < HIGHLIGHT_MIN_DENSITY) continue
+            val gePrev = i == 0 || curr >= density[i - 1]
+            val geNext = i == density.lastIndex || curr >= density[i + 1]
+            if (!gePrev || !geNext) continue
+            val peakPositionMs = ((i + 0.5f) * bucketDurationMs).toLong().coerceIn(0L, durationMs)
+            val jumpPositionMs = (peakPositionMs - HIGHLIGHT_PRE_JUMP_MS).coerceAtLeast(0L)
+            candidates.add(
+                DanmakuHighlightPeak(
+                    bucketIndex = i,
+                    peakPositionMs = peakPositionMs,
+                    jumpPositionMs = jumpPositionMs,
+                    density = curr
+                )
+            )
+        }
+        if (candidates.isEmpty()) return emptyList()
+
+        candidates.sortWith(
+            compareByDescending<DanmakuHighlightPeak> { it.density }
+                .thenBy { it.bucketIndex }
+        )
+
+        val minGapMs = maxOf(HIGHLIGHT_MIN_GAP_MS, durationMs / HIGHLIGHT_GAP_DIVISOR)
+        val selected = ArrayList<DanmakuHighlightPeak>(HIGHLIGHT_MAX_COUNT)
+        for (candidate in candidates) {
+            if (selected.size >= HIGHLIGHT_MAX_COUNT) break
+            val isTooClose = selected.any { abs(it.peakPositionMs - candidate.peakPositionMs) < minGapMs }
+            if (!isTooClose) {
+                selected.add(candidate)
+            }
+        }
+        selected.sortBy { it.peakPositionMs }
+        return selected
+    }
+
+    /**
+     * 現在再生位置から次にジャンプすべき盛り上がりピークの着地時刻を返す
+     *
+     * 末尾付近で該当ピークがない場合は先頭ピークへ循環する。
+     */
+    fun findNextHighlightJumpMs(
+        peaks: List<DanmakuHighlightPeak>,
+        currentPositionMs: Long
+    ): Long? {
+        if (peaks.isEmpty()) return null
+        val thresholdMs = currentPositionMs + HIGHLIGHT_NEXT_LOOKAHEAD_MS
+        return peaks.firstOrNull { it.jumpPositionMs > thresholdMs }?.jumpPositionMs
+            ?: peaks.first().jumpPositionMs
+    }
+
     private val cachedPath = Path()
 
     /**
@@ -57,13 +156,15 @@ object DanmakuHeatmapHelper {
      * @param topY 波形の上端 Y 座標
      * @param bottomY 波形の下端 (シークバー上端) Y 座標
      * @param accentColor 再生済み領域のベースアクセント色
+     * @param highlightPeaks 波形頂点へ重ねて描画する盛り上がりピーク一覧
      */
     fun DrawScope.drawHeatmapWave(
         density: FloatArray,
         playedRatio: Float,
         topY: Float,
         bottomY: Float,
-        accentColor: Color
+        accentColor: Color,
+        highlightPeaks: List<DanmakuHighlightPeak> = emptyList()
     ) {
         if (density.isEmpty()) return
 
@@ -115,6 +216,21 @@ object DanmakuHeatmapHelper {
                 )
             )
             drawContext.canvas.restore()
+        }
+
+        // 3. 盛り上がりピーク頂点への控えめなハイライト点描画 (ゼロアロケーション)
+        if (highlightPeaks.isNotEmpty()) {
+            val outlineRadius = 3.5.dp.toPx()
+            val innerRadius = 2.2.dp.toPx()
+            val outlineColor = accentColor.copy(alpha = 0.85f)
+            val innerColor = Color.White.copy(alpha = 0.92f)
+            for (i in 0 until highlightPeaks.size) {
+                val idx = highlightPeaks[i].bucketIndex
+                if (idx !in density.indices || idx >= BUCKET_COUNT) continue
+                val center = Offset(idx * stepX, bottomY - (density[idx] * maxHeight))
+                drawCircle(color = outlineColor, radius = outlineRadius, center = center)
+                drawCircle(color = innerColor, radius = innerRadius, center = center)
+            }
         }
     }
 }

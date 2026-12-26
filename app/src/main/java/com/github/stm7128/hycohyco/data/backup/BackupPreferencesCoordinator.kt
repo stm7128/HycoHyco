@@ -15,6 +15,7 @@ import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
+import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
@@ -46,6 +47,8 @@ private object BackupPreferenceKeys {
     val DANMAKU_SCALE = floatPreferencesKey("danmaku_scale")
     val DANMAKU_SPEED_SCALE = floatPreferencesKey("danmaku_speed_scale")
     val DANMAKU_AREA_MODE = stringPreferencesKey("danmaku_area_mode")
+    val DANMAKU_MAX_VISIBLE_COMMENTS = intPreferencesKey("danmaku_max_visible_comments")
+    val DANMAKU_SHOW_FIXED_COMMENTS = booleanPreferencesKey("danmaku_show_fixed_comments")
 
     val NG_HIDE_184 = booleanPreferencesKey("ng_hide_184")
     val NG_MIN_SCORE = intPreferencesKey("ng_min_score")
@@ -64,6 +67,7 @@ private object BackupPreferenceKeys {
     )
     val ALL_DANMAKU_KEYS: List<Preferences.Key<*>> = listOf(
         DANMAKU_ENABLED, DANMAKU_ALPHA, DANMAKU_SCALE, DANMAKU_SPEED_SCALE, DANMAKU_AREA_MODE,
+        DANMAKU_MAX_VISIBLE_COMMENTS, DANMAKU_SHOW_FIXED_COMMENTS,
     )
     val ALL_NG_KEYS: List<Preferences.Key<*>> = listOf(
         NG_HIDE_184, NG_MIN_SCORE, NG_USER_IDS, NG_WORDS, NG_REGEX_PATTERNS
@@ -161,6 +165,9 @@ internal object BackupPreferencesCoordinator {
                 prefs[BackupPreferenceKeys.DANMAKU_SCALE] = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
                 prefs[BackupPreferenceKeys.DANMAKU_SPEED_SCALE] = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
                 prefs[BackupPreferenceKeys.DANMAKU_AREA_MODE] = DanmakuAreaMode.fromName(root.danmakuSettings.areaMode).name
+                prefs[BackupPreferenceKeys.DANMAKU_MAX_VISIBLE_COMMENTS] =
+                    normalizeMaxVisibleComments(root.danmakuSettings.maxVisibleComments)
+                prefs[BackupPreferenceKeys.DANMAKU_SHOW_FIXED_COMMENTS] = root.danmakuSettings.showFixedComments
             }
         }
         if (sections.ngConfig) {

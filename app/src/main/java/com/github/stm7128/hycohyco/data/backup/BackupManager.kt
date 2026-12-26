@@ -259,6 +259,8 @@ class BackupManager(
                 scale = danmaku.scale,
                 speedScale = danmaku.speedScale,
                 areaMode = danmaku.areaMode.name,
+                maxVisibleComments = danmaku.maxVisibleComments,
+                showFixedComments = danmaku.showFixedComments,
             ),
             ngConfig = BackupNgDto(
                 hide184Comments = ng.hide184Comments,

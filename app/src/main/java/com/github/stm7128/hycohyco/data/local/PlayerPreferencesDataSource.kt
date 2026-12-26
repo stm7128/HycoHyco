@@ -12,6 +12,7 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,6 +45,8 @@ class PlayerPreferencesDataSource(
         val KEY_DANMAKU_SCALE = floatPreferencesKey("danmaku_scale")
         val KEY_DANMAKU_SPEED_SCALE = floatPreferencesKey("danmaku_speed_scale")
         val KEY_DANMAKU_AREA_MODE = stringPreferencesKey("danmaku_area_mode")
+        val KEY_DANMAKU_MAX_VISIBLE_COMMENTS = intPreferencesKey("danmaku_max_visible_comments")
+        val KEY_DANMAKU_SHOW_FIXED_COMMENTS = booleanPreferencesKey("danmaku_show_fixed_comments")
     }
 
     private val safeData: Flow<Preferences> = dataStore.data.catch { exception ->
@@ -114,7 +117,11 @@ class PlayerPreferencesDataSource(
                 alpha = (prefs[PreferencesKeys.KEY_DANMAKU_ALPHA] ?: 0.90f).coerceIn(0.1f, 1.0f),
                 scale = (prefs[PreferencesKeys.KEY_DANMAKU_SCALE] ?: 1.0f).coerceIn(0.5f, 2.0f),
                 speedScale = (prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] ?: 1.0f).coerceIn(0.5f, 2.0f),
-                areaMode = DanmakuAreaMode.fromName(prefs[PreferencesKeys.KEY_DANMAKU_AREA_MODE])
+                areaMode = DanmakuAreaMode.fromName(prefs[PreferencesKeys.KEY_DANMAKU_AREA_MODE]),
+                maxVisibleComments = normalizeMaxVisibleComments(
+                    prefs[PreferencesKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS] ?: 0
+                ),
+                showFixedComments = prefs[PreferencesKeys.KEY_DANMAKU_SHOW_FIXED_COMMENTS] ?: true
             )
         }
         .distinctUntilChanged()
@@ -170,6 +177,9 @@ class PlayerPreferencesDataSource(
             prefs[PreferencesKeys.KEY_DANMAKU_SCALE] = settings.scale.coerceIn(0.5f, 2.0f)
             prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] = settings.speedScale.coerceIn(0.5f, 2.0f)
             prefs[PreferencesKeys.KEY_DANMAKU_AREA_MODE] = settings.areaMode.name
+            prefs[PreferencesKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS] =
+                normalizeMaxVisibleComments(settings.maxVisibleComments)
+            prefs[PreferencesKeys.KEY_DANMAKU_SHOW_FIXED_COMMENTS] = settings.showFixedComments
         }
     }
 }

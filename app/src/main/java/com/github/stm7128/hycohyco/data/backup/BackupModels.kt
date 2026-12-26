@@ -71,6 +71,8 @@ data class BackupDanmakuDto(
     val scale: Float = 1.0f,
     val speedScale: Float = 1.0f,
     val areaMode: String = "ALL",
+    val maxVisibleComments: Int = 0,
+    val showFixedComments: Boolean = true,
 )
 
 @Serializable

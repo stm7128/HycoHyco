@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.core.graphics.withSave
 import com.github.stm7128.hycohyco.domain.model.CommentFont
+import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentPosition
+import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import kotlin.math.roundToInt
 
 /**
@@ -119,6 +121,7 @@ fun DanmakuCanvas(
                 }
             }
 
+            var drawnNormalCount = 0
             for (i in startIndex until renderItems.size) {
                 val item = renderItems[i]
                 // 未来のコメントに達したら走査を早期終了
@@ -128,6 +131,10 @@ fun DanmakuCanvas(
 
                 // 半開区間 [startMs, endMs) で表示判定し、再レイアウト完了前は appliedSpeedScale で一貫描画する
                 if (currentPositionMs >= item.endMs) {
+                    continue
+                }
+
+                if (!shouldDrawDanmakuItem(item, settings, drawnNormalCount)) {
                     continue
                 }
 
@@ -206,7 +213,36 @@ fun DanmakuCanvas(
                     myBorderPaint.alpha = finalAlpha
                     drawRect(boxLeft, boxTop, boxRight, boxBottom, myBorderPaint)
                 }
+
+                if (!isPriorityDanmakuComment(item)) {
+                    drawnNormalCount++
+                }
             }
         }
     }
+}
+
+/**
+ * 同時表示上限のカウント対象外となる優先コメント（投稿者コメント・自コメント）かを判定する。
+ */
+internal fun isPriorityDanmakuComment(item: DanmakuRenderItem): Boolean =
+    item.comment.isMyComment || item.comment.fork == CommentFork.OWNER
+
+/**
+ * 固定コメント表示設定と同時表示上限に基づき、このフレームで描画すべきかを判定する。
+ * 優先コメントは上限に達していても描画し、上限カウンタには含めない。
+ */
+internal fun shouldDrawDanmakuItem(
+    item: DanmakuRenderItem,
+    settings: DanmakuDisplaySettings,
+    drawnNormalCount: Int
+): Boolean {
+    if (!settings.showFixedComments && item.comment.position != CommentPosition.NAKA) {
+        return false
+    }
+    val limit = normalizeMaxVisibleComments(settings.maxVisibleComments)
+    if (limit > 0 && !isPriorityDanmakuComment(item) && drawnNormalCount >= limit) {
+        return false
+    }
+    return true
 }

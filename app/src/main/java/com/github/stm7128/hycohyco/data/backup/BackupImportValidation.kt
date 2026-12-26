@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.backup
 
+import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
 import java.io.ByteArrayOutputStream
@@ -202,9 +203,11 @@ private fun sanitizeBackupPayload(
     val clampedAlpha = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
     val clampedScale = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
     val clampedSpeed = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
+    val clampedMaxVisible = normalizeMaxVisibleComments(root.danmakuSettings.maxVisibleComments)
     if (clampedAlpha != root.danmakuSettings.alpha) adjustedSettings++
     if (clampedScale != root.danmakuSettings.scale) adjustedSettings++
     if (clampedSpeed != root.danmakuSettings.speedScale) adjustedSettings++
+    if (clampedMaxVisible != root.danmakuSettings.maxVisibleComments) adjustedSettings++
     val safeSeekSeconds = root.playerSettings.doubleTapSeekSeconds
         .coerceIn(MIN_BACKUP_DOUBLE_TAP_SEEK_SECONDS, MAX_BACKUP_DOUBLE_TAP_SEEK_SECONDS)
     if (safeSeekSeconds != root.playerSettings.doubleTapSeekSeconds) adjustedPlayerSettings++
@@ -263,6 +266,7 @@ private fun sanitizeBackupPayload(
             alpha = clampedAlpha,
             scale = clampedScale,
             speedScale = clampedSpeed,
+            maxVisibleComments = clampedMaxVisible,
         ),
         playerSettings = root.playerSettings.copy(doubleTapSeekSeconds = safeSeekSeconds),
         ngConfig = root.ngConfig.copy(

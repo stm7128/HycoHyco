@@ -32,7 +32,7 @@ class BackupRoundTripAndRollbackTest {
     @Test
     fun `書き出し共通検証は不正項目と設定補正を集計し往復再読込できるJSONを出力する`() {
         val raw = BackupRootDto(
-            danmakuSettings = BackupDanmakuDto(alpha = 2.0f, scale = 0.1f, speedScale = 5.0f),
+            danmakuSettings = BackupDanmakuDto(alpha = 2.0f, scale = 0.1f, speedScale = 5.0f, maxVisibleComments = 999, showFixedComments = false),
             ngConfig = BackupNgDto(ngRegexPatterns = listOf("valid.*", "(a+)+")),
             playlists = listOf(
                 BackupPlaylistDto(
@@ -49,7 +49,7 @@ class BackupRoundTripAndRollbackTest {
 
         val (bytes, preparedExport) = encodeBackupForExportWithReport(json, raw, emptyList())
         assertEquals(2, preparedExport.report.excludedItemCount)
-        assertEquals(4, preparedExport.report.adjustedFieldCount)
+        assertEquals(5, preparedExport.report.adjustedFieldCount)
         assertTrue(preparedExport.report.exclusionReasons.isNotEmpty())
 
         val reimported = decodePreparedBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }
@@ -63,6 +63,8 @@ class BackupRoundTripAndRollbackTest {
         assertEquals(1.0f, reimported.root.danmakuSettings.alpha)
         assertEquals(0.5f, reimported.root.danmakuSettings.scale)
         assertEquals(2.0f, reimported.root.danmakuSettings.speedScale)
+        assertEquals(500, reimported.root.danmakuSettings.maxVisibleComments)
+        assertEquals(false, reimported.root.danmakuSettings.showFixedComments)
         assertEquals(listOf("valid.*"), reimported.root.ngConfig.ngRegexPatterns)
 
         val overLimit = BackupRootDto(
@@ -89,6 +91,7 @@ class BackupRoundTripAndRollbackTest {
         val ngPrefs = NgPreferencesDataSource(store)
         themePrefs.setThemeMode(AppThemeMode.HYPER_OS)
         playerPrefs.setAutoplayEnabled(true)
+        playerPrefs.setDanmakuSettings(DanmakuDisplaySettings(maxVisibleComments = 40, showFixedComments = true))
         store.editCount = 0
 
         val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
@@ -98,6 +101,7 @@ class BackupRoundTripAndRollbackTest {
             root = BackupRootDto(
                 themeSettings = BackupThemeDto(themeMode = AppThemeMode.MATERIAL_YOU.name, darkThemeConfig = DarkThemeConfig.DARK.name),
                 playerSettings = BackupPlayerDto(isAutoplayEnabled = false, doubleTapSeekSeconds = 15),
+                danmakuSettings = BackupDanmakuDto(maxVisibleComments = 120, showFixedComments = false),
                 ngConfig = BackupNgDto(ngWords = listOf("荒らし")),
             ),
             compiledRegexes = listOf(Regex("spam.*")),
@@ -106,6 +110,8 @@ class BackupRoundTripAndRollbackTest {
         assertEquals(1, store.editCount)
         assertEquals(AppThemeMode.MATERIAL_YOU, themePrefs.themeSettings.first().themeMode)
         assertEquals(false, playerPrefs.autoplayEnabled.first())
+        assertEquals(120, playerPrefs.danmakuSettings.first().maxVisibleComments)
+        assertEquals(false, playerPrefs.danmakuSettings.first().showFixedComments)
         assertEquals(listOf("荒らし"), ngPrefs.ngConfig.first().ngWords)
         assertEquals("1.5.0", store.data.first()[unrelatedKey])
         assertEquals(true, store.data.first()[firstLaunchKey])
@@ -114,6 +120,8 @@ class BackupRoundTripAndRollbackTest {
 
         assertEquals(AppThemeMode.HYPER_OS, themePrefs.themeSettings.first().themeMode)
         assertEquals(true, playerPrefs.autoplayEnabled.first())
+        assertEquals(40, playerPrefs.danmakuSettings.first().maxVisibleComments)
+        assertEquals(true, playerPrefs.danmakuSettings.first().showFixedComments)
         assertTrue(ngPrefs.ngConfig.first().ngWords.isEmpty())
         assertEquals(true, store.data.first()[firstLaunchKey])
         assertEquals("1.5.0", store.data.first()[unrelatedKey])

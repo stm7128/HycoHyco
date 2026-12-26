@@ -231,6 +231,24 @@ class BackupImportValidationTest {
         assertEquals(0L, root.searchHistory.single().searchedAt)
     }
 
+    @Test
+    fun `弾幕の同時表示上限を範囲補正し旧版JSONは既定値へ補完する`() {
+        val legacy = read("""{"version":1,"danmakuSettings":{"alpha":0.8}}""")
+        assertEquals(0, legacy.danmakuSettings.maxVisibleComments)
+        assertTrue(legacy.danmakuSettings.showFixedComments)
+
+        val overRaw = """{"version":1,"danmakuSettings":{"maxVisibleComments":999,"showFixedComments":false}}"""
+        val over = decodePreparedBackupForImport(json, overRaw.length.toLong()) { overRaw.byteInputStream() }
+        assertEquals(500, over.root.danmakuSettings.maxVisibleComments)
+        assertFalse(over.root.danmakuSettings.showFixedComments)
+        assertEquals(1, over.sectionReports.danmakuSettings.adjustedFieldCount)
+
+        val underRaw = """{"version":1,"danmakuSettings":{"maxVisibleComments":-5}}"""
+        val under = decodePreparedBackupForImport(json, underRaw.length.toLong()) { underRaw.byteInputStream() }
+        assertEquals(0, under.root.danmakuSettings.maxVisibleComments)
+        assertEquals(1, under.sectionReports.danmakuSettings.adjustedFieldCount)
+    }
+
     private fun read(value: String): BackupRootDto {
         val bytes = value.encodeToByteArray()
         return decodeBackupForImport(json, bytes.size.toLong()) { bytes.inputStream() }
