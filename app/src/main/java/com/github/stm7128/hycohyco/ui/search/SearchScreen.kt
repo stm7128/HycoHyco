@@ -12,12 +12,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,11 @@ fun SearchScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    var inputQuery by remember { mutableStateOf(query) }
+    var isInputFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(query, isInputFocused) {
+        if (!isInputFocused && query != inputQuery) inputQuery = query
+    }
     var selectedUser by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var showFilterSheet by remember(target) { mutableStateOf(false) }
 
@@ -65,13 +72,17 @@ fun SearchScreen(
             .fillMaxSize()
             .padding(top = contentPadding.calculateTopPadding())
     ) {
-        // 検索入力バー
+        // 検索入力バー（StateFlow の遅延書き戻しによる IME 競合を防ぐため同期 MutableState で保持）
         HycoTextField(
-            value = query,
-            onValueChange = viewModel::onQueryChange,
+            value = inputQuery,
+            onValueChange = { next ->
+                inputQuery = next
+                viewModel.onQueryChange(next)
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .onFocusChanged { isInputFocused = it.isFocused },
             placeholder = if (target == SearchTarget.USER) {
                 "ユーザー名・user/ID を入力"
             } else {
@@ -81,8 +92,11 @@ fun SearchScreen(
                 HycoIcon(imageVector = HycoIcons.Search, contentDescription = "検索")
             },
             trailingIcon = {
-                if (query.isNotEmpty()) {
-                    HycoIconButton(onClick = { viewModel.onQueryChange("") }) {
+                if (inputQuery.isNotEmpty()) {
+                    HycoIconButton(onClick = {
+                        inputQuery = ""
+                        viewModel.onQueryChange("")
+                    }) {
                         HycoIcon(imageVector = HycoIcons.Clear, contentDescription = "クリア")
                     }
                 }
@@ -92,7 +106,7 @@ fun SearchScreen(
             keyboardActions = KeyboardActions(
                 onSearch = {
                     focusManager.clearFocus()
-                    when (val parsed = NicoUrlParser.parseDirectSearchInput(query)) {
+                    when (val parsed = NicoUrlParser.parseDirectSearchInput(inputQuery)) {
                         is NicoParsedIntent.PlayShort -> onOpenShort(parsed.videoId, emptyList())
                         is NicoParsedIntent.PlayVideo -> onPlayVideo(parsed.videoId)
                         is NicoParsedIntent.OpenUser -> selectedUser = Pair(parsed.userId, "")
@@ -106,7 +120,7 @@ fun SearchScreen(
 
         // 動画 ID / URL / ユーザー・マイリスト・シリーズ URL 入力時の直接遷移ショートカットカード
         DirectVideoJumpCard(
-            query = query,
+            query = inputQuery,
             onPlayVideo = onPlayVideo,
             onOpenShort = { onOpenShort(it, emptyList()) },
             onOpenUser = { userId -> selectedUser = Pair(userId, "") },
@@ -162,12 +176,14 @@ fun SearchScreen(
             searchHistory = searchHistory,
             onSelectKeyword = { keyword ->
                 focusManager.clearFocus()
+                inputQuery = keyword
                 viewModel.onQueryChange(keyword)
                 viewModel.search()
             },
             onClearAllHistory = { viewModel.clearSearchHistory() },
             onSelectPopularTag = { tag ->
                 focusManager.clearFocus()
+                inputQuery = tag
                 viewModel.searchTag(tag)
             },
             onRetry = { viewModel.search() },

@@ -47,6 +47,14 @@ INLINE_MATERIAL_ICONS_OBJECT_RE = re.compile(
     r"\bIcons\s*\.\s*(?:Default|Filled|Outlined|Rounded|Sharp|AutoMirrored)\b"
 )
 INLINE_MATERIAL_TYPOGRAPHY_RE = re.compile(r"\bMaterialTheme\s*\.\s*typography\b")
+COLLECTED_FLOW_VAR_RE = re.compile(
+    r"\bval\s+([A-Za-z_][A-Za-z0-9_]*)\s+(?:by|=)\s+[^\n]*\bcollectAsState(?:WithLifecycle)?\s*\("
+)
+HYCO_TEXTFIELD_CALL_RE = re.compile(r"\bHycoTextField\s*\(")
+VALUE_ARG_RE = re.compile(r"\bvalue\s*=\s*([A-Za-z_][A-Za-z0-9_.]*)")
+ON_VALUE_CHANGE_VM_REF_RE = re.compile(
+    r"\bonValueChange\s*=\s*(?:[A-Za-z_][A-Za-z0-9_]*)?[Vv]iew[Mm]odel\s*::\s*[A-Za-z_][A-Za-z0-9_]*"
+)
 
 # Stage 4 禁止 M3 シンボル追加ヒント
 STAGE4_REPLACEMENT_HINTS: dict[str, str] = {
@@ -205,6 +213,57 @@ def _check_designsystem_reverse_dep(
     if stage == 0 and file_name in STAGE_1B_LEGACY_REVERSE_DEP_ALLOWLIST:
         return False
     return bool(INLINE_REVERSE_DEP_RE.search(target_expr))
+
+
+def _extract_balanced_call_args(source: str, open_paren_index: int) -> str:
+    """開き括弧位置から対応する閉じ括弧までの引数テキストを返す。"""
+    depth = 0
+    for idx in range(open_paren_index, len(source)):
+        ch = source[idx]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return source[open_paren_index + 1 : idx]
+    return source[open_paren_index + 1 :]
+
+
+def _inspect_hyco_textfield_flow_binding(cleaned: str, display_path: str) -> list[Violation]:
+    """HycoTextField への StateFlow / uiState 直結による IME 競合パターンを検査する。"""
+    collected_vars = set(COLLECTED_FLOW_VAR_RE.findall(cleaned))
+    violations: list[Violation] = []
+    for match in HYCO_TEXTFIELD_CALL_RE.finditer(cleaned):
+        args_text = _extract_balanced_call_args(cleaned, match.end() - 1)
+        call_line = cleaned.count("\n", 0, match.start()) + 1
+        value_match = VALUE_ARG_RE.search(args_text)
+        if value_match:
+            expr = value_match.group(1)
+            root_ident = expr.split(".", 1)[0]
+            if root_ident in collected_vars or expr.startswith("uiState.") or root_ident == "uiState":
+                arg_line = call_line + args_text.count("\n", 0, value_match.start())
+                violations.append(
+                    Violation(
+                        display_path,
+                        arg_line,
+                        "HYCO_TEXTFIELD_DIRECT_FLOW_VALUE",
+                        f"HycoTextField の value に StateFlow / uiState 由来の値 ({expr}) が直接渡されています",
+                        "シート・画面内の同期 MutableState<String> で入力草稿を保持し onValueChange で同期更新する",
+                    )
+                )
+        vm_ref_match = ON_VALUE_CHANGE_VM_REF_RE.search(args_text)
+        if vm_ref_match:
+            arg_line = call_line + args_text.count("\n", 0, vm_ref_match.start())
+            violations.append(
+                Violation(
+                    display_path,
+                    arg_line,
+                    "HYCO_TEXTFIELD_DIRECT_FLOW_VALUE",
+                    "HycoTextField の onValueChange に ViewModel メソッド参照が直接渡されています",
+                    "同期 MutableState<String> を更新してから ViewModel へ通知する",
+                )
+            )
+    return violations
 
 
 def inspect_file(file_path: Path, repo_root: Path, stage: int) -> list[Violation]:
@@ -404,6 +463,9 @@ def inspect_file(file_path: Path, repo_root: Path, stage: int) -> list[Violation
                         "HycoTheme.colors.primary（非 Composable 関数は Color 引数渡し）",
                     )
                 )
+
+    if not in_designsystem:
+        violations.extend(_inspect_hyco_textfield_flow_binding(cleaned, display_path))
 
     return violations
 

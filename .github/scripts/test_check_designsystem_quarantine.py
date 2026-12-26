@@ -234,6 +234,61 @@ class QuarantineCheckerTest(unittest.TestCase):
             )
             self.assertEqual(1, checker.main(["--root", str(root)]))
 
+    def test_blocks_hyco_textfield_direct_flow_and_uistate_binding(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/search/BadInput.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.search
+                fun BadSearch(viewModel: SearchViewModel, uiState: SearchUiState) {
+                    val query by viewModel.query.collectAsStateWithLifecycle()
+                    HycoTextField(
+                        value = query,
+                        onValueChange = viewModel::onQueryChange,
+                    )
+                    HycoTextField(
+                        value = uiState.draft.body,
+                        onValueChange = { viewModel.onQueryChange(it) },
+                    )
+                }
+                """.strip(),
+            )
+            violations = checker.run_checks(root, stage=4)
+            rules = [v.rule for v in violations]
+            self.assertEqual(
+                [
+                    "HYCO_TEXTFIELD_DIRECT_FLOW_VALUE",
+                    "HYCO_TEXTFIELD_DIRECT_FLOW_VALUE",
+                    "HYCO_TEXTFIELD_DIRECT_FLOW_VALUE",
+                ],
+                rules,
+            )
+
+    def test_allows_hyco_textfield_with_sync_mutable_state(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_kt(
+                root,
+                "ui/search/GoodInput.kt",
+                """
+                package com.github.stm7128.hycohyco.ui.search
+                fun GoodSearch(viewModel: SearchViewModel, uiState: SearchUiState) {
+                    val query by viewModel.query.collectAsStateWithLifecycle()
+                    var inputQuery by remember { mutableStateOf(query) }
+                    HycoTextField(
+                        value = inputQuery,
+                        onValueChange = { next ->
+                            inputQuery = next
+                            viewModel.onQueryChange(next)
+                        },
+                    )
+                }
+                """.strip(),
+            )
+            self.assertEqual([], checker.run_checks(root, stage=4))
+
 
 if __name__ == "__main__":
     unittest.main()
