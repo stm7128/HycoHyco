@@ -13,12 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,38 +82,6 @@ internal fun CloudHistoryStateScaffold(
             }
         }
         else -> content()
-    }
-}
-
-/**
- * LazyColumn 末尾スクロールを検知して次ページを自動取得する共通エフェクト
- */
-internal fun shouldAutoLoadMore(
-    isNearBottom: Boolean,
-    hasMore: Boolean,
-    isLoadingMore: Boolean,
-    loadMoreError: String?,
-    enabled: Boolean = true,
-): Boolean = enabled && isNearBottom && hasMore && !isLoadingMore && loadMoreError == null
-
-@Composable
-internal fun EndlessScrollEffect(
-    listState: LazyListState,
-    hasMore: Boolean,
-    isLoadingMore: Boolean,
-    loadMoreError: String? = null,
-    enabled: Boolean = true,
-    onLoadMore: () -> Unit,
-) {
-    val shouldLoadMore by remember {
-        derivedStateOf {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val total = listState.layoutInfo.totalItemsCount
-            total > 0 && lastVisible >= total - 3
-        }
-    }
-    LaunchedEffect(enabled, shouldLoadMore, hasMore, isLoadingMore, loadMoreError) {
-        if (shouldAutoLoadMore(shouldLoadMore, hasMore, isLoadingMore, loadMoreError, enabled)) onLoadMore()
     }
 }
 

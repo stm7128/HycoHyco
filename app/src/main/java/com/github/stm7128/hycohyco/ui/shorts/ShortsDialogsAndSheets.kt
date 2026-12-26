@@ -39,6 +39,7 @@ internal fun ShortsDialogsAndSheets(
             visible = visible,
             detail = activeDetail,
             isOwnerFollowed = uiState.isOwnerFollowed,
+            isFollowSubmitting = uiState.isFollowSubmitting,
             downloadItem = uiState.downloadsByVideoId[activeDetail.id],
             onDismiss = { viewModel.toggleDetailSheet(false) },
             onToggleFollow = viewModel::toggleFollowOwner,

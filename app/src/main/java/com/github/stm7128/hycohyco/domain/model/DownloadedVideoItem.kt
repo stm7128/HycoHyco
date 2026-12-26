@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.domain.model
 
+import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import java.util.Locale
 
 /**
@@ -33,19 +34,9 @@ data class DownloadedVideoItem(
     val formattedTotalSize: String
         get() = formatFileSize(totalSizeBytes)
 
-    /** フォーマット済み再生時間 (例: "04:15") */
+    /** フォーマット済み再生時間 (例: "04:15", 1 時間以上は "1:04:15") */
     val formattedDuration: String
-        get() {
-            val totalSeconds = durationMs / 1000
-            val minutes = totalSeconds / 60
-            val seconds = totalSeconds % 60
-            val hours = minutes / 60
-            return if (hours > 0) {
-                String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes % 60, seconds)
-            } else {
-                String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-            }
-        }
+        get() = DateTimeFormatters.formatDurationMs(durationMs)
 
     companion object {
         const val ACCOUNT_KEY_GUEST = "GUEST"

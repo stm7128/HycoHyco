@@ -16,9 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.OwnerProfile
+import com.github.stm7128.hycohyco.ui.common.EndlessScrollEffect
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
@@ -97,20 +95,12 @@ fun UserRelationshipUsersTab(
         }
     } else {
         val listState = rememberLazyListState()
-
-        val shouldLoadMore = remember {
-            derivedStateOf {
-                val total = listState.layoutInfo.totalItemsCount
-                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                total > 0 && lastVisible >= total - 3
-            }
-        }
-
-        LaunchedEffect(shouldLoadMore.value) {
-            if (shouldLoadMore.value && hasMore && !isLoadingMore) {
-                onLoadMore()
-            }
-        }
+        EndlessScrollEffect(
+            listState = listState,
+            hasMore = hasMore,
+            isLoadingMore = isLoadingMore,
+            onLoadMore = onLoadMore,
+        )
 
         LazyColumn(
             state = listState,

@@ -14,6 +14,10 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.JAPAN)
             .withZone(ZoneId.systemDefault())
 
+    private val DATE_TIME_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm", Locale.ROOT)
+            .withZone(ZoneId.systemDefault())
+
     private val BACKUP_FILENAME_FORMATTER: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.ROOT)
             .withZone(ZoneId.systemDefault())
@@ -29,6 +33,39 @@ object DateTimeFormatters {
             ""
         }
     }
+
+    /**
+     * Unix エポックミリ秒を "yyyy/MM/dd HH:mm" 形式の文字列へ変換
+     */
+    fun formatEpochMillisToDateTime(millis: Long): String {
+        if (millis <= 0L) return ""
+        return try {
+            DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(millis))
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    /**
+     * 秒数を "mm:ss" または 1 時間以上では "h:mm:ss" 形式の文字列へ変換（Locale.ROOT 基準）
+     */
+    fun formatDurationSeconds(totalSeconds: Long): String {
+        val safeSeconds = totalSeconds.coerceAtLeast(0L)
+        val hours = safeSeconds / 3600L
+        val minutes = (safeSeconds % 3600L) / 60L
+        val seconds = safeSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    /**
+     * ミリ秒を "mm:ss" または 1 時間以上では "h:mm:ss" 形式の文字列へ変換（Locale.ROOT 基準）
+     */
+    fun formatDurationMs(millis: Long): String =
+        formatDurationSeconds((millis / 1000L).coerceAtLeast(0L))
 
     /**
      * バックアップファイル名用の現在日時文字列 ("yyyyMMdd_HHmm")

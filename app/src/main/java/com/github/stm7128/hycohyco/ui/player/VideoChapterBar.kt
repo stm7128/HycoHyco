@@ -34,15 +34,16 @@ data class ChapterItem(
  */
 object ChapterParser {
     // 例: "#01:23 オープニング" や "12:34 サビ" や "1:15:30 ED"
-    private val CHAPTER_LINE_REGEX = Regex("""(?:^|\n).*?(?:#)?(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*(.*)""")
     private val TIME_MATCH_REGEX = Regex("""(?:#)?(?:(\d{1,2}):)?(\d{1,2}):(\d{2})""")
+    private val BR_TAG_REGEX = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+    private val HTML_TAG_REGEX = Regex("<[^>]*>")
 
     fun parse(rawText: String?): List<ChapterItem> {
         if (rawText.isNullOrBlank()) return emptyList()
 
         // HTML タグの簡易除去
-        val plainText = rawText.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<[^>]*>"), " ")
+        val plainText = rawText.replace(BR_TAG_REGEX, "\n")
+            .replace(HTML_TAG_REGEX, " ")
 
         val lines = plainText.split("\n")
         val chapters = mutableListOf<ChapterItem>()

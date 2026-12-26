@@ -25,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
 /**
@@ -187,11 +188,6 @@ fun MiniBottomProgressBar(currentPositionMs: Long, durationMs: Long, modifier: M
     }
 }
 
-/** ミリ秒を "mm:ss" 形式にフォーマットする */
-fun formatDuration(millis: Long): String {
-    val totalSeconds = (millis / 1000).coerceAtLeast(0)
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds)
-}
+/** ミリ秒を "mm:ss" または 1 時間以上では "h:mm:ss" 形式にフォーマットする */
+fun formatDuration(millis: Long): String = DateTimeFormatters.formatDurationMs(millis)
 

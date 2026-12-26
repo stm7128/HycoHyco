@@ -1,38 +1,24 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
+import com.github.stm7128.hycohyco.ui.common.ShareActionRow
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 
@@ -58,20 +44,17 @@ fun PlayerShareSheet(
     val timedVideoUrl = "$baseVideoUrl?from=$currentSeconds"
 
     val shareText = { text: String ->
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, detail.title)
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        context.startActivity(Intent.createChooser(intent, "動画を共有"))
+        HycoShareUtils.shareText(
+            context = context,
+            subject = detail.title,
+            text = text,
+            chooserTitle = "動画を共有"
+        )
         onDismissRequest()
     }
 
     val copyToClipboard = { label: String, text: String ->
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = ClipData.newPlainText(label, text)
-        clipboard?.setPrimaryClip(clip)
-        Toast.makeText(context, "$label をコピーしました", Toast.LENGTH_SHORT).show()
+        HycoShareUtils.copyToClipboard(context = context, label = label, text = text)
         onDismissRequest()
     }
 
@@ -111,7 +94,7 @@ fun PlayerShareSheet(
             ShareActionRow(
                 icon = HycoIcons.Share,
                 title = "通常共有",
-                description = baseVideoUrl,
+                subtitle = baseVideoUrl,
                 onClick = { shareText("${detail.title} $baseVideoUrl") }
             )
 
@@ -119,7 +102,7 @@ fun PlayerShareSheet(
             ShareActionRow(
                 icon = HycoIcons.Schedule,
                 title = "現在の再生位置から共有 (${formatDuration(currentPositionMs)})",
-                description = timedVideoUrl,
+                subtitle = timedVideoUrl,
                 onClick = { shareText("${detail.title} (${formatDuration(currentPositionMs)}) $timedVideoUrl") }
             )
 
@@ -127,7 +110,7 @@ fun PlayerShareSheet(
             ShareActionRow(
                 icon = HycoIcons.ContentCopy,
                 title = "URL をコピー",
-                description = if (currentSeconds > 5L) "再生時間なし: $baseVideoUrl" else baseVideoUrl,
+                subtitle = if (currentSeconds > 5L) "再生時間なし: $baseVideoUrl" else baseVideoUrl,
                 onClick = { copyToClipboard("URL", baseVideoUrl) }
             )
 
@@ -135,51 +118,9 @@ fun PlayerShareSheet(
             ShareActionRow(
                 icon = HycoIcons.ContentCopy,
                 title = "動画 ID をコピー",
-                description = detail.id,
+                subtitle = detail.id,
                 onClick = { copyToClipboard("動画ID", detail.id) }
             )
-        }
-    }
-}
-
-@Composable
-private fun ShareActionRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    onClick: () -> Unit
-) {
-    HycoSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        color = Color.Transparent
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HycoIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = HycoTheme.colors.primary,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                HycoText(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HycoTheme.colors.onSurface
-                )
-                HycoText(
-                    text = description,
-                    fontSize = 12.sp,
-                    color = HycoTheme.colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }

@@ -17,14 +17,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoSortOrder
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.ui.common.EndlessScrollEffect
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.common.video.VideoSortBar
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -62,25 +61,15 @@ fun UserVideoTabContent(
         }
     }
 
-    val shouldLoadMore = remember {
-        derivedStateOf {
-            val total = listState.layoutInfo.totalItemsCount
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total == 0 || lastVisible >= total - 3
-        }
-    }
-
-    LaunchedEffect(
-        isActiveTab,
-        shouldLoadMore.value,
-        pagingState.canAutoLoadMore,
-        pagingState.currentPage,
-        videos.size,
-    ) {
-        if (isActiveTab && shouldLoadMore.value && pagingState.canAutoLoadMore) {
-            pagingState.loadMore(auto = true)
-        }
-    }
+    EndlessScrollEffect(
+        listState = listState,
+        hasMore = pagingState.canAutoLoadMore,
+        isLoadingMore = false,
+        enabled = isActiveTab,
+        loadWhenEmpty = true,
+        triggerKey = pagingState.currentPage to videos.size,
+        onLoadMore = { pagingState.loadMore(auto = true) },
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         VideoSortBar(

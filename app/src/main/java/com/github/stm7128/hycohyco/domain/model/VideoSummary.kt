@@ -1,5 +1,7 @@
 package com.github.stm7128.hycohyco.domain.model
 
+import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
+
 /**
  * 動画一覧・検索結果・ランキング表示用の軽量動画ドメインモデル
  *
@@ -32,18 +34,9 @@ data class VideoSummary(
     /** ニコニコショート対象動画かどうか */
     val isShort: Boolean
         get() = contentType.equals("short", ignoreCase = true) || contentId.startsWith("ss", ignoreCase = true)
-    /** 再生時間 "mm:ss" または "hh:mm:ss" の文字列表現 */
+    /** 再生時間 "mm:ss" または "h:mm:ss" の文字列表現 */
     val formattedDuration: String
-        get() {
-            val hours = lengthSeconds / 3600
-            val minutes = (lengthSeconds % 3600) / 60
-            val seconds = lengthSeconds % 60
-            return if (hours > 0) {
-                String.format(java.util.Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
-            } else {
-                String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds)
-            }
-        }
+        get() = DateTimeFormatters.formatDurationSeconds(lengthSeconds.toLong())
 
     /** 再生数の略記 (例: 12500 -> "1.2万") */
     val formattedViewCount: String

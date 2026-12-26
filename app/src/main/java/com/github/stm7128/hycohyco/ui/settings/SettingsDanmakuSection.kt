@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.common.DanmakuSettingsOptions
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
@@ -20,10 +21,6 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
-
-private val DANMAKU_FONT_SCALES = listOf(0.75f to "小 (75%)", 1.0f to "標準", 1.25f to "大 (125%)")
-private val DANMAKU_SPEED_SCALES = listOf(0.8f to "0.8x", 1.0f to "1.0x (標準)", 1.25f to "1.25x")
-private val DANMAKU_MAX_VISIBLE_OPTIONS = listOf(0 to "無制限", 40 to "40", 80 to "80", 120 to "120")
 
 /**
  * メイン設定画面用の弾幕表示カスタマイズセクション
@@ -39,14 +36,14 @@ fun SettingsDanmakuSection(
     val previewOverlayTag = remember { Any() }
     val fontScaleIndex = resolveFloatOptionIndex(
         currentValue = danmakuSettings.scale,
-        options = DANMAKU_FONT_SCALES.map { it.first }
+        options = DanmakuSettingsOptions.FONT_SCALE_VALUES
     )
     val speedScaleIndex = resolveFloatOptionIndex(
         currentValue = danmakuSettings.speedScale,
-        options = DANMAKU_SPEED_SCALES.map { it.first }
+        options = DanmakuSettingsOptions.SPEED_SCALE_VALUES
     )
     val areaModeIndex = DanmakuAreaMode.entries.indexOf(danmakuSettings.areaMode).coerceAtLeast(0)
-    val maxVisibleIndex = DANMAKU_MAX_VISIBLE_OPTIONS.indexOfFirst {
+    val maxVisibleIndex = DanmakuSettingsOptions.MAX_VISIBLE_OPTIONS.indexOfFirst {
         it.first == danmakuSettings.maxVisibleComments
     }.coerceAtLeast(0)
 
@@ -78,10 +75,10 @@ fun SettingsDanmakuSection(
 
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.DANMAKU_FONT_SCALE),
-            items = DANMAKU_FONT_SCALES.map { it.second },
+            items = DanmakuSettingsOptions.FONT_SCALE_LABELS,
             selectedIndex = fontScaleIndex,
             onSelectedIndexChange = { index ->
-                DANMAKU_FONT_SCALES.getOrNull(index)?.let { (scale, _) ->
+                DanmakuSettingsOptions.FONT_SCALES.getOrNull(index)?.let { (scale, _) ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(scale = scale))
                 }
             },
@@ -90,10 +87,10 @@ fun SettingsDanmakuSection(
 
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.DANMAKU_SPEED_SCALE),
-            items = DANMAKU_SPEED_SCALES.map { it.second },
+            items = DanmakuSettingsOptions.SPEED_SCALE_LABELS,
             selectedIndex = speedScaleIndex,
             onSelectedIndexChange = { index ->
-                DANMAKU_SPEED_SCALES.getOrNull(index)?.let { (speed, _) ->
+                DanmakuSettingsOptions.SPEED_SCALES.getOrNull(index)?.let { (speed, _) ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(speedScale = speed))
                 }
             },
@@ -116,10 +113,10 @@ fun SettingsDanmakuSection(
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.DANMAKU_MAX_VISIBLE_COMMENTS),
             summary = "通常コメントの最大同時表示数を制限します（投稿者・自コメは優先）",
-            items = DANMAKU_MAX_VISIBLE_OPTIONS.map { it.second },
+            items = DanmakuSettingsOptions.MAX_VISIBLE_LABELS,
             selectedIndex = maxVisibleIndex,
             onSelectedIndexChange = { index ->
-                DANMAKU_MAX_VISIBLE_OPTIONS.getOrNull(index)?.let { (limit, _) ->
+                DanmakuSettingsOptions.MAX_VISIBLE_OPTIONS.getOrNull(index)?.let { (limit, _) ->
                     onUpdateDanmakuSettings(danmakuSettings.copy(maxVisibleComments = limit))
                 }
             },

@@ -177,7 +177,7 @@ fun HycoUrlShareSheet(
 }
 
 @Composable
-private fun ShareActionRow(
+fun ShareActionRow(
     icon: ImageVector,
     title: String,
     subtitle: String,

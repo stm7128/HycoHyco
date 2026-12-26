@@ -16,10 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -32,6 +28,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndicator
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPullToRefreshBox
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
+import com.github.stm7128.hycohyco.ui.common.EndlessScrollEffect
 import com.github.stm7128.hycohyco.ui.common.video.VideoItemCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 
@@ -114,18 +111,14 @@ internal fun SearchResultsContent(
 
             is SearchUiState.Success -> {
                 val listState = rememberLazyListState()
-                val shouldLoadMore by remember {
-                    derivedStateOf {
-                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                        val totalItems = listState.layoutInfo.totalItemsCount
-                        totalItems > 0 && lastVisible >= totalItems - VIDEO_LOAD_MORE_THRESHOLD
-                    }
-                }
-                LaunchedEffect(shouldLoadMore, uiState.videos.size) {
-                    if (shouldLoadMore && canLoadMore && !uiState.isLoadingMore) {
-                        onLoadMore()
-                    }
-                }
+                EndlessScrollEffect(
+                    listState = listState,
+                    hasMore = canLoadMore,
+                    isLoadingMore = uiState.isLoadingMore,
+                    threshold = VIDEO_LOAD_MORE_THRESHOLD,
+                    triggerKey = uiState.videos.size,
+                    onLoadMore = onLoadMore,
+                )
 
                 HycoPullToRefreshBox(
                     isRefreshing = isRefreshing,

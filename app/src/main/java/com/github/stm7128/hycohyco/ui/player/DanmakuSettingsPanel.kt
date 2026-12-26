@@ -20,11 +20,13 @@ import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.common.DanmakuSettingsOptions
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSlider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSwitch
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.resolveFloatOptionIndex
 
 /**
  * コメント一覧上部に展開する弾幕詳細カスタマイズ & NG 設定パネル
@@ -59,6 +61,10 @@ fun DanmakuSettingsPanel(
         Spacer(modifier = Modifier.height(10.dp))
 
         // 2. 文字サイズ倍率
+        val selectedFontScaleIndex = resolveFloatOptionIndex(
+            currentValue = danmakuSettings.scale,
+            options = DanmakuSettingsOptions.FONT_SCALE_VALUES
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -71,14 +77,9 @@ fun DanmakuSettingsPanel(
                 color = textColor,
                 modifier = Modifier.width(68.dp)
             )
-            listOf(
-                0.75f to "小 (75%)",
-                1.0f to "標準",
-                1.25f to "大 (125%)"
-            ).forEach { (scale, label) ->
-                val isSelected = kotlin.math.abs(danmakuSettings.scale - scale) < 0.05f
+            DanmakuSettingsOptions.FONT_SCALES.forEachIndexed { index, (scale, label) ->
                 HycoFilterChip(
-                    selected = isSelected,
+                    selected = index == selectedFontScaleIndex,
                     onClick = { onUpdateDanmakuSettings(danmakuSettings.copy(scale = scale)) },
                     label = label
                 )
@@ -88,6 +89,10 @@ fun DanmakuSettingsPanel(
         Spacer(modifier = Modifier.height(8.dp))
 
         // 3. 流れる速度倍率
+        val selectedSpeedScaleIndex = resolveFloatOptionIndex(
+            currentValue = danmakuSettings.speedScale,
+            options = DanmakuSettingsOptions.SPEED_SCALE_VALUES
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -100,14 +105,9 @@ fun DanmakuSettingsPanel(
                 color = textColor,
                 modifier = Modifier.width(68.dp)
             )
-            listOf(
-                0.8f to "0.8x",
-                1.0f to "1.0x (標準)",
-                1.25f to "1.25x"
-            ).forEach { (speed, label) ->
-                val isSelected = kotlin.math.abs(danmakuSettings.speedScale - speed) < 0.05f
+            DanmakuSettingsOptions.SPEED_SCALES.forEachIndexed { index, (speed, label) ->
                 HycoFilterChip(
-                    selected = isSelected,
+                    selected = index == selectedSpeedScaleIndex,
                     onClick = { onUpdateDanmakuSettings(danmakuSettings.copy(speedScale = speed)) },
                     label = label
                 )
@@ -157,12 +157,7 @@ fun DanmakuSettingsPanel(
                 color = textColor,
                 modifier = Modifier.width(68.dp)
             )
-            listOf(
-                0 to "無制限",
-                40 to "40",
-                80 to "80",
-                120 to "120"
-            ).forEach { (limit, label) ->
+            DanmakuSettingsOptions.MAX_VISIBLE_OPTIONS.forEach { (limit, label) ->
                 HycoFilterChip(
                     selected = danmakuSettings.maxVisibleComments == limit,
                     onClick = { onUpdateDanmakuSettings(danmakuSettings.copy(maxVisibleComments = limit)) },

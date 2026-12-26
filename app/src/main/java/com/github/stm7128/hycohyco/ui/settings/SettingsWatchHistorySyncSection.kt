@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncInterval
 import com.github.stm7128.hycohyco.domain.model.WatchHistorySyncStatus
+import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
@@ -18,10 +19,6 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -145,8 +142,8 @@ internal fun SettingsWatchHistorySyncSectionContent(
 
         val lastSuccessText = when {
             !isReady -> "読み込み中…"
-            uiState.syncState.lastSyncSuccessAt > 0L -> DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm", Locale.ROOT)
-                .format(Instant.ofEpochMilli(uiState.syncState.lastSyncSuccessAt).atZone(ZoneId.systemDefault()))
+            uiState.syncState.lastSyncSuccessAt > 0L ->
+                DateTimeFormatters.formatEpochMillisToDateTime(uiState.syncState.lastSyncSuccessAt)
             else -> "未同期"
         }
         HycoInfoPreference(

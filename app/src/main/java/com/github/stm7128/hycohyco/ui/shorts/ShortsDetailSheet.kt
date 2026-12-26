@@ -30,7 +30,7 @@ import com.github.stm7128.hycohyco.domain.model.DownloadedVideoItem
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.common.HycoAsyncImage
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoButton
+import com.github.stm7128.hycohyco.ui.common.HycoFollowButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoCard
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomSheet
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagChipGroup
@@ -60,6 +60,7 @@ fun ShortsDetailSheet(
     onSeekTo: (Long) -> Unit,
     onDownload: (DownloadType) -> Unit,
     modifier: Modifier = Modifier,
+    isFollowSubmitting: Boolean = false,
     tagEditState: VideoTagEditState = VideoTagEditState(),
     tagActions: VideoTagActions = VideoTagActions(),
     onDismissFinished: () -> Unit = {}
@@ -199,8 +200,9 @@ fun ShortsDetailSheet(
                         }
                     }
                     if (detail.ownerId > 0L) {
-                        HycoButton(
-                            text = if (isOwnerFollowed) "フォロー中" else "フォロー",
+                        HycoFollowButton(
+                            isFollowed = isOwnerFollowed,
+                            isSubmitting = isFollowSubmitting,
                             onClick = onToggleFollow
                         )
                     }
