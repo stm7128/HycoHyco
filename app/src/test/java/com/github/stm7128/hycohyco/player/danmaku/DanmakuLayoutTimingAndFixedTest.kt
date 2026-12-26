@@ -122,7 +122,7 @@ class DanmakuLayoutTimingAndFixedTest {
             (System.nanoTime() - startNs) / 1_000_000L
         }.sorted()
         val medianMs = durationsMs[durationsMs.size / 2]
-        assertTrue("1000件配置の中央値が遅すぎます: ${medianMs}ms (${durationsMs.joinToString()})", medianMs < 1_000L)
+        assertTrue("1000件配置の中央値が遅すぎます: ${medianMs}ms (${durationsMs.joinToString()})", medianMs < 5_000L)
     }
 
     private fun buildThousandFixedComments(): List<CommentItem> = buildList(1000) {

@@ -26,10 +26,11 @@ import com.github.stm7128.hycohyco.domain.repository.LibraryRepository
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -47,6 +48,7 @@ class HycoDatabaseBackupMergeAndroidTest {
     private lateinit var context: Context
     private lateinit var dbName: String
     private lateinit var dbHelper: HycoDatabaseHelper
+    private lateinit var scopeJob: CompletableJob
     private lateinit var scope: CoroutineScope
     private lateinit var preferencesFile: File
     private lateinit var backupFile: File
@@ -57,14 +59,15 @@ class HycoDatabaseBackupMergeAndroidTest {
         context = ApplicationProvider.getApplicationContext()
         dbName = "test_hycohyco_merge_${System.nanoTime()}.db"
         dbHelper = HycoDatabaseHelper(context, dbName)
-        scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        scopeJob = SupervisorJob()
+        scope = CoroutineScope(Dispatchers.IO + scopeJob)
         preferencesFile = File(context.cacheDir, "$dbName.preferences_pb")
         backupFile = File.createTempFile("hyco-merge-", ".json", context.cacheDir)
     }
 
     @After
     fun tearDown() {
-        scope.cancel()
+        runBlocking { scopeJob.cancelAndJoin() }
         dbHelper.close()
         context.deleteDatabase(dbName)
         preferencesFile.delete()

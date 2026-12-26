@@ -12,7 +12,8 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 - `[HycoSheveryProvider.kt:HycoSheveryProvider]` - 起動時 `onCreate()` での `SheveryPrivilege.connectFast()` 再帰呼び出しを避け、`attachInfo`・`call` 等の親挙動を維持する `SheveryProvider` ラッパー。
 
 ## Invariants
-- `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - 初期 URL は `GitHubReleaseMapper.isAllowedGitHubReleaseUrl` かつ `.apk` 拡張子に限定し、リダイレクト先も HTTPS（未指定またはポート 443 限定・ユーザー情報なし）かつ `github.com` / `*.githubusercontent.com` のみを許可する（上限 200 MiB）。`expectedSha256` が指定された場合はキャッシュ再利用時・ダウンロード完了後の両方で照合し、不一致時はファイルを削除する。
+- `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - 初期 URL は `parseHttpsUrl`（OkHttp `HttpUrl` で `..` / `%2e%2e` 正規化済み）を用いた `GitHubReleaseMapper.isAllowedGitHubReleaseUrl` かつ `.apk` 拡張子に限定し、リダイレクト先も HTTPS（未指定またはポート 443 限定・ユーザー情報なし）かつ `github.com` / `*.githubusercontent.com` のみを許可する（上限 200 MiB）。`expectedSha256` 照合とパッケージ検証は一時 `.part` ファイル時点で完了してから `.apk` へリネームし、キャッシュ再利用時・検証失敗時はファイルを削除する。
+- `[PrivilegedApkInstaller.kt:PrivilegedApkInstaller]` - 権限定期待機・UserService バインド後に `ApkPackageVerifier.verifyApkFile` と SHA-256 再算出（`expectedSha256` 指定時は一致検証）を行ってから `service.installApk` へ渡す。
 - `[ApkPackageVerifier.kt:ApkPackageVerifier]` - パッケージ名不一致・複数署名の一部不一致・単独署名の逆方向鍵更新/未継承履歴・versionCode ダウングレード（および既定 `allowSameVersion = false` 時の同一 versionCode）を検出した場合は即座に `Invalid` とし APK を削除する。
 - `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `pm install-create` では `-d`（ダウングレード許可）を付けない。`install-write` の出力を APK 転送中から読み取り、出力を読み切ってから終了を待つ。`install-commit` は終了コード 0 と `Success` を要求し、未確定セッションには終了処理で `pm install-abandon` を発行する。
 - `[ShizukuInstallUserService.kt:installApk]` - APK の申告長を 1 バイト以上 200 MiB 以下に制限する。記述子の長さが取得できる場合は申告長と照合してからセッションを作成し、転送時は実データが申告長と一致することを確認する。
@@ -24,4 +25,4 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`
 
-- 特権サービスは呼び出しUIDから取得したパッケージがこのビルドの `BuildConfig.APPLICATION_ID` と一致する場合だけ許可する。
+- 特権サービスは呼び出し UID から算出した `userId = callingUid / 100_000` を指定して `pm list packages -U --user <userId>` を実行し、カンマ区切り UID を含めて取得したパッケージがこのビルドの `BuildConfig.APPLICATION_ID` と一致する場合だけ許可する。

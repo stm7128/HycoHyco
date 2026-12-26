@@ -16,7 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -38,7 +38,8 @@ class ThemePreferencesDataSourceTest {
     @Test
     fun `一時ファイルDataStoreで旧設定維持と保存後の再読み込みが正しく動く`() = runBlocking<Unit> {
         val file = File(tempFolder.root, "legacy_reopen.preferences_pb")
-        val scope1 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val job1 = SupervisorJob()
+        val scope1 = CoroutineScope(Dispatchers.IO + job1)
         try {
             val store1 = PreferenceDataStoreFactory.create(scope = scope1) { file }
             val repo1 = ThemeRepositoryImpl(ThemePreferencesDataSource(store1))
@@ -50,11 +51,12 @@ class ThemePreferencesDataSourceTest {
             // 旧バージョン相当で default_home_mode だけを書き込む
             store1.edit { it[stringPreferencesKey("default_home_mode")] = HomeMode.FOLLOW.name }
         } finally {
-            scope1.cancel()
+            job1.cancelAndJoin()
         }
 
         // 別スコープで開き直しても既定順・全表示・FOLLOW が維持される
-        val scope2 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val job2 = SupervisorJob()
+        val scope2 = CoroutineScope(Dispatchers.IO + job2)
         try {
             val store2 = PreferenceDataStoreFactory.create(scope = scope2) { file }
             val repo2 = ThemeRepositoryImpl(ThemePreferencesDataSource(store2))
@@ -63,7 +65,7 @@ class ThemePreferencesDataSourceTest {
             assertTrue(reopened.hiddenModes.isEmpty())
             assertEquals(HomeMode.FOLLOW, reopened.defaultHomeMode)
         } finally {
-            scope2.cancel()
+            job2.cancelAndJoin()
         }
     }
 

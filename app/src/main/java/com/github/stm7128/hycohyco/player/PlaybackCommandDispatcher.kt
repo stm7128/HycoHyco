@@ -109,18 +109,19 @@ class PlaybackCommandDispatcher(
         controllerAction: (Player, Boolean) -> Boolean,
     ): WidgetCommandResult {
         val controllerFuture = connectMediaControllerAsync()
-        val controller = try {
-            withTimeoutOrNull(MEDIA_CONTROLLER_TIMEOUT_MS) {
-                awaitFutureOnMain(controllerFuture)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            safeLogW(TAG, "MediaController 接続に失敗したためフォールバック判定へ移ります", e)
-            null
-        }
-
+        var controller: MediaController? = null
         return try {
+            controller = try {
+                withTimeoutOrNull(MEDIA_CONTROLLER_TIMEOUT_MS) {
+                    awaitFutureOnMain(controllerFuture)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                safeLogW(TAG, "MediaController 接続に失敗したためフォールバック判定へ移ります", e)
+                null
+            }
+
             executeWidgetActionWithSession(
                 actionLabel = actionLabel,
                 isTransitioning = playbackManager.isTransitioning,

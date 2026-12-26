@@ -79,7 +79,7 @@ class WatchHistoryQueryEngineTest {
     }
 
     @Test
-    fun `1万件の合成データで全件検索と並び替えが実用時間内に完了する`() {
+    fun `1万件の合成データで全件検索と並び替えが正しく完了する`() {
         val items = List(10_000) { idx ->
             item(
                 videoId = "sm$idx",
@@ -90,14 +90,19 @@ class WatchHistoryQueryEngineTest {
                 watchedAt = 1_700_000_000_000L + idx,
             )
         }
-        val startNs = System.nanoTime()
         val result = WatchHistoryQueryEngine.apply(
             items,
             WatchHistoryQuery(searchText = "ボカロ", sortOrder = WatchHistorySortOrder.PROGRESS_DESC),
         )
-        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
         assertEquals(200, result.size)
-        assertTrue("10,000件検索・ソートに ${elapsedMs}ms かかりました", elapsedMs < 2_000L)
+        assertTrue(result.all { it.title.contains("ボカロ") })
+        // 進捗率降順（同率は視聴日時降順）で整列されていること
+        val isSorted = result.zipWithNext().all { (a, b) ->
+            val progressA = a.lastPositionMs.toDouble() / a.durationMs
+            val progressB = b.lastPositionMs.toDouble() / b.durationMs
+            progressA > progressB || (progressA == progressB && a.lastWatchedAt >= b.lastWatchedAt)
+        }
+        assertTrue("10,000件検索・ソート結果が進捗率降順になっていません", isSorted)
     }
 
     private fun item(

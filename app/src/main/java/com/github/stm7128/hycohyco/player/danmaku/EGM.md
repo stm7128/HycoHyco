@@ -19,7 +19,7 @@
 
 ## Invariants
 - `[DanmakuLayoutEngine.kt:buildRenderItems]`: `isInvisible` コメントは除外する。`NAKA` は先行 1 秒時間窓に基づく負 `startMs` を許容し、配置後に `startMs` → レイヤー順 → `no` 昇順で整列する。`[DanmakuCanvas.kt:DanmakuCanvas]` は `maxItemDurationMs` から求めた `minStartMs` で二分探索し、`item.startMs > currentPositionMs` で走査を打ち切る。
-- `[DanmakuScaleMetrics.kt:computeTextMetrics]`: 16:9 では `ender` なし時の臨界改行縮小、`full` に応じた固定幅上限（`512f`/`683f`）、95% 高さ縮小、および最小フォントサイズ保護（`10f`）を適用する。縦型ショート（`isPortraitMode = true`）は既存座標系と安全領域を維持する。
+- `[DanmakuScaleMetrics.kt:computeTextMetrics]`: 16:9 では `ender` なし時の臨界改行縮小、`full` に応じた固定幅上限（`512f`/`683f`）、95% 高さ縮小、および最小フォントサイズ保護（`10f`、下限発動時は `lineHeight` / `totalHeight` も実適用倍率 `appliedScale` に連動）を適用する。縦型ショート（`isPortraitMode = true`）は既存座標系と安全領域を維持する。
 - `[DanmakuCollisionPlacer.kt:DanmakuCollisionPlacer]`: `NAKA` は連続 Y 占有区間リストで追い越し非衝突を探索し、満杯時は `minBy { it.tailEnterMs }` へ決定論的フォールバックしてクランプする。固定 `UE`/`SHITA` は `occ.endMs - startMs <= FIXED_REUSE_GRACE_MS`（`200ms`）を再利用可能とし、`UE` と `SHITA` の相互重複は許容する。
 - `[DanmakuRenderItem.kt:calculateVirtualX]` / `[DanmakuCanvas.kt:DanmakuCanvas]`: `appliedSpeedScale` 基準の相対補正のみを行い、レイアウト計算済み `endMs` への速度倍率二重適用を防ぐ。
 - `[DanmakuCanvas.kt:DanmakuCanvas]`: `Typeface`・`Paint`・`FontMetrics`・`maxItemDurationMs` を `remember` キャッシュし、`onDraw` 内でのオブジェクト生成を行わない。

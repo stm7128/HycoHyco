@@ -10,6 +10,7 @@ import com.github.stm7128.hycohyco.domain.repository.WatchHistorySyncSettingsCon
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.domain.usecase.SyncWatchHistoryUseCase
+import com.github.stm7128.hycohyco.domain.util.suspendRunCatching
 import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -206,7 +207,7 @@ class SettingsWatchHistorySyncViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                val actual = runCatching { syncUseCase.getSyncState(guard.userId) }.getOrNull()
+                val actual = suspendRunCatching { syncUseCase.getSyncState(guard.userId) }.getOrNull()
                 if (!accountSessionTracker.matches(guard)) return@launch
                 _uiState.update { current ->
                     if (current.sessionGeneration != guard.generation) current

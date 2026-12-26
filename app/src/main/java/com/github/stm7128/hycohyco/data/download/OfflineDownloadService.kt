@@ -31,6 +31,7 @@ class OfflineDownloadService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     private val syncController = ServiceQueueSyncController()
     private var queueWorkerJob: Job? = null
+    private var lastStartId: Int? = null
 
     private lateinit var notificationManager: NotificationManager
 
@@ -169,6 +170,7 @@ class OfflineDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val action = intent?.action ?: return START_NOT_STICKY
         if (action == ACTION_SYNC_QUEUED) {
             val syncRequestId = intent.getLongExtra(EXTRA_SYNC_REQUEST_ID, -1L)
@@ -196,7 +198,7 @@ class OfflineDownloadService : Service() {
         syncController.failAllPendingWaiters(IllegalStateException("保存サービスがタイムアウトしました"))
         syncController.queueSyncJob?.cancel()
         queueWorkerJob?.cancel()
-        stopForegroundAndSelf()
+        stopForegroundAndSelf(forceStop = true)
     }
 
     private fun startForegroundNotification(title: String, progress: Int) {
@@ -212,9 +214,17 @@ class OfflineDownloadService : Service() {
         }
     }
 
-    private fun stopForegroundAndSelf() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+    private fun stopForegroundAndSelf(forceStop: Boolean = false) {
+        val startId = lastStartId
+        if (forceStop || startId == null) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        // 新規 startForegroundService() の startId が到達済みの場合は誤停止しない
+        if (stopSelfResult(startId)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
     }
 
     override fun onDestroy() {

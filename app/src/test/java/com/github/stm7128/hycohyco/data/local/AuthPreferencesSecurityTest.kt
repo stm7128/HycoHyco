@@ -10,7 +10,7 @@ import com.github.stm7128.hycohyco.domain.model.UserSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -121,7 +121,8 @@ class AuthPreferencesSecurityTest {
 
     @Test
     fun `AuthStoreMigrationは一般設定を壊さず認証5キーのみ暗号化ストアへ片道移行する`() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val job = SupervisorJob()
+        val scope = CoroutineScope(job + Dispatchers.IO)
         val authFile = File(tempFolder.root, "auth.preferences_pb")
         val themeKey = stringPreferencesKey("theme_mode")
         try {
@@ -155,13 +156,14 @@ class AuthPreferencesSecurityTest {
             assertNull(legacyAfter[AuthStoreMigration.LEGACY_KEY_USER_SESSION])
             assertNull(legacyAfter[AuthStoreMigration.LEGACY_KEY_USER_ID])
         } finally {
-            scope.cancel()
+            job.cancelAndJoin()
         }
     }
 
     @Test
     fun `AuthStoreMigrationは暗号化失敗時にクラッシュせず旧認証キーを消さずに保護する`() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val job = SupervisorJob()
+        val scope = CoroutineScope(job + Dispatchers.IO)
         val legacyFile = File(tempFolder.root, "legacy_fail.preferences_pb")
         val authFile = File(tempFolder.root, "auth_fail.preferences_pb")
         try {
@@ -182,7 +184,7 @@ class AuthPreferencesSecurityTest {
             assertFalse(session.isLoggedIn)
             assertEquals("user_session=keep_me", legacyStore.data.first()[AuthStoreMigration.LEGACY_KEY_USER_SESSION])
         } finally {
-            scope.cancel()
+            job.cancelAndJoin()
         }
     }
 
@@ -207,7 +209,8 @@ class AuthPreferencesSecurityTest {
         }
         val cipher = FakeSessionCipher()
         val migration = AuthStoreMigration(retryingCleanupStore, cipher)
-        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val job = SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.IO + job)
         try {
             val authStore = PreferenceDataStoreFactory.create(
                 migrations = listOf(migration),
@@ -226,7 +229,7 @@ class AuthPreferencesSecurityTest {
             assertFalse(migration.shouldMigrate(migrated))
             assertEquals(2, attempts)
         } finally {
-            scope.cancel()
+            job.cancelAndJoin()
         }
     }
 

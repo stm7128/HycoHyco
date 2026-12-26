@@ -21,7 +21,7 @@ import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -247,7 +247,8 @@ class HycoDatabaseHelperAndroidTest {
 
         val backupFile = File.createTempFile("hyco-backup-", ".json", context.cacheDir)
         val preferencesFile = File(context.cacheDir, "$dbName.preferences_pb")
-        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val scopeJob = SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.IO + scopeJob)
         try {
             val preferences = PreferenceDataStoreFactory.create(scope = scope) { preferencesFile }
             val manager = BackupManager(
@@ -259,7 +260,7 @@ class HycoDatabaseHelperAndroidTest {
             runBlocking { manager.exportBackup(context, Uri.fromFile(backupFile)).getOrThrow() }
             assertEquals(history, Json.decodeFromString<BackupRootDto>(backupFile.readText()).searchHistory)
         } finally {
-            scope.cancel()
+            runBlocking { scopeJob.cancelAndJoin() }
             backupFile.delete()
             preferencesFile.delete()
         }
