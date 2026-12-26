@@ -9,6 +9,7 @@ import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsViewModel
 import com.github.stm7128.hycohyco.util.NetworkHelper
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
@@ -114,6 +115,14 @@ val viewModelModule = module {
             commentDraftStore = getOrNull() ?: com.github.stm7128.hycohyco.ui.player.CommentDraftStore(),
             playbackQueueBridge = getOrNull(),
             playbackStatsRecorder = getOrNull(),
+        )
+    }
+
+    viewModel {
+        PlaybackStatsViewModel(
+            store = get(),
+            libraryRepository = get(),
+            videoRepository = get(),
         )
     }
 }

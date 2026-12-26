@@ -34,6 +34,7 @@ import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -114,6 +115,7 @@ class KoinModulesVerificationTest {
             MainViewModel::class, PlayerViewModel::class, SearchViewModel::class, HomeViewModel::class,
             LibraryViewModel::class, SettingsWatchHistorySyncViewModel::class,
             HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class, ShortsViewModel::class,
+            PlaybackStatsViewModel::class,
         ).forEach { requireDef(it, Kind.Factory) }
     }
 
@@ -136,6 +138,7 @@ class KoinModulesVerificationTest {
                     single<OkHttpClient> { OkHttpClient() }
                     single<HttpClient> { fakeHttp }
                     single<DownloadRepository> { unusedProxy() }
+                    single<PlaybackStatsStore> { unusedProxy() }
                     single { LibraryRepositoryImpl.createForTesting(EmptyLibraryLocalDataSource(), get()) } binds
                         arrayOf(LibraryRepository::class, WatchHistoryLocalProgressStore::class)
                     single<WatchHistorySyncRepository> { FakeSyncRepo() }
@@ -186,7 +189,7 @@ class KoinModulesVerificationTest {
                 val vmTypes = listOf(
                     MainViewModel::class, SearchViewModel::class, HomeViewModel::class,
                     HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class,
-                    SettingsWatchHistorySyncViewModel::class,
+                    SettingsWatchHistorySyncViewModel::class, PlaybackStatsViewModel::class,
                 )
                 val firstFactory = object : ViewModelProvider.Factory {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T = k1.get(clazz = modelClass.kotlin)
