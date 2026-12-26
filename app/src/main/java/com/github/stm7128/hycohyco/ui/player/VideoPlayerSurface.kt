@@ -50,6 +50,35 @@ import kotlinx.coroutines.isActive
 
 private const val DANMAKU_RESYNC_THRESHOLD_MS = 300L
 
+internal data class DanmakuClockState(
+    val basePlayerPosMs: Long,
+    val baseUptimeMs: Long,
+    val lastSpeed: Float,
+    val positionMs: Long = basePlayerPosMs,
+)
+
+/** 速度変化時は現在位置でリベースし、実位置と 300ms 超乖離したときのみ再同期する。 */
+internal fun stepDanmakuClock(
+    state: DanmakuClockState,
+    actualPlayerPosMs: Long,
+    uptimeMs: Long,
+    playbackSpeed: Float,
+): DanmakuClockState {
+    val speed = if (playbackSpeed > 0f) playbackSpeed else 1.0f
+    val elapsedMs = (uptimeMs - state.baseUptimeMs).coerceAtLeast(0L)
+    val expectedPos = state.basePlayerPosMs + (elapsedMs * state.lastSpeed).toLong()
+    val resyncedPos = if (kotlin.math.abs(actualPlayerPosMs - expectedPos) > DANMAKU_RESYNC_THRESHOLD_MS) {
+        actualPlayerPosMs
+    } else {
+        expectedPos
+    }
+    return if (speed != state.lastSpeed || resyncedPos != expectedPos) {
+        DanmakuClockState(resyncedPos, uptimeMs, speed, resyncedPos)
+    } else {
+        state.copy(positionMs = expectedPos)
+    }
+}
+
 /** 停止中のシーク位置をフレーム補間を待たずに弾幕へ反映する。 */
 internal fun danmakuPositionMs(playbackState: PlaybackState, animatedPositionMs: Long): Long =
     if (playbackState.isPlaying) animatedPositionMs else playbackState.currentPositionMs
@@ -113,44 +142,28 @@ fun VideoPlayerSurface(
     var previewPositionMs by remember { mutableStateOf<Long?>(null) }
 
     DisposableEffect(exoPlayer, isSurfaceActive) {
-        if (isSurfaceActive) {
-            playerView.player = exoPlayer
-        } else if (playerView.player === exoPlayer) {
-            playerView.player = null
-        }
+        if (isSurfaceActive) playerView.player = exoPlayer else if (playerView.player === exoPlayer) playerView.player = null
         onDispose {
             playerView.keepScreenOn = false
-            if (playerView.player === exoPlayer) {
-                playerView.player = null
-            }
+            if (playerView.player === exoPlayer) playerView.player = null
         }
     }
 
     var animPositionMs by remember { mutableLongStateOf(0L) }
-    val currentPosState by rememberUpdatedState(livePlaybackState.currentPositionMs)
     val playbackSpeedState by rememberUpdatedState(playbackSpeed)
 
     LaunchedEffect(livePlaybackState.isPlaying) {
-        if (livePlaybackState.isPlaying) {
-            var basePlayerPos = currentPosState
-            var baseRealTime = SystemClock.uptimeMillis()
-            animPositionMs = basePlayerPos
-            while (isActive) {
-                withFrameMillis {
-                    val currentPos = currentPosState
-                    val realElapsedMs = SystemClock.uptimeMillis() - baseRealTime
-                    val speed = if (playbackSpeedState > 0f) playbackSpeedState else 1.0f
-                    val expectedPos = basePlayerPos + (realElapsedMs * speed).toLong()
-
-                    // シーク等で実際の再生位置と補間位置が大きく乖離した場合 (300ms以上) はベースを同期
-                    if (kotlin.math.abs(currentPos - expectedPos) > DANMAKU_RESYNC_THRESHOLD_MS) {
-                        basePlayerPos = currentPos
-                        baseRealTime = SystemClock.uptimeMillis()
-                        animPositionMs = currentPos
-                    } else {
-                        animPositionMs = expectedPos
-                    }
-                }
+        if (!livePlaybackState.isPlaying) return@LaunchedEffect
+        var clock = DanmakuClockState(
+            basePlayerPosMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+            baseUptimeMs = SystemClock.uptimeMillis(),
+            lastSpeed = if (playbackSpeedState > 0f) playbackSpeedState else 1.0f,
+        )
+        animPositionMs = clock.positionMs
+        while (isActive) {
+            withFrameMillis {
+                clock = stepDanmakuClock(clock, exoPlayer.currentPosition.coerceAtLeast(0L), SystemClock.uptimeMillis(), playbackSpeedState)
+                animPositionMs = clock.positionMs
             }
         }
     }
@@ -179,12 +192,7 @@ fun VideoPlayerSurface(
         onToggleFullscreen = onToggleFullscreen,
         doubleTapSeekSeconds = doubleTapSeekSeconds,
         modifier = gestureModifier,
-        hudOverlay = { overlayState ->
-            PlayerGestureHud(
-                overlayState = overlayState,
-                accentColor = HycoTheme.colors.primary,
-            )
-        },
+        hudOverlay = { overlayState -> PlayerGestureHud(overlayState = overlayState, accentColor = HycoTheme.colors.primary) },
     ) {
         Box(
             modifier = Modifier
@@ -279,12 +287,8 @@ fun VideoPlayerSurface(
                 onCancel = onCancelNextVideoCountdown,
                 onPlayNow = onPlayNextVideo,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(
-                bottom = when {
-                    !isControlsVisible -> 18.dp
-                    isFullscreen -> 108.dp
-                    else -> 76.dp
-                }
-            )
+                    bottom = if (!isControlsVisible) 18.dp else if (isFullscreen) 108.dp else 76.dp
+                )
             )
         }
     }
