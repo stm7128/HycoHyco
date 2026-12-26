@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.io.OutputStream
 
 /**
  * アプリ内全データの一括 JSON バックアップおよび復元を司るマネージャー
@@ -48,9 +49,11 @@ class BackupManager(
                     root,
                     dbHelper.getAllSearchHistoryForBackup(),
                 )
-                context.contentResolver.openOutputStream(uri)?.use { os ->
+                openTruncatingOutputStream { mode ->
+                    context.contentResolver.openOutputStream(uri, mode)
+                }.use { os ->
                     os.write(backupBytes)
-                } ?: throw IllegalStateException("出力ストリームを開けませんでした")
+                }
 
                 BackupExportSummary(
                     exportedCount = prepared.root.playlists.size + prepared.root.watchHistory.size + prepared.root.playbackStats.size,
@@ -223,6 +226,7 @@ class BackupManager(
                 commentCounter = h.commentCounter,
                 likeCounter = h.likeCounter,
                 mylistCounter = h.mylistCounter,
+                contentType = h.contentType.name,
             )
         }
 
@@ -274,4 +278,17 @@ class BackupManager(
             playbackStats = playbackStats,
         )
     }
+}
+
+/**
+ * SAF 上書き時に古いファイル残骸を残さないよう `"wt"` モードを優先し、
+ * 非対応プロバイダで例外または `null` の場合のみ `"w"` へフォールバックする。
+ */
+internal fun openTruncatingOutputStream(openWithMode: (String) -> OutputStream?): OutputStream {
+    val truncated = try {
+        openWithMode("wt")
+    } catch (_: Exception) {
+        null
+    }
+    return truncated ?: openWithMode("w") ?: throw IllegalStateException("出力ストリームを開けませんでした")
 }

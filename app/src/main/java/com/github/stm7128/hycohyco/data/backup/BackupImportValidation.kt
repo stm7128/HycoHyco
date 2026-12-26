@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.data.backup
 
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
@@ -7,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
@@ -69,7 +71,8 @@ internal fun decodePreparedBackupForImport(
     require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
     }
-    val root = json.decodeFromJsonElement<BackupRootDto>(jsonObject)
+    val sanitizedJsonObject = JsonObject(jsonObject.filterValues { it !is JsonNull })
+    val root = json.decodeFromJsonElement<BackupRootDto>(sanitizedJsonObject)
     return prepareValidatedBackup(root, presentSections)
 }
 
@@ -139,6 +142,7 @@ private fun sanitizeBackupPayload(
         }
         val safeThumb = validatedThumbnailUrl(entry.thumbnailUrl)
         if (safeThumb != entry.thumbnailUrl) adjustedHistoryFields++
+        val safeContentType = WatchHistoryContentType.fromName(entry.contentType).name
         val safeDurationMs = entry.durationMs.coerceIn(0L, MAX_BACKUP_DURATION_MS)
         val safeEntry = entry.copy(
             title = entry.title.take(MAX_BACKUP_TITLE_LENGTH),
@@ -146,15 +150,13 @@ private fun sanitizeBackupPayload(
             thumbnailUrl = safeThumb,
             durationMs = safeDurationMs,
             // 再生位置は動画長を超えない範囲に収める（動画長不明時は上限のみ）
-            lastPositionMs = entry.lastPositionMs.coerceIn(
-                0L,
-                if (safeDurationMs > 0L) safeDurationMs else MAX_BACKUP_DURATION_MS,
-            ),
+            lastPositionMs = entry.lastPositionMs.coerceIn(0L, if (safeDurationMs > 0L) safeDurationMs else MAX_BACKUP_DURATION_MS),
             lastWatchedAt = validatedTimestamp(entry.lastWatchedAt),
             viewCounter = entry.viewCounter.coerceAtLeast(0),
             commentCounter = entry.commentCounter.coerceAtLeast(0),
             likeCounter = entry.likeCounter.coerceAtLeast(0),
             mylistCounter = entry.mylistCounter.coerceAtLeast(0),
+            contentType = safeContentType,
         )
         if (safeEntry.copy(thumbnailUrl = entry.thumbnailUrl) != entry) adjustedHistoryFields++
         sanitizedHistory.add(safeEntry)

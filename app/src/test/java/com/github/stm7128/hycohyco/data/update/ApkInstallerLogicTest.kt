@@ -8,6 +8,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -83,6 +84,41 @@ class ApkInstallerLogicTest {
         assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 10100)))
         assertFalse(isAllowedInstallerCaller(parsePackagesForUid(output, 2000)))
         assertFalse(isAllowedInstallerCaller(emptyList()))
+    }
+
+    @Test
+    fun `マルチユーザーやカンマ区切り複数UIDの呼び出し元を正しく解決する`() {
+        assertEquals(0, resolveAndroidUserId(10200))
+        assertEquals(10, resolveAndroidUserId(1_010_200))
+        assertEquals(999, resolveAndroidUserId(99_910_200))
+        val multiUidOutput = """
+            package:com.example.other uid:10100,1010100
+            package:com.github.stm7128.hycohyco uid:10200,1010200
+            package:com.github.stm7128.hycohyco.debug uid:10201,99910201
+        """.trimIndent()
+        assertEquals(listOf("com.github.stm7128.hycohyco"), parsePackagesForUid(multiUidOutput, 10200))
+        assertEquals(listOf("com.github.stm7128.hycohyco"), parsePackagesForUid(multiUidOutput, 1_010_200))
+        assertEquals(listOf("com.github.stm7128.hycohyco.debug"), parsePackagesForUid(multiUidOutput, 99_910_201))
+        assertEquals(emptyList<String>(), parsePackagesForUid(multiUidOutput, 1_099_999))
+    }
+
+    @Test
+    fun `特権インストール待機後のSHA256ダイジェスト照合が機能する`() {
+        val tempFile = File.createTempFile("hyco-priv-apk-", ".apk")
+        try {
+            val content = "privileged-apk-payload".encodeToByteArray()
+            tempFile.writeBytes(content)
+            val expectedBytes = MessageDigest.getInstance("SHA-256").digest(content)
+            val expectedHex = expectedBytes.joinToString("") { "%02x".format(it) }
+
+            val matched = computeAndVerifyPrivilegedApkDigest(tempFile, content.size.toLong(), expectedHex.uppercase())
+            assertTrue(matched != null && MessageDigest.isEqual(expectedBytes, matched))
+            assertTrue(computeAndVerifyPrivilegedApkDigest(tempFile, content.size.toLong(), null) != null)
+            assertNull(computeAndVerifyPrivilegedApkDigest(tempFile, content.size.toLong(), "0".repeat(64)))
+            assertNull(computeAndVerifyPrivilegedApkDigest(tempFile, content.size.toLong() + 1L, expectedHex))
+        } finally {
+            tempFile.delete()
+        }
     }
 
     @Test

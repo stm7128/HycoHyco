@@ -98,7 +98,7 @@ class GitHubReleaseMapperTest {
     }
 
     @Test
-    fun `GitHubリリースURLは443以外の明示ポートを拒否する`() {
+    fun `GitHubリリースURLは443以外の明示ポートとパストラバーサルを拒否する`() {
         assertTrue(
             GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
                 "https://github.com:443/stm7128/HycoHyco/releases/tag/v1.3.4"
@@ -107,6 +107,16 @@ class GitHubReleaseMapperTest {
         assertTrue(
             GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
                 "https://github.com:8443/stm7128/HycoHyco/releases/tag/v1.3.4"
+            ).not()
+        )
+        assertTrue(
+            GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
+                "https://github.com/stm7128/HycoHyco/releases/../../other/repo/releases/download/v1/x.apk"
+            ).not()
+        )
+        assertTrue(
+            GitHubReleaseMapper.isAllowedGitHubReleaseUrl(
+                "https://github.com/stm7128/HycoHyco/releases/%2e%2e/%2e%2e/other/repo/releases/download/v1/x.apk"
             ).not()
         )
     }

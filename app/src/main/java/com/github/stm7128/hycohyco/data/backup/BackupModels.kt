@@ -121,6 +121,7 @@ data class BackupWatchHistoryDto(
     val commentCounter: Int = 0,
     val likeCounter: Int = 0,
     val mylistCounter: Int = 0,
+    val contentType: String = "UNKNOWN",
 )
 
 @Serializable

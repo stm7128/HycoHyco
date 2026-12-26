@@ -21,6 +21,16 @@ class ApkUpdateVerificationTest {
                 "https://github.com/stm7128/HycoHyco/releases/tag/v1.3.4"
             )
         )
+        assertFalse(
+            ApkUpdateDownloader.isAllowedInitialApkUrl(
+                "https://github.com/stm7128/HycoHyco/releases/../../other/repo/releases/download/v1/x.apk"
+            )
+        )
+        assertFalse(
+            ApkUpdateDownloader.isAllowedInitialApkUrl(
+                "https://github.com/stm7128/HycoHyco/releases/%2e%2e/%2e%2e/other/repo/releases/download/v1/x.apk"
+            )
+        )
         assertTrue(
             ApkUpdateDownloader.isAllowedDownloadHopUrl(
                 "https://release-assets.githubusercontent.com/github-production-release-asset/foo.apk",

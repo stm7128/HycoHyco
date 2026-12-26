@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.data.update
 
 import android.content.Context
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
+import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
 import com.github.stm7128.hycohyco.data.repository.GitHubReleaseMapper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,31 +73,26 @@ class ApkUpdateDownloader(
                 executeWithVerifiedRedirects(downloadUrl) { response ->
                     writeResponseToFile(response, partFile, onProgress)
                 }
+                if (!matchesExpectedSha256(partFile, expectedSha256)) {
+                    partFile.delete()
+                    return@withContext Result.failure(SecurityException("ダウンロードした APK の SHA-256 ダイジェストが一致しません"))
+                }
+                val verification = ApkPackageVerifier.verifyApkFile(context, partFile, allowSameVersion)
+                if (verification is ApkVerificationResult.Invalid) {
+                    partFile.delete()
+                    return@withContext Result.failure(SecurityException(verification.reason))
+                }
                 if (targetFile.exists()) targetFile.delete()
                 if (!partFile.renameTo(targetFile)) {
                     throw IOException("ダウンロード済み APK の配置に失敗しました")
                 }
+                Result.success(targetFile)
             } catch (ce: CancellationException) {
                 partFile.delete()
                 throw ce
             } catch (t: Throwable) {
                 partFile.delete()
                 throw t
-            }
-
-            when (val verification = ApkPackageVerifier.verifyApkFile(context, targetFile, allowSameVersion)) {
-                is ApkVerificationResult.Valid -> {
-                    if (!matchesExpectedSha256(targetFile, expectedSha256)) {
-                        targetFile.delete()
-                        Result.failure(SecurityException("ダウンロードした APK の SHA-256 ダイジェストが一致しません"))
-                    } else {
-                        Result.success(targetFile)
-                    }
-                }
-                is ApkVerificationResult.Invalid -> {
-                    targetFile.delete()
-                    Result.failure(SecurityException(verification.reason))
-                }
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -195,20 +191,15 @@ class ApkUpdateDownloader(
 
         internal fun isAllowedInitialApkUrl(url: String): Boolean {
             if (!GitHubReleaseMapper.isAllowedGitHubReleaseUrl(url)) return false
-            val path = runCatching { URI(url).path.orEmpty() }.getOrNull() ?: return false
-            return path.endsWith(".apk", ignoreCase = true)
+            val parsed = parseHttpsUrl(url) ?: return false
+            return parsed.encodedPath.endsWith(".apk", ignoreCase = true)
         }
 
         internal fun isAllowedDownloadHopUrl(url: String, isInitial: Boolean): Boolean {
             if (isInitial) return isAllowedInitialApkUrl(url)
-            val uri = runCatching { URI(url) }.getOrNull() ?: return false
-            val host = uri.host?.lowercase() ?: return false
-            if (!uri.scheme.equals("https", ignoreCase = true) ||
-                (uri.port != -1 && uri.port != 443) ||
-                uri.rawUserInfo != null
-            ) {
-                return false
-            }
+            val parsed = parseHttpsUrl(url) ?: return false
+            if (parsed.port != 443) return false
+            val host = parsed.host.lowercase()
             return host == "github.com" ||
                 host.endsWith(".githubusercontent.com")
         }

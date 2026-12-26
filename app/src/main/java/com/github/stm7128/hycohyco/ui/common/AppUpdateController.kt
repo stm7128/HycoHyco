@@ -243,7 +243,8 @@ class AppUpdateController(
     ) {
         setUpdatePhase(AppUpdatePhase.Installing(method))
         if (!verifyInstallApk(appContext, apkFile)) return
-        val outcome = apkInstallCoordinator.install(appContext, apkFile, method)
+        val expectedSha256 = _uiState.value.activeRelease?.apkSha256
+        val outcome = apkInstallCoordinator.install(appContext, apkFile, method, expectedSha256 = expectedSha256)
         if (outcome !is ApkInstallOutcome.NeedsUnknownAppSourcesPermission) {
             refreshInstallAvailability(appContext)
         }

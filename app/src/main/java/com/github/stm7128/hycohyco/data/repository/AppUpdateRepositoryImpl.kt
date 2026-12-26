@@ -1,13 +1,13 @@
 package com.github.stm7128.hycohyco.data.repository
 
 import com.github.stm7128.hycohyco.data.api.GitHubReleaseApiClient
+import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseDto
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
 import com.github.stm7128.hycohyco.domain.model.AppUpdatePolicy
 import com.github.stm7128.hycohyco.domain.model.ReleaseNotesParser
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
-import java.net.URI
 
 /**
  * [GitHubReleaseDto] を検証済み [AppReleaseInfo] へ変換する純粋マッパー
@@ -63,16 +63,10 @@ internal object GitHubReleaseMapper {
     }
 
     fun isAllowedGitHubReleaseUrl(value: String): Boolean {
-        val uri = try {
-            URI(value)
-        } catch (_: Exception) {
-            return false
-        }
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(ALLOWED_HOST, ignoreCase = true) &&
-            (uri.port == -1 || uri.port == 443) &&
-            uri.rawUserInfo == null &&
-            (uri.path ?: "").startsWith(ALLOWED_RELEASE_PATH_PREFIX, ignoreCase = true)
+        val url = parseHttpsUrl(value) ?: return false
+        return url.host.equals(ALLOWED_HOST, ignoreCase = true) &&
+            url.port == 443 &&
+            url.encodedPath.startsWith(ALLOWED_RELEASE_PATH_PREFIX, ignoreCase = true)
     }
 }
 

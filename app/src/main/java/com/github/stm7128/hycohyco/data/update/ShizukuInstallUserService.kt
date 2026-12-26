@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.update
 import android.os.Binder
 import android.os.ParcelFileDescriptor
 import com.github.stm7128.hycohyco.BuildConfig
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -23,9 +24,11 @@ class ShizukuInstallUserService : IApkInstallUserService.Stub() {
 
     /** 呼び出し元 UID がこのビルドの自アプリのものかを確認する。 */
     private fun isAllowedCaller(): Boolean = try {
-        val result = runPmCommand(listOf("pm", "list", "packages", "-U"))
+        val callingUid = Binder.getCallingUid()
+        val userId = resolveAndroidUserId(callingUid)
+        val result = runPmCommand(listOf("pm", "list", "packages", "-U", "--user", userId.toString()))
         result.exitCode == 0 &&
-            isAllowedInstallerCaller(parsePackagesForUid(result.output, Binder.getCallingUid()))
+            isAllowedInstallerCaller(parsePackagesForUid(result.output, callingUid))
     } catch (_: Exception) {
         false
     }
@@ -151,6 +154,33 @@ internal fun isExpectedApkDigest(expectedDigest: ByteArray?, actualDigest: ByteA
         expectedDigest.size == SHA_256_DIGEST_BYTES &&
         MessageDigest.isEqual(expectedDigest, actualDigest)
 
+/** 待機後の再検証で APK ファイルの実サイズ・SHA-256 算出と `expectedSha256`（非 null 時）照合を行う。 */
+internal fun computeAndVerifyPrivilegedApkDigest(
+    apkFile: File,
+    declaredSize: Long,
+    expectedSha256: String?,
+): ByteArray? {
+    if (!isValidPrivilegedApkSize(declaredSize, declaredSize)) return null
+    val hash = MessageDigest.getInstance("SHA-256")
+    apkFile.inputStream().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var remaining = declaredSize
+        while (remaining > 0L) {
+            val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+            if (read < 0) return null
+            hash.update(buffer, 0, read)
+            remaining -= read
+        }
+        if (input.read() != -1) return null
+    }
+    val digest = hash.digest()
+    if (expectedSha256 != null) {
+        val actualHex = digest.joinToString("") { "%02x".format(it) }
+        if (actualHex != expectedSha256.trim().lowercase()) return null
+    }
+    return digest
+}
+
 /** 転送した実データの SHA-256 を返し、呼び出し側で検証済みダイジェストと照合する。 */
 internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declaredSize: Long): ByteArray {
     val hash = MessageDigest.getInstance("SHA-256")
@@ -171,11 +201,17 @@ internal fun copyPrivilegedApk(input: InputStream, output: OutputStream, declare
 internal fun isAllowedInstallerCaller(packages: Collection<String>): Boolean =
     packages.isNotEmpty() && packages.all { it == BuildConfig.APPLICATION_ID }
 
-/** `pm list packages -U` の出力から指定 UID のパッケージ名を取り出す。 */
+private const val PER_USER_RANGE = 100_000
+
+/** UID から Android マルチユーザー（仕事用プロファイル / プライベートスペース等）のユーザー ID を算出する。 */
+internal fun resolveAndroidUserId(uid: Int): Int = uid / PER_USER_RANGE
+
+/** `pm list packages -U` の出力から指定 UID（カンマ区切り複数 UID 対応）のパッケージ名を取り出す。 */
 internal fun parsePackagesForUid(output: String, uid: Int): List<String> =
     output.lineSequence().mapNotNull { line ->
         val parts = line.trim().split(Regex("\\s+"))
         val name = parts.firstOrNull()?.removePrefix("package:") ?: return@mapNotNull null
-        val lineUid = parts.getOrNull(1)?.removePrefix("uid:")?.toIntOrNull()
-        name.takeIf { lineUid == uid && it.isNotEmpty() }
+        val uidField = parts.firstOrNull { it.startsWith("uid:") }?.removePrefix("uid:") ?: return@mapNotNull null
+        val uids = uidField.split(',').mapNotNull { it.trim().toIntOrNull() }
+        name.takeIf { uid in uids && it.isNotEmpty() }
     }.toList()

@@ -102,11 +102,13 @@ class ApkInstallCoordinator(
         context: Context,
         apkFile: File,
         method: AppInstallMethod,
+        expectedSha256: String? = null,
+        allowSameVersion: Boolean = false,
     ): ApkInstallOutcome = when (method) {
         AppInstallMethod.NATIVE -> intentInstaller.installWithNative(context, apkFile)
         AppInstallMethod.INSTALLER_X_REVIVED -> intentInstaller.installWithInstallerX(context, apkFile)
-        AppInstallMethod.SHIZUKU -> privilegedInstaller.installWithShizuku(context, apkFile)
-        AppInstallMethod.SHEVERY -> privilegedInstaller.installWithShevery(context, apkFile)
+        AppInstallMethod.SHIZUKU -> privilegedInstaller.installWithShizuku(context, apkFile, expectedSha256, allowSameVersion)
+        AppInstallMethod.SHEVERY -> privilegedInstaller.installWithShevery(context, apkFile, expectedSha256, allowSameVersion)
     }
 
     private fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean =

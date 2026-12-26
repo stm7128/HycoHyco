@@ -8,6 +8,8 @@ import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistItemDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
@@ -100,18 +102,39 @@ private fun SQLiteDatabase.importWatchHistoryBatch(items: List<BackupWatchHistor
     val values = ContentValues()
     for (item in items) {
         if (item.videoId.isBlank()) continue
+        val contentType = WatchHistoryContentType.fromName(item.contentType)
+        val watchedAt = if (item.lastWatchedAt > 0L) item.lastWatchedAt else System.currentTimeMillis()
         values.clear()
         values.put("video_id", item.videoId)
         values.put("title", item.title)
         values.put("thumbnail_url", item.thumbnailUrl)
         values.put("duration_ms", item.durationMs)
         values.put("last_position_ms", item.lastPositionMs)
-        values.put("last_watched_at", if (item.lastWatchedAt > 0L) item.lastWatchedAt else System.currentTimeMillis())
+        values.put("last_watched_at", watchedAt)
         values.put("owner_name", item.ownerName)
         values.put("view_counter", item.viewCounter)
         values.put("comment_counter", item.commentCounter)
         values.put("like_counter", item.likeCounter)
         values.put("mylist_counter", item.mylistCounter)
+        values.put("content_type", contentType.name)
+        WatchHistorySyncSchema.preserveLocalWatchHistoryMetadata(
+            db = this,
+            item = WatchHistoryItem(
+                videoId = item.videoId,
+                title = item.title,
+                thumbnailUrl = item.thumbnailUrl,
+                durationMs = item.durationMs,
+                lastPositionMs = item.lastPositionMs,
+                lastWatchedAt = watchedAt,
+                ownerName = item.ownerName,
+                viewCounter = item.viewCounter,
+                commentCounter = item.commentCounter,
+                likeCounter = item.likeCounter,
+                mylistCounter = item.mylistCounter,
+                contentType = contentType,
+            ),
+            values = values,
+        )
         insertWithOnConflict(HycoDatabaseHelper.TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 }

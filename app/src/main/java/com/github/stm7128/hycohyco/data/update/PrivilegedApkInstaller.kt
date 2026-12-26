@@ -18,7 +18,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.File
-import java.security.MessageDigest
 import kotlin.coroutines.resume
 
 /**
@@ -26,7 +25,12 @@ import kotlin.coroutines.resume
  */
 class PrivilegedApkInstaller {
 
-    suspend fun installWithShizuku(context: Context, apkFile: File): ApkInstallOutcome {
+    suspend fun installWithShizuku(
+        context: Context,
+        apkFile: File,
+        expectedSha256: String? = null,
+        allowSameVersion: Boolean = false,
+    ): ApkInstallOutcome {
         val appContext = context.applicationContext
         if (!isPackageInstalled(appContext.packageManager, ApkInstallerPackages.SHIZUKU_PACKAGE)) {
             return ApkInstallOutcome.Unavailable(AppInstallMethod.SHIZUKU, "Shizuku が端末に見つかりません")
@@ -54,6 +58,8 @@ class PrivilegedApkInstaller {
             context = appContext,
             method = AppInstallMethod.SHIZUKU,
             apkFile = apkFile,
+            expectedSha256 = expectedSha256,
+            allowSameVersion = allowSameVersion,
             bind = { conn -> Shizuku.bindUserService(args, conn) },
             unbind = { conn ->
                 try {
@@ -64,7 +70,12 @@ class PrivilegedApkInstaller {
         )
     }
 
-    suspend fun installWithShevery(context: Context, apkFile: File): ApkInstallOutcome {
+    suspend fun installWithShevery(
+        context: Context,
+        apkFile: File,
+        expectedSha256: String? = null,
+        allowSameVersion: Boolean = false,
+    ): ApkInstallOutcome {
         val appContext = context.applicationContext
         if (!isPackageInstalled(appContext.packageManager, ApkInstallerPackages.SHEVERY_PACKAGE)) {
             return ApkInstallOutcome.Unavailable(AppInstallMethod.SHEVERY, "Shevery が端末に見つかりません")
@@ -98,6 +109,8 @@ class PrivilegedApkInstaller {
             context = appContext,
             method = AppInstallMethod.SHEVERY,
             apkFile = apkFile,
+            expectedSha256 = expectedSha256,
+            allowSameVersion = allowSameVersion,
             bind = { conn -> SheveryPrivilege.bindUserService(args, conn) },
             unbind = { conn ->
                 try {
@@ -164,6 +177,8 @@ class PrivilegedApkInstaller {
         context: Context,
         method: AppInstallMethod,
         apkFile: File,
+        expectedSha256: String? = null,
+        allowSameVersion: Boolean = false,
         bind: (ServiceConnection) -> Unit,
         unbind: (ServiceConnection) -> Unit,
     ): ApkInstallOutcome {
@@ -191,25 +206,15 @@ class PrivilegedApkInstaller {
             val (service, conn) = bound
             connectionRef = conn
             val rawResult = withContext(Dispatchers.IO) {
-                // 権限待ち・接続待ちの間にキャッシュが差し替わる可能性がある。
+                // 権限待ち・接続待ちの間にキャッシュが差し替わる可能性があるため、パッケージ検証→SHA-256算出＆照合→投入の順で実行する。
                 val size = apkFile.length()
                 if (!isValidPrivilegedApkSize(size, size)) return@withContext "ERR: APK サイズが不正です"
-                val hash = MessageDigest.getInstance("SHA-256")
-                apkFile.inputStream().use { input ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var remaining = size
-                    while (remaining > 0) {
-                        val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
-                        if (read < 0) return@withContext "ERR: APK サイズが変化しました"
-                        hash.update(buffer, 0, read)
-                        remaining -= read
-                    }
-                    if (input.read() != -1) return@withContext "ERR: APK サイズが変化しました"
-                }
-                val verification = ApkPackageVerifier.verifyApkFile(context, apkFile)
+                val verification = ApkPackageVerifier.verifyApkFile(context, apkFile, allowSameVersion)
                 if (verification is ApkVerificationResult.Invalid) return@withContext "ERR: ${verification.reason}"
+                val digest = computeAndVerifyPrivilegedApkDigest(apkFile, size, expectedSha256)
+                    ?: return@withContext "ERR: APK の SHA-256 ダイジェストが一致しないかサイズが変化しました"
                 ParcelFileDescriptor.open(apkFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    service.installApk(pfd, size, hash.digest())
+                    service.installApk(pfd, size, digest)
                 }
             }
             return interpretUserServiceResult(method, rawResult)
