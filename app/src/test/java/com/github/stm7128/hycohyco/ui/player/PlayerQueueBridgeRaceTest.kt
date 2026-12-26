@@ -23,6 +23,7 @@ import com.github.stm7128.hycohyco.player.PlaybackQueueBridge
 import com.github.stm7128.hycohyco.player.QueueSkipAvailability
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -47,13 +48,14 @@ class PlayerQueueBridgeRaceTest {
 
     @Test
     fun `ショート再生中に通常キューを編集して異なる可否が発生してもBridgeは復活しない`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
         val bridge = PlaybackQueueBridge()
         val repo = RaceQueueVideoRepo()
         val libRepo = RaceLibraryRepo()
         val authFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
         val tracker = AccountSessionTracker(authRepository = RaceAuthRepo(authFlow), scope = scope)
-        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker)
+        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker, dispatcher)
         val shortsVm = createShortsVm(scope, bridge, repo, libRepo, tracker)
 
         playerVm.playQueueWithPlan(threeItemPlan("sm2"))
@@ -96,7 +98,7 @@ class PlayerQueueBridgeRaceTest {
         val libRepo = RaceLibraryRepo()
         val authFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
         val tracker = AccountSessionTracker(authRepository = RaceAuthRepo(authFlow), scope = scope)
-        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker)
+        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker, dispatcher)
         val shortsVm = createShortsVm(scope, bridge, repo, libRepo, tracker)
         advanceUntilIdle()
 
@@ -118,13 +120,14 @@ class PlayerQueueBridgeRaceTest {
 
     @Test
     fun `通常とショートの反復遷移で同一キュー復帰と前後スキップ先が一貫する`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
         val bridge = PlaybackQueueBridge()
         val repo = RaceQueueVideoRepo()
         val libRepo = RaceLibraryRepo()
         val authFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
         val tracker = AccountSessionTracker(authRepository = RaceAuthRepo(authFlow), scope = scope)
-        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker)
+        val playerVm = createPlayerVm(scope, bridge, TestPlaybackEngine(), repo, libRepo, tracker, dispatcher)
         val shortsVm = createShortsVm(scope, bridge, repo, libRepo, tracker)
         val plan = threeItemPlan("sm2")
 
@@ -162,14 +165,15 @@ class PlayerQueueBridgeRaceTest {
 
     @Test
     fun `外部停止で通常キューとBridge可否がクリアされる`() = runTest {
-        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scope = CoroutineScope(backgroundScope.coroutineContext + dispatcher)
         val bridge = PlaybackQueueBridge()
         val engine = TestPlaybackEngine()
         val repo = RaceQueueVideoRepo()
         val libRepo = RaceLibraryRepo()
         val authFlow = MutableStateFlow(UserSession(userId = 1L, userSessionCookie = "s1"))
         val tracker = AccountSessionTracker(authRepository = RaceAuthRepo(authFlow), scope = scope)
-        val playerVm = createPlayerVm(scope, bridge, engine, repo, libRepo, tracker)
+        val playerVm = createPlayerVm(scope, bridge, engine, repo, libRepo, tracker, dispatcher)
 
         playerVm.playQueueWithPlan(threeItemPlan("sm2"))
         advanceUntilIdle()
@@ -205,6 +209,7 @@ class PlayerQueueBridgeRaceTest {
         repo: VideoRepository,
         libRepo: LibraryRepository,
         tracker: AccountSessionTracker,
+        danmakuDispatcher: CoroutineDispatcher,
     ) = PlayerViewModel(
         videoRepository = repo,
         playbackManager = engine,
@@ -214,6 +219,7 @@ class PlayerQueueBridgeRaceTest {
         accountSessionTracker = tracker,
         requestScope = scope,
         playbackQueueBridge = bridge,
+        danmakuDispatcher = danmakuDispatcher,
     )
 
     private fun createShortsVm(
