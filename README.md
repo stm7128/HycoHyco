@@ -14,7 +14,7 @@
     &nbsp;
     <a href="#obtainium-で更新を管理する"><img alt="Obtainium で入手" src="https://img.shields.io/badge/Obtainium_%E3%81%A7%E7%AE%A1%E7%90%86-6750A4?style=for-the-badge" /></a>
   </p>
-  <p><a href="https://github.com/stm7128/HycoHyco/releases">更新履歴</a>　·　<a href="doc/guide.md">使い方ガイド</a>　·　<a href="#インストール">インストール手順</a>　·　<a href="#不具合報告">不具合報告・機能要望</a></p>
+  <p><a href="https://stm7128.github.io/HycoHyco/">紹介サイト</a>　·　<a href="https://github.com/stm7128/HycoHyco/releases">更新履歴</a>　·　<a href="doc/guide.md">使い方ガイド</a>　·　<a href="#インストール">インストール手順</a>　·　<a href="#不具合報告">不具合報告・機能要望</a></p>
 </div>
 
 > [!TIP]

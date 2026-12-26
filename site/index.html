@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HycoHyco（ハイコハイコ）— Android 向け非公式ニコニコ動画クライアント</title>
+  <meta name="description" content="120fps 公式互換の弾幕再生、コメント付きオフライン保存、PC 視聴履歴の同期、視聴統計・振り返り、HyperOS / Material You 切替に対応した Android 向け非公式ニコニコ動画クライアント。" />
+  <link rel="canonical" href="https://stm7128.github.io/HycoHyco/" />
+  <link rel="icon" type="image/svg+xml" href="assets/app_icon.svg" />
+
+  <!-- Google Search Console の所有権確認メタタグを使う場合はこの下へ 1 行追加 -->
+
+  <!-- Open Graph / Twitter Card -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta property="og:site_name" content="HycoHyco" />
+  <meta property="og:title" content="HycoHyco — Android 向け非公式ニコニコ動画クライアント" />
+  <meta property="og:description" content="120fps 弾幕再生・コメント付きオフライン保存・視聴履歴同期・視聴統計に対応。Android 8.0+ 向けのオープンソースクライアント。" />
+  <meta property="og:url" content="https://stm7128.github.io/HycoHyco/" />
+  <meta property="og:image" content="https://stm7128.github.io/HycoHyco/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HycoHyco — Android 向け非公式ニコニコ動画クライアント" />
+  <meta name="twitter:description" content="120fps 弾幕再生・オフライン保存・視聴履歴同期・視聴統計に対応した Android 向け非公式ニコニコ動画クライアント。" />
+  <meta name="twitter:image" content="https://stm7128.github.io/HycoHyco/assets/social-preview.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "HycoHyco",
+    "alternateName": "ハイコハイコ",
+    "operatingSystem": "Android 8.0+",
+    "applicationCategory": "MultimediaApplication",
+    "softwareVersion": "1.14.2",
+    "description": "120fps 公式互換の弾幕再生、コメント付きオフライン保存、視聴履歴同期、視聴統計・振り返りに対応した Android 向け非公式ニコニコ動画クライアント。",
+    "url": "https://stm7128.github.io/HycoHyco/",
+    "downloadUrl": "https://github.com/stm7128/HycoHyco/releases/latest",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "JPY"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="HycoHyco トップ">
+        <img src="assets/app_icon.svg" width="28" height="28" alt="" />
+        <span class="brand-name">HycoHyco</span>
+      </a>
+      <nav class="header-nav" aria-label="ページ内ナビゲーション">
+        <a href="#features">主な機能</a>
+        <a href="#screenshots">画面一覧</a>
+        <a href="#install">インストール</a>
+        <a href="#faq">よくある質問</a>
+        <a href="https://github.com/stm7128/HycoHyco" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="ライト／ダークテーマを切り替え" title="外観を切り替え">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">Android 向け非公式ニコニコ動画クライアント</p>
+          <h1>スマホでのニコニコ視聴を、<br />コメントごと快適に。</h1>
+          <p class="hero-lead">
+            動画をコメントごと保存して圏外で見たり、PC で見ていた動画の続きから再生したり、月ごとの視聴傾向を振り返ったりできます。HyperOS と Material You の 2 つの外観に対応したオープンソースアプリです。
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" id="heroDownloadLink" href="https://github.com/stm7128/HycoHyco/releases/latest">
+              最新版 APK をダウンロード
+              <span class="btn-meta" id="latestVersionLabel">v1.14.2</span>
+            </a>
+            <a class="btn btn-secondary" href="#obtainium">Obtainium で管理する</a>
+          </div>
+
+          <dl class="hero-specs">
+            <div>
+              <dt>対応環境</dt>
+              <dd>Android 8.0 以上</dd>
+            </div>
+            <div>
+              <dt>ライセンス</dt>
+              <dd><a href="https://github.com/stm7128/HycoHyco/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a></dd>
+            </div>
+            <div>
+              <dt>累計ダウンロード</dt>
+              <dd class="badge-dd">
+                <a href="https://github.com/stm7128/HycoHyco/releases" target="_blank" rel="noopener">
+                  <img src="https://img.shields.io/github/downloads/stm7128/HycoHyco/total?label=Downloads&amp;color=007AFF&amp;style=flat" alt="累計ダウンロード数" height="20" />
+                </a>
+              </dd>
+            </div>
+          </dl>
+
+          <p class="transparency-note">
+            <strong>開発体制について</strong> — 要件・UX 設計と実機検証は作者が行い、コードの実装には AI エージェントを使用しています。AI 生成コードを含むソフトウェアである点をご理解のうえご利用ください。
+          </p>
+        </div>
+
+        <div class="hero-visual" aria-label="アプリの画面プレビュー">
+          <div class="hero-phone-back">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/stats_dashboard.jpg" data-caption="視聴統計ダッシュボード（期間別の視聴時間・連続視聴日数・日別推移）">
+              <img src="assets/screenshots/stats_dashboard.jpg" width="600" height="1333" alt="視聴統計ダッシュボードの画面" />
+            </button>
+          </div>
+          <div class="hero-phone-front">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/player_portrait.jpg" data-caption="縦画面プレイヤー（再生位置に合わせてコメントが流れる視聴画面）">
+              <img src="assets/screenshots/player_portrait.jpg" width="600" height="1335" alt="動画にコメントが重なって再生されている画面" fetchpriority="high" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>主な機能</h2>
+          <p>日々の動画視聴からオフライン再生、視聴記録の振り返りまで、ひとつのアプリで完結します。</p>
+        </div>
+
+        <article class="feature-row">
+          <div class="feature-text">
+            <h3>公式互換の 120fps 弾幕と、盛り上がり区間ジャンプ</h3>
+            <p>
+              公式 Web プレイヤーの座標系・行高・改行縮小・衝突判定に近づけた描画エンジンで、複数行のコメントアート（CA）や固定コメントの崩れを抑えて表示します。シークバーのヒートマップでコメントが集中する場面を確認でき、ボタンひとつで次の盛り上がりへ移動できます。
+            </p>
+            <ul class="feature-list">
+              <li>同時表示数上限（無制限 / 40 / 80 / 120）と固定コメント表示の切替</li>
+              <li>日時指定の過去ログ取得、コメント一覧内検索、投稿・ニコる・NG フィルター</li>
+              <li>設定内「コメントアート・弾幕プレビュー」でコマンド表示を事前確認</li>
+              <li>縦スワイプでの全画面切替、サイドパネル（概要・コメント・関連動画）、長押し 2 倍速</li>
+            </ul>
+          </div>
+          <div class="feature-media">
+            <button type="button" class="device-frame landscape lightbox-trigger" data-src="assets/screenshots/fullscreen_sidepanel.jpg" data-caption="全画面再生のサイドパネル（右側にコメント一覧を表示し、再生中のコメントを強調）">
+              <img src="assets/screenshots/fullscreen_sidepanel.jpg" width="1440" height="647" alt="横画面で右側にコメント一覧を表示した全画面プレイヤー" loading="lazy" />
+            </button>
+          </div>
+        </article>
+
+        <article class="feature-row feature-row-reverse">
+          <div class="feature-text">
+            <h3>動画・音声・コメントをまとめてオフライン保存</h3>
+            <p>
+              通信環境のない場所でも、動画や音声を弾幕コメント付きのまま再生できます。ダウンロード済みの動画に絞って探せるため、通勤・通学中や機内での視聴に便利です。
+            </p>
+            <ul class="feature-list">
+              <li>動画＋弾幕、または音声のみ＋弾幕を選択して端末に保存</li>
+              <li>バックグラウンド再生、ピクチャー・イン・ピクチャー（PiP）、移動できるミニプレイヤー</li>
+              <li>ログイン不要のローカルプレイリスト・再生キュー編集・ホーム画面ウィジェット</li>
+            </ul>
+          </div>
+          <div class="feature-media feature-media-pair">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/offline_save.jpg" data-caption="再生設定から動画または音声を弾幕ごと保存">
+              <img src="assets/screenshots/offline_save.jpg" width="600" height="1335" alt="オフライン保存の選択メニュー" loading="lazy" />
+            </button>
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/mini_player.jpg" data-caption="別画面を見ながら操作できるフローティングミニプレイヤー">
+              <img src="assets/screenshots/mini_player.jpg" width="600" height="1335" alt="画面右下に表示したミニプレイヤー" loading="lazy" />
+            </button>
+          </div>
+        </article>
+
+        <article class="feature-row">
+          <div class="feature-text">
+            <h3>視聴傾向を振り返る「視聴統計・振り返り」</h3>
+            <p>
+              日々の視聴時間や再生回数を端末内に記録し、週・月・年・全期間で可視化します。時間帯ごとの視聴リズムやジャンル・タグの偏り、個人動画ランキング、全画面の振り返りストーリーまで確認できます。
+            </p>
+            <ul class="feature-list">
+              <li>合計視聴時間（前期比・最長連続視聴日数・ベストデー）と日別／月別グラフ</li>
+              <li>0〜23 時の時間帯分布、曜日×時間帯ヒートマップ、通常動画 vs ショート比率</li>
+              <li>ジャンル別ドーナツグラフ、よく見るタグ、個人動画ランキング・推し投稿者</li>
+              <li>JSON バックアップ・復元に対応し、ログインなしでも利用可能</li>
+            </ul>
+          </div>
+          <div class="feature-media feature-media-pair">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/stats_dashboard.jpg" data-caption="視聴統計ダッシュボード（サンプルデータ）">
+              <img src="assets/screenshots/stats_dashboard.jpg" width="600" height="1333" alt="合計視聴時間と日別グラフを表示した視聴統計ダッシュボード" loading="lazy" />
+            </button>
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/stats_rhythm_genre.jpg" data-caption="時間帯別の視聴リズムとジャンル内訳（サンプルデータ）">
+              <img src="assets/screenshots/stats_rhythm_genre.jpg" width="600" height="1333" alt="時間帯リズムとジャンル内訳のドーナツグラフ" loading="lazy" />
+            </button>
+          </div>
+        </article>
+
+        <article class="feature-row feature-row-reverse">
+          <div class="feature-text">
+            <h3>HyperOS と Material You、選べる外観と細かなカスタマイズ</h3>
+            <p>
+              設定から HyperOS スタイル（Android 13+ のライブブラー対応）と Material You（Dynamic Color / AMOLED ブラック対応）をいつでも切り替えられます。ホーム上部タブの並び替えや表示切替、設定内検索も備えています。
+            </p>
+            <ul class="feature-list">
+              <li>PC で見たクラウド視聴履歴を端末へ取り込み、再生位置の続きから再開</li>
+              <li>ニコニコショート縦スワイプ再生、親作品・子作品、タグの大百科連携</li>
+              <li>タブレット・折りたたみ端末では横 2 ペイン表示に対応</li>
+            </ul>
+          </div>
+          <div class="feature-media feature-media-pair">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/settings_hyperos.jpg" data-caption="HyperOS テーマの設定画面">
+              <img src="assets/screenshots/settings_hyperos.jpg" width="600" height="1335" alt="HyperOS テーマの外観とホーム設定" loading="lazy" />
+            </button>
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/settings_material_you.jpg" data-caption="Material You テーマの設定画面">
+              <img src="assets/screenshots/settings_material_you.jpg" width="600" height="1335" alt="Material You テーマの配色とダークモード設定" loading="lazy" />
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <h2>画面一覧</h2>
+          <p>各スクリーンショットをクリックすると拡大表示できます。</p>
+        </div>
+
+        <div class="gallery-tabs" role="tablist" aria-label="スクリーンショットの分類">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-gallery-tab="playback">視聴・探索</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-gallery-tab="stats">視聴統計</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-gallery-tab="offline">保存・同期</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-gallery-tab="settings">外観・更新</button>
+        </div>
+
+        <div class="gallery-panel is-active" data-gallery-panel="playback">
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/home_hyperos.jpg" data-caption="ランキング・フォロー新着・おすすめを切り替えるホーム画面">
+              <img src="assets/screenshots/home_hyperos.jpg" width="600" height="1335" alt="ホーム画面のランキング一覧" loading="lazy" />
+            </button>
+            <figcaption>ランキング・ホーム</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/shorts_vertical.jpg" data-caption="縦型動画に弾幕を重ねて連続視聴できるニコニコショート">
+              <img src="assets/screenshots/shorts_vertical.jpg" width="600" height="1335" alt="ニコニコショートの縦画面再生" loading="lazy" />
+            </button>
+            <figcaption>ニコニコショート</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/creator_hyperos.jpg" data-caption="投稿者の動画・シリーズ・マイリストを一覧できるプロフィール画面">
+              <img src="assets/screenshots/creator_hyperos.jpg" width="600" height="1335" alt="投稿者プロフィールと動画一覧" loading="lazy" />
+            </button>
+            <figcaption>投稿者プロフィール</figcaption>
+          </figure>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="stats" hidden>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/stats_dashboard.jpg" data-caption="期間別の視聴時間・ストリーク・日別アクティビティ（サンプルデータ）">
+              <img src="assets/screenshots/stats_dashboard.jpg" width="600" height="1333" alt="視聴統計ダッシュボード" loading="lazy" />
+            </button>
+            <figcaption>視聴統計ダッシュボード</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/stats_rhythm_genre.jpg" data-caption="時間帯別の視聴リズム・通常動画 vs ショート比率・ジャンル内訳（サンプルデータ）">
+              <img src="assets/screenshots/stats_rhythm_genre.jpg" width="600" height="1333" alt="時間帯リズムとジャンル内訳" loading="lazy" />
+            </button>
+            <figcaption>視聴リズム・ジャンル分析</figcaption>
+          </figure>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="offline" hidden>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/offline_save.jpg" data-caption="動画または音声をコメントごと保存するメニュー">
+              <img src="assets/screenshots/offline_save.jpg" width="600" height="1335" alt="オフライン保存メニュー" loading="lazy" />
+            </button>
+            <figcaption>オフライン保存</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/library_downloads.jpg" data-caption="保存済み動画を管理するダウンロード一覧">
+              <img src="assets/screenshots/library_downloads.jpg" width="600" height="1335" alt="ダウンロード一覧" loading="lazy" />
+            </button>
+            <figcaption>ダウンロード一覧</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/settings_history_sync.jpg" data-caption="クラウド視聴履歴の同期タイミングと Wi-Fi 限定設定">
+              <img src="assets/screenshots/settings_history_sync.jpg" width="600" height="1335" alt="視聴履歴の同期設定" loading="lazy" />
+            </button>
+            <figcaption>視聴履歴の同期</figcaption>
+          </figure>
+        </div>
+
+        <div class="gallery-panel" data-gallery-panel="settings" hidden>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/settings_danmaku.jpg" data-caption="弾幕の不透明度・文字サイズ・速度・NG フィルター設定">
+              <img src="assets/screenshots/settings_danmaku.jpg" width="600" height="1335" alt="弾幕と NG フィルター設定" loading="lazy" />
+            </button>
+            <figcaption>弾幕・NG 設定</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/installer_options.jpg" data-caption="標準・Shizuku・Shevery・InstallerX Revived から選べる更新適用方式">
+              <img src="assets/screenshots/installer_options.jpg" width="600" height="1335" alt="インストーラー選択画面" loading="lazy" />
+            </button>
+            <figcaption>更新適用方式の選択</figcaption>
+          </figure>
+          <figure class="shot-item">
+            <button type="button" class="device-frame phone lightbox-trigger" data-src="assets/screenshots/update_sheet.jpg" data-caption="アプリ内で変更点を確認して更新できるアップデート案内シート">
+              <img src="assets/screenshots/update_sheet.jpg" width="600" height="1335" alt="アプリ内アップデート案内シート" loading="lazy" />
+            </button>
+            <figcaption>アプリ内アップデート</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <h2>インストールと更新</h2>
+          <p>GitHub Releases から直接 APK を導入するか、Obtainium 経由で自動追従できます。</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-block">
+            <h3>GitHub Releases から直接導入する</h3>
+            <ol class="step-list">
+              <li>Android 8.0 以上の端末で <a href="https://github.com/stm7128/HycoHyco/releases/latest" target="_blank" rel="noopener">最新リリースページ</a> を開きます。</li>
+              <li>下部の <strong>Assets</strong> から <code>HycoHyco-v</code> で始まる <code>.apk</code> ファイルをダウンロードします（<code>Source code</code> は開発用です）。</li>
+              <li>ダウンロードした APK を開き、端末の案内に従ってインストールします。</li>
+            </ol>
+            <p class="install-note">
+              導入後はアプリ内の「設定 ＞ アップデート ＞ アップデートを確認」から直接更新できます。標準インストーラーのほか、Shizuku・Shevery・InstallerX Revived にも対応しています。
+            </p>
+            <a class="btn btn-primary" href="https://github.com/stm7128/HycoHyco/releases/latest">最新リリースを開く</a>
+          </div>
+
+          <div class="install-block" id="obtainium">
+            <h3>Obtainium で更新を管理する</h3>
+            <p>
+              <a href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener">Obtainium</a> を利用している場合は、ワンクリックまたはリポジトリ URL の登録だけで最新 APK を自動追跡できます。
+            </p>
+            <p class="obtainium-badge-wrap">
+              <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2Fstm7128%2FHycoHyco">
+                <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Obtainium で入手" height="52" loading="lazy" />
+              </a>
+            </p>
+            <div class="copy-box">
+              <code id="repoUrl">https://github.com/stm7128/HycoHyco</code>
+              <button type="button" class="copy-btn" id="copyRepoBtn">コピー</button>
+            </div>
+            <p class="install-note">
+              各リリースは単一 APK（<code>HycoHyco-vX.Y.Z.apk</code>）で配布しているため、追加のフィルター設定なしでそのまま取得できます。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="faq">
+      <div class="container faq-container">
+        <div class="section-head">
+          <h2>よくある質問</h2>
+        </div>
+
+        <div class="faq-list">
+          <details open>
+            <summary>ニコニコアカウントへのログインは必要ですか？</summary>
+            <p>
+              端末の視聴履歴、ローカルプレイリスト、視聴統計・振り返りはログインなしで使えます。ログインすると、公式マイリスト、あとで見る、フォロー新着、クラウド視聴履歴の取り込み、コメント投稿・いいね・フォローも利用できます。
+            </p>
+          </details>
+          <details>
+            <summary>PC で見た動画の続きから再生するには？</summary>
+            <p>
+              ログイン後、「ライブラリ ＞ 履歴 ＞ 端末履歴」の「取り込み」からクラウド視聴履歴を取り込むと、クラウド側に再生位置が残っている動画は続きから再生できます。「設定 ＞ 視聴履歴の同期」で起動時または定期的な自動同期も設定できます（初期設定はオフ）。
+            </p>
+          </details>
+          <details>
+            <summary>Google Play 開発者サービスがない端末やカスタム ROM でも使えますか？</summary>
+            <p>
+              HycoHyco は Google Play Integrity API による端末の整合性判定を要求しません。ただし、ログイン時の WebView 環境やニコニコ側の仕様によって一部機能が制限される場合があります。
+            </p>
+          </details>
+          <details>
+            <summary>不具合報告や機能要望はどこから送れますか？</summary>
+            <p>
+              アプリを開ける場合は「設定 ＞ サポート・フィードバック ＞ 不具合を報告」から環境情報付きで GitHub Issue を開けます。直接投稿する場合は <a href="https://github.com/stm7128/HycoHyco/issues" target="_blank" rel="noopener">GitHub Issues</a> をご利用ください。認証情報の漏えいなどセキュリティ上の問題は <a href="https://github.com/stm7128/HycoHyco/blob/main/SECURITY.md" target="_blank" rel="noopener">非公開報告（SECURITY.md）</a> からご連絡ください。
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-title">HycoHyco（ハイコハイコ）</p>
+        <p class="footer-disclaimer">
+          本ソフトウェアは個人開発の非公式サードパーティ製クライアントであり、株式会社ドワンゴおよび「ニコニコ動画」公式サービスとは一切関係ありません。利用・再配布は自己責任でお願いします。
+        </p>
+        <p class="footer-license">ライセンス: Apache License 2.0</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="https://github.com/stm7128/HycoHyco" target="_blank" rel="noopener">GitHub リポジトリ</a></li>
+        <li><a href="https://github.com/stm7128/HycoHyco/releases" target="_blank" rel="noopener">リリース一覧</a></li>
+        <li><a href="https://github.com/stm7128/HycoHyco/blob/main/doc/guide.md" target="_blank" rel="noopener">使い方ガイド</a></li>
+        <li><a href="https://github.com/stm7128/HycoHyco/issues" target="_blank" rel="noopener">Issues</a></li>
+        <li><a href="https://github.com/stm7128/HycoHyco/blob/main/SECURITY.md" target="_blank" rel="noopener">セキュリティ報告</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="スクリーンショット拡大表示" hidden>
+    <div class="lightbox-backdrop" data-lightbox-close></div>
+    <div class="lightbox-dialog">
+      <button type="button" class="lightbox-close" data-lightbox-close aria-label="閉じる">×</button>
+      <img id="lightboxImg" src="" alt="" />
+      <p class="lightbox-caption" id="lightboxCaption"></p>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

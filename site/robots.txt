@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://stm7128.github.io/HycoHyco/sitemap.xml
