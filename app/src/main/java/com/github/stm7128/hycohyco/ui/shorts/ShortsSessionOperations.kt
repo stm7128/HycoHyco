@@ -113,7 +113,13 @@ internal fun ShortsViewModel.resetSessionBoundState(
             state.comments.filterNot { it.id.startsWith("temp_my_") }.map { it.clearAccountOwnership() }
         }
         commentsChanged = !shouldClearTabFeed && nextComments != state.comments
-        val nextDanmaku = if (shouldClearTabFeed) emptyList() else state.danmakuItems
+        val nextDanmaku = when {
+            shouldClearTabFeed -> emptyList()
+            commentsChanged -> state.danmakuItems
+                .filterNot { it.comment.id.startsWith("temp_my_") }
+                .map { it.copy(comment = it.comment.clearAccountOwnership()) }
+            else -> state.danmakuItems
+        }
         state.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,

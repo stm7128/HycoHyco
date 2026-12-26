@@ -86,6 +86,8 @@ private fun PlayerViewModel.resetSessionBoundState(
     followJob?.cancel(); followJob = null
     followSyncJob?.cancel(); followSyncJob = null
     commentLoadJob?.cancel(); commentLoadJob = null
+    danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
+    danmakuLayoutGeneration++
     commentSubmitJob?.cancel(); commentSubmitJob = null
     nicoruJob?.cancel(); nicoruJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
@@ -112,6 +114,13 @@ private fun PlayerViewModel.resetSessionBoundState(
             .filterNot { it.id.startsWith("temp_my_") }
             .map { it.clearAccountOwnership() }
         commentsChanged = cleanedComments != current.comments
+        val cleanedDanmaku = if (commentsChanged) {
+            current.danmakuRenderItems
+                .filterNot { it.comment.id.startsWith("temp_my_") }
+                .map { it.copy(comment = it.comment.clearAccountOwnership()) }
+        } else {
+            current.danmakuRenderItems
+        }
         current.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
@@ -129,6 +138,7 @@ private fun PlayerViewModel.resetSessionBoundState(
             tagEditState = VideoTagEditState(),
             activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
+            danmakuRenderItems = cleanedDanmaku,
         )
     }
     if (commentsChanged) {
