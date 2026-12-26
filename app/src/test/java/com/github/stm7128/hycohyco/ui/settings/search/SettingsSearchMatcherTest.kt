@@ -59,6 +59,13 @@ class SettingsSearchMatcherTest {
         assertTrue(matcher.search("プレビュー", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
         assertTrue(matcher.search("表示テスト", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
         assertTrue(matcher.search("弾幕テスト", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
+        assertTrue(matcher.search("統計", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("ランキング", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("振り返り", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("視聴時間", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("ジャンル", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("タグ", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
+        assertTrue(matcher.search("時間帯", defaultContext).any { it.sourceId == SettingId.PLAYBACK_STATS })
     }
 
     @Test

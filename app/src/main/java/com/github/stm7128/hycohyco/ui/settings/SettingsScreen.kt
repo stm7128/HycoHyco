@@ -72,6 +72,7 @@ fun SettingsScreen(
     onGestureModeChanged: (PlayerGestureMode) -> Unit = {},
     onPlayVideo: (String) -> Unit = {},
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
+    onOpenPlaybackStats: () -> Unit = {},
     externalOverlayActive: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     authRepository: AuthRepository = koinInject(),
@@ -227,6 +228,7 @@ fun SettingsScreen(
                         isGuideVisible = true
                     }
                 },
+                onOpenPlaybackStats = onOpenPlaybackStats,
                 canOpenHomeTabEditor = { !searchUiState.isSheetVisible && !hasCompetingOverlay },
                 leadingContent = {
                     SettingsSearchEntryRow(

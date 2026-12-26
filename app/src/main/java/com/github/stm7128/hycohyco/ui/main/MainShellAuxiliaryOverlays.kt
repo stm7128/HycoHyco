@@ -28,6 +28,7 @@ import com.github.stm7128.hycohyco.ui.series.SeriesDetailSheet
 import com.github.stm7128.hycohyco.ui.shorts.ShortsPagerScreen
 import com.github.stm7128.hycohyco.ui.shorts.ShortsUiState
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
+import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsSheet
 import com.github.stm7128.hycohyco.ui.user.UserDetailSheet
 import org.koin.compose.koinInject
 
@@ -55,6 +56,11 @@ internal fun MainShellAuxiliaryOverlays(
     onCloseSeries: () -> Unit = {},
     onPlayVideoFromSeries: (String) -> Unit = {},
     onPlayCollectionFromSeries: ((VideoSummary, List<VideoSummary>) -> Unit)? = null,
+    isStatsSheetVisible: Boolean = false,
+    onDismissStatsSheet: () -> Unit = {},
+    onPlayVideoFromStats: (String) -> Unit = {},
+    onSearchTagFromStats: (String) -> Unit = {},
+    onOpenUserFromStats: (Long) -> Unit = {},
     appUpdateController: AppUpdateController = koinInject(),
 ) {
     val context = LocalContext.current
@@ -82,6 +88,7 @@ internal fun MainShellAuxiliaryOverlays(
             onCloseUserPage()
             onCloseMylist()
             onCloseSeries()
+            onDismissStatsSheet()
         }
     }
 
@@ -199,4 +206,13 @@ internal fun MainShellAuxiliaryOverlays(
             },
         )
     }
+
+    // 視聴統計ダッシュボードシート（常駐 visible 契約）
+    PlaybackStatsSheet(
+        visible = isStatsSheetVisible && !isInPip,
+        onDismissRequest = onDismissStatsSheet,
+        onPlayVideo = onPlayVideoFromStats,
+        onSearchTag = onSearchTagFromStats,
+        onOpenUser = onOpenUserFromStats,
+    )
 }

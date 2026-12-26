@@ -17,7 +17,10 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.settings.search.SettingId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchContainer
 
 /**
@@ -66,9 +69,11 @@ internal fun SettingsSectionsColumn(
     onProfileClick: (Long) -> Unit,
     onOpenHomeTabEditor: (() -> Unit)? = null,
     onOpenOperationGuide: () -> Unit = {},
+    onOpenPlaybackStats: () -> Unit = {},
     homeTabEditorViewModel: HomeTabEditorViewModel? = null,
     canOpenHomeTabEditor: () -> Boolean = { true },
     leadingContent: @Composable () -> Unit = {},
+    playbackStatsSlot: (@Composable () -> Unit)? = null,
     watchHistorySyncSlot: (@Composable () -> Unit)? = null,
     backupSlot: (@Composable () -> Unit)? = null,
     storageSlot: (@Composable () -> Unit)? = null,
@@ -88,6 +93,17 @@ internal fun SettingsSectionsColumn(
             onLogoutClick = onLogoutClick,
             onProfileClick = onProfileClick,
         )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (playbackStatsSlot != null) {
+            playbackStatsSlot()
+        } else {
+            SettingsPlaybackStatsEntry(
+                onOpenStats = onOpenPlaybackStats,
+                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.PLAYBACK_STATS)),
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 

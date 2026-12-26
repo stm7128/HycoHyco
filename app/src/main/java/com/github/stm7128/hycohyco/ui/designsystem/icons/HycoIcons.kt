@@ -24,7 +24,10 @@ object HycoIcons {
     val ArrowDropDown: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.arrowDropDown, HycoMaterialIconMap.arrowDropDown)
     val ArrowForward: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.arrowForward, HycoMaterialIconMap.arrowForward)
     val ArrowForwardIos: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.arrowForwardIos, HycoMaterialIconMap.arrowForwardIos)
+    val BarChart: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.barChart
     val KeyboardArrowDown: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.keyboardArrowDown, HycoMaterialIconMap.keyboardArrowDown)
+    val KeyboardArrowLeft: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.keyboardArrowLeft
+    val KeyboardArrowRight: ImageVector @Composable @ReadOnlyComposable get() = HycoMaterialIconMap.keyboardArrowRight
     val KeyboardArrowUp: ImageVector @Composable @ReadOnlyComposable get() = pick(HycoMiuixIconMap.keyboardArrowUp, HycoMaterialIconMap.keyboardArrowUp)
 
     // 操作・UI・状態

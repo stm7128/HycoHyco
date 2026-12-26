@@ -11,6 +11,12 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "アカウント",
         aliases = listOf("認証", "ログイン", "ログアウト", "プロフィール", "プレミアム", "Cookie", "クッキー"),
     ),
+    catalogEntry(
+        id = SettingId.PLAYBACK_STATS,
+        category = SettingsCategoryId.ACCOUNT,
+        title = "視聴統計・振り返り",
+        aliases = listOf("統計", "ランキング", "振り返り", "視聴時間", "ジャンル", "タグ", "時間帯"),
+    ),
 
     // 2. 外観・テーマ設定
     catalogEntry(

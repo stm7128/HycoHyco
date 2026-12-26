@@ -82,6 +82,7 @@ fun MainShellScreen(
 
     var isFullscreen by remember { mutableStateOf(false) }
     var isGlobalLoginSheetVisible by remember { mutableStateOf(false) }
+    var isStatsSheetVisible by remember { mutableStateOf(false) }
     val shellAuthRepository: AuthRepository = koinInject()
     val activity = context as? Activity
     val isPortraitVideo = playerUiState.videoDetail?.isPortraitVideo == true
@@ -241,11 +242,10 @@ fun MainShellScreen(
                             onGestureModeChanged = onGestureModeChanged,
                             onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
                             onOpenShort = actions.openShort,
+                            onOpenPlaybackStats = { isStatsSheetVisible = true },
                             externalOverlayActive = playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
-                                shortsUiState.isActiveOverlay ||
-                                openedUserId != null ||
-                                openedMylistId != null ||
-                                openedSeriesId != null,
+                                shortsUiState.isActiveOverlay || isStatsSheetVisible ||
+                                openedUserId != null || openedMylistId != null || openedSeriesId != null,
                             contentPadding = innerPadding
                         )
                     }
@@ -267,6 +267,10 @@ fun MainShellScreen(
             openedSeriesId = openedSeriesId, onCloseSeries = onCloseSeries,
             onPlayVideoFromSeries = { id -> actions.playStandardOrShort(id, null, false) },
             onPlayCollectionFromSeries = actions.playCollectionItem,
+            isStatsSheetVisible = isStatsSheetVisible, onDismissStatsSheet = { isStatsSheetVisible = false },
+            onPlayVideoFromStats = { id -> isStatsSheetVisible = false; actions.playStandardOrShort(id, null, false) },
+            onSearchTagFromStats = { tag -> isStatsSheetVisible = false; actions.searchVideoTag(tag) },
+            onOpenUserFromStats = { userId -> isStatsSheetVisible = false; onOpenUserPage(userId) },
         )
 
         HycoDarkThemeScope(enabled = isFullscreen) {

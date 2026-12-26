@@ -21,12 +21,13 @@ enum class SettingsCategoryId(val title: String) {
 }
 
 /**
- * 検索および自動スクロール移動先の安定設定項目 ID（基本56項目）。
+ * 検索および自動スクロール移動先の安定設定項目 ID（基本57項目）。
  * 列挙順を保存値や座標計算へ使ってはならない。
  */
 enum class SettingId {
-    // 1. ニコニコアカウント (1)
+    // 1. ニコニコアカウント (2)
     ACCOUNT_CARD,
+    PLAYBACK_STATS,
 
     // 2. 外観・テーマ設定 (5)
     THEME_MODE,

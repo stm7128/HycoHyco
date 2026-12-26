@@ -15,6 +15,7 @@ class SettingsCatalogTest {
     @Test
     fun allSettingIdsAreUniqueAndCoverEveryEnumValue() {
         val ids = SettingsCatalog.entries.map { it.id }
+        assertEquals(57, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertEquals(SettingId.entries.toSet(), ids.toSet())
     }
@@ -133,5 +134,24 @@ class SettingsCatalogTest {
         assertTrue(caTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)))
 
         assertEquals(SettingsCategoryId.DANMAKU, SettingsCatalog.entryOf(SettingId.DANMAKU_PREVIEW).categoryId)
+    }
+
+    @Test
+    fun playbackStatsEntryIsRegisteredAndSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+
+        val statsEntry = SettingsCatalog.entryOf(SettingId.PLAYBACK_STATS)
+        assertEquals(SettingsCategoryId.ACCOUNT, statsEntry.categoryId)
+        assertEquals("視聴統計・振り返り", statsEntry.title)
+        val targets = matcher.search("統計", context).map { it.target }
+        assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.PLAYBACK_STATS)))
     }
 }

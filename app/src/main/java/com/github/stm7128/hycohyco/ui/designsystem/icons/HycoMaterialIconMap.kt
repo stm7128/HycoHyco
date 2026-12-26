@@ -5,6 +5,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BrightnessHigh
@@ -103,6 +106,7 @@ internal object HycoMaterialIconMap {
     val arrowForwardIos: ImageVector get() = Icons.AutoMirrored.Filled.ArrowForwardIos
     val audioFile: ImageVector get() = Icons.Default.AudioFile
     val autorenew: ImageVector get() = Icons.Default.Autorenew
+    val barChart: ImageVector get() = Icons.Default.BarChart
     val bolt: ImageVector get() = Icons.Default.Bolt
     val bookmark: ImageVector get() = Icons.Default.Bookmark
     val brightnessHigh: ImageVector get() = Icons.Default.BrightnessHigh
@@ -137,6 +141,8 @@ internal object HycoMaterialIconMap {
     val info: ImageVector get() = Icons.Default.Info
     val key: ImageVector get() = Icons.Default.Key
     val keyboardArrowDown: ImageVector get() = Icons.Default.KeyboardArrowDown
+    val keyboardArrowLeft: ImageVector get() = Icons.AutoMirrored.Filled.KeyboardArrowLeft
+    val keyboardArrowRight: ImageVector get() = Icons.AutoMirrored.Filled.KeyboardArrowRight
     val keyboardArrowUp: ImageVector get() = Icons.Default.KeyboardArrowUp
     val language: ImageVector get() = Icons.Default.Language
     val lock: ImageVector get() = Icons.Default.Lock
