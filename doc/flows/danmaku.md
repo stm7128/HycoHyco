@@ -4,19 +4,40 @@
 
 [DanmakuRenderPipeline](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuRenderPipeline.kt) はフィルタ後のコメントと表示設定をレイアウトへ渡す。再計算結果が対象動画に対応するか確認する。表示位置がずれたら、投稿時刻、配置済み項目、描画時刻の順に追う。
 
-## 時間軸
+## 座標系・寸法・コマンド
 
-- [DanmakuConfig](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuConfig.kt) の基準では通常の仮想画面は640×360、縦型は360×640。[DanmakuScaleMetrics](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuScaleMetrics.kt) が表示領域と倍率を決める。
-- 流れる `NAKA` は等速で投稿時刻の1秒前から3秒後まで表示する。先行時間と表示時間を正規化後の速度倍率で割り、それぞれミリ秒に切り捨てる。終了は開始に表示時間を加えた値。例として投稿時刻500msなら等速で区間は `[-500, 3500)`。冒頭で負の開始時刻をゼロへ丸めない。
-- 固定の `UE` と `SHITA` は投稿時刻から3秒間。流れる速度の影響を受けない。自分の投稿にも同じ時刻の規則を適用する。
-- [DanmakuLayoutEngine](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutEngine.kt) の `buildRenderItems` は最後に `startMs` 昇順へ並べる。[DanmakuCanvas](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCanvas.kt) は最長時間から二分探索の起点を求め、未来の項目で走査を終える。投稿順のまま渡すと同時に表示すべき項目を落とし得る。
+- [DanmakuConfig](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuConfig.kt) の基準では 16:9 仮想画面は `683×384`（公式 Web プレイヤー `nvpc_next` 準拠）、縦型ショートは `360×640`。固定コメント（`UE`/`SHITA`）の横幅上限は通常 `512`、`full` 指定時は `683`、縦型は幅の 94%。
+- [DanmakuScaleMetrics](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuScaleMetrics.kt) が表示領域・倍率・臨界改行縮小（`big >= 3` / `medium >= 5` / `small >= 7` 行）・横幅超過縮小・最小フォントサイズ保護（`10.0f`）を適用する。`ender` 指定時は臨界改行縮小を無効化する。
+- 文字幅は [DanmakuTextMeasurer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuTextMeasurer.kt) の `Paint.measureText` で実測し、JVM テストや未指定時は既定の推定関数（全角 `1.0em` / 半角 `0.55em`）へフォールバックする。
+- `invisible` 指定のコメントはレイアウト時に除外され、描画アイテムを生成しない。
 
-## 空間と再描画
+## 時間軸とソート順
 
-1. `assignNakaLane` はコメントの幅と移動時間を使い、先行コメントとの接触や追い越しを考慮する。[DanmakuRenderItem](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuRenderItem.kt) の X 座標計算には配置時の `appliedSpeedScale` を渡す。設定変更後、再配置前のフレームで新しい倍率を重ねない。
-2. 固定コメントは複数行や縮小後の高さを使い、上と下で別々の占有区間を管理する。期限が開始時刻と同じなら再利用できる。上と下の相互交差は許容する。満杯時は終了の早い区間に統合するため、重なり得る。
-3. 描画時は仮想座標を等比変換し、再利用する `Paint.FontMetrics` で基準線を補正する。縁取り幅と行高は別に決める。自コメント枠は実際に適用した文字倍率も確認する。
+- 流れる `NAKA` は等速で投稿時刻の 1 秒前から表示する。総表示時間は `(FLOW_PRE_APPEAR_MS + (customDurationMs ?: FLOW_POST_APPEAR_MS)) / speedScale` をミリ秒に切り捨てた値（最小 `1ms`）。終了は開始に表示時間を加えた値。例として投稿時刻 `500ms` なら等速で区間は `[-500, 3500)`。冒頭で負の開始時刻をゼロへ丸めない。
+- 固定の `UE` と `SHITA` は `customDurationMs ?: FIXED_DURATION_MS`（既定 3 秒間）。流れる速度の影響を受けない。自分の投稿にも同じ時刻の規則を適用する。`@秒数` はパーサーで `100ms..60_000ms` にクランプされる。
+- [DanmakuLayoutEngine](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutEngine.kt) の `buildRenderItems` は配置前に `vposMs` → `no` 昇順で安定整列し、最後に `startMs` → レイヤー順（通常 `NAKA` → 固定 `UE`/`SHITA` → `OWNER`）→ `no` 昇順で整列する。
+- [DanmakuCanvas](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCanvas.kt) は `remember(renderItems)` で算出した最大表示時間（`maxItemDurationMs`）から二分探索の起点を求め、未来の項目で走査を終える。`@60` 等の長時間コメントも欠落させず、`onDraw` 内のゼロアロケーションを維持する。
+
+## 連続 Y 衝突判定と再描画
+
+1. [DanmakuCollisionPlacer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCollisionPlacer.kt) の `assignContinuousNakaY` は公式 `getStagingY` に準拠し、アクティブな先行 `NAKA` 占有区間リストに対して `usableTop` から連続 Y 空き探索を行う（Y 重複 `ε = 1e-4f`、X 追い越し判定 `occ.tailEnterMs > startMs || occ.endMs > selfHeadLeaveScreenMs`、期限切れ `occ.endMs <= startMs` をインプレース除去）。満杯時は最速解消（`minBy { it.tailEnterMs }`）区間へ決定論的フォールバックし、`[usableTop, usableBottom - totalHeight]` へクランプする。
+2. [DanmakuRenderItem](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuRenderItem.kt) の X 座標計算には配置時の `appliedSpeedScale` を渡す。設定変更後、再配置前のフレームで新しい倍率を重ねない。
+3. 固定コメント（`UE`/`SHITA`）は上と下で別々の連続 Y 占有区間を管理する。期限切れ（`occ.endMs <= startMs`）を除去したうえで、残存時間が `FIXED_REUSE_GRACE_MS`（`200ms`）以下の先行コメントは衝突とみなさず同じ位置を再利用可能にする。上と下の相互交差は許容する。満杯時は終了の早い区間に統合するため、重なり得る。
+4. 描画時は仮想座標を等比変換し、再利用する `Paint.FontMetrics` で基準線を補正する。縁取り幅と行高は別に決める。自コメント枠は実際に適用した文字倍率も確認する。
+
+## 再現できる範囲と残る差異
+
+### 再現できる範囲
+- 16:9 仮想座標 `683×384`、通常幅 `512` / `full` `683`、公式一次式による行高・臨界改行縮小・`ender` による無効化。
+- `invisible` 除外、`@秒数` 表示時間延長、動的二分探索窓、同一 `vposMs`・`no` 昇順の段組み、連続 Y 衝突判定（`NAKA` 追い越し回避・固定 `200ms` 終了猶予）、描画レイヤー順整列。
+
+### 残る差異（仕様上の割り切り）
+1. **フォントグリフ差**: Android 標準フォント（Noto Sans/Serif CJK）と PC ブラウザ（游ゴシック・MS Pゴシック・ヒラギノ等）の文字幅・メトリクス差。`defont` と `gothic` は Android では同一サンセリフ太字へ統合する。
+2. **ダブルリサイズ（DR）の厳密再現**: 極端な長文＋臨界改行の二重反転現象は、臨界改行縮小＋幅超過縮小の安定動作を優先し、端末フォント差の影響が大きい DR の厳密再現は行わない。
+3. **`NAKA` の左右出現範囲**: `full` 非指定時でも、16:9 視聴時の自然な見た目を優先して `0..683` 全幅を流れる仕様を維持する（`full` の `512`/`683` 切替は固定 `UE`/`SHITA` の幅上限に適用）。
+4. **満杯時の決定論的フォールバック**: ランダム Y 配置は採用せず、最速解消位置への決定論的フォールバックを維持する。
+5. **対象外**: Flash 時代のレガシー挙動（`gulim`/`simsun` フォント変化、旧 `512×385` 計算、特殊スペース互換テーブル）およびニコスクリプト実行（`@ジャンプ`・`@ボタン`・`@置換`・`@デフォルト` 等）は対象外。
 
 ## 確認
 
-[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt) で冒頭の時刻、上下の占有、表示領域、倍率を確認する。実機では縦型と横型で日本語と英数字の複数行、投稿直後の枠、速度変更直後のフレームを確認する。
+[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)、[DanmakuHtml5MetricsTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuHtml5MetricsTest.kt)、[DanmakuCommentArtRegressionTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCommentArtRegressionTest.kt) で冒頭の時刻、臨界改行、`ender`、連続 Y 衝突判定、固定 `200ms` 猶予、`invisible`、`@秒数`、縦型ショート回帰を確認する。

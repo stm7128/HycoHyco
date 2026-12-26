@@ -71,11 +71,15 @@ class DanmakuLayoutScaleTest {
                 isPortraitMode = false,
                 settings = DanmakuDisplaySettings(scale = scale),
             )
-            assertEquals(DanmakuConfig.FONT_SIZE_MEDIUM * scale, items[0].fontSize, 0.01f)
-            assertEquals(DanmakuConfig.LINE_HEIGHT_MEDIUM * scale, items[0].lineHeight, 0.01f)
-            assertEquals(scale, items[0].appliedScale, 0.001f)
-            assertTrue("固定幅512上限 (scale=$scale)", items[1].textWidth <= DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT + 0.05f)
-            val naka = items.drop(2)
+            val byId = items.associateBy { it.comment.id }
+            val rShortFixed = byId.getValue("f1")
+            val rLongFixed = byId.getValue("f2")
+            assertEquals(DanmakuConfig.FONT_SIZE_MEDIUM * scale, rShortFixed.fontSize, 0.01f)
+            assertEquals(DanmakuConfig.LINE_HEIGHT_MEDIUM * scale, rShortFixed.lineHeight, 0.01f)
+            assertEquals(scale, rShortFixed.appliedScale, 0.001f)
+            assertTrue("固定幅512上限 (scale=$scale)", rLongFixed.textWidth <= DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT + 0.05f)
+            val naka = items.filter { it.comment.position == CommentPosition.NAKA }
+            assertEquals(6, naka.size)
             for (a in naka.indices) {
                 assertTrue(naka[a].virtualY >= 0f && naka[a].virtualY + naka[a].totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)
                 for (b in a + 1 until naka.size) {

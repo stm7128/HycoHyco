@@ -96,14 +96,19 @@ object DanmakuScaleMetrics {
         fromSettings(previous) != fromSettings(next)
 
     /**
-     * コメント種別と速度倍率に応じた表示時間（ミリ秒）を算出する
+     * コメント種別と速度倍率、`@秒数` 指定に応じた表示時間（ミリ秒）を算出する
      */
-    fun resolveDurationMs(position: CommentPosition, speedScale: Float): Long =
+    fun resolveDurationMs(
+        position: CommentPosition,
+        speedScale: Float,
+        customDurationMs: Long? = null,
+    ): Long =
         if (position == CommentPosition.NAKA) {
             val safeSpeed = normalizeSpeedScale(speedScale)
-            (DanmakuConfig.FLOW_DURATION_MS / safeSpeed).toLong().coerceAtLeast(1L)
+            val baseDurationMs = DanmakuConfig.FLOW_PRE_APPEAR_MS + (customDurationMs ?: DanmakuConfig.FLOW_POST_APPEAR_MS)
+            (baseDurationMs / safeSpeed).toLong().coerceAtLeast(1L)
         } else {
-            DanmakuConfig.FIXED_DURATION_MS
+            customDurationMs ?: DanmakuConfig.FIXED_DURATION_MS
         }
 
     /**

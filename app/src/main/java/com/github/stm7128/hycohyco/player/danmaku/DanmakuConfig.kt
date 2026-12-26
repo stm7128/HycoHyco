@@ -39,6 +39,9 @@ object DanmakuConfig {
     /** 固定コメント (UE / SHITA) の表示時間 (ミリ秒) */
     const val FIXED_DURATION_MS = 3000L
 
+    /** 固定コメント (UE / SHITA) の終了前再利用猶予時間 (ミリ秒・公式 Web プレイヤー準拠) */
+    const val FIXED_REUSE_GRACE_MS = 200L
+
     /** デフォルトのレーン数 (標準サイズ行高に基づく目安値) */
     const val DEFAULT_LANE_COUNT = 13
 

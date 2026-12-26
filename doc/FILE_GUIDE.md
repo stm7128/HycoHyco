@@ -301,12 +301,14 @@
 | `model/PlaybackState.kt` | 再生状態を表す `PlaybackState` シールドインターフェース（`Idle`, `Buffering`, `Ready`, `Ended`, `Error`） |
 | `model/PlaybackSnapshot.kt` | 外部 UI（ウィジェット等）向けの不変再生状態・メタデータスナップショットモデル |
 | `danmaku/DanmakuAreaMode.kt` | 弾幕表示領域モードのプレイヤー層エイリアス |
-| `danmaku/DanmakuConfig.kt` | 16:9 / 9:16 仮想キャンバス座標系・文字サイズ・スクロール時間定数 |
-| `danmaku/DanmakuScaleMetrics.kt` | 文字倍率・速度倍率の正規化、動的レーン数・基準レーン高さ、固定 94%/複数行 95% 枠計算ヘルパー |
+| `danmaku/DanmakuConfig.kt` | 16:9 (`683×384`) / 9:16 仮想キャンバス座標系・公式基準行高/臨界改行・スクロール/猶予時間定数 |
+| `danmaku/DanmakuScaleMetrics.kt` | 文字倍率・速度倍率の正規化、臨界改行縮小・`ender`/`full` 幅上限、`@秒数` 表示時間計算ヘルパー |
+| `danmaku/DanmakuTextMeasurer.kt` | Android `Paint.measureText` によるスレッド安全な実フォント幅計測ファクトリ |
+| `danmaku/DanmakuCollisionPlacer.kt` | `NAKA` 連続 Y 空き探索（追い越し回避）および固定 `UE`/`SHITA`（`200ms` 終了猶予）衝突判定ヘルパー |
 | `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび適用済み倍率を考慮した時刻・倍速別仮想 X 座標計算ロジック |
-| `danmaku/DanmakuLayoutEngine.kt` | コメント長・複数行・CA 計測および文字倍率・速度倍率に基づく非重複レーン割り当てエンジン |
+| `danmaku/DanmakuLayoutEngine.kt` | `isInvisible` 除外・安定整列・寸法計算・`DanmakuCollisionPlacer` 呼び出し・描画レイヤー順整列エンジン |
 | `danmaku/DanmakuRenderPipeline.kt` | 全 7 生成経路の共通 NG フィルタ＋レイアウト構築および非同期再計算の世代・設定照合ヘルパー |
-| `danmaku/DanmakuCanvas.kt` | 描画時に位置取得ラムダを読み、事前計算済み寸法へビューポート倍率のみを掛けて二分探索描画する Canvas（二重倍率なし） |
+| `danmaku/DanmakuCanvas.kt` | 動的二分探索窓と位置取得ラムダで事前計算済み寸法をゼロアロケーション描画する Canvas |
 | `gesture/PlayerGestureState.kt` | ジェスチャー操作中のオーバーレイ HUD 状態定義 |
 | `gesture/PlayerGestureBox.kt` | タップ・ダブルタップシーク・長押し 2.0x 倍速・左右上下ドラッグ輝度/音量調整・下スワイプ最小化・中央縦スワイプ全画面切替コンテナ（`hudOverlay` スロット注入） |
 | `gesture/PlayerGestureZoneUtils.kt` | 中央縦スワイプ領域判定・ドラッグ許可モード判定の純粋ヘルパー関数群 |

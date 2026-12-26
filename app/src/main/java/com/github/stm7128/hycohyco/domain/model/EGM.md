@@ -5,8 +5,8 @@
 
 ## Interface
 - `[CloudHistoryModels.kt:CloudHistoryPage]`, `[CloudHistoryModels.kt:CloudWatchHistoryItem]`, `[CloudHistoryModels.kt:CloudLikeHistoryItem]`, `[CloudHistoryModels.kt:NicoruHistoryItem]` - ページネーション対応クラウド視聴・いいね・ニコる履歴および日付/進捗フォーマット済みモデル。
-- `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - コメントコマンド文字列を位置・サイズ・ARGB 色・フォント・半透明・184 フラグへ変換するパーサー。
-- `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]`, `[CommentItem.kt:clearAccountOwnership]` - コメントエンティティ、表示位置／サイズ／フォント／フォーク種別 Enum、およびアカウント切替時の `isMyComment`/`nicoruId` 初期化ヘルパー。
+- `[CommentCommandParser.kt:ParsedCommentCommands]`, `[CommentCommandParser.kt:CommentCommandParser.parse]` - コメントコマンド文字列を位置・サイズ・ARGB 色・フォント・半透明・184・`full`・`ender`・`invisible`・`@秒数`（`100ms..60_000ms`）フラグへ変換するパーサー。
+- `[CommentItem.kt:CommentPosition]`, `[CommentItem.kt:CommentSize]`, `[CommentItem.kt:CommentFont]`, `[CommentItem.kt:CommentFork]`, `[CommentItem.kt:CommentItem]`, `[CommentItem.kt:clearAccountOwnership]` - コメントエンティティ（`isFull`, `isEnder`, `isInvisible`, `customDurationMs` を含む）、表示位置／サイズ／フォント／フォーク種別 Enum、およびアカウント切替時の `isMyComment`/`nicoruId` 初期化ヘルパー。
 - `[CommentListFilter.kt:CommentListFilter.apply]`, `[CommentListFilter.kt:CommentListFilterOption]`, `[CommentListFilter.kt:CommentSortOrder]` - NG 適用後の一覧を自コメント・本文で絞り込み、再生位置、ニコる数、コメント番号で並び替える。
 - `[CommentListFilter.kt:canAutoScrollComments]`, `[CommentListFilter.kt:resolveCurrentPlayingCommentId]` - 既定条件での自動追従許可と、再生順一覧で現在の再生位置以前にある最後のコメント ID を返す。
 - `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - コメント NG ルール設定と高速フィルターエンジン。
@@ -34,7 +34,7 @@
 ## Invariants
 - `[ThemeSettings.kt:ThemeSettings.effectiveDynamicColor]`: `themeMode == AppThemeMode.MATERIAL_YOU && isDynamicColor` 時のみ `true` を返し、HyperOS モード時は Dynamic Color を抑止する。
 - `[NicoAccountModels.kt:UserSession.isLoggedIn]`: 空でない `userSessionCookie` と `userId > 0L` の双方を満たすときのみ `true` とし、`formattedCookieHeader` は非空時に必ず `"user_session="` 接頭辞を付与する。
-- `[CommentCommandParser.kt:CommentCommandParser.parse]`: 既定値は `NAKA`, `MEDIUM`, `0xFFFFFFFF.toInt()`, `DEFONT`, `isTranslucent = false`, `is184 = false`。`#` 16 進数表記は 3・6・8 桁のみ解釈し、不正形式時は `0xFFFFFFFF.toInt()` へフォールバックする。
+- `[CommentCommandParser.kt:CommentCommandParser.parse]`: 既定値は `NAKA`, `MEDIUM`, `0xFFFFFFFF.toInt()`, `DEFONT`, `isTranslucent = false`, `is184 = false`, `isFull = false`, `isEnder = false`, `isInvisible = false`, `customDurationMs = null`。`#` 16 進数表記は 3・6・8 桁のみ解釈し、不正形式時は `0xFFFFFFFF.toInt()` へフォールバックする。`@秒数` は `100L..60_000L` ms にクランプする。
 - `[CommentNgRule.kt:CommentNgFilter.isNg]`: `score < minScoreThreshold` → `hide184Comments && is184` → `ngUserIds` 一致 → `ngWords` 部分一致（大小無視）→ `ngRegexes` 一致の順に評価する。
 - `[VideoDetail.kt:VideoDetail.isShort]` および `[VideoSummary.kt:VideoSummary.isShort]`: `contentType` が `"short"`（大小無視）または ID が `"ss"` 始まり（大小無視）のときショート動画と判定する。
 - `[VideoDetail.kt:mergeNicodicMetadataFrom]`: 新タグの `isNicodicArticleExists == false` かつ名前が一致する場合に限り、旧タグの大百科フラグ・URL・要約を引き継ぐ。

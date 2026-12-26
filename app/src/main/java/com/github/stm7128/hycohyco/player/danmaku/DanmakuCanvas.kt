@@ -66,6 +66,9 @@ fun DanmakuCanvas(
         }
     }
     val fontMetrics = remember { Paint.FontMetrics() }
+    val maxItemDurationMs = remember(renderItems) {
+        renderItems.maxOfOrNull { (it.endMs - it.startMs).coerceAtLeast(0L) } ?: 0L
+    }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val currentPositionMs = positionProvider()
@@ -102,8 +105,7 @@ fun DanmakuCanvas(
             clipRect(0f, 0f, canvasWidth, canvasHeight)
 
             // 二分探索で現在の再生位置に関連する範囲のみを高速走査 (I-04)
-            val maxFlowDuration = (DanmakuConfig.FLOW_DURATION_MS / DanmakuScaleMetrics.MIN_SCALE).toLong() + 500L
-            val minStartMs = currentPositionMs - maxFlowDuration
+            val minStartMs = currentPositionMs - maxItemDurationMs
             var low = 0
             var high = renderItems.size - 1
             var startIndex = renderItems.size
