@@ -25,6 +25,14 @@
 
 幅の計算は `HycoTabsWidthTest`、ユーザー詳細で件数取得後に「フォロー中」の文字と選択背景の中心が揃うことは `HycoTabsAlignmentTest` で確認する。
 
+## HyperOS ボトムシート内の入力欄（IME 競合の再発防止）
+
+HyperOS の Miuix `OverlayBottomSheet`（`HycoModalBottomSheet`）はポータル描画の性質上、`onValueChange` から親 ViewModel の `StateFlow` 更新が戻ってくるまでの 1 フレーム遅延中に古い `value` が書き戻され、IME 変換・連続入力・カーソル位置が壊れることがある。
+
+- `HycoModalBottomSheet` 内の `HycoTextField` には親 `StateFlow` の文字列を直接 `value` へ渡さず、シート内の同期 `MutableState<String>` で入力草稿を保持・更新する。
+- `onValueChange` ではシート内の `MutableState<String>` を即座に更新した上で親のコールバックへ通知する。
+- 親状態からの再同期は、シート再表示・対象切替・送信完了やクリア等の明示的タイミングのみに限定する（参考事例: `SettingsSearchSheet`・`CommentInputSheet`）。
+
 ## Stage 4 の確認
 
 `ui/designsystem/` 外からの `top.yukonga.miuix.*`、`androidx.compose.material3.*`、`androidx.compose.material.icons.*` の直接利用を禁止する。完全修飾名も対象。直接の `androidx.compose.ui.window.Dialog`、`MaterialTheme.colorScheme`、固定青色 `0xFF0095FF`・`0xFF00C8FF` も禁止する。共通部品と色トークンを使う。

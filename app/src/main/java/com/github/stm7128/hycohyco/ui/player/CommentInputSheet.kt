@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,15 +83,26 @@ fun CommentInputSheet(
     val updateDraft: (CommentDraft) -> Unit = { next ->
         if (onDraftChange != null) onDraftChange(next) else localDraft = next
     }
-    val text = activeDraft.body
+    // Miuix OverlayBottomSheet のポータル経由で親 StateFlow の遅延フレームが古い value を書き戻す
+    // IME 競合を防ぐため、本文入力はシート内の同期 MutableState で保持・更新する
+    val bodyTextState = remember(sessionKey, videoId) { mutableStateOf(activeDraft.body) }
+    var prevSubmitting by remember(sessionKey, videoId) { mutableStateOf(isSubmitting) }
+    LaunchedEffect(visible, sessionKey, videoId) {
+        if (visible) bodyTextState.value = activeDraft.body
+    }
+    LaunchedEffect(isSubmitting, activeDraft.body) {
+        if (prevSubmitting && !isSubmitting && activeDraft.body.isEmpty()) bodyTextState.value = ""
+        prevSubmitting = isSubmitting
+    }
     val is184 = activeDraft.is184
     val selectedPosition = PositionChoice.values().firstOrNull { it.command == activeDraft.positionCommand } ?: PositionChoice.NAKA
     val selectedSize = SizeChoice.values().firstOrNull { it.command == activeDraft.sizeCommand } ?: SizeChoice.MEDIUM
     val selectedColor = ColorChoice.values().firstOrNull { it.command == activeDraft.colorCommand } ?: ColorChoice.WHITE
 
     val handleSend = {
-        if (isLoggedIn && text.isNotBlank() && !isSubmitting) {
-            onSubmitComment(text.trim(), activeDraft.toCommands())
+        val currentText = bodyTextState.value
+        if (isLoggedIn && currentText.isNotBlank() && !isSubmitting) {
+            onSubmitComment(currentText.trim(), activeDraft.toCommands())
         }
     }
 
@@ -158,8 +170,9 @@ fun CommentInputSheet(
                 }
             ) {
                 val isDarkColor = selectedColor == ColorChoice.BLACK
+                val previewText = bodyTextState.value
                 HycoText(
-                    text = if (text.isBlank()) "（プレビュー）" else text,
+                    text = if (previewText.isBlank()) "（プレビュー）" else previewText,
                     color = selectedColor.color,
                     fontSize = when (selectedSize) {
                         SizeChoice.SMALL -> 12.sp
@@ -169,12 +182,7 @@ fun CommentInputSheet(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     style = androidx.compose.ui.text.TextStyle(
-                        shadow = if (isDarkColor) {
-                            androidx.compose.ui.graphics.Shadow(
-                                color = Color.White,
-                                blurRadius = 4f
-                            )
-                        } else null
+                        shadow = if (isDarkColor) androidx.compose.ui.graphics.Shadow(Color.White, blurRadius = 4f) else null
                     )
                 )
             }
@@ -188,17 +196,8 @@ fun CommentInputSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    HycoText(
-                        text = "184（匿名）で投稿",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = HycoTheme.colors.onSurface
-                    )
-                    HycoText(
-                        text = "ユーザーIDを暗号化して送信します",
-                        fontSize = 12.sp,
-                        color = HycoTheme.colors.onSurfaceVariant
-                    )
+                    HycoText("184（匿名）で投稿", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = HycoTheme.colors.onSurface)
+                    HycoText("ユーザーIDを暗号化して送信します", fontSize = 12.sp, color = HycoTheme.colors.onSurfaceVariant)
                 }
                 HycoSwitch(
                     checked = is184,
@@ -282,9 +281,12 @@ fun CommentInputSheet(
 
             // コメント入力 & 送信ボタン（下部固定フッター）
             CommentInputBar(
-                text = text,
+                text = bodyTextState.value,
                 isSubmitting = isSubmitting,
-                onTextChange = { updateDraft(activeDraft.copy(body = it)) },
+                onTextChange = { next ->
+                    bodyTextState.value = next
+                    updateDraft(activeDraft.copy(body = next))
+                },
                 onSend = handleSend
             )
         }
