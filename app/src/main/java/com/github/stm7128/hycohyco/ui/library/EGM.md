@@ -27,7 +27,7 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - `[WatchHistoryViews.kt:HistoryListView]` / `[WatchHistoryViews.kt:toVideoSummary]` - 全削除ダイアログとドメイン変換を備える端末視聴履歴リスト。
 - `[CloudHistoryViews.kt:CloudWatchHistoryView]` / `[CloudHistoryViews.kt:CloudLikeHistoryView]` - ページング対応クラウド視聴履歴／いいね！履歴ビュー。
 - `[CloudNicoruHistoryViews.kt:CloudNicoruHistoryView]` / `[CloudNicoruHistoryCard.kt:NicoruHistoryCard]` - ページング対応ニコられた／ニコった履歴ビューおよび内部カード部品。
-- `[CloudHistoryPagingComponents.kt]` - 共通 `CloudHistoryStateScaffold`, `shouldAutoLoadMore`, `EndlessScrollEffect`（`enabled == false` または `loadMoreError != null` で自動再要求停止）, `pagingFooterItem`（手動「再試行」表示）, `CloudEmptyErrorState`, `CloudInlineErrorBanner`。
+- `[CloudHistoryPagingComponents.kt]` - 共通 `CloudHistoryStateScaffold`, `pagingFooterItem`（手動「再試行」表示）, `CloudEmptyErrorState`, `CloudInlineErrorBanner`（末尾自動追加読込 `shouldAutoLoadMore` / `EndlessScrollEffect` は `ui/common/EndlessScrollEffect.kt` を使用）。
 - `[PlaylistViews.kt:PlaylistListView]` / `[PlaylistDetailView.kt:PlaylistDetailView]` / `[PlaylistDetailView.kt:toVideoSummary]` / `[PlaylistDetailView.kt:resolveDisplayedPlaylistVideoIds]` - ローカルプレイリスト管理・並び替え・表示順連続/シャッフル再生ビュー。`isRenaming` と `pendingBatch` は `playlistId` ごとに管理し、詳細切替（`A -> B`）時に引き継がない。
 - `[PlaylistViews.kt:PlaylistRenameDialog]` を一覧と詳細で共用する。`[LocalPlaylistReorderHelper.kt:movePlaylistItem]` で位置と連番を更新し、`[LibraryViewModel.kt:LibraryViewModel.movePlaylistVideo]` が順序を即時表示して保存し、失敗時は保存済み順へ戻す。
 - `[MylistEditorDialog.kt:MylistEditorDialog]` が公式マイリストの名前・説明・公開設定を編集する。`[LibraryCloudMylistOperations.kt]` は操作成功時に一覧・詳細を更新して再取得し、削除した一覧を表示中なら詳細を閉じる。

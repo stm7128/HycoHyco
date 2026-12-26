@@ -1,5 +1,7 @@
 package com.github.stm7128.hycohyco.data.download
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 /**
  * HLS (.m3u8) プレイリスト解析用ユーティリティ
  */
@@ -171,11 +173,30 @@ object HlsPlaylistParser {
     }
 
     fun resolveUrl(baseUrl: String, relativeOrAbsoluteUrl: String): String {
-        if (relativeOrAbsoluteUrl.startsWith("http://") || relativeOrAbsoluteUrl.startsWith("https://")) {
-            return relativeOrAbsoluteUrl
+        val trimmed = relativeOrAbsoluteUrl.trim()
+        val parsedBase = baseUrl.toHttpUrlOrNull()
+        val resolved = parsedBase?.resolve(trimmed)
+        if (resolved != null) {
+            val isAbsolute = trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            // Domand 等の認証クエリを、独自クエリを持たない同一オリジン相対 URI へ引き継ぐ
+            return if (
+                !isAbsolute &&
+                resolved.encodedQuery == null &&
+                parsedBase.encodedQuery != null &&
+                resolved.scheme == parsedBase.scheme &&
+                resolved.host == parsedBase.host
+            ) {
+                resolved.newBuilder().encodedQuery(parsedBase.encodedQuery).build().toString()
+            } else {
+                resolved.toString()
+            }
+        }
+        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            return trimmed
         }
         val cleanBase = baseUrl.substringBefore("?").substringBeforeLast("/")
         val query = if (baseUrl.contains("?")) "?" + baseUrl.substringAfter("?") else ""
-        return "$cleanBase/$relativeOrAbsoluteUrl$query"
+        return "$cleanBase/$trimmed$query"
     }
 }

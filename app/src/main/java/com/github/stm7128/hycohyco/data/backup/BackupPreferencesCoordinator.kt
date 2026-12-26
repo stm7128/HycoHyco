@@ -3,76 +3,48 @@ package com.github.stm7128.hycohyco.data.backup
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
-import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import com.github.stm7128.hycohyco.domain.model.HomeTabLayout
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuAlpha
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuScale
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuSpeedScale
+import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import kotlinx.coroutines.flow.first
 
-private object BackupPreferenceKeys {
-    val THEME_MODE = stringPreferencesKey("app_theme_mode")
-    val DARK_CONFIG = stringPreferencesKey("dark_theme_config")
-    val DYNAMIC_COLOR = booleanPreferencesKey("is_dynamic_color")
-    val AMOLED_BLACK = booleanPreferencesKey("is_amoled_black")
-    val BLUR_ENABLED = booleanPreferencesKey("is_blur_enabled")
-    val DEFAULT_HOME_MODE = stringPreferencesKey("default_home_mode")
-    val HOME_TAB_ORDER = stringPreferencesKey("home_tab_order")
-    val HOME_TAB_HIDDEN = stringSetPreferencesKey("home_tab_hidden")
+private typealias ThemeKeys = ThemePreferencesDataSource.PreferencesKeys
+private typealias PlayerKeys = PlayerPreferencesDataSource.PreferencesKeys
+private typealias NgKeys = NgPreferencesDataSource.PreferencesKeys
 
-    val GESTURE_MODE = stringPreferencesKey("player_gesture_mode")
-    val AUTOPLAY_ENABLED = booleanPreferencesKey("is_autoplay_enabled")
-    val DOUBLE_TAP_SEEK_SECONDS = intPreferencesKey("double_tap_seek_seconds")
-    val USE_NICOVIDEO_GAY = booleanPreferencesKey("use_nicovideo_gay")
-    val DEFAULT_QUALITY_WIFI = stringPreferencesKey("default_quality_wifi")
-    val DEFAULT_QUALITY_CELLULAR = stringPreferencesKey("default_quality_cellular")
-    val COEXIST_AUDIO = booleanPreferencesKey("coexist_audio_focus")
-    val AUTO_ENTER_PIP = booleanPreferencesKey("auto_enter_pip")
-    val SHOW_SHORTS_BOTTOM_TAB = booleanPreferencesKey("show_shorts_bottom_tab")
-    val RESUME_PLAYBACK_ENABLED = booleanPreferencesKey("is_resume_playback_enabled")
-
-    val DANMAKU_ENABLED = booleanPreferencesKey("danmaku_enabled")
-    val DANMAKU_ALPHA = floatPreferencesKey("danmaku_alpha")
-    val DANMAKU_SCALE = floatPreferencesKey("danmaku_scale")
-    val DANMAKU_SPEED_SCALE = floatPreferencesKey("danmaku_speed_scale")
-    val DANMAKU_AREA_MODE = stringPreferencesKey("danmaku_area_mode")
-    val DANMAKU_MAX_VISIBLE_COMMENTS = intPreferencesKey("danmaku_max_visible_comments")
-    val DANMAKU_SHOW_FIXED_COMMENTS = booleanPreferencesKey("danmaku_show_fixed_comments")
-
-    val NG_HIDE_184 = booleanPreferencesKey("ng_hide_184")
-    val NG_MIN_SCORE = intPreferencesKey("ng_min_score")
-    val NG_USER_IDS = stringSetPreferencesKey("ng_user_ids")
-    val NG_WORDS = stringSetPreferencesKey("ng_words")
-    val NG_REGEX_PATTERNS = stringSetPreferencesKey("ng_regex_patterns")
-
-    val ALL_THEME_KEYS: List<Preferences.Key<*>> = listOf(
-        THEME_MODE, DARK_CONFIG, DYNAMIC_COLOR, AMOLED_BLACK, BLUR_ENABLED,
-        DEFAULT_HOME_MODE, HOME_TAB_ORDER, HOME_TAB_HIDDEN,
-    )
-    val ALL_PLAYER_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
-        GESTURE_MODE, AUTOPLAY_ENABLED, DOUBLE_TAP_SEEK_SECONDS, USE_NICOVIDEO_GAY,
-        DEFAULT_QUALITY_WIFI, DEFAULT_QUALITY_CELLULAR, COEXIST_AUDIO, AUTO_ENTER_PIP,
-        SHOW_SHORTS_BOTTOM_TAB, RESUME_PLAYBACK_ENABLED,
-    )
-    val ALL_DANMAKU_KEYS: List<Preferences.Key<*>> = listOf(
-        DANMAKU_ENABLED, DANMAKU_ALPHA, DANMAKU_SCALE, DANMAKU_SPEED_SCALE, DANMAKU_AREA_MODE,
-        DANMAKU_MAX_VISIBLE_COMMENTS, DANMAKU_SHOW_FIXED_COMMENTS,
-    )
-    val ALL_NG_KEYS: List<Preferences.Key<*>> = listOf(
-        NG_HIDE_184, NG_MIN_SCORE, NG_USER_IDS, NG_WORDS, NG_REGEX_PATTERNS
-    )
-}
+private val ALL_THEME_KEYS: List<Preferences.Key<*>> = listOf(
+    ThemeKeys.KEY_THEME_MODE, ThemeKeys.KEY_DARK_CONFIG, ThemeKeys.KEY_DYNAMIC_COLOR,
+    ThemeKeys.KEY_AMOLED_BLACK, ThemeKeys.KEY_BLUR_ENABLED,
+    ThemeKeys.KEY_DEFAULT_HOME_MODE, ThemeKeys.KEY_HOME_TAB_ORDER, ThemeKeys.KEY_HOME_TAB_HIDDEN,
+)
+private val ALL_PLAYER_SETTINGS_KEYS: List<Preferences.Key<*>> = listOf(
+    PlayerKeys.KEY_GESTURE_MODE, PlayerKeys.KEY_AUTOPLAY_ENABLED,
+    PlayerKeys.KEY_DOUBLE_TAP_SEEK_SECONDS, PlayerKeys.KEY_USE_NICOVIDEO_GAY,
+    PlayerKeys.KEY_DEFAULT_QUALITY_WIFI, PlayerKeys.KEY_DEFAULT_QUALITY_CELLULAR,
+    PlayerKeys.KEY_COEXIST_AUDIO, PlayerKeys.KEY_AUTO_ENTER_PIP,
+    PlayerKeys.KEY_SHOW_SHORTS_BOTTOM_TAB, PlayerKeys.KEY_RESUME_PLAYBACK_ENABLED,
+)
+private val ALL_DANMAKU_KEYS: List<Preferences.Key<*>> = listOf(
+    PlayerKeys.KEY_DANMAKU_ENABLED, PlayerKeys.KEY_DANMAKU_ALPHA,
+    PlayerKeys.KEY_DANMAKU_SCALE, PlayerKeys.KEY_DANMAKU_SPEED_SCALE,
+    PlayerKeys.KEY_DANMAKU_AREA_MODE, PlayerKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS,
+    PlayerKeys.KEY_DANMAKU_SHOW_FIXED_COMMENTS,
+)
+private val ALL_NG_KEYS: List<Preferences.Key<*>> = listOf(
+    NgKeys.KEY_HIDE_184, NgKeys.KEY_MIN_SCORE, NgKeys.KEY_NG_USER_IDS,
+    NgKeys.KEY_NG_WORDS, NgKeys.KEY_NG_REGEX_PATTERNS,
+)
 
 /** バックアップ復元対象キーのみの事前スナップショット */
 internal class BackupPreferencesSnapshot(
@@ -111,72 +83,72 @@ internal object BackupPreferencesCoordinator {
         }
 
         if (sections.themeSettings) {
-            register(themePreferences.preferenceStore, BackupPreferenceKeys.ALL_THEME_KEYS) { prefs ->
+            register(themePreferences.preferenceStore, ALL_THEME_KEYS) { prefs ->
                 val themeMode = runCatching { AppThemeMode.valueOf(root.themeSettings.themeMode) }.getOrDefault(AppThemeMode.HYPER_OS)
                 val darkConfig = runCatching { DarkThemeConfig.valueOf(root.themeSettings.darkThemeConfig) }.getOrDefault(DarkThemeConfig.FOLLOW_SYSTEM)
-                prefs[BackupPreferenceKeys.THEME_MODE] = themeMode.name
-                prefs[BackupPreferenceKeys.DARK_CONFIG] = darkConfig.name
-                prefs[BackupPreferenceKeys.DYNAMIC_COLOR] = root.themeSettings.isDynamicColor
-                prefs[BackupPreferenceKeys.AMOLED_BLACK] = root.themeSettings.isAmoledBlack
-                prefs[BackupPreferenceKeys.BLUR_ENABLED] = root.themeSettings.isBlurEnabled
+                prefs[ThemeKeys.KEY_THEME_MODE] = themeMode.name
+                prefs[ThemeKeys.KEY_DARK_CONFIG] = darkConfig.name
+                prefs[ThemeKeys.KEY_DYNAMIC_COLOR] = root.themeSettings.isDynamicColor
+                prefs[ThemeKeys.KEY_AMOLED_BLACK] = root.themeSettings.isAmoledBlack
+                prefs[ThemeKeys.KEY_BLUR_ENABLED] = root.themeSettings.isBlurEnabled
                 val incomingOrder = root.themeSettings.homeTabOrder
                 val incomingHidden = root.themeSettings.hiddenHomeTabs
                 val incomingDefault = root.themeSettings.defaultHomeMode
                 if (incomingOrder != null && incomingHidden != null) {
-                    val baseDefault = incomingDefault ?: prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE]
+                    val baseDefault = incomingDefault ?: prefs[ThemeKeys.KEY_DEFAULT_HOME_MODE]
                     val resolved = HomeTabLayout.resolveFromIds(
                         orderedModeNames = incomingOrder,
                         hiddenModeNames = incomingHidden.toSet(),
                         defaultHomeModeName = baseDefault,
                     )
-                    prefs[BackupPreferenceKeys.HOME_TAB_ORDER] = resolved.encodeOrder()
-                    prefs[BackupPreferenceKeys.HOME_TAB_HIDDEN] = resolved.encodeHiddenModes()
-                    if (incomingDefault != null || prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] != resolved.defaultHomeMode.name) {
-                        prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
+                    prefs[ThemeKeys.KEY_HOME_TAB_ORDER] = resolved.encodeOrder()
+                    prefs[ThemeKeys.KEY_HOME_TAB_HIDDEN] = resolved.encodeHiddenModes()
+                    if (incomingDefault != null || prefs[ThemeKeys.KEY_DEFAULT_HOME_MODE] != resolved.defaultHomeMode.name) {
+                        prefs[ThemeKeys.KEY_DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
                     }
                 } else if (incomingDefault != null) {
                     val resolved = HomeTabLayout.resolveFromStorage(
-                        orderedModeNames = prefs[BackupPreferenceKeys.HOME_TAB_ORDER],
-                        hiddenModeNames = prefs[BackupPreferenceKeys.HOME_TAB_HIDDEN],
+                        orderedModeNames = prefs[ThemeKeys.KEY_HOME_TAB_ORDER],
+                        hiddenModeNames = prefs[ThemeKeys.KEY_HOME_TAB_HIDDEN],
                         defaultHomeModeName = incomingDefault,
                     )
-                    prefs[BackupPreferenceKeys.DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
+                    prefs[ThemeKeys.KEY_DEFAULT_HOME_MODE] = resolved.defaultHomeMode.name
                 }
             }
         }
         if (sections.playerSettings) {
-            register(playerPreferences.preferenceStore, BackupPreferenceKeys.ALL_PLAYER_SETTINGS_KEYS) { prefs ->
-                prefs[BackupPreferenceKeys.GESTURE_MODE] = PlayerGestureMode.fromName(root.playerSettings.gestureMode).name
-                prefs[BackupPreferenceKeys.AUTOPLAY_ENABLED] = root.playerSettings.isAutoplayEnabled
-                prefs[BackupPreferenceKeys.DOUBLE_TAP_SEEK_SECONDS] = root.playerSettings.doubleTapSeekSeconds
-                prefs[BackupPreferenceKeys.USE_NICOVIDEO_GAY] = root.playerSettings.useNicovideoGay
-                prefs[BackupPreferenceKeys.DEFAULT_QUALITY_WIFI] = QualityPreference.fromName(root.playerSettings.defaultQualityWifi).name
-                prefs[BackupPreferenceKeys.DEFAULT_QUALITY_CELLULAR] = QualityPreference.fromName(root.playerSettings.defaultQualityCellular).name
-                prefs[BackupPreferenceKeys.COEXIST_AUDIO] = root.playerSettings.coexistAudio
-                prefs[BackupPreferenceKeys.AUTO_ENTER_PIP] = root.playerSettings.autoEnterPip
-                prefs[BackupPreferenceKeys.SHOW_SHORTS_BOTTOM_TAB] = root.playerSettings.showShortsBottomTab
-                prefs[BackupPreferenceKeys.RESUME_PLAYBACK_ENABLED] = root.playerSettings.isResumePlaybackEnabled
+            register(playerPreferences.preferenceStore, ALL_PLAYER_SETTINGS_KEYS) { prefs ->
+                prefs[PlayerKeys.KEY_GESTURE_MODE] = PlayerGestureMode.fromName(root.playerSettings.gestureMode).name
+                prefs[PlayerKeys.KEY_AUTOPLAY_ENABLED] = root.playerSettings.isAutoplayEnabled
+                prefs[PlayerKeys.KEY_DOUBLE_TAP_SEEK_SECONDS] = root.playerSettings.doubleTapSeekSeconds
+                prefs[PlayerKeys.KEY_USE_NICOVIDEO_GAY] = root.playerSettings.useNicovideoGay
+                prefs[PlayerKeys.KEY_DEFAULT_QUALITY_WIFI] = QualityPreference.fromName(root.playerSettings.defaultQualityWifi).name
+                prefs[PlayerKeys.KEY_DEFAULT_QUALITY_CELLULAR] = QualityPreference.fromName(root.playerSettings.defaultQualityCellular).name
+                prefs[PlayerKeys.KEY_COEXIST_AUDIO] = root.playerSettings.coexistAudio
+                prefs[PlayerKeys.KEY_AUTO_ENTER_PIP] = root.playerSettings.autoEnterPip
+                prefs[PlayerKeys.KEY_SHOW_SHORTS_BOTTOM_TAB] = root.playerSettings.showShortsBottomTab
+                prefs[PlayerKeys.KEY_RESUME_PLAYBACK_ENABLED] = root.playerSettings.isResumePlaybackEnabled
             }
         }
         if (sections.danmakuSettings) {
-            register(playerPreferences.preferenceStore, BackupPreferenceKeys.ALL_DANMAKU_KEYS) { prefs ->
-                prefs[BackupPreferenceKeys.DANMAKU_ENABLED] = root.danmakuSettings.isEnabled
-                prefs[BackupPreferenceKeys.DANMAKU_ALPHA] = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
-                prefs[BackupPreferenceKeys.DANMAKU_SCALE] = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
-                prefs[BackupPreferenceKeys.DANMAKU_SPEED_SCALE] = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
-                prefs[BackupPreferenceKeys.DANMAKU_AREA_MODE] = DanmakuAreaMode.fromName(root.danmakuSettings.areaMode).name
-                prefs[BackupPreferenceKeys.DANMAKU_MAX_VISIBLE_COMMENTS] =
+            register(playerPreferences.preferenceStore, ALL_DANMAKU_KEYS) { prefs ->
+                prefs[PlayerKeys.KEY_DANMAKU_ENABLED] = root.danmakuSettings.isEnabled
+                prefs[PlayerKeys.KEY_DANMAKU_ALPHA] = normalizeDanmakuAlpha(root.danmakuSettings.alpha)
+                prefs[PlayerKeys.KEY_DANMAKU_SCALE] = normalizeDanmakuScale(root.danmakuSettings.scale)
+                prefs[PlayerKeys.KEY_DANMAKU_SPEED_SCALE] = normalizeDanmakuSpeedScale(root.danmakuSettings.speedScale)
+                prefs[PlayerKeys.KEY_DANMAKU_AREA_MODE] = DanmakuAreaMode.fromName(root.danmakuSettings.areaMode).name
+                prefs[PlayerKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS] =
                     normalizeMaxVisibleComments(root.danmakuSettings.maxVisibleComments)
-                prefs[BackupPreferenceKeys.DANMAKU_SHOW_FIXED_COMMENTS] = root.danmakuSettings.showFixedComments
+                prefs[PlayerKeys.KEY_DANMAKU_SHOW_FIXED_COMMENTS] = root.danmakuSettings.showFixedComments
             }
         }
         if (sections.ngConfig) {
-            register(ngPreferences.preferenceStore, BackupPreferenceKeys.ALL_NG_KEYS) { prefs ->
-                prefs[BackupPreferenceKeys.NG_HIDE_184] = root.ngConfig.hide184Comments
-                prefs[BackupPreferenceKeys.NG_MIN_SCORE] = root.ngConfig.minScoreThreshold
-                prefs[BackupPreferenceKeys.NG_USER_IDS] = root.ngConfig.ngUserIds.toSet()
-                prefs[BackupPreferenceKeys.NG_WORDS] = root.ngConfig.ngWords.toSet()
-                prefs[BackupPreferenceKeys.NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
+            register(ngPreferences.preferenceStore, ALL_NG_KEYS) { prefs ->
+                prefs[NgKeys.KEY_HIDE_184] = root.ngConfig.hide184Comments
+                prefs[NgKeys.KEY_MIN_SCORE] = root.ngConfig.minScoreThreshold
+                prefs[NgKeys.KEY_NG_USER_IDS] = root.ngConfig.ngUserIds.toSet()
+                prefs[NgKeys.KEY_NG_WORDS] = root.ngConfig.ngWords.toSet()
+                prefs[NgKeys.KEY_NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
             }
         }
 

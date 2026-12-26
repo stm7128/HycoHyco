@@ -1,8 +1,10 @@
 package com.github.stm7128.hycohyco.data.update
 
 import com.github.stm7128.hycohyco.domain.model.AppInstallMethod
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -132,6 +134,15 @@ class ApkUpdateVerificationTest {
             assertTrue(ApkUpdateDownloader.isValidCachedApk(tempFile, null, isPackageValid = true))
             assertFalse(ApkUpdateDownloader.isValidCachedApk(tempFile, wrongSha, isPackageValid = true))
             assertFalse(ApkUpdateDownloader.isValidCachedApk(tempFile, actualSha, isPackageValid = false))
+
+            val contentBytes = tempFile.readBytes()
+            assertEquals(sha256Hex(contentBytes), actualSha)
+            assertArrayEquals(
+                computeFileSha256Digest(tempFile),
+                computeAndVerifyPrivilegedApkDigest(tempFile, contentBytes.size.toLong(), actualSha.uppercase()),
+            )
+            assertNull(computeAndVerifyPrivilegedApkDigest(tempFile, contentBytes.size.toLong() + 1L, null))
+            assertNull(computeAndVerifyPrivilegedApkDigest(tempFile, contentBytes.size.toLong(), wrongSha))
         } finally {
             tempFile.delete()
         }

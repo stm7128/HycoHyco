@@ -147,8 +147,6 @@ internal const val MAX_APK_SIZE_BYTES = ApkUpdateDownloader.MAX_APK_BYTES
 internal fun isValidPrivilegedApkSize(declaredSize: Long, fileSize: Long): Boolean =
     declaredSize in 1..MAX_APK_SIZE_BYTES && (fileSize == -1L || declaredSize == fileSize)
 
-internal const val SHA_256_DIGEST_BYTES = 32
-
 internal fun isExpectedApkDigest(expectedDigest: ByteArray?, actualDigest: ByteArray): Boolean =
     expectedDigest != null &&
         expectedDigest.size == SHA_256_DIGEST_BYTES &&
@@ -161,22 +159,9 @@ internal fun computeAndVerifyPrivilegedApkDigest(
     expectedSha256: String?,
 ): ByteArray? {
     if (!isValidPrivilegedApkSize(declaredSize, declaredSize)) return null
-    val hash = MessageDigest.getInstance("SHA-256")
-    apkFile.inputStream().use { input ->
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var remaining = declaredSize
-        while (remaining > 0L) {
-            val read = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
-            if (read < 0) return null
-            hash.update(buffer, 0, read)
-            remaining -= read
-        }
-        if (input.read() != -1) return null
-    }
-    val digest = hash.digest()
-    if (expectedSha256 != null) {
-        val actualHex = digest.joinToString("") { "%02x".format(it) }
-        if (actualHex != expectedSha256.trim().lowercase()) return null
+    val digest = computeFileSha256Digest(apkFile, declaredSize) ?: return null
+    if (expectedSha256 != null && digest.toLowerHex() != expectedSha256.trim().lowercase()) {
+        return null
     }
     return digest
 }

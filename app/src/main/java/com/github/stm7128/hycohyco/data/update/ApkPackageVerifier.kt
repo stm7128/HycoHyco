@@ -7,7 +7,6 @@ import android.content.pm.Signature
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * ダウンロード済み APK の正当性検証結果
@@ -178,10 +177,5 @@ object ApkPackageVerifier {
             hasMultipleSigners = signatures.size > 1,
             signerDigests = signatures.map { sha256Hex(it.toByteArray()) },
         )
-    }
-
-    private fun sha256Hex(bytes: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString(separator = "") { "%02x".format(it) }
     }
 }

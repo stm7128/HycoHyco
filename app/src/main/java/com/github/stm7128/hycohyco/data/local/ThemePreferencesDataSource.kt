@@ -31,7 +31,7 @@ class ThemePreferencesDataSource(
 ) {
     internal val preferenceStore: DataStore<Preferences>
         get() = dataStore
-    private object PreferencesKeys {
+    internal object PreferencesKeys {
         val KEY_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val KEY_DARK_CONFIG = stringPreferencesKey("dark_theme_config")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("is_dynamic_color")

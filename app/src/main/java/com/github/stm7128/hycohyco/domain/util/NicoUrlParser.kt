@@ -66,8 +66,6 @@ object NicoUrlParser {
     private val MIRROR_HOSTS = setOf("nicovideo.gay", "www.nicovideo.gay", "sp.nicovideo.gay")
     private val URL_REGEX = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^\s]+""")
     private val EXACT_URL_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9+.-]*://\S+$""")
-    private val VIDEO_ID_REGEX = Regex("""(?i)\b(sm\d+|so\d+|nm\d+|ss\d+)\b""")
-    private val EXACT_VIDEO_ID_REGEX = Regex("""(?i)^(sm\d+|so\d+|nm\d+|ss\d+)$""")
     private val USER_ID_REGEX = Regex("""(?i)\buser/(\d+)\b""")
     private val EXACT_USER_ID_REGEX = Regex("""(?i)^user/(\d+)$""")
     private val MYLIST_ID_REGEX = Regex("""(?i)\bmylist/(\d+)\b""")
@@ -96,7 +94,7 @@ object NicoUrlParser {
         if (EXACT_URL_REGEX.matches(trimmed)) {
             return parseUrlString(trimmed)
         }
-        EXACT_VIDEO_ID_REGEX.matchEntire(trimmed)?.let { return buildVideoIntent(it.value) }
+        nicoVideoIdPattern.matchEntire(trimmed)?.let { return buildVideoIntent(it.value) }
         EXACT_USER_ID_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.let(::parsePositiveLongId)?.let {
             return NicoParsedIntent.OpenUser(it)
         }
@@ -123,7 +121,7 @@ object NicoUrlParser {
         val textWithoutUrls = URL_REGEX.replace(trimmed, " ")
 
         // 3. 単体の動画 ID (sm12345, so12345, nm12345, ss12345)
-        val videoMatch = VIDEO_ID_REGEX.find(textWithoutUrls)
+        val videoMatch = nicoVideoIdWordPattern.find(textWithoutUrls)
         if (videoMatch != null) {
             return buildVideoIntent(videoMatch.value)
         }
@@ -225,7 +223,7 @@ object NicoUrlParser {
     }
 
     private fun extractExactVideoId(remainder: String): String? =
-        extractSingleSegment(remainder)?.takeIf { EXACT_VIDEO_ID_REGEX.matches(it) }
+        extractSingleSegment(remainder)?.takeIf { nicoVideoIdPattern.matches(it) }
 
     private fun extractPositiveLongId(remainder: String): Long? =
         extractSingleSegment(remainder)?.let(::parsePositiveLongId)

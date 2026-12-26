@@ -5,11 +5,11 @@ Pure Kotlin domain utilities free of Android framework dependencies: thread-safe
 
 ## Interface
 - `[SafeNgRegex.kt:compileSafeNgRegex]` - NG正規表現の文字数・危険な構造・構文を検証し、利用可能な場合だけコンパイル済み正規表現を返す。
-- `[DateTimeFormatters.kt:DateTimeFormatters]` - Exposes `formatEpochMillisToDate(millis: Long)` and `formatCurrentForBackup()`.
+- `[DateTimeFormatters.kt:DateTimeFormatters]` - Exposes `formatEpochMillisToDate(millis: Long)`, `formatEpochMillisToDateTime(millis: Long)`, `formatDurationSeconds(totalSeconds: Long)`, `formatDurationMs(millis: Long)`, and `formatCurrentForBackup()`.
 - `[NicoUrlParser.kt:NicoParsedIntent]` - Sealed interface (`PlayVideo`, `PlayShort`, `OpenUser`, `OpenMylist`, `OpenSeries`).
 - `[NicoUrlParser.kt:NicoUrlParser]` - Exposes `parse(text: String?)`, `parseDirectSearchInput(query: String?)`, and `parseUrlString(urlString: String)` to extract `NicoParsedIntent` and start timestamps (`?from=`, `?start=`).
 - `[NicoUrlStartTime.kt:resolveExternalNicoIntent]` / `[NicoUrlStartTime.kt:parseNicoStartMs]` - Separates `ACTION_VIEW` (strict URL parsing) from `ACTION_SEND` (shared text parsing), and safely parses start timestamps (percent-decoding `%3A`, rejecting negative/non-finite/overflowing values).
-- `[NicoVideoId.kt:isStoredNicoVideoId]` - Validates local stored/backup video IDs against `[a-zA-Z0-9_-]{1,32}`.
+- `[NicoVideoId.kt:isStoredNicoVideoId]`, `[NicoVideoId.kt:nicoVideoIdPattern]`, `[NicoVideoId.kt:nicoVideoIdWordPattern]` - Validates local stored/backup video IDs against `[a-zA-Z0-9_-]{1,32}` and shares the canonical `(?:sm|nm|so|ss)\d+` regexes across `NicoUrlParser` and `NicoTrustedUrls`.
 - `[SuspendCatching.kt:suspendRunCatching]` - Inline `runCatching` replacement for suspend blocks.
 
 ## Invariants

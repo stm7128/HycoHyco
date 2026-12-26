@@ -5,7 +5,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -47,15 +46,7 @@ object HycoHttpClientProvider {
                 preconfigured = apiOkHttpClient
             }
             install(ContentNegotiation) {
-                json(
-                    Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                        prettyPrint = false
-                        coerceInputValues = true
-                        encodeDefaults = true
-                    }
-                )
+                json(NicoApiConstants.sharedJsonParser)
             }
             install(HttpTimeout) {
                 requestTimeoutMillis = 15_000L

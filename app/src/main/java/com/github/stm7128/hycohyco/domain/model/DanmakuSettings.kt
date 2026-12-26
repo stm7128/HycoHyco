@@ -18,11 +18,41 @@ enum class DanmakuAreaMode(val label: String) {
     }
 }
 
+/** 弾幕不透明度の最小値 */
+const val MIN_DANMAKU_ALPHA = 0.1f
+
+/** 弾幕不透明度の最大値 */
+const val MAX_DANMAKU_ALPHA = 1.0f
+
+/** 弾幕文字サイズ倍率の最小値 */
+const val MIN_DANMAKU_SCALE = 0.5f
+
+/** 弾幕文字サイズ倍率の最大値 */
+const val MAX_DANMAKU_SCALE = 2.0f
+
+/** 弾幕速度倍率の最小値 */
+const val MIN_DANMAKU_SPEED_SCALE = 0.5f
+
+/** 弾幕速度倍率の最大値 */
+const val MAX_DANMAKU_SPEED_SCALE = 2.0f
+
 /** 弾幕の同時表示コメント上限の最小値 (0 = 無制限) */
 const val MIN_DANMAKU_MAX_VISIBLE_COMMENTS = 0
 
 /** 弾幕の同時表示コメント上限の最大値 */
 const val MAX_DANMAKU_MAX_VISIBLE_COMMENTS = 500
+
+/** 弾幕不透明度を許容範囲 (0.1f..1.0f) へ正規化する */
+fun normalizeDanmakuAlpha(value: Float): Float =
+    value.coerceIn(MIN_DANMAKU_ALPHA, MAX_DANMAKU_ALPHA)
+
+/** 弾幕文字サイズ倍率を許容範囲 (0.5f..2.0f) へ正規化する */
+fun normalizeDanmakuScale(value: Float): Float =
+    value.coerceIn(MIN_DANMAKU_SCALE, MAX_DANMAKU_SCALE)
+
+/** 弾幕速度倍率を許容範囲 (0.5f..2.0f) へ正規化する */
+fun normalizeDanmakuSpeedScale(value: Float): Float =
+    value.coerceIn(MIN_DANMAKU_SPEED_SCALE, MAX_DANMAKU_SPEED_SCALE)
 
 /** 同時表示コメント上限を許容範囲 (0..500) へ正規化する */
 fun normalizeMaxVisibleComments(value: Int): Int =
@@ -32,7 +62,7 @@ fun normalizeMaxVisibleComments(value: Int): Int =
  * 弾幕の表示・描画設定ドメインモデル
  *
  * @property isEnabled コメント表示が有効かどうか
- * @property alpha コメントの全体不透明度 (0.0f 〜 1.0f)
+ * @property alpha コメントの全体不透明度 (0.1f 〜 1.0f)
  * @property scale フォント倍率 (0.5f 〜 2.0f)
  * @property speedScale 流れる速度倍率 (0.5f 〜 2.0f)
  * @property areaMode 弾幕の表示領域モード

@@ -8,6 +8,7 @@ import com.github.stm7128.hycohyco.data.backup.BackupPlaylistDto
 import com.github.stm7128.hycohyco.data.backup.BackupPlaylistItemDto
 import com.github.stm7128.hycohyco.data.backup.BackupSearchHistoryDto
 import com.github.stm7128.hycohyco.data.backup.BackupWatchHistoryDto
+import com.github.stm7128.hycohyco.domain.model.PlaylistVideoItem
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryItem
 import java.nio.ByteBuffer
@@ -102,37 +103,24 @@ private fun SQLiteDatabase.importWatchHistoryBatch(items: List<BackupWatchHistor
     val values = ContentValues()
     for (item in items) {
         if (item.videoId.isBlank()) continue
-        val contentType = WatchHistoryContentType.fromName(item.contentType)
-        val watchedAt = if (item.lastWatchedAt > 0L) item.lastWatchedAt else System.currentTimeMillis()
-        values.clear()
-        values.put("video_id", item.videoId)
-        values.put("title", item.title)
-        values.put("thumbnail_url", item.thumbnailUrl)
-        values.put("duration_ms", item.durationMs)
-        values.put("last_position_ms", item.lastPositionMs)
-        values.put("last_watched_at", watchedAt)
-        values.put("owner_name", item.ownerName)
-        values.put("view_counter", item.viewCounter)
-        values.put("comment_counter", item.commentCounter)
-        values.put("like_counter", item.likeCounter)
-        values.put("mylist_counter", item.mylistCounter)
-        values.put("content_type", contentType.name)
+        val historyItem = WatchHistoryItem(
+            videoId = item.videoId,
+            title = item.title,
+            thumbnailUrl = item.thumbnailUrl,
+            durationMs = item.durationMs,
+            lastPositionMs = item.lastPositionMs,
+            lastWatchedAt = if (item.lastWatchedAt > 0L) item.lastWatchedAt else System.currentTimeMillis(),
+            ownerName = item.ownerName,
+            viewCounter = item.viewCounter,
+            commentCounter = item.commentCounter,
+            likeCounter = item.likeCounter,
+            mylistCounter = item.mylistCounter,
+            contentType = WatchHistoryContentType.fromName(item.contentType),
+        )
+        historyItem.toContentValues(values)
         WatchHistorySyncSchema.preserveLocalWatchHistoryMetadata(
             db = this,
-            item = WatchHistoryItem(
-                videoId = item.videoId,
-                title = item.title,
-                thumbnailUrl = item.thumbnailUrl,
-                durationMs = item.durationMs,
-                lastPositionMs = item.lastPositionMs,
-                lastWatchedAt = watchedAt,
-                ownerName = item.ownerName,
-                viewCounter = item.viewCounter,
-                commentCounter = item.commentCounter,
-                likeCounter = item.likeCounter,
-                mylistCounter = item.mylistCounter,
-                contentType = contentType,
-            ),
+            item = historyItem,
             values = values,
         )
         insertWithOnConflict(HycoDatabaseHelper.TABLE_WATCH_HISTORY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
@@ -174,19 +162,20 @@ private fun SQLiteDatabase.importPlaylistsBatch(playlists: List<BackupPlaylistDt
 
         delete(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, "playlist_id = ?", arrayOf(playlistId))
         for (item in mergedItems) {
-            itemValues.clear()
-            itemValues.put("playlist_id", playlistId)
-            itemValues.put("video_id", item.videoId)
-            itemValues.put("title", item.title)
-            itemValues.put("thumbnail_url", item.thumbnailUrl)
-            itemValues.put("duration_ms", item.durationMs)
-            itemValues.put("order_index", item.orderIndex)
-            itemValues.put("added_at", if (item.addedAt > 0L) item.addedAt else now)
-            itemValues.put("owner_name", item.ownerName)
-            itemValues.put("view_counter", item.viewCounter)
-            itemValues.put("comment_counter", item.commentCounter)
-            itemValues.put("like_counter", item.likeCounter)
-            itemValues.put("mylist_counter", item.mylistCounter)
+            PlaylistVideoItem(
+                playlistId = playlistId,
+                videoId = item.videoId,
+                title = item.title,
+                thumbnailUrl = item.thumbnailUrl,
+                durationMs = item.durationMs,
+                orderIndex = item.orderIndex,
+                addedAt = if (item.addedAt > 0L) item.addedAt else now,
+                ownerName = item.ownerName,
+                viewCounter = item.viewCounter,
+                commentCounter = item.commentCounter,
+                likeCounter = item.likeCounter,
+                mylistCounter = item.mylistCounter,
+            ).toContentValues(itemValues)
             insertWithOnConflict(HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS, null, itemValues, SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
@@ -213,25 +202,22 @@ private fun SQLiteDatabase.readPlaylistItemsForMerge(playlistId: String): List<B
         null,
         "order_index ASC, added_at ASC",
     ).use { c ->
+        val columns = PlaylistItemCursorColumns(c)
         while (c.moveToNext()) {
-            val ownerIdx = c.getColumnIndex("owner_name")
-            val viewIdx = c.getColumnIndex("view_counter")
-            val commentIdx = c.getColumnIndex("comment_counter")
-            val likeIdx = c.getColumnIndex("like_counter")
-            val mylistIdx = c.getColumnIndex("mylist_counter")
+            val row = columns.read(c)
             result.add(
                 BackupPlaylistItemDto(
-                    videoId = c.getString(c.getColumnIndexOrThrow("video_id")),
-                    title = c.getString(c.getColumnIndexOrThrow("title")),
-                    thumbnailUrl = c.getString(c.getColumnIndexOrThrow("thumbnail_url")),
-                    durationMs = c.getLong(c.getColumnIndexOrThrow("duration_ms")),
-                    orderIndex = c.getInt(c.getColumnIndexOrThrow("order_index")),
-                    addedAt = c.getLong(c.getColumnIndexOrThrow("added_at")),
-                    ownerName = if (ownerIdx >= 0) c.getString(ownerIdx) else "",
-                    viewCounter = if (viewIdx >= 0) c.getInt(viewIdx) else 0,
-                    commentCounter = if (commentIdx >= 0) c.getInt(commentIdx) else 0,
-                    likeCounter = if (likeIdx >= 0) c.getInt(likeIdx) else 0,
-                    mylistCounter = if (mylistIdx >= 0) c.getInt(mylistIdx) else 0,
+                    videoId = row.videoId,
+                    title = row.title,
+                    thumbnailUrl = row.thumbnailUrl,
+                    durationMs = row.durationMs,
+                    orderIndex = row.orderIndex,
+                    addedAt = row.addedAt,
+                    ownerName = row.ownerName,
+                    viewCounter = row.viewCounter,
+                    commentCounter = row.commentCounter,
+                    likeCounter = row.likeCounter,
+                    mylistCounter = row.mylistCounter,
                 )
             )
         }

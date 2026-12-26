@@ -1,6 +1,11 @@
 package com.github.stm7128.hycohyco.data.backup
 
+import com.github.stm7128.hycohyco.data.local.MAX_DOUBLE_TAP_SEEK_SECONDS
+import com.github.stm7128.hycohyco.data.local.MIN_DOUBLE_TAP_SEEK_SECONDS
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuAlpha
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuScale
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuSpeedScale
 import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import com.github.stm7128.hycohyco.domain.util.compileSafeNgRegex
 import com.github.stm7128.hycohyco.domain.util.isStoredNicoVideoId
@@ -202,25 +207,20 @@ private fun sanitizeBackupPayload(
     }
 
     val playbackStatsResult = sanitizePlaybackStats(root.playbackStats)
-    val clampedAlpha = root.danmakuSettings.alpha.coerceIn(0.1f, 1.0f)
-    val clampedScale = root.danmakuSettings.scale.coerceIn(0.5f, 2.0f)
-    val clampedSpeed = root.danmakuSettings.speedScale.coerceIn(0.5f, 2.0f)
+    val clampedAlpha = normalizeDanmakuAlpha(root.danmakuSettings.alpha)
+    val clampedScale = normalizeDanmakuScale(root.danmakuSettings.scale)
+    val clampedSpeed = normalizeDanmakuSpeedScale(root.danmakuSettings.speedScale)
     val clampedMaxVisible = normalizeMaxVisibleComments(root.danmakuSettings.maxVisibleComments)
     if (clampedAlpha != root.danmakuSettings.alpha) adjustedSettings++
     if (clampedScale != root.danmakuSettings.scale) adjustedSettings++
     if (clampedSpeed != root.danmakuSettings.speedScale) adjustedSettings++
     if (clampedMaxVisible != root.danmakuSettings.maxVisibleComments) adjustedSettings++
     val safeSeekSeconds = root.playerSettings.doubleTapSeekSeconds
-        .coerceIn(MIN_BACKUP_DOUBLE_TAP_SEEK_SECONDS, MAX_BACKUP_DOUBLE_TAP_SEEK_SECONDS)
+        .coerceIn(MIN_DOUBLE_TAP_SEEK_SECONDS, MAX_DOUBLE_TAP_SEEK_SECONDS)
     if (safeSeekSeconds != root.playerSettings.doubleTapSeekSeconds) adjustedPlayerSettings++
 
     val sectionReports = BackupSectionReports(
-        danmakuSettings = BackupValidationReport(
-            adjustedFieldCount = adjustedSettings,
-            exclusionReasons = listOfNotNull(
-                if (adjustedSettings > 0) "弾幕設定値の範囲補正:${adjustedSettings}件" else null,
-            ),
-        ),
+        danmakuSettings = BackupValidationReport(adjustedFieldCount = adjustedSettings, exclusionReasons = listOfNotNull(if (adjustedSettings > 0) "弾幕設定値の範囲補正:${adjustedSettings}件" else null)),
         ngConfig = BackupValidationReport(
             excludedItemCount = excludedRegexes + excludedNgEntries,
             adjustedFieldCount = adjustedNgFields,
@@ -230,12 +230,7 @@ private fun sanitizeBackupPayload(
                 if (adjustedNgFields > 0) "NGスコア閾値の範囲補正:${adjustedNgFields}件" else null,
             ),
         ),
-        playerSettings = BackupValidationReport(
-            adjustedFieldCount = adjustedPlayerSettings,
-            exclusionReasons = listOfNotNull(
-                if (adjustedPlayerSettings > 0) "シーク秒数の範囲補正:${adjustedPlayerSettings}件" else null,
-            ),
-        ),
+        playerSettings = BackupValidationReport(adjustedFieldCount = adjustedPlayerSettings, exclusionReasons = listOfNotNull(if (adjustedPlayerSettings > 0) "シーク秒数の範囲補正:${adjustedPlayerSettings}件" else null)),
         playlists = BackupValidationReport(
             excludedItemCount = excludedPlaylistVideos,
             adjustedFieldCount = adjustedPlaylistFields,

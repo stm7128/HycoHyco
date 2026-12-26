@@ -47,32 +47,7 @@ internal fun HycoDatabaseHelper.appendOrUpdatePlaylistItem(
     }
     val resolvedAddedAt = existingOrder?.second ?: addedAt
 
-    val values = ContentValues().apply {
-        put("playlist_id", playlistId)
-        put("video_id", videoId)
-        put("title", title)
-        put("thumbnail_url", thumbnailUrl)
-        put("duration_ms", durationMs)
-        put("order_index", resolvedOrder)
-        put("added_at", resolvedAddedAt)
-        put("owner_name", ownerName)
-        put("view_counter", viewCounter)
-        put("comment_counter", commentCounter)
-        put("like_counter", likeCounter)
-        put("mylist_counter", mylistCounter)
-    }
-    val rowId = insertWithOnConflict(
-        HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS,
-        null,
-        values,
-        SQLiteDatabase.CONFLICT_REPLACE,
-    )
-    if (rowId != -1L) {
-        val updateValues = ContentValues().apply { put("updated_at", System.currentTimeMillis()) }
-        update(HycoDatabaseHelper.TABLE_PLAYLISTS, updateValues, "id = ?", arrayOf(playlistId))
-    }
-
-    PlaylistVideoItem(
+    val item = PlaylistVideoItem(
         playlistId = playlistId,
         videoId = videoId,
         title = title,
@@ -86,4 +61,15 @@ internal fun HycoDatabaseHelper.appendOrUpdatePlaylistItem(
         likeCounter = likeCounter,
         mylistCounter = mylistCounter,
     )
+    val rowId = insertWithOnConflict(
+        HycoDatabaseHelper.TABLE_PLAYLIST_ITEMS,
+        null,
+        item.toContentValues(),
+        SQLiteDatabase.CONFLICT_REPLACE,
+    )
+    if (rowId != -1L) {
+        val updateValues = ContentValues().apply { put("updated_at", System.currentTimeMillis()) }
+        update(HycoDatabaseHelper.TABLE_PLAYLISTS, updateValues, "id = ?", arrayOf(playlistId))
+    }
+    item
 }

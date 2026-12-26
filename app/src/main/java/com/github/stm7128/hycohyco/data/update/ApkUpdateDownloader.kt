@@ -16,7 +16,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
-import java.security.MessageDigest
 
 /**
  * APK ダウンロード進捗情報
@@ -186,7 +185,6 @@ class ApkUpdateDownloader(
         private const val UPDATES_DIR_NAME = "updates"
         private const val MAX_REDIRECTS = 5
         private const val PROGRESS_THROTTLE_MS = 100L
-        private val SHA256_HEX_REGEX = Regex("""^[0-9a-f]{64}$""")
         internal const val MAX_APK_BYTES = 200L * 1024L * 1024L
 
         internal fun isAllowedInitialApkUrl(url: String): Boolean {
@@ -217,18 +215,7 @@ class ApkUpdateDownloader(
             return computeSha256Hex(file) == normalized
         }
 
-        internal fun computeSha256Hex(file: File): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count == -1) break
-                    digest.update(buffer, 0, count)
-                }
-            }
-            return digest.digest().joinToString(separator = "") { "%02x".format(it) }
-        }
+        internal fun computeSha256Hex(file: File): String = computeFileSha256Hex(file)
 
         internal fun buildApkFileName(tagName: String): String {
             val safeTag = tagName.trim().replace(Regex("[^0-9A-Za-z._-]"), "_")

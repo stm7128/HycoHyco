@@ -1,12 +1,12 @@
 package com.github.stm7128.hycohyco.data.api
 
+import com.github.stm7128.hycohyco.domain.util.nicoVideoIdPattern
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.net.URI
 
 private val nicoServiceDomains = setOf("nicovideo.jp", "dmc.nico", "nimg.jp")
-private val nicoVideoIdPattern = Regex("(?:sm|nm|so|ss)\\d+", RegexOption.IGNORE_CASE)
 private val pathSegmentPattern = Regex("[A-Za-z0-9_-]{1,128}")
 
 /** URL パスへ埋め込む動画 ID を検証する。 */

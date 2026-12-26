@@ -21,7 +21,7 @@ Domand HLS ストリームの解析・AES-128-CBC 復号・fMP4 結合とロー�
 - `[LocalHlsPlaylistGenerator.kt:LocalHlsPlaylistGenerator]`: `ByteRangeSegment`, `generateMediaPlaylist()`, `generateMasterPlaylist()` を提供する。
 
 ## Invariants
-- `[HlsPlaylistParser.kt:parseMasterStreams]`: 映像ストリームは解像度に `"720"` を含むものを優先し、該当なしの場合は最大 `bandwidth` のストリームを選択する。
+- `[HlsPlaylistParser.kt:parseMasterStreams]`: 映像ストリームは解像度に `"720"` を含むものを優先し、該当なしの場合は最大 `bandwidth` のストリームを選択する。`[HlsPlaylistParser.kt:resolveUrl]` は OkHttp `HttpUrl.resolve` でルート相対パスや `../` を正規化し、同一スキーム・同一ホストの相対 URI が独自クエリを持たない場合のみ親プレイリストのクエリ（Domand 認証等）を引き継ぐ。
 - `[HlsSegmentDecryptor.kt:decrypt]`, `[HlsSegmentDecryptor.kt:createSequenceIv]`: `"AES/CBC/PKCS7Padding"` で復号し、`IV` 未指定時は RFC 8216 準拠で上位 8 バイト `0`・下位 8 バイト Big-Endian シーケンス番号の 16 バイト IV を生成する。
 - `[OfflineDownloader.kt:downloadAndDecryptStream]`: 初期化セグメント（`initSegmentUrl`）は平文のまま先頭へ書き込み、各メディアセグメントの復号後バイト長とオフセットを記録して `[LocalHlsPlaylistGenerator.kt:generateMediaPlaylist]` で `EXT-X-BYTERANGE` 形式 VOD プレイリストを作成する。
 - `[OfflineDownloadHttp.kt:OfflineDownloadHttp]`: HLS 参照を解決した後、各リクエストの URL を公式ドメインの HTTPS に限定する。自動リダイレクトを無効化し、プレイリスト 2 MiB、画像 8 MiB、初期化・メディアセグメント各 64 MiB を上限とする。AES-128 鍵は実データが 16 バイトのときだけ受理する。

@@ -124,6 +124,7 @@
 | `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグ・適用方式 (`AppInstallMethod`) を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー。検索履歴はピン留め優先の日時降順で、画面には最大 30 件、バックアップには全件を返す |
+| `data/local/db/HycoDatabaseCodecs.kt` | `WatchHistoryItem`・`PlaylistVideoItem` の `ContentValues`／`Cursor` 変換および API 26 互換 `addMissingColumns` 共通ヘルパー |
 | `data/local/db/HycoDatabasePlaylistExtensions.kt` | ローカルプレイリストの改名・手動順を SQLite トランザクションで保存 |
 | `data/local/db/HycoDatabasePlaylistOps.kt` | ローカルプレイリスト動画追加時の最大 `order_index` 採番・挿入を単一トランザクションで直列化 |
 | `data/local/StorageCacheManager.kt` | 一時ファイルの計測と安全なクリア、オフライン保存容量の参照 |
@@ -158,7 +159,7 @@
 | `data/diagnostics/CrashDiagnosticsController.kt` | 読込・書込分離、世代競合防止、セッション破棄と削除失敗保持を一元管理するプロセス共有コントローラ |
 | `data/diagnostics/CrashDiagnosticsUncaughtHandler.kt` | 既存ハンドラ保持・冪等ラップ・再入/並行抑止・必ず委譲する未捕捉例外ハンドラ |
 | `data/diagnostics/CrashDiagnosticsRuntime.kt` | Koin 起動前の診断初期化、利用不可フォールバック固定、安全な監視開始ヘルパー |
-| `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ |
+| `data/download/HlsPlaylistParser.kt` | HLS（`.m3u8`）プレイリストおよび AES-128 暗号化キー情報解析ユーティリティ（OkHttp `HttpUrl.resolve` 準拠の相対 URL 解決・同一オリジン親クエリ引き継ぎ対応） |
 | `data/download/HlsSegmentDecryptor.kt` | AES-128-CBC 暗号化 HLS セグメントの復号ユーティリティ |
 | `data/download/LocalHlsPlaylistGenerator.kt` | 結合済みローカル fMP4 に対する BYTERANGE VOD 形式 `.m3u8` 生成ユーティリティ |
 | `data/download/OfflineDownloader.kt` | 保存先境界の検証、HLS ストリーム（映像・音声結合・復号）、コメント JSON・サムネイルの保存 |
@@ -173,6 +174,7 @@
 | `data/download/OfflineDownloadOperations.kt` | `reservationLock` 一元管理下での中止・復旧・実行・後始末・7 段階予約一致削除の動画 ID 単位調停 |
 | `data/download/OfflineDownloadService.kt` | `reservationId` 完全一致に基づくバックグラウンド保存実行・進捗/完了/失敗遷移を行う Foreground Service |
 | `data/download/OfflineDownloadServiceNotifications.kt` | ダウンロード通知チャネル・ビルダーおよび `OfflineProgressThrottle` 進捗スロットリング |
+| `data/update/ApkDigestUtils.kt` | `data/update/` 共通の小文字 16 進変換・SHA-256 バイト列／ファイルダイジェスト算出ヘルパー |
 | `data/update/ApkUpdateDownloader.kt` | GitHub Releases APK の検証済み HTTPS ストリーミング取得・進捗通知・キャッシュ掃除 |
 | `data/update/ApkPackageVerifier.kt` | `PackageManager` / `SigningInfo` による APK パッケージ名・複数署名全一致/単独署名順方向更新・非ダウングレード検証 |
 | `data/update/ApkInstaller.kt` | 4 方式（標準 / Shizuku / Shevery / InstallerX Revived）の利用可否判定・適用統括ファサード |
@@ -225,7 +227,7 @@
 | `CommentListFilter.kt` | コメント一覧の並び順 (`CommentSortOrder`)・絞り込み条件 (`CommentListFilterOption`) と自動追従可否判定 |
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
 | `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
-| `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）およびカスタマイズ設定 |
+| `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）、カスタマイズ設定、範囲定数および正規化ヘルパー（`normalizeDanmakuAlpha` 等） |
 | `DownloadDeleteModels.kt` | 予約単位削除の対象モデル (`DownloadDeleteTarget`)・判定結果 (`DownloadDeleteOutcome`)・集計結果 (`BatchDownloadDeleteResult`) |
 | `DownloadEnqueueResult.kt` | オフライン保存予約結果（5 状態シールド型）と共通通知メッセージ整形 |
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
@@ -273,10 +275,10 @@
 | `domain/session/AccountSessionTracker.kt` | アカウント交代・ログアウト・再ログインの世代追跡と送信前セッションガード (`SessionRequestGuard`, `SessionMismatchException`) |
 | `domain/usecase/OfflinePlaybackResolver.kt` | ローカル保存済み映像・音声・ローカル HLS・コメント JSON を解決して再生データ化する UseCase |
 | `domain/usecase/SyncWatchHistoryUseCase.kt` | 手動・起動時・定期で共通利用する視聴履歴同期ユースケース |
-| `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時フォーマットユーティリティ |
+| `domain/util/DateTimeFormatters.kt` | スレッドセーフかつ高効率な日時・再生時間フォーマットユーティリティ（`formatEpochMillisToDateTime` / `formatDurationSeconds` / `formatDurationMs`） |
 | `domain/util/NicoUrlParser.kt` | ニコニコ URL・ID・共有テキスト（動画 / ショート / ユーザー / マイリスト / シリーズ / `?from=` 秒数）と検索欄単独一致パーサー |
 | `domain/util/NicoUrlStartTime.kt` | 外部 `ACTION_VIEW` / `ACTION_SEND` 解析経路の分離 (`resolveExternalNicoIntent`) および安全な開始時刻パース (`parseNicoStartMs`) |
-| `domain/util/NicoVideoId.kt` | ローカル保存およびバックアップ復元で許容する動画 ID 形式検証 (`isStoredNicoVideoId`) |
+| `domain/util/NicoVideoId.kt` | 動画 ID 正規表現の単一ソース（`nicoVideoIdPattern` / `nicoVideoIdWordPattern`）およびローカル保存・バックアップ用形式検証 (`isStoredNicoVideoId`) |
 | `domain/util/SafeNgRegex.kt` | 設定保存・読込とバックアップ復元で共通の NG 正規表現検証（文字数上限・ReDoS 耐性の静的構造検査とコンパイル） |
 | `domain/util/SuspendCatching.kt` | コルーチン `CancellationException` を握りつぶさず再スローする安全な `suspendRunCatching` |
 
@@ -338,6 +340,8 @@
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
 | `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`, `toAppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
 | `ui/common/BoundedSummaryCache.kt` | 最大保持件数 500 件の LRU 動画補完メモリキャッシュ（スレッドセーフ・無効化 API 付き） |
+| `ui/common/DanmakuSettingsOptions.kt` | 弾幕設定画面・プレイヤー設定パネルで共有する文字サイズ・速度・同時表示上限の選択肢定数 |
+| `ui/common/EndlessScrollEffect.kt` | 6 画面共通の `LazyColumn` 末尾スクロール自動追加読込判定（`shouldAutoLoadMore`）および `EndlessScrollEffect` |
 | `ui/common/HycoAsyncImage.kt` | サムネイル画像のロード・重複リクエスト排除・LRU メモリ容量の取得と削除 |
 | `ui/common/HycoImageDownloadGuard.kt` | 画像読込の HTTPS 検証・8 MiB サイズ制限（申告長＋実読込長）・同時取得セマフォ上限（6並列）ガード |
 | `ui/common/HycoFollowButton.kt` | 視聴画面投稿者カードとユーザー詳細画面で共有するフォロー／フォロー中トグルボタン |
@@ -490,7 +494,7 @@
 | `DownloadViews.kt` | オフラインダウンロード一覧の使用容量表示、検索、絞り込み、個別削除 |
 | `DownloadListFilter.kt` | タイトル・投稿者・動画 ID と保存種別・進行状態による純粋な絞り込み |
 | `DownloadItemCard.kt` | 個別ダウンロード項目の進捗バー・ステータス・再生・削除操作を表示するカード。削除ボタンで対象名を確認し、確定時だけ削除する |
-| `CloudHistoryPagingComponents.kt` | クラウド履歴共通スキャフォールド、エラー時自動停止付き末尾追加読込、`CloudEmptyErrorState`/`CloudInlineErrorBanner` |
+| `CloudHistoryPagingComponents.kt` | クラウド履歴共通スキャフォールド、`pagingFooterItem`（手動再試行付き）、`CloudEmptyErrorState`/`CloudInlineErrorBanner` |
 | `CloudHistoryViews.kt` | クラウド視聴履歴（再生位置レジューム付き・選択一括削除対応）ビュー |
 | `CloudLikeHistoryView.kt` | いいね履歴（お礼メッセージ確認・解除・選択一括解除対応）ビュー |
 | `LibraryCloudBatchDeleteOperations.kt` | クラウド一括削除・解除の全 12 ケース分類・`Retry-After`・429 自動取得抑止・`CloudBatchCoordinator`（Cookie 非露出・操作 ID 所有権） |

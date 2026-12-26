@@ -29,16 +29,16 @@
 - `[GitHubReleaseApiClient.kt:GitHubReleaseApiClient]`: 共通 `HttpClient` を用いて GitHub Releases API (`releases/latest` および直近一覧 `releases?per_page=limit`、応答上限 2 MiB) を取得する。
 
 ## Invariants
-- `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: 単一の `OkHttpClient`（`ConnectionPool(8, 5, MINUTES)`, connect 10s / read 15s / write 15s）と Ktor `HttpClient`（`ignoreUnknownKeys = true`, `isLenient = true`, `coerceInputValues = true`, `requestTimeoutMillis = 15_000L`）をアプリ全体で共有する。
+- `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: 単一の `OkHttpClient`（`ConnectionPool(8, 5, MINUTES)`, connect 10s / read 15s / write 15s）と `[NicoApiCommon.kt:NicoApiConstants.sharedJsonParser]` を共有する Ktor `HttpClient`（`requestTimeoutMillis = 15_000L`）をアプリ全体で共有する。
 - `[HycoHttpClientProvider.kt:HycoHttpClientProvider]`: OkHttp と Ktor の自動リダイレクトを無効化し、Cookie・認可ヘッダーを予期しない転送先へ引き継がない。API がリダイレクトを返した場合はその応答を失敗として扱う。
 - `[NicoApiCommon.kt:applyNicoHeaders]`: `X-Frontend-Id = "6"`, `X-Frontend-Version = "0"` を付与し、`userSessionCookie` が非空なら `user_session=` 形式へ正規化して `Cookie` ヘッダに設定する。
 - `[NicoApiCommon.kt:ensureSuccess]`: HTTP 2xx 以外では `[NicoApiCommon.kt:NicoApiException]` をスローする。
 - `[NicoApiCommon.kt:toDomainComments]`: 変換後の `CommentItem` リストは `vposMs` 昇順でソートされる。
 - `[NicoWatchApiClient.kt:fetchWatchData]`: `userSessionCookie` の有無で `v3` と `v3_guest` を切り替え、`Accept: */*` を指定して 406 応答を回避する。
-- `[NicoTrustedUrls.kt:requireNicoVideoId]`, `[NicoTrustedUrls.kt:requireSafePathSegment]`: 動画 ID と不透明 ID を URL パスへ埋め込む前に形式検証し、パス区切り・クエリ注入を拒否する。Watch / Domand およびニコる解除で使用する。
+- `[NicoTrustedUrls.kt:requireNicoVideoId]`, `[NicoTrustedUrls.kt:requireSafePathSegment]`: 動画 ID（`domain/util/NicoVideoId.kt` の `nicoVideoIdPattern` を共有）と不透明 ID を URL パスへ埋め込む前に形式検証し、パス区切り・クエリ注入を拒否する。Watch / Domand およびニコる解除で使用する。
 - `[BoundedResponseBody.kt:bodyAsBoundedText]`: Ktor 応答本文をストリームから読み、申告長と展開後の実読み取り量を上限内に制限して UTF-8 テキスト化する。Watch v3 は 8 MiB を上限とする。
 - `[ApiResponseSizeLimit.kt:ApiResponseSizeLimit]`: Ktor 共通 API クライアント専用の OkHttp 派生クライアントで、HTTP 応答の申告長と展開後のストリーム読み取り量を 32 MiB に制限する。API ごとの通常応答を大きく上回る共通上限で過大応答を防ぐ。
-- `[NicoCommentApiClient.kt:fetchThreads]` および `[NicoInteractionApiClient.kt]` のコメント変更系（`postComment`, `deleteComment`, `postNicoru`）: 共通の `nicoCommentEndpointUrl` で `nicovideo.jp`、`dmc.nico`、`nimg.jp` と各サブドメインの既定ポート 443 HTTPS（クエリ・フラグメント・ユーザー情報なし）を検証し、`followRedirects = false` の派生クライアントで送信する。`fetchThreads` の応答は申告長と実データの両方を 16 MiB 以下に制限する。
+- `[NicoCommentApiClient.kt:fetchThreads]` および `[NicoInteractionApiClient.kt]` のコメント変更系（`postComment`, `deleteComment`, `postNicoru`）: 共通の `nicoCommentEndpointUrl` で `nicovideo.jp`、`dmc.nico`、`nimg.jp` と各サブドメインの既定ポート 443 HTTPS（クエリ・フラグメント・ユーザー情報なし）を検証し、`followRedirects = false` の派生クライアントで送信する。`fetchThreads` の応答は `bodyAsBoundedText` と `NicoApiConstants.sharedJsonParser` を用い、申告長と実データの両方を 16 MiB 以下に制限する。
 - `[NicoSearchApiClient.kt:fetchVideoSummariesByContentIds]`: 重複と空白 ID を除去した上で `chunked(100)` により API 上限 100 件単位で分割取得する。
 - `[NicoDicApiClient.kt:NicoDicApiClient]`: 同時リクエスト数を `Semaphore(MAX_CONCURRENCY = 6)` で制限し、`LruCache(MAX_CACHE_ENTRIES = 1000)` に結果をキャッシュする。
 - `[NicoTagApiClient.kt:parseTagMutationResponse]` は HTTP と `meta` の両方を検証する。`KEY_EXPIRED` は `[NicoTagApiClient.kt:TagKeyExpiredException]` に変換し、正常応答では `data.tags` または `data.items` を返す。

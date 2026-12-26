@@ -69,25 +69,12 @@ object WatchHistorySyncSchema {
     }
 
     fun migrateFromV7(db: SQLiteDatabase) {
-        addMissingColumn(
-            db = db,
-            table = HycoDatabaseMigrations.TABLE_WATCH_HISTORY,
-            definition = "content_type TEXT NOT NULL DEFAULT 'UNKNOWN'",
+        addMissingColumns(
+            db,
+            HycoDatabaseMigrations.TABLE_WATCH_HISTORY,
+            "content_type TEXT NOT NULL DEFAULT 'UNKNOWN'",
         )
         createTables(db)
-    }
-
-    internal fun addMissingColumn(db: SQLiteDatabase, table: String, definition: String) {
-        val existing = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-            val nameIdx = cursor.getColumnIndexOrThrow("name")
-            buildSet {
-                while (cursor.moveToNext()) add(cursor.getString(nameIdx))
-            }
-        }
-        val columnName = definition.substringBefore(' ')
-        if (existing.none { it.equals(columnName, ignoreCase = true) }) {
-            db.execSQL("ALTER TABLE $table ADD COLUMN $definition")
-        }
     }
 
     internal fun preserveLocalWatchHistoryMetadata(
@@ -116,25 +103,7 @@ object WatchHistorySyncSchema {
             null, null, null,
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
-            val vc = cursor.getColumnIndex("view_counter")
-            val cc = cursor.getColumnIndex("comment_counter")
-            val lc = cursor.getColumnIndex("like_counter")
-            val mc = cursor.getColumnIndex("mylist_counter")
-            val ct = cursor.getColumnIndex("content_type")
-            return WatchHistoryItem(
-                videoId = cursor.getString(cursor.getColumnIndexOrThrow("video_id")),
-                title = cursor.getString(cursor.getColumnIndexOrThrow("title")),
-                thumbnailUrl = cursor.getString(cursor.getColumnIndexOrThrow("thumbnail_url")),
-                durationMs = cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")),
-                lastPositionMs = cursor.getLong(cursor.getColumnIndexOrThrow("last_position_ms")),
-                lastWatchedAt = cursor.getLong(cursor.getColumnIndexOrThrow("last_watched_at")),
-                ownerName = cursor.getString(cursor.getColumnIndexOrThrow("owner_name")),
-                viewCounter = if (vc >= 0) cursor.getInt(vc) else 0,
-                commentCounter = if (cc >= 0) cursor.getInt(cc) else 0,
-                likeCounter = if (lc >= 0) cursor.getInt(lc) else 0,
-                mylistCounter = if (mc >= 0) cursor.getInt(mc) else 0,
-                contentType = if (ct >= 0) WatchHistoryContentType.fromName(cursor.getString(ct)) else WatchHistoryContentType.UNKNOWN,
-            )
+            return WatchHistoryCursorColumns(cursor).read(cursor)
         }
     }
 

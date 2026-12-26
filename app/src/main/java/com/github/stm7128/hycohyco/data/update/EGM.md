@@ -4,6 +4,7 @@
 GitHub Releases 上の公式 APK アセットの直接ダウンロード、署名・パッケージ検証、および 4 方式（標準インストーラー / Shizuku / Shevery / InstallerX Revived）によるアプリ内更新適用を提供するパッケージ。
 
 ## Interface
+- `[ApkDigestUtils.kt:toLowerHex]`, `[ApkDigestUtils.kt:sha256Hex]`, `[ApkDigestUtils.kt:computeFileSha256Digest]`, `[ApkDigestUtils.kt:computeFileSha256Hex]` - ロケール非依存の小文字 16 進変換および SHA-256 ダイジェスト算出（`expectedSize` 厳密照合対応）を集約する内部ヘルパー。
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - `cacheDir/updates/` へのストリーミング APK 取得・進捗通知・キャンセル削除・SHA-256 ダイジェスト照合（キャッシュ再利用時・取得完了後）・検証失敗時破棄および不要キャッシュ掃除を行う。
 - `[ApkPackageVerifier.kt:ApkPackageVerifier]`, `[ApkPackageVerifier.kt:ApkSigningProfile]` - `PackageManager` と `SigningInfo` を用いて現行アプリとのパッケージ名一致・署名検証（複数署名は全集合一致、単独署名は順方向鍵更新のみ許可）・非ダウングレード（既定 `allowSameVersion = false` で同一 `versionCode` も拒否）を検証する。
 - `[ApkInstaller.kt:ApkInstallCoordinator]`, `[ApkInstaller.kt:ApkInstallOutcome]` - 端末上の各方式の利用可否・権限状態を判定し、選択方式のインストーラーを起動するファサード。

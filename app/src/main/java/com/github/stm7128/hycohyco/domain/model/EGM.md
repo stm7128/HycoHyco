@@ -11,7 +11,7 @@
 - `[CommentListFilter.kt:canAutoScrollComments]`, `[CommentListFilter.kt:resolveCurrentPlayingCommentId]` - 既定条件での自動追従許可と、再生順一覧で現在の再生位置以前にある最後のコメント ID を返す。
 - `[CommentNgRule.kt:CommentNgConfig]`, `[CommentNgRule.kt:CommentNgFilter.isNg]`, `[CommentNgRule.kt:CommentNgFilter.filter]` - コメント NG ルール設定と高速フィルターエンジン。
 - `[ContentTree.kt:ContentTreeItem]`, `[ContentTree.kt:ContentTreeRelatives]` - コンテンツツリー（親作品・子作品）アイテムおよび種別判定・外部/再生リンク解決モデル。
-- `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]` - 弾幕表示領域モード Enum（`fromName`）とカスタマイズ設定。
+- `[DanmakuSettings.kt:DanmakuAreaMode]`, `[DanmakuSettings.kt:DanmakuDisplaySettings]`, `normalizeDanmakuAlpha()`, `normalizeDanmakuScale()`, `normalizeDanmakuSpeedScale()`, `normalizeMaxVisibleComments()` - 弾幕表示領域モード Enum（`fromName`）、カスタマイズ設定、範囲定数（`MIN_DANMAKU_*` / `MAX_DANMAKU_*`）および正規化ヘルパー。
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット・`ownerAccountKey`・`reservationId` 予約識別子および `ACCOUNT_KEY_GUEST`/`ACCOUNT_KEY_UNKNOWN` 判定付き）。
 - `[DownloadDeleteModels.kt:DownloadDeleteTarget]`, `[DownloadDeleteModels.kt:DownloadDeleteOutcome]`, `[DownloadDeleteModels.kt:BatchDownloadDeleteResult]` - 予約識別子付きのダウンロード削除対象、単体判定結果（`DELETED`/`OBSOLETE`/`ALREADY_DELETING`/`FAILED`）、一括削除結果集計。
 - `[DownloadEnqueueResult.kt:DownloadEnqueueResult]`, `[DownloadEnqueueResult.kt:feedbackMessage]` - オフライン保存予約結果（`Enqueued`, `AlreadyRegistered`, `DeletingInProgress`, `ServiceStartFailed`, `Failed`）および共通日本語メッセージ整形。

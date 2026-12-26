@@ -22,7 +22,7 @@ class NgPreferencesDataSource(
 ) {
     internal val preferenceStore: DataStore<Preferences>
         get() = dataStore
-    private object PreferencesKeys {
+    internal object PreferencesKeys {
         val KEY_HIDE_184 = booleanPreferencesKey("ng_hide_184")
         val KEY_MIN_SCORE = intPreferencesKey("ng_min_score")
         val KEY_NG_USER_IDS = stringSetPreferencesKey("ng_user_ids")

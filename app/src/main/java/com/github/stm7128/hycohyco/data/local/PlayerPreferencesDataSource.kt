@@ -12,6 +12,9 @@ import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuAlpha
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuScale
+import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuSpeedScale
 import com.github.stm7128.hycohyco.domain.model.normalizeMaxVisibleComments
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -27,7 +30,7 @@ class PlayerPreferencesDataSource(
 ) {
     internal val preferenceStore: DataStore<Preferences>
         get() = dataStore
-    private object PreferencesKeys {
+    internal object PreferencesKeys {
         val KEY_GESTURE_MODE = stringPreferencesKey("player_gesture_mode")
         val KEY_AUTOPLAY_ENABLED = booleanPreferencesKey("is_autoplay_enabled")
         val KEY_DOUBLE_TAP_SEEK_SECONDS = intPreferencesKey("double_tap_seek_seconds")
@@ -114,9 +117,9 @@ class PlayerPreferencesDataSource(
         .map { prefs ->
             DanmakuDisplaySettings(
                 isEnabled = prefs[PreferencesKeys.KEY_DANMAKU_ENABLED] ?: true,
-                alpha = (prefs[PreferencesKeys.KEY_DANMAKU_ALPHA] ?: 0.90f).coerceIn(0.1f, 1.0f),
-                scale = (prefs[PreferencesKeys.KEY_DANMAKU_SCALE] ?: 1.0f).coerceIn(0.5f, 2.0f),
-                speedScale = (prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] ?: 1.0f).coerceIn(0.5f, 2.0f),
+                alpha = normalizeDanmakuAlpha(prefs[PreferencesKeys.KEY_DANMAKU_ALPHA] ?: 0.90f),
+                scale = normalizeDanmakuScale(prefs[PreferencesKeys.KEY_DANMAKU_SCALE] ?: 1.0f),
+                speedScale = normalizeDanmakuSpeedScale(prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] ?: 1.0f),
                 areaMode = DanmakuAreaMode.fromName(prefs[PreferencesKeys.KEY_DANMAKU_AREA_MODE]),
                 maxVisibleComments = normalizeMaxVisibleComments(
                     prefs[PreferencesKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS] ?: 0
@@ -173,9 +176,9 @@ class PlayerPreferencesDataSource(
     suspend fun setDanmakuSettings(settings: DanmakuDisplaySettings) {
         dataStore.edit { prefs ->
             prefs[PreferencesKeys.KEY_DANMAKU_ENABLED] = settings.isEnabled
-            prefs[PreferencesKeys.KEY_DANMAKU_ALPHA] = settings.alpha.coerceIn(0.1f, 1.0f)
-            prefs[PreferencesKeys.KEY_DANMAKU_SCALE] = settings.scale.coerceIn(0.5f, 2.0f)
-            prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] = settings.speedScale.coerceIn(0.5f, 2.0f)
+            prefs[PreferencesKeys.KEY_DANMAKU_ALPHA] = normalizeDanmakuAlpha(settings.alpha)
+            prefs[PreferencesKeys.KEY_DANMAKU_SCALE] = normalizeDanmakuScale(settings.scale)
+            prefs[PreferencesKeys.KEY_DANMAKU_SPEED_SCALE] = normalizeDanmakuSpeedScale(settings.speedScale)
             prefs[PreferencesKeys.KEY_DANMAKU_AREA_MODE] = settings.areaMode.name
             prefs[PreferencesKeys.KEY_DANMAKU_MAX_VISIBLE_COMMENTS] =
                 normalizeMaxVisibleComments(settings.maxVisibleComments)

@@ -118,21 +118,6 @@ object HycoDatabaseMigrations {
         }
     }
 
-    private fun addMissingColumns(db: SQLiteDatabase, table: String, vararg definitions: String) {
-        val existing = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-            val name = cursor.getColumnIndexOrThrow("name")
-            buildSet {
-                while (cursor.moveToNext()) add(cursor.getString(name))
-            }
-        }
-        definitions.forEach { definition ->
-            val name = definition.substringBefore(' ')
-            if (existing.none { it.equals(name, ignoreCase = true) }) {
-                db.execSQL("ALTER TABLE $table ADD COLUMN $definition")
-            }
-        }
-    }
-
     private fun createWatchHistoryIndex(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS idx_watch_history_last_watched_at " +
