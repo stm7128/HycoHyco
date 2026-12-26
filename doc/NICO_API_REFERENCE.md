@@ -95,6 +95,7 @@ sequenceDiagram
   - `data.video.viewer.like.isLiked`: いいね済み状態 (⚠️ **最重要**: `data.like` ではなく `data.video.viewer.like.isLiked` 配下に格納される)
   - `data.video.count.like`: 動画の総いいね数
   - `data.owner.viewer.isFollowing`: ⚠️ **注意: 常に `false` を返すダミー値**。実際のフォロー判定には後述の `user-follow-api.nicovideo.jp/v1/user/followees/bulk/niconico-users.json` を使用すること。
+  - `data.genre`: 動画ジャンル情報（`key`, `label`, `isNotSet`）。`isNotSet == true` または `key == "none"` の場合は未設定として扱う（M83 視聴統計のジャンル集計に使用）。
   - `data.series`: 所属シリーズ情報（前後の動画 ID）
 - **エラー時（非公開・削除・会員限定等）のレスポンス仕様**:
   - ステータス: `400 Bad Request` (errorCode: `FORBIDDEN`) または `404 Not Found`
@@ -359,8 +360,8 @@ sequenceDiagram
   - `targets`: 検索対象フィールド（`title,description,tags` またはタグ完全一致 `tagsExact`）
     - ⚠️ **重要ハマりどころ**: `targets` に `contentId` を含めると **`400 Bad Request`** になります。動画IDは `q` に含めるか、後述の `filters[contentId][{i}]` で指定します。
   - `fields`: 取得するフィールド一覧（カンマ区切り）
-    - `contentId,title,userId,viewCounter,commentCounter,likeCounter,mylistCounter,thumbnailUrl,startTime,lengthSeconds,genre`
-    - ⚠️ `userId` を含めることで、検索結果に投稿者 ID を含めることができます。
+    - `contentId,title,userId,viewCounter,commentCounter,likeCounter,mylistCounter,thumbnailUrl,startTime,lengthSeconds,genre,tags`
+    - ⚠️ `userId` を含めることで検索結果に投稿者 ID を、`genre,tags` を含めることで視聴統計のオンデマンドメタデータ補完用情報を取得できます。
   - `_sort`: 並び替え順（`SearchSort` 全 14 種に対応）
     - `-viewCounter` / `+viewCounter` (再生数多い順 / 少ない順)
     - `-startTime` / `+startTime` (投稿新しい順 / 古い順)

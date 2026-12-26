@@ -21,6 +21,7 @@
 - `./guide/EGM.md`: 初回画面と設定画面で共通利用するオフライン操作ガイド・操作アニメーション。
 - `./setup/EGM.md`: 起動時の読込エラー表示・`ThemeStartupGate`・`FirstLaunchHost`・初回起動時の `FirstLaunchScreen` / `ThemeSetupScreen`。
 - `./shorts/EGM.md`: 全画面縦スワイプ `VerticalPager` ショート視聴画面（`ShortsPagerScreen`, `ShortsViewModel`）。
+- `./stats/EGM.md`: 視聴統計ダッシュボードシート・Canvas グラフ・全画面ダーク振り返りストーリー（`PlaybackStatsSheet`, `PlaybackStatsStoryOverlay`, `PlaybackStatsViewModel`）。
 - `./user/EGM.md`: 投稿者詳細シート `UserDetailSheet`（投稿動画・シリーズ・公開マイリスト・フォロー関係タブ）。
 - `./widget/EGM.md`: Jetpack Glance ホーム画面ウィジェット（`HycoPlayerWidget`, `HycoWidgetUpdater`, `HycoWidgetPlaybackAction`）。
 

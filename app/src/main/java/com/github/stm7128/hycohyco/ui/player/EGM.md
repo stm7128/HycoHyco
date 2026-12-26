@@ -8,7 +8,7 @@ HycoHyco の動画プレイヤープレゼンテーション層（展開 1 ペ�
   - `[PlayerUiState.kt:PlayerUiState]` (`activeVideoId`, `resolvedCurrentVideoId`), `[PlayerUiState.kt:PlayerDisplayMode]`, `[PlayerUiState.kt:PlayerBottomTab]`
   - `[PlayerViewModel.kt:PlayerViewModel]` (`uiState`, `playbackManager`, `sleepTimerManager`, `playVideo`, `downloadCurrentVideo`, `togglePlayPause`, `seekTo`, `seekBy`, `setPlaybackSpeed`, `setSpeed`, `setRepeatOne`, `toggleSettingsSheet`, `expandPlayer`, `minimizePlayer`, `toggleControlsVisibility`, `closePlayer`, `setBottomTab`, `clearUserFeedbackMessage`)
   - `[PlaybackRequestCoordinator.kt]`（再生開始・再試行・画質変更・`markPreparedByQualityChange`・`markReachedReadyForCurrentVideo`・`clearPreparedVideo`・`hasActiveInitialPlayTicket`・`isVideoGenerationCurrent` 世代管理と `lastPlayRequest` 保持を担う純粋 Kotlin 調停クラス）
-  - `[PlayerQualityAndRetryOperations.kt]`（`playOnlineVideo`, `retryCurrentVideo`, `changeQuality` — 最新位置／`playWhenReady` 維持、未準備中画質変更の準備済み昇格＆レジューム復元・失敗時オフライン/再試行可能エラー遷移、非破壊的失敗通知）
+  - `[PlayerQualityAndRetryOperations.kt]`（`playOnlineVideo`, `retryCurrentVideo`, `changeQuality` — 最新位置／`playWhenReady` 維持、未準備中画質変更の準備済み昇格＆レジューム復元・失敗時オフライン/再試行可能エラー遷移、非破壊的失敗通知、`VideoDetail` 確定時の `PlaybackStatsRecorder.recordVideoMeta` 非同期保存）
   - `[PlayerSessionOperations.kt]`（`observeAccountSession`, `observePlayerPreferences`, セッション切替時のクラウド状態／タグ／リアクション／コメント所有（`isMyComment`, `nicoruId`）および初回画質変更中の孤立遷移解放・`isCommentLoading` 初期化＆最新セッション再取得、`SessionRequestGuard` 検証）
   - `[PlayerExternalStopOperations.kt]`（OS STOP 停止前 `ExternalStopSnapshot` 採取→READY 済み進捗保存と `closePlayer()` 共通の `buildClosedPlayerUiState` 終了状態初期化）
 - **ViewModel Operation Extensions**:

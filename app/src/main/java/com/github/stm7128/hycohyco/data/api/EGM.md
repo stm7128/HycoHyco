@@ -11,7 +11,7 @@
 - `[NicoWatchApiClient.kt:NicoWatchApiClient]`: `fetchWatchData()`（Watch v3 / v3_guest と `nicosid` 取得）および `fetchDomandHlsAccessRight()`（HLS マスターURL と `domand_bid` Cookie 取得）を提供する。
 - `[NicoCommentApiClient.kt:NicoCommentApiClient]`: `fetchThreads()` で nvcomment `/v1/threads` からコメントスレッドを取得する。
 - `[NicoTrustedUrls.kt:parseNicoServiceUrl]`, `[NicoTrustedUrls.kt:nicoCommentEndpointUrl]` と `[BoundedResponseBody.kt:readBoundedResponse]`: 公式 HTTPS URL の確認・コメント系エンドポイント URL 組み立て・応答のバイト数制限を提供する。
-- `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す。
+- `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す（`SEARCH_FIELDS` に `genre,tags` を含め、視聴統計メタ補完にも対応）。
 - `[NicoVideoApiClient.kt:NicoVideoApiClient]`: `fetchVideoEssential()` で `nvapi.nicovideo.jp/v1/videos` から最新動画の指標を補完取得する。
 - `[NicoRecommendApiClient.kt:NicoRecommendApiClient]`: `fetchRecommendVideos(videoId, userSessionCookie)` および `fetchHomeRecommendFeed()` を提供する。
 - `[NicoShortsApiClient.kt:NicoShortsApiClient]`: `fetchRecommendedShorts()`, `fetchShortsPlaylist()`, `searchShorts()` を提供する。

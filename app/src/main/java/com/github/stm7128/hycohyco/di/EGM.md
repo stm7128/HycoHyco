@@ -6,7 +6,7 @@
 ## Interface
 - `[AppModule.kt:appModule]`: シングルトン群（各 DataStore・`HycoDatabaseHelper`・`DownloadDao`・`PlaybackStatsDao`・`PlaybackStatsStore`・`PlaybackStatsRecorder`・`BackupManager`・`CrashDiagnosticsStore`・`CrashDiagnosticsController`・共通 HTTP クライアント・`OfflineDownloader` / `OfflineDownloadManager` / `OfflinePlaybackResolver`・各 `Nico*ApiClient`・`GitHubReleaseApiClient`・`ApkUpdateDownloader`・`ApkInstallCoordinator`・`AppUpdateController`・`PlaybackSnapshotStore`・`NicoPlaybackManager`・`PlaybackCommandDispatcher`・`SleepTimerManager`・`AccountSessionTracker` および各 Repository 実装）を定義する Koin モジュール。
 - `[PlaybackModule.kt:playbackModule]`: 再生キューと `MediaSession` 連携用の `PlaybackQueueBridge` シングルトンを提供する Koin モジュール。
-- `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `SettingsCrashDiagnosticsViewModel`, `ShortsViewModel` の Koin `viewModel` ファクトリを定義するモジュール。
+- `[ViewModelModule.kt:viewModelModule]`: `MainViewModel`, `PlayerViewModel`, `SearchViewModel`, `HomeViewModel`, `LibraryViewModel`, `SettingsWatchHistorySyncViewModel`, `HomeTabEditorViewModel`, `SettingsCrashDiagnosticsViewModel`, `ShortsViewModel`, `PlaybackStatsViewModel` の Koin `viewModel` ファクトリを定義するモジュール（`PlayerViewModel`/`ShortsViewModel` には任意の `playbackStatsRecorder` を注入）。
 - `[WatchHistorySyncModule.kt:watchHistorySyncModule]`: 視聴履歴同期用の `WatchHistorySyncStateDao`・`WatchHistorySyncRepository`・`SyncWatchHistoryUseCase`・`WorkManagerWatchHistorySyncScheduler`・`WatchHistoryAutoSyncCoordinator`（`bind WatchHistorySyncSettingsController::class`）を定義するモジュール。
 
 ## Invariants

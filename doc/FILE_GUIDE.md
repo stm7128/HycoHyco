@@ -137,14 +137,16 @@
 | `data/local/db/WatchHistorySyncDao.kt` | 端末共通履歴とアカウント別取り込み履歴の統合読取、削除記録、トランザクション一括削除 DAO |
 | `data/local/db/WatchHistorySyncRecordCodec.kt` | 取り込み視聴履歴レコードの挿入・欠損補完マージ・差分比較ヘルパー |
 | `data/local/db/WatchHistorySyncStateDao.kt` | アカウント別視聴履歴同期状態・設定および差分バッチコミット DAO |
-| `data/local/db/PlaybackStatsDao.kt` | 日別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・バックアップ書き出し取得・削除 DAO（DB v8→v9） |
+| `data/local/db/PlaybackStatsDao.kt` | 時間帯別・動画別視聴統計テーブル（`playback_stats_daily`）のトランザクション加算・期間集計・時間帯集計・初回視聴日・バックアップ取得・メタ連動削除 DAO（DB v9→v10） |
+| `data/local/db/PlaybackStatsVideoMetaDao.kt` | 視聴統計用動画メタデータテーブル（`playback_stats_video_meta`）の非破壊 upsert・一括取得・バックアップ書き出し・削除 DAO（DB v10） |
 | `data/sync/WorkManagerWatchHistorySyncScheduler.kt` | WorkManager を用いた視聴履歴定期同期のユニークジョブ予約・解除スケジューラ |
 | `data/sync/WatchHistorySyncWorker.kt` | バックグラウンド定期同期を実行する WorkManager `CoroutineWorker`（認証・Wi-Fi 再照合付き） |
 | `data/sync/WatchHistoryAutoSyncCoordinator.kt` | 起動時同期・アカウント切替時の予約整合・設定変更反映を統括するコーディネーター |
 | `data/backup/BackupModels.kt` | 一括 JSON バックアップ用ルート DTO（`BackupRootDto`）・対象セクション判定（`BackupImportSections`）・セクション別検証レポートおよび書き出し/復元結果サマリ |
 | `data/backup/BackupImportConfirmation.kt` | バックアップ確認画面 UI と確認メッセージ生成で共通使用する行モデル・選択項目限定除外/補正注記ヘルパー |
 | `data/backup/BackupImportValidation.kt` | エクスポート/インポート共通の構造・容量・件数・ID/URL・弾幕設定検証と除外/補正レポート生成（空 `{}` 等拒否付き） |
-| `data/backup/BackupPlaybackStatsValidation.kt` | 再生統計バックアップ行の日付・動画 ID・空行除外および視聴時間/再生回数範囲クランプ検証ヘルパー |
+| `data/backup/BackupPlaybackStatsModels.kt` | 再生統計・動画メタデータバックアップ DTO（`BackupPlaybackStatsDto`, `BackupPlaybackStatsVideoMetaDto`）と上限・サニタイズ用型定義 |
+| `data/backup/BackupPlaybackStatsValidation.kt` | 再生統計行（`watchHour` 対応）および動画メタデータ行の検証・正規化・上限クランプ・除外レポート生成ヘルパー |
 | `data/backup/BackupValidationLimits.kt` | バックアップ検証の上限値・サムネイル URL（許可ドメイン・443 番ポート限定）・タイムスタンプ・セクション存在判定と書き出し用ラッパー |
 | `data/backup/BackupPreferencesCoordinator.kt` | テーマ・プレイヤー・弾幕・NG の共有 `DataStore` 単一 `edit` 適用と対象キー限定スナップショット・ロールバック |
 | `data/backup/BackupManager.kt` | 各種設定・ローカルライブラリの JSON 入出力。確認用事前検証 `previewImportBackup`、単一 `DataStore.edit` 適用、SQLite 一括復元と失敗時ロールバック、変更通知分離を行う |
@@ -238,8 +240,13 @@
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |
-| `PlaybackStatsModels.kt` | 視聴統計の計測時刻・日別差分・期間別合計ドメインモデル（アカウント ID 非保持） |
-| `PlaybackStatsTracker.kt` | 単調時計・日付境界分割・5 秒／短尺完了ルールを扱う純粋 Kotlin 視聴統計集計器 |
+| `PlaybackStatsModels.kt` | 視聴統計の計測時刻・時間帯別差分（`watch_hour` / `-1` 不明）・期間別合計・日付範囲・動画メタドメインモデル（アカウント ID 非保持） |
+| `PlaybackStatsTracker.kt` | 単調時計・1 時間境界分割・5 秒／短尺完了ルールを扱う純粋 Kotlin 視聴統計集計器 |
+| `PlaybackStatsAnalyticsModels.kt` | 視聴統計ダッシュボード・期間・サマリー・リズム・ジャンル・タグ・ランキング・小ネタ・入口サマリーモデル群 |
+| `PlaybackStatsPeriodResolver.kt` | 週/月/年/全期間の開始終了日・前後移動可否・前期範囲解決ヘルパー |
+| `PlaybackStatsAnalyticsRhythm.kt` | 視聴統計の時間帯別・曜日×3 時間行列・曜日合計・朝型/昼型/夜型/深夜型判定ロジック |
+| `PlaybackStatsAnalyticsBreakdowns.kt` | 視聴統計の通常/ショート比率・ジャンル集約・タグ正規化/ジャンル除外・動画/投稿者ランキング・小ネタ生成 |
+| `PlaybackStatsAnalyticsBuilder.kt` | ダッシュボード完全集計・入口サマリー・日本語時間整形の純粋集計ファサード |
 | `WatchHistorySyncModels.kt` | アカウント別取り込み履歴レコード・同期間隔・状態・進捗・結果サマリモデル |
 | `WatchHistoryMerger.kt` | 端末共通履歴とアカウント別取り込み履歴の純粋統合規則（一覧・再開位置共通） |
 | `WatchHistoryQuery.kt` | 端末視聴履歴の検索・5軸絞り込み・10種並び替え条件モデル |
@@ -687,7 +694,8 @@
 | `ui/settings/SettingsChangelogSheet.kt` | 直近安定版のリリース履歴を一覧・要点・GitHub 導線・再試行付きで表示する両テーマ対応ボトムシート |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・更新履歴入口・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本56項目の静的検索カタログと表示名参照 API |
+| `ui/settings/SettingsPlaybackStatsEntry.kt` | 設定画面先頭（アカウント直下）の視聴統計入口カードとステートレス `SettingsPlaybackStatsEntryContent` |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本57項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
@@ -701,6 +709,28 @@
 | `ui/settings/search/SettingsSearchSheetLayout.kt` | `LocalWindowInfo`・IME・文字拡大率に基づく検索リスト最大高算出の純粋関数 |
 | `ui/settings/IssueFeedbackHelper.kt` | 非個人診断情報の収集・整形テキスト生成・GitHub Issue プリフィル URL 生成ヘルパー |
 | `ui/settings/QualitySelectorSheet.kt` | Wi-Fi / モバイル通信別デフォルト画質選択ボトムシート |
+| `ui/stats/PlaybackStatsUiState.kt` | 視聴統計ダッシュボード・入口カード UI 状態と非破壊メタデータマージ関数 |
+| `ui/stats/PlaybackStatsViewModel.kt` | 統計 DB 読込・期間切替・ランキング並び替え・上位 300 本オンデマンド API 補完＆DB 保存 ViewModel |
+| `ui/stats/PlaybackStatsSheet.kt` | 全高視聴統計ダッシュボードシート本体（常駐 `visible` 契約・10 セクション構成） |
+| `ui/stats/PlaybackStatsSheetChrome.kt` | 期間切替チップ・期間前後ナビゲーター・スケルトン・エラー・空状態 UI |
+| `ui/stats/PlaybackStatsHeroCard.kt` | ①サマリーカード（カウントアップ・前期比・4 指標・ベストデー）と②振り返り誘導バナー |
+| `ui/stats/PlaybackStatsActivityCard.kt` | ③アクティビティカード（棒グラフ / カレンダーヒートマップ切替・タップ詳細） |
+| `ui/stats/StatsBarChart.kt` | アクティビティ棒グラフおよび入口カード用静止ミニ棒グラフ（Canvas） |
+| `ui/stats/StatsCalendarHeatmap.kt` | 月間/年間カレンダーヒートマップ（Canvas・タップ詳細） |
+| `ui/stats/PlaybackStatsRhythmCard.kt` | ④視聴リズムカード（時間帯 / 曜日×3時間ヒートマップ切替・傾向バッジ） |
+| `ui/stats/StatsHourlyAndMatrixChart.kt` | 時間帯 0〜23 時棒グラフ・曜日×3 時間ヒートマップ行列（Canvas） |
+| `ui/stats/PlaybackStatsContentMixCard.kt` | ⑤通常動画 vs ショート視聴比率カード |
+| `ui/stats/PlaybackStatsGenreCard.kt` | ⑥ジャンル内訳カード（ドーナツ連動・未分類注記・API 補完状態/再試行） |
+| `ui/stats/StatsDonutChart.kt` | ジャンル別ドーナツチャート（一周アニメ・タップ強調・`onDraw` ゼロアロケーション） |
+| `ui/stats/PlaybackStatsTagCard.kt` | ⑦よく見るタグカード（上位 10・タップでタグ検索） |
+| `ui/stats/PlaybackStatsRankingCard.kt` | ⑧個人動画ランキングカード（時間順/回数順・表彰台・Top 50 展開） |
+| `ui/stats/StatsPodium.kt` | 上位 3 本の表彰台（スプリングアニメ・金銀銅メダル配色） |
+| `ui/stats/PlaybackStatsOwnerCard.kt` | ⑨よく見る投稿者カード（Top 10・`ownerId > 0` はユーザーページ遷移） |
+| `ui/stats/PlaybackStatsFunFacts.kt` | ⑩ひとこと小ネタカード |
+| `ui/stats/StatsAnimations.kt` | 期間キー別 1 回限りアニメ制御（M73 `rememberSystemAnimatorDurationScale` 連携） |
+| `ui/stats/StatsFormatters.kt` | ジャンル/強度配色・日付/時間/曜日/傾向整形・共通ヘッダー/詳細バナー |
+| `ui/stats/PlaybackStatsStoryOverlay.kt` | 振り返りストーリー全画面ダークオーバーレイ（`HorizontalPager`・5 秒自動送り・長押し一時停止・動きの軽減） |
+| `ui/stats/PlaybackStatsStorySlides.kt` | 振り返りストーリー 5 枚スライド（導入・時間＆リズム・好み・No.1 動画・2×3 まとめ） |
 | `ui/widget/HycoPlayerWidgetKeys.kt` | ホーム画面ウィジェット用 DataStore キー定義 |
 | `ui/widget/HycoPlayerWidget.kt` | Jetpack Compose Glance 製ホーム画面再生コントローラーウィジェット（`ActionCallback`・Vector アイコン使用） |
 | `ui/widget/HycoPlayerWidgetReceiver.kt` | ランチャーから配置・更新・パッケージ置換を受け取り強制同期を実行する公開 Glance レシーバー |

@@ -18,11 +18,11 @@
 - `[LibraryRepositoryImpl.kt:LibraryRepositoryImpl]`: `LibraryRepository` 実装。ローカル視聴履歴・ローカルプレイリスト・検索履歴の Flow 購読/更新、端末履歴削除に連動する視聴統計削除、および `notifyDataChanged()` を提供する。
 - `[LibraryWatchHistoryDeleteOperations.kt:deleteWatchHistoriesWithStats]`, `[LibraryWatchHistoryDeleteOperations.kt:clearAllWatchHistoryWithStats]`: 端末履歴削除と統計削除を `PlaybackStatsRecorder` の保存・削除 Mutex 内で一体実行する内部ヘルパー。ロック取得後にも削除対象のアカウント ID とセッション世代を確認し、旧世代の要求では DB 更新・差分破棄・再計測・通知を行わない。
 - `[LibraryLocalDataSource.kt:LibraryLocalDataSource]`: `LibraryRepositoryImpl` が利用するローカル SQLite データソース契約と実装。本番実装は履歴削除と統計削除を同一 SQLite トランザクションで実行する `deleteMergedWatchHistoriesAndStats` / `clearMergedWatchHistoryAndStats` を提供する。
-- `[PlaybackStatsStoreImpl.kt:PlaybackStatsStoreImpl]`: `PlaybackStatsDao` を `Dispatchers.IO` 上で `Mutex` 直列実行する `PlaybackStatsStore` 実装。差分加算・期間集計・動画指定削除・全削除を提供する。
-- `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: `PlaybackStatsTracker` のイベントを処理し、未保存差分の 30 秒定期保存と境界保存、保存失敗時の復元、キャンセル再送出、統計削除との直列化を担う単一の記録担当。
+- `[PlaybackStatsStoreImpl.kt:PlaybackStatsStoreImpl]`: `PlaybackStatsDao` / `PlaybackStatsVideoMetaDao` を `Dispatchers.IO` 上で `Mutex` 直列実行する `PlaybackStatsStore` 実装。差分加算・期間/時間帯集計・記録範囲・初回視聴日・動画メタ非破壊 upsert/取得・動画指定削除・全削除を提供する。
+- `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: `PlaybackStatsTracker` のイベントを処理し、未保存差分の 30 秒定期保存と境界保存、`recordVideoMeta()` による非同期メタデータ保存、保存失敗時の復元、キャンセル再送出、統計削除との直列化を担う単一の記録担当。
 - `[ThemeRepositoryImpl.kt:ThemeRepositoryImpl]`: `ThemeRepository` 実装。`themeSettings`・`themeSettingsStrict`・`homeTabLayout`・各設定更新・`completeFirstLaunch`・ホームタブ配置の `loadHomeTabLayout` / `saveHomeTabLayout` を `ThemePreferencesDataSource` へ委譲する。
 - `[VideoRepositoryImpl.kt:VideoRepositoryImpl]` は `VideoRepository` の動画詳細・再生・検索・タグ編集等を実装し、タグ編集ではログイン情報を取得して `VideoTagMutationHelper` に委譲する。
-- `[VideoDetailMapper.kt:VideoDetailMapper]`: `mapToVideoDetail(rootDto: WatchResponseRootDto): VideoDetail` を提供する。
+- `[VideoDetailMapper.kt:VideoDetailMapper]`: `mapToVideoDetail(rootDto: WatchResponseRootDto): VideoDetail` を提供する（`data.genre` の `isNotSet`/`"none"` 正規化を含む）。
 - `[VideoTagMutationHelper.kt:VideoTagMutationHelper]` は `mutateTag` で単発編集を行い、`executeBatch` で入力順に実行する。成功時の最新一覧とスキップ件数を途中通知し、最初の失敗でそれまでの確定結果を返す。
 - `[WatchDataCache.kt:WatchDataCache]`: `getWatchData()`, `invalidate()` により Watch v3 API レスポンスを短時間キャッシュおよび重複リクエスト統合する。
 

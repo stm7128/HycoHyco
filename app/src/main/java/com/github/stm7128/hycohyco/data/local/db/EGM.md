@@ -11,10 +11,11 @@
 - `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]`: テーブル名定数および `onCreate()`, `onUpgrade()` によるスキーマ定義・マイグレーションを提供する。
 - `[HycoDatabasePlaylistOps.kt:appendOrUpdatePlaylistItem]`: プレイリスト追加時の `MAX(order_index) + 1` 採番と挿入を単一 SQLite トランザクションで実行する（既存項目再追加時は既存順序を保持）。
 - `[HycoDatabaseBatchImporter.kt:importLibraryBackup]` はプレイリスト・収録動画・視聴履歴・検索履歴・再生統計をまとめて復元する。
-- `[PlaybackStatsDao.kt:PlaybackStatsDao]`: 視聴統計テーブル (`playback_stats_daily`) の DAO。`addDeltas()`, `getTotalsByPeriod()`, `getAllForBackup()`, `deleteByVideoIds()`, `clearAll()` および `Companion.createTable()` を提供する。
+- `[PlaybackStatsDao.kt:PlaybackStatsDao]`: 時間帯別・動画別視聴統計テーブル (`playback_stats_daily`) の DAO。`addDeltas()`, `getTotalsByPeriod()`, `getDailyHourSummariesByPeriod()`, `getDateRange()`, `getFirstWatchedDates()`, `getAllForBackup()`, `deleteByVideoIds()`, `clearAll()` および `Companion.createTable()` を提供する（削除時は `playback_stats_video_meta` も連動削除）。
+- `[PlaybackStatsVideoMetaDao.kt:PlaybackStatsVideoMetaDao]`: 動画メタデータテーブル (`playback_stats_video_meta`) の DAO。API 26 互換の非破壊 upsert（既存非空値を空/0 で上書きしない）、一括取得、バックアップ取得、削除を提供する。
 
 ## Invariants
-- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `9` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key`、v7 で `downloaded_videos.reservation_id`、v8 で視聴履歴同期用 3 テーブルと `watch_history.content_type`、v9 で既存履歴と独立した `playback_stats_daily` を追加）。
+- `[HycoDatabaseHelper.kt:HycoDatabaseHelper.DATABASE_VERSION]`: `DATABASE_VERSION` は `10` で管理され、`onCreate`/`onUpgrade` は `[HycoDatabaseMigrations.kt:HycoDatabaseMigrations]` に委譲する（v6 で `downloaded_videos.owner_account_key`、v7 で `downloaded_videos.reservation_id`、v8 で視聴履歴同期用 3 テーブルと `watch_history.content_type`、v9 で `playback_stats_daily`、v10 で `playback_stats_daily.watch_hour` 主キー拡張と `playback_stats_video_meta` を追加）。
 - `[HycoDatabaseHelper.kt:onConfigure]` で WAL と外部キー検査を有効化する。`[HycoDatabaseMigrations.kt:onUpgrade]` は未追加のカラムだけを追加し、SQL エラーを `SQLiteOpenHelper` へ伝播させて移行をロールバックする。
 - `[HycoDatabasePlaylistExtensions.kt:renamePlaylist]` と `[HycoDatabasePlaylistExtensions.kt:reorderPlaylistItems]` は改名・手動順と更新日時をトランザクションで保存する。順序確定中に追加された動画は末尾へ残す。
 - `[HycoDatabaseHelper.kt:insertOrUpdateWatchProgress]`: 引数の `viewCounter`, `commentCounter`, `likeCounter`, `mylistCounter` がすべて `0` の場合、同じトランザクションで既存レコードのカウンター値を読み出し、引き継いで保存する。
