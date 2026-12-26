@@ -15,7 +15,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -205,7 +205,8 @@ class BackupHomeTabLayoutTest {
 
         // 一時ファイル DataStore への復元後に再起動相当で読み直せること
         val file = File(tempFolder.root, "backup_persist.preferences_pb")
-        val scope1 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val job1 = SupervisorJob()
+        val scope1 = CoroutineScope(Dispatchers.IO + job1)
         try {
             val fileStore = PreferenceDataStoreFactory.create(scope = scope1) { file }
             BackupPreferencesCoordinator.applyWithSnapshot(
@@ -217,14 +218,15 @@ class BackupHomeTabLayoutTest {
                 sections = prepared.presentSections,
             )
         } finally {
-            scope1.cancel()
+            job1.cancelAndJoin()
         }
-        val scope2 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val job2 = SupervisorJob()
+        val scope2 = CoroutineScope(Dispatchers.IO + job2)
         try {
             val reopenedStore = PreferenceDataStoreFactory.create(scope = scope2) { file }
             assertEquals(applied, ThemePreferencesDataSource(reopenedStore).themeSettings.first().homeTabLayout)
         } finally {
-            scope2.cancel()
+            job2.cancelAndJoin()
         }
 
         val oversizedOrder = List(MAX_BACKUP_HOME_TAB_ITEMS + 1) { "\"RECOMMEND\"" }.joinToString(",")
