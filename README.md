@@ -1,19 +1,26 @@
 <div align="center">
-  <img src="doc/assets/app_icon.svg" width="80" alt="" />
+  <img src="doc/assets/app_icon.svg" width="84" alt="" />
   <h1>HycoHyco（ハイコハイコ）</h1>
   <p><strong>Android 向けの非公式ニコニコ動画クライアント</strong></p>
-  <p>動画をコメントごと保存して圏外で見たり、PC で見ていた動画の続きをスマホで再生したりできます。</p>
+  <p>120fps 弾幕再生・オフライン保存・視聴履歴同期・視聴統計まで、スマホでのニコニコ視聴を快適に。</p>
   <p>
     <a href="https://github.com/stm7128/HycoHyco/releases/latest"><img alt="最新リリースを開く" src="https://img.shields.io/github/v/release/stm7128/HycoHyco?label=APK&amp;color=007AFF&amp;logo=github" /></a>
+    <a href="https://github.com/stm7128/HycoHyco/releases"><img alt="累計ダウンロード数" src="https://img.shields.io/github/downloads/stm7128/HycoHyco/total?label=Downloads&amp;color=34C759&amp;logo=github" /></a>
     <img alt="Android 8.0 以上" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&amp;logoColor=white" />
     <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" /></a>
   </p>
-  <p><strong><a href="https://github.com/stm7128/HycoHyco/releases/latest">最新版の APK を入手</a></strong>　·　<a href="https://github.com/stm7128/HycoHyco/releases">更新履歴</a>　·　<a href="#不具合報告">不具合報告・機能要望</a></p>
+  <p>
+    <a href="https://github.com/stm7128/HycoHyco/releases/latest"><img alt="最新版の APK をダウンロード" src="https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%89%88_APK_%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-007AFF?style=for-the-badge&amp;logo=android&amp;logoColor=white" /></a>
+    &nbsp;
+    <a href="#obtainium-で更新を管理する"><img alt="Obtainium で入手" src="https://img.shields.io/badge/Obtainium_%E3%81%A7%E7%AE%A1%E7%90%86-6750A4?style=for-the-badge" /></a>
+  </p>
+  <p><a href="https://github.com/stm7128/HycoHyco/releases">更新履歴</a>　·　<a href="doc/guide.md">使い方ガイド</a>　·　<a href="#インストール">インストール手順</a>　·　<a href="#不具合報告">不具合報告・機能要望</a></p>
 </div>
 
-**初めての方へ**　[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)の下部にある **Assets** で、末尾が **`.apk`** のファイルを選びます。`Source code` は開発用です。
+> [!TIP]
+> **初めての方へ**　[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)の下部にある **Assets** から `HycoHyco-v` で始まる **`.apk`** ファイルを選んでください（`Source code` は開発用です）。
 
-[使い方ガイド](doc/guide.md) ・ [インストールと更新](#インストール) ・ [主な機能](#主な機能) ・ [よくある質問](#よくある質問) ・ [開発者向け](#開発者向け)
+[スクリーンショット](#スクリーンショット) ・ [インストールと更新](#インストール) ・ [主な機能](#主な機能) ・ [よくある質問](#よくある質問) ・ [開発者向け](#開発者向け)
 
 ## スクリーンショット
 
@@ -24,6 +31,19 @@
   <br />
   <sub>ランキング　・　コメント付き再生　・　ニコニコショート</sub>
 </div>
+
+<details>
+<summary>視聴統計・振り返り（ダッシュボード・時間帯／ジャンル分析）</summary>
+
+<div align="center">
+  <a href="doc/assets/screenshots/stats_dashboard.jpg"><img src="doc/assets/screenshots/stats_dashboard.jpg" width="36%" alt="期間別の合計視聴時間・連続視聴日数・日別アクティビティを表示した視聴統計ダッシュボード" /></a>
+  &nbsp;
+  <a href="doc/assets/screenshots/stats_rhythm_genre.jpg"><img src="doc/assets/screenshots/stats_rhythm_genre.jpg" width="36%" alt="時間帯別の視聴リズム、通常動画とショートの比率、ジャンル内訳ドーナツグラフ" /></a>
+  <br />
+  <sub>視聴統計ダッシュボード　・　時間帯リズム・ジャンル分析（サンプルデータ）</sub>
+</div>
+
+</details>
 
 <details>
 <summary>全画面再生・ミニプレイヤー・投稿者プロフィール</summary>
@@ -78,22 +98,22 @@
 <div align="center">
   <a href="doc/assets/screenshots/settings_updates.jpg"><img src="doc/assets/screenshots/settings_updates.jpg" width="30%" alt="HyperOSで表示したアップデートの確認間隔と適用方式" /></a>
   <a href="doc/assets/screenshots/installer_options.jpg"><img src="doc/assets/screenshots/installer_options.jpg" width="30%" alt="Material Youで標準インストーラー、Shizuku、Shevery、InstallerX Revivedから選ぶ画面" /></a>
-  <a href="doc/assets/screenshots/update_sheet.jpg"><img src="doc/assets/screenshots/update_sheet.jpg" width="30%" alt="v1.9.0の新機能と更新ボタンを表示したアップデート案内" /></a>
+  <a href="doc/assets/screenshots/update_sheet.jpg"><img src="doc/assets/screenshots/update_sheet.jpg" width="30%" alt="新機能と更新ボタンを表示したアップデート案内" /></a>
   <br />
   <sub>更新設定　・　適用方式の選択　・　更新案内</sub>
 </div>
 
-右端は v1.7.0 のデバッグ版で表示した、v1.9.0 への更新案内です。[更新手順を見る](doc/guide.md#更新するとき)
+[更新手順を見る](doc/guide.md#更新するとき)
 
 </details>
 
 ## インストール
 
 1. **Android 8.0 以上**の端末で[最新リリース](https://github.com/stm7128/HycoHyco/releases/latest)を開きます。
-2. **Assets** から `HycoHyco-v` で始まる APK（例：`HycoHyco-v1.9.0.apk`）をダウンロードします。
+2. **Assets** から `HycoHyco-v` で始まる APK（例：`HycoHyco-vX.Y.Z.apk`）をダウンロードします。
 3. ダウンロードした APK を開き、端末の案内に従ってインストールします。
 
-**すでに使っている方**　v1.4.0 以降は「設定 ＞ サポート・フィードバック ＞ アップデートを確認」から更新できます。GitHub で配布しているリリース版同士なら、最新の APK を開いて上書き更新もできます。
+**すでに使っている方**　「設定 ＞ アップデート ＞ アップデートを確認」から直接更新でき、「設定 ＞ アップデート ＞ 更新履歴を見る」から直近の変更内容も確認できます。GitHub で配布しているリリース版同士なら、最新の APK を開いて上書き更新もできます。
 
 ### Obtainium で更新を管理する
 
@@ -109,27 +129,28 @@
 | 動画を探す | 投稿日・長さ・再生数で検索を絞り込み、投稿者のプロフィールから動画やシリーズをたどれます。親作品・子作品やタグの大百科も開けます。 |
 | 続けて見る | 再生キューを編集したり、ニコニコショートを縦にスワイプして連続再生したりできます。 |
 | 別のアプリを使いながら見る | バックグラウンド再生と小窓再生（PiP）に対応。アプリ内ではミニプレイヤーを移動できます。 |
-| コメントを楽しむ | 固定コメントや複数行のコメントアートを表示。再生に合わせて流れる一覧から検索でき、過去ログ、NG 設定、コメント投稿、ニコるにも対応しています。 |
+| コメントを楽しむ | 公式 Web プレイヤー準拠の描画で固定コメントや複数行のコメントアートを表示。盛り上がり区間へのジャンプ、同時表示数上限・固定コメント表示切替、過去ログ、NG 設定、コメント投稿、ニコる、設定内の弾幕プレビューにも対応しています。 |
+| 視聴傾向を振り返る | 「設定」先頭の「視聴統計・振り返り」から、週・月・年・全期間の視聴時間グラフ、時間帯・曜日ヒートマップ、ジャンル・タグ分析、個人ランキング、全画面振り返りストーリーを確認できます。 |
 | 圏外で見る | 動画・音声・コメントを個別またはまとめて保存し、ダウンロード済みの動画に絞って探せます。 |
 | 前に見た動画を探す | 端末履歴をタイトル・投稿者名・動画 ID で検索し、視聴日時や再生の進み具合で並べ替えられます。 |
-| 見た目を変える | 設定で HyperOS と Material You を切り替えられます。タブレットや折りたたみ端末では 2 ペイン表示にも対応しています。 |
+| 見た目と操作を整える | HyperOS と Material You の切替、ホーム上部タブの並び替え・表示切替、設定内検索、アニメーション付き操作ガイド、タブレット・折りたたみ端末向け 2 ペイン表示に対応しています。 |
 
 <details>
-<summary>再生操作や表示のカスタマイズを詳しく見る</summary>
+<summary>再生操作や端末連携を詳しく見る</summary>
 
 - **全画面再生**　上下スワイプで全画面表示を切り替え、右側のパネルで概要・コメント・関連動画を確認できます。輝度や音量の調整、長押しでの 2 倍速再生にも対応しています。
-- **コメント**　ニコるの多い場面をヒートマップで確認したり、日時を指定して過去ログを取得したりできます。
+- **コメント**　コメントが集中する盛り上がり場面をシークバーのヒートマップで確認してジャンプしたり、日時を指定して過去ログを取得したりできます。
 - **端末との連携**　ホーム画面のウィジェットや Xiaomi Super Island に対応しています。HyperOS スタイルのライブブラーは Android 13 以上で利用できます。
 
 </details>
 
 ## よくある質問
 
-[コメント付きで保存する](doc/guide.md#オフライン保存) ・ [履歴の削除範囲を確認する](doc/guide.md#履歴の削除)
+[コメント付きで保存する](doc/guide.md#オフライン保存) ・ [履歴の削除範囲を確認する](doc/guide.md#履歴の削除) ・ [ホーム画面をカスタマイズする](doc/guide.md#ホーム画面のカスタマイズ)
 
 ### ログインは必要ですか？
 
-端末の視聴履歴やローカルプレイリストはログインなしで使えます。ニコニコにログインすると、公式マイリスト、あとで見る、フォロー新着、クラウド視聴履歴も利用できます。
+端末の視聴履歴、ローカルプレイリスト、視聴統計はログインなしで使えます。ニコニコにログインすると、公式マイリスト、あとで見る、フォロー新着、クラウド視聴履歴も利用できます。
 
 ### PC で見た動画の続きから再生するには？
 
@@ -139,7 +160,7 @@
 
 ### 更新に特別なアプリは必要ですか？
 
-標準インストーラーを使えます。「設定 ＞ サポート・フィードバック ＞ アップデート適用方式」では Shizuku、Shevery、InstallerX Revived も選べます。
+標準インストーラーを使えます。「設定 ＞ アップデート ＞ アップデート適用方式」では Shizuku、Shevery、InstallerX Revived も選べます。
 
 ### Google Play 開発者サービスがない端末でも使えますか？
 
