@@ -165,6 +165,12 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "固定コメント (上・下) を表示",
         aliases = listOf("ue", "shita", "固定", "字幕", "上", "下"),
     ),
+    catalogEntry(
+        id = SettingId.DANMAKU_PREVIEW,
+        category = SettingsCategoryId.DANMAKU,
+        title = "コメントアート・弾幕プレビュー",
+        aliases = listOf("CA", "コメントアート", "プレビュー", "表示テスト", "弾幕テスト", "コマンド"),
+    ),
 
     // 7. コメント NG フィルター
     catalogEntry(

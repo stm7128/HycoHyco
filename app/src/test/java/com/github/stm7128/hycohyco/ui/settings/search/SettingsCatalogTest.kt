@@ -113,4 +113,25 @@ class SettingsCatalogTest {
         val fixedTargets = matcher.search("固定コメント", context).map { it.target }
         assertTrue(fixedTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_SHOW_FIXED_COMMENTS)))
     }
+
+    @Test
+    fun danmakuPreviewEntryIsSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+
+        val previewTargets = matcher.search("プレビュー", context).map { it.target }
+        assertTrue(previewTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)))
+
+        val caTargets = matcher.search("CA", context).map { it.target }
+        assertTrue(caTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)))
+
+        assertEquals(SettingsCategoryId.DANMAKU, SettingsCatalog.entryOf(SettingId.DANMAKU_PREVIEW).categoryId)
+    }
 }

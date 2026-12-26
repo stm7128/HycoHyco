@@ -54,6 +54,11 @@ class SettingsSearchMatcherTest {
         assertTrue(matcher.search("重い", defaultContext).any { it.sourceId == SettingId.DANMAKU_MAX_VISIBLE_COMMENTS })
         assertTrue(matcher.search("ue", defaultContext).any { it.sourceId == SettingId.DANMAKU_SHOW_FIXED_COMMENTS })
         assertTrue(matcher.search("shita", defaultContext).any { it.sourceId == SettingId.DANMAKU_SHOW_FIXED_COMMENTS })
+        assertTrue(matcher.search("CA", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
+        assertTrue(matcher.search("コメントアート", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
+        assertTrue(matcher.search("プレビュー", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
+        assertTrue(matcher.search("表示テスト", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
+        assertTrue(matcher.search("弾幕テスト", defaultContext).any { it.sourceId == SettingId.DANMAKU_PREVIEW })
     }
 
     @Test

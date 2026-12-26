@@ -3,11 +3,13 @@ package com.github.stm7128.hycohyco.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoPreferenceSection
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSliderPreference
@@ -33,6 +35,8 @@ fun SettingsDanmakuSection(
     modifier: Modifier = Modifier
 ) {
     var alphaDraft by remember(danmakuSettings.alpha) { mutableFloatStateOf(danmakuSettings.alpha) }
+    var isPreviewSheetVisible by remember { mutableStateOf(false) }
+    val previewOverlayTag = remember { Any() }
     val fontScaleIndex = resolveFloatOptionIndex(
         currentValue = danmakuSettings.scale,
         options = DANMAKU_FONT_SCALES.map { it.first }
@@ -131,5 +135,19 @@ fun SettingsDanmakuSection(
             },
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_SHOW_FIXED_COMMENTS)),
         )
+
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_PREVIEW),
+            summary = "現在の設定や標準設定でコメントアート・コマンドの表示を確認します",
+            onClick = { isPreviewSheetVisible = true },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)),
+        )
     }
+
+    SettingsDanmakuPreviewSheet(
+        visible = isPreviewSheetVisible,
+        danmakuSettings = danmakuSettings,
+        overlayTag = previewOverlayTag,
+        onDismissRequest = { isPreviewSheetVisible = false },
+    )
 }

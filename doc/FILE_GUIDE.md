@@ -663,7 +663,10 @@
 | `ui/settings/HomeTabEditorRow.kt` | ドラッグハンドル・上下ボタン・表示スイッチ・起動先表示・狭幅折り返しを備えるタブ行 UI |
 | `ui/settings/HomeTabEditorControls.kt` | タブ行の縦ドラッグハンドル・上下/スイッチ操作部・読込/エラーフッター部品 |
 | `ui/settings/HomeTabEditorSheet.kt` | 編集下書きの保存/破棄・起動先変更予告・自動スクロールを備えた編集ボトムシート |
-| `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域カスタマイズセクション |
+| `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域・上限/固定・プレビュー導線セクション |
+| `ui/settings/DanmakuPreviewModels.kt` | コメントアート・弾幕プレビュー用の純粋 Kotlin モデル・変換ビルダー・標準 4 プリセット定義 |
+| `ui/settings/SettingsDanmakuPreviewSheet.kt` | 通常再生と同一描画経路・16:9/9:16 切替・背景色・設定比較・ループ再生を備えたプレビューボトムシート |
+| `ui/settings/SettingsDanmakuPreviewEditor.kt` | プレビュー用の複数行本文・コマンド・開始時刻入力フォームおよびエントリ一覧エディタ |
 | `ui/settings/SettingsNgFilterSection.kt` | NG 共有レベル（閾値）・184 非表示・NG ワード/ユーザー ID/正規表現管理セクション |
 | `ui/settings/SettingsNgTagEditorBlock.kt` | NG ワード・NG ユーザー ID のタグ追加／削除エディタブロック |
 | `ui/settings/SettingsBackupSection.kt` | 全データの JSON バックアップ書き出し／読み込み復元セクション |
@@ -680,7 +683,7 @@
 | `ui/settings/SettingsChangelogSheet.kt` | 直近安定版のリリース履歴を一覧・要点・GitHub 導線・再試行付きで表示する両テーマ対応ボトムシート |
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・更新履歴入口・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本55項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本56項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
