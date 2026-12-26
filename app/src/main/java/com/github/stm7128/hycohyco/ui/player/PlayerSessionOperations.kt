@@ -4,7 +4,6 @@ import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -107,15 +106,12 @@ private fun PlayerViewModel.resetSessionBoundState(
     val currentVideoId = activeVideoId
     val isOffline = uiState.value.isOfflineMode
 
+    var commentsChanged = false
     updatePlayerUiState { current ->
         val cleanedComments = current.comments
             .filterNot { it.id.startsWith("temp_my_") }
             .map { it.clearAccountOwnership() }
-        val commentsChanged = cleanedComments != current.comments
-        if (commentsChanged) {
-            danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
-            danmakuLayoutGeneration++
-        }
+        commentsChanged = cleanedComments != current.comments
         current.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
@@ -133,17 +129,10 @@ private fun PlayerViewModel.resetSessionBoundState(
             tagEditState = VideoTagEditState(),
             activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
-            danmakuRenderItems = if (commentsChanged) {
-                DanmakuRenderPipeline.filterAndBuild(
-                    rawComments = cleanedComments,
-                    ngConfig = current.ngConfig,
-                    settings = current.danmakuSettings,
-                    isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(currentVideoId),
-                )
-            } else {
-                current.danmakuRenderItems
-            },
         )
+    }
+    if (commentsChanged) {
+        launchDanmakuRecompute()
     }
 
     if (currentVideoId != null && !isOffline) {

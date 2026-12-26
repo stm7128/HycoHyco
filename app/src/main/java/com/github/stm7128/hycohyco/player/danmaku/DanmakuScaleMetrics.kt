@@ -186,8 +186,13 @@ object DanmakuScaleMetrics {
         val scaledFontSize = rawFontSize * finalScale
         val minFontSize = minOf(DanmakuConfig.MIN_FONT_SIZE, rawFontSize)
         val fontSize = if (!isPortraitMode) max(scaledFontSize, minFontSize) else scaledFontSize
-        val lineHeight = rawLineHeight * finalScale
-        val totalHeight = rawTotalHeight * finalScale
+        val appliedScale = if (!isPortraitMode && fontSize > scaledFontSize && rawFontSize > 0f) {
+            fontSize / rawFontSize
+        } else {
+            finalScale
+        }
+        val lineHeight = rawLineHeight * appliedScale
+        val totalHeight = lineHeight * lines.size
         val textWidth = calculateMaxLineWidth(lines, fontSize, font, measureLineWidth)
         val effectiveTextScale = if (unresizedFontSize > 0f) fontSize / unresizedFontSize else safeTextScale * finalScale
         return ScaledTextMetrics(

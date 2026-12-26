@@ -96,7 +96,7 @@ object DanmakuHeatmapHelper {
         val candidates = ArrayList<DanmakuHighlightPeak>()
         for (i in density.indices) {
             val curr = density[i]
-            if (curr < HIGHLIGHT_MIN_DENSITY) continue
+            if (!curr.isFinite() || curr < HIGHLIGHT_MIN_DENSITY) continue
             val gePrev = i == 0 || curr >= density[i - 1]
             val geNext = i == density.lastIndex || curr >= density[i + 1]
             if (!gePrev || !geNext) continue
@@ -141,12 +141,40 @@ object DanmakuHeatmapHelper {
         currentPositionMs: Long
     ): Long? {
         if (peaks.isEmpty()) return null
-        val thresholdMs = currentPositionMs + HIGHLIGHT_NEXT_LOOKAHEAD_MS
-        return peaks.firstOrNull { it.jumpPositionMs > thresholdMs }?.jumpPositionMs
-            ?: peaks.first().jumpPositionMs
+        return peaks.firstOrNull {
+            it.jumpPositionMs - currentPositionMs > HIGHLIGHT_NEXT_LOOKAHEAD_MS
+        }?.jumpPositionMs ?: peaks.first().jumpPositionMs
     }
 
     private val cachedPath = Path()
+    private var cachedBrush: Brush? = null
+    private var cachedBrushAccentColor: Color = Color.Unspecified
+    private var cachedBrushTopY: Float = Float.NaN
+    private var cachedBrushBottomY: Float = Float.NaN
+
+    private fun resolvePlayedWaveBrush(accentColor: Color, topY: Float, bottomY: Float): Brush {
+        val current = cachedBrush
+        if (current != null &&
+            cachedBrushAccentColor == accentColor &&
+            cachedBrushTopY == topY &&
+            cachedBrushBottomY == bottomY
+        ) {
+            return current
+        }
+        val created = Brush.verticalGradient(
+            colors = listOf(
+                lerp(accentColor, Color.White, 0.25f).copy(alpha = 0.70f),
+                accentColor.copy(alpha = 0.45f)
+            ),
+            startY = topY,
+            endY = bottomY
+        )
+        cachedBrush = created
+        cachedBrushAccentColor = accentColor
+        cachedBrushTopY = topY
+        cachedBrushBottomY = bottomY
+        return created
+    }
 
     /**
      * シークバー上部に滑らかな弾幕盛り上がり波形を描画する
@@ -166,19 +194,20 @@ object DanmakuHeatmapHelper {
         accentColor: Color,
         highlightPeaks: List<DanmakuHighlightPeak> = emptyList()
     ) {
-        if (density.isEmpty()) return
+        val count = minOf(density.size, BUCKET_COUNT)
+        if (count < 2) return
 
         val width = size.width
         val maxHeight = bottomY - topY
         if (maxHeight <= 0f || width <= 0f) return
 
-        val stepX = width / (BUCKET_COUNT - 1).toFloat()
+        val stepX = width / (count - 1).toFloat()
 
         // 1. 再利用 Path インスタンスでゼロアロケーション描画
         val fullPath = cachedPath.apply {
             reset()
             moveTo(0f, bottomY)
-            for (i in 0 until BUCKET_COUNT) {
+            for (i in 0 until count) {
                 val x = i * stepX
                 val h = density[i] * maxHeight
                 val y = bottomY - h
@@ -194,7 +223,7 @@ object DanmakuHeatmapHelper {
             color = Color.White.copy(alpha = 0.22f)
         )
 
-        // 2. 再生済み領域のクリップ＆鮮やかなアクセント色描画
+        // 2. 再生済み領域のクリップ＆鮮やかなアクセント色描画 (Brush キャッシュ再利用)
         if (playedRatio > 0.001f) {
             val playedWidth = (width * playedRatio).coerceIn(0f, width)
             drawContext.canvas.save()
@@ -206,14 +235,7 @@ object DanmakuHeatmapHelper {
             )
             drawPath(
                 path = fullPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        lerp(accentColor, Color.White, 0.25f).copy(alpha = 0.70f),
-                        accentColor.copy(alpha = 0.45f)
-                    ),
-                    startY = topY,
-                    endY = bottomY
-                )
+                brush = resolvePlayedWaveBrush(accentColor, topY, bottomY)
             )
             drawContext.canvas.restore()
         }
@@ -226,7 +248,7 @@ object DanmakuHeatmapHelper {
             val innerColor = Color.White.copy(alpha = 0.92f)
             for (i in 0 until highlightPeaks.size) {
                 val idx = highlightPeaks[i].bucketIndex
-                if (idx !in density.indices || idx >= BUCKET_COUNT) continue
+                if (idx < 0 || idx >= count) continue
                 val center = Offset(idx * stepX, bottomY - (density[idx] * maxHeight))
                 drawCircle(color = outlineColor, radius = outlineRadius, center = center)
                 drawCircle(color = innerColor, radius = innerRadius, center = center)

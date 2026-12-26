@@ -148,4 +148,25 @@ class DanmakuHtml5MetricsTest {
         val expectedFallback = DanmakuScaleMetrics.estimateLineWidth("あA", DanmakuConfig.FONT_SIZE_MEDIUM, CommentFont.DEFONT)
         assertEquals(expectedFallback, fallbackMeasurer("あA", DanmakuConfig.FONT_SIZE_MEDIUM, CommentFont.DEFONT), 0.001f)
     }
+
+    @Test
+    fun `16対9最小フォント保護発動時はlineHeightとtotalHeightが保護後fontSizeに連動する`() {
+        val lines = List(40) { "あ" }
+        val metrics = DanmakuScaleMetrics.computeTextMetrics(
+            lines = lines,
+            size = CommentSize.MEDIUM,
+            position = CommentPosition.UE,
+            isPortraitMode = false,
+            textScale = 1.0f,
+            virtualWidth = DanmakuConfig.VIRTUAL_WIDTH,
+            usableHeight = DanmakuConfig.VIRTUAL_HEIGHT,
+        )
+
+        assertEquals(DanmakuConfig.MIN_FONT_SIZE, metrics.fontSize, 0.001f)
+        assertTrue(
+            "最小フォント保護時も lineHeight (${metrics.lineHeight}) >= fontSize (${metrics.fontSize})",
+            metrics.lineHeight >= metrics.fontSize,
+        )
+        assertEquals(metrics.lineHeight * lines.size, metrics.totalHeight, 0.01f)
+    }
 }

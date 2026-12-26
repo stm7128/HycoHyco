@@ -2,7 +2,6 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
-import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.player.CommentDraft
 import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
@@ -106,23 +105,15 @@ internal fun ShortsViewModel.resetSessionBoundState(
         stopShortsPlayback()
     }
 
+    var commentsChanged = false
     updateUiState { state ->
         val nextComments = if (shouldClearTabFeed) {
             emptyList()
         } else {
             state.comments.filterNot { it.id.startsWith("temp_my_") }.map { it.clearAccountOwnership() }
         }
-        val commentsChanged = !shouldClearTabFeed && nextComments != state.comments
-        val nextDanmaku = when {
-            shouldClearTabFeed -> emptyList()
-            commentsChanged -> DanmakuRenderPipeline.filterAndBuild(
-                rawComments = nextComments,
-                ngConfig = latestNgConfig,
-                settings = latestDanmakuSettings,
-                isPortraitMode = true,
-            )
-            else -> state.danmakuItems
-        }
+        commentsChanged = !shouldClearTabFeed && nextComments != state.comments
+        val nextDanmaku = if (shouldClearTabFeed) emptyList() else state.danmakuItems
         state.copy(
             isLoggedIn = isLoggedIn,
             sessionGeneration = generation,
@@ -155,5 +146,7 @@ internal fun ShortsViewModel.resetSessionBoundState(
         lastRequestedIndex = -1
         lastRequestedVideoId = null
         loadPage(uiState.value.currentIndex, context = null, forceReload = true, preservePlaybackStatsSession = true)
+    } else if (commentsChanged) {
+        recomputeActiveDanmakuLayout()
     }
 }

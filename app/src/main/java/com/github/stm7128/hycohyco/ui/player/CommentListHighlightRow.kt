@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -35,8 +36,11 @@ internal fun rememberPlayerHighlightPeaks(uiState: PlayerUiState): List<DanmakuH
     } else {
         totalMs
     }
-    val heatmapDensity = remember(uiState.comments, effectiveDurationMs) {
-        DanmakuHeatmapHelper.calculateHeatmapDensity(uiState.comments, effectiveDurationMs)
+    val filteredComments = remember(uiState.comments, uiState.ngConfig) {
+        CommentNgFilter.filter(uiState.comments, uiState.ngConfig)
+    }
+    val heatmapDensity = remember(filteredComments, effectiveDurationMs) {
+        DanmakuHeatmapHelper.calculateHeatmapDensity(filteredComments, effectiveDurationMs)
     }
     return remember(heatmapDensity, effectiveDurationMs) {
         DanmakuHeatmapHelper.extractHighlightPeaks(heatmapDensity, effectiveDurationMs)

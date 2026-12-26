@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.model.isPlaying
 import com.github.stm7128.hycohyco.ui.common.NotificationPermissionFeature
 import com.github.stm7128.hycohyco.ui.common.rememberNotificationPermissionAction
@@ -206,7 +207,8 @@ internal fun MainShellPlayerOverlays(
                 onClose = { playerViewModel.closePlayer() },
                 containerWidth = maxWidth,
                 containerHeight = maxHeight,
-                isSurfaceActive = !isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI
+                isSurfaceActive = !isInPip && playerUiState.displayMode == PlayerDisplayMode.MINI,
+                isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(playerUiState.resolvedCurrentVideoId),
             )
         }
     }

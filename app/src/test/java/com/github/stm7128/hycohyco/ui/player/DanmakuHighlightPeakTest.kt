@@ -1,5 +1,8 @@
 package com.github.stm7128.hycohyco.ui.player
 
+import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
+import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -102,5 +105,36 @@ class DanmakuHighlightPeakTest {
         // 末尾付近では先頭へ循環
         assertEquals(10_000L, DanmakuHeatmapHelper.findNextHighlightJumpMs(peaks, 79_000L))
         assertEquals(10_000L, DanmakuHeatmapHelper.findNextHighlightJumpMs(peaks, 100_000L))
+        // Long.MAX_VALUE 付近でもオーバーフローせず先頭へ循環する
+        assertEquals(10_000L, DanmakuHeatmapHelper.findNextHighlightJumpMs(peaks, Long.MAX_VALUE - 500L))
+    }
+
+    @Test
+    fun `NaNやInfinityの密度値はピーク候補から除外される`() {
+        val density = FloatArray(10) { 0.1f }
+        density[2] = Float.NaN
+        density[5] = Float.POSITIVE_INFINITY
+        density[7] = Float.NEGATIVE_INFINITY
+        density[8] = 0.8f
+
+        val peaks = DanmakuHeatmapHelper.extractHighlightPeaks(density, 100_000L)
+        assertEquals(listOf(8), peaks.map { it.bucketIndex })
+    }
+
+    @Test
+    fun `NGフィルタ適用後のコメントでヒートマップ密度とピークが算出される`() {
+        val ngSpam = List(10) { i ->
+            CommentItem(id = "ng_$i", no = i.toLong(), vposMs = 5_000L, body = "荒らしワード", userId = "spam")
+        }
+        val valid = List(3) { i ->
+            CommentItem(id = "ok_$i", no = 100L + i, vposMs = 50_000L, body = "草", userId = "u$i")
+        }
+        val ngConfig = CommentNgConfig(ngWords = listOf("荒らしワード"))
+        val filtered = CommentNgFilter.filter(ngSpam + valid, ngConfig)
+        val density = DanmakuHeatmapHelper.calculateHeatmapDensity(filtered, 60_000L)
+        val peaks = DanmakuHeatmapHelper.extractHighlightPeaks(density, 60_000L)
+
+        assertEquals(1, peaks.size)
+        assertTrue("NG 除外後のピークは 50s 付近になること: ${peaks[0].peakPositionMs}", peaks[0].peakPositionMs in 45_000L..55_000L)
     }
 }

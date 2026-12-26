@@ -122,7 +122,7 @@ class SharedEnginePlaybackSwitchTest {
         assertEquals(ACTIVE_BOTH, bridge.availability.value)
         assertEquals("sm2", engine.lastPreparedVideoId)
 
-        // ショート開始: 退避・Bridge クリア・stop・repeatOne=true・prepare(ss1)
+        // ショート開始: 退避・Bridge クリア・stop・repeatOne=true・speed=1.0f・prepare(ss1)
         shortsVm.openShortById("ss1", context = null)
         withContext(Dispatchers.Default) {
             withTimeout(WAIT_TIMEOUT_MS) {
@@ -133,6 +133,7 @@ class SharedEnginePlaybackSwitchTest {
         }
         assertEquals(QueueSkipAvailability(), bridge.availability.value)
         assertTrue(engine.isRepeatOne)
+        assertEquals(1.0f, engine.currentPlaybackSpeed)
         assertEquals("ss1", engine.lastPreparedVideoId)
 
         // ショート停止: 速度とリピートを復元して stop

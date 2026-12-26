@@ -119,11 +119,7 @@ object CommentCommandParser {
                     } else if (lower.startsWith("@")) {
                         parseDurationMs(lower)?.let { customDurationMs = it }
                     } else if (lower.startsWith("#")) {
-                        try {
-                            colorInt = parseHexColor(lower)
-                        } catch (_: Exception) {
-                            // パース失敗時は色を変更しない
-                        }
+                        parseHexColor(lower)?.let { colorInt = it }
                     }
                 }
             }
@@ -159,32 +155,30 @@ object CommentCommandParser {
     }
 
     /**
-     * "#RRGGBB", "#RGB", または "#AARRGGBB" 形式のカラーコードを ARGB Int に変換する
+     * "#RRGGBB", "#RGB", または "#AARRGGBB" 形式のカラーコードを ARGB Int に変換する。
+     * 不正な形式・符号付き HEX は null を返す。
      */
-    private fun parseHexColor(hex: String): Int {
+    private fun parseHexColor(hex: String): Int? {
         val clean = hex.removePrefix("#")
-        return try {
-            when (clean.length) {
-                3 -> {
-                    // #RGB -> #RRGGBB (不透明)
-                    val r = clean[0].toString().repeat(2).toInt(16)
-                    val g = clean[1].toString().repeat(2).toInt(16)
-                    val b = clean[2].toString().repeat(2).toInt(16)
-                    (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-                }
-                6 -> {
-                    // #RRGGBB (不透明)
-                    val rgb = clean.toInt(16)
-                    (0xFF shl 24) or rgb
-                }
-                8 -> {
-                    // #AARRGGBB
-                    clean.toLong(16).toInt()
-                }
-                else -> 0xFFFFFFFF.toInt()
+        if (clean.isEmpty() || !clean.all { it in '0'..'9' || it in 'a'..'f' }) return null
+        return when (clean.length) {
+            3 -> {
+                // #RGB -> #RRGGBB (不透明)
+                val r = clean[0].toString().repeat(2).toInt(16)
+                val g = clean[1].toString().repeat(2).toInt(16)
+                val b = clean[2].toString().repeat(2).toInt(16)
+                (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
-        } catch (_: Exception) {
-            0xFFFFFFFF.toInt()
+            6 -> {
+                // #RRGGBB (不透明)
+                val rgb = clean.toInt(16)
+                (0xFF shl 24) or rgb
+            }
+            8 -> {
+                // #AARRGGBB
+                clean.toLong(16).toInt()
+            }
+            else -> null
         }
     }
 }

@@ -53,6 +53,15 @@ class CommentCommandParserTest {
     }
 
     @Test
+    fun `不正または符号付きのHEXコマンドは先行色を維持する`() {
+        assertEquals(0xFFFF0000.toInt(), CommentCommandParser.parse(listOf("red", "#invalid")).colorInt)
+        assertEquals(0xFF00FFFF.toInt(), CommentCommandParser.parse(listOf("cyan", "#12345")).colorInt)
+        assertEquals(0xFFFF0000.toInt(), CommentCommandParser.parse(listOf("red", "#-12345")).colorInt)
+        assertEquals(0xFF00FF00.toInt(), CommentCommandParser.parse(listOf("green", "#+123456")).colorInt)
+        assertEquals(0xFFFFFF00.toInt(), CommentCommandParser.parse(listOf("yellow", "#")).colorInt)
+    }
+
+    @Test
     fun `未知のコマンドは無視して他コマンドの解釈へ影響しない`() {
         val parsed = CommentCommandParser.parse(listOf("unknown_cmd", "ue", "cyan", "custom_flag"))
         assertEquals(CommentPosition.UE, parsed.position)

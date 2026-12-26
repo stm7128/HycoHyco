@@ -100,6 +100,7 @@ fun VideoPlayerSurface(
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
     playbackStateFlow: StateFlow<PlaybackState>? = null,
+    isPortraitMode: Boolean = false,
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     val context = LocalContext.current
@@ -213,6 +214,7 @@ fun VideoPlayerSurface(
                 renderItems = danmakuItems,
                 positionProvider = { danmakuPositionMs(livePlaybackState, animPositionMs) },
                 settings = danmakuSettings,
+                isPortraitMode = isPortraitMode,
                 modifier = Modifier.fillMaxSize(),
             )
 

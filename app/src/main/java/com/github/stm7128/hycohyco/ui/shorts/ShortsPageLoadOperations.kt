@@ -70,6 +70,7 @@ internal fun ShortsViewModel.loadPageInternal(
 
     playLoadJob = scope.launch {
         playbackManager.setRepeatOne(true)
+        playbackManager.setPlaybackSpeed(1.0f)
         val cached = if (forceReload) null else getPageCache(target.contentId)
         val pageData = cached ?: fetchShortPageData(target.contentId, context, expectedSession = guard)
         if (!isSessionCurrent(guard) || activeShortGeneration != targetGeneration) return@launch

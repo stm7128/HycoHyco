@@ -83,6 +83,7 @@ fun FloatingMiniPlayer(
     modifier: Modifier = Modifier,
     isSurfaceActive: Boolean = true,
     playbackStateFlow: StateFlow<PlaybackState>? = null,
+    isPortraitMode: Boolean = false,
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     // ホストの制約は IME の余白を差し引いた後のサイズ。
@@ -179,6 +180,7 @@ fun FloatingMiniPlayer(
                 renderItems = danmakuItems,
                 positionProvider = { danmakuPositionMs(livePlaybackState, livePositionMs) },
                 settings = danmakuSettings,
+                isPortraitMode = isPortraitMode,
                 modifier = Modifier.fillMaxSize()
             )
         }

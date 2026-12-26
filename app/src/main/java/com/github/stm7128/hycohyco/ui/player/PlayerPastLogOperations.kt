@@ -49,26 +49,21 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     if (!isTargetCurrent()) return
     danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
     danmakuLayoutGeneration++
+    var needsRecompute = false
     updatePlayerUiState { current ->
         if (!isTargetCurrent()) return@updatePlayerUiState current
-        val finalRenderItems = if (current.ngConfig == ngSnapshot &&
+        val snapshotMatches = current.ngConfig == ngSnapshot &&
             !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
-        ) {
-            renderItems
-        } else {
-            DanmakuRenderPipeline.filterAndBuild(
-                rawComments = rawComments,
-                ngConfig = current.ngConfig,
-                settings = current.danmakuSettings,
-                isPortraitMode = isPortrait,
-            )
-        }
+        needsRecompute = !snapshotMatches
         current.copy(
             comments = rawComments,
-            danmakuRenderItems = finalRenderItems,
+            danmakuRenderItems = if (snapshotMatches) renderItems else current.danmakuRenderItems,
             isCommentLoading = false,
             pastLogDateLabel = pastLogDateLabel,
         )
+    }
+    if (needsRecompute && isTargetCurrent()) {
+        launchDanmakuRecompute()
     }
 }
 

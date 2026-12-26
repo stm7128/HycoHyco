@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.stm7128.hycohyco.domain.model.CommentNgFilter
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.model.PlaybackState
 import com.github.stm7128.hycohyco.player.model.durationMs
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
@@ -60,8 +62,11 @@ internal fun PlayerSheetSurfaceSlot(
     } else {
         totalMs
     }
-    val heatmapDensity = remember(uiState.comments, effectiveDurationMs) {
-        DanmakuHeatmapHelper.calculateHeatmapDensity(uiState.comments, effectiveDurationMs)
+    val filteredComments = remember(uiState.comments, uiState.ngConfig) {
+        CommentNgFilter.filter(uiState.comments, uiState.ngConfig)
+    }
+    val heatmapDensity = remember(filteredComments, effectiveDurationMs) {
+        DanmakuHeatmapHelper.calculateHeatmapDensity(filteredComments, effectiveDurationMs)
     }
     val highlightPeaks = remember(heatmapDensity, effectiveDurationMs) {
         DanmakuHeatmapHelper.extractHighlightPeaks(heatmapDensity, effectiveDurationMs)
@@ -112,6 +117,7 @@ internal fun PlayerSheetSurfaceSlot(
         hasNextInQueue = queueNav.nextVideoId != null,
         onPlayPreviousInQueue = onPlayPreviousInQueue,
         onPlayNextInQueue = onPlayNextInQueue,
+        isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(uiState.resolvedCurrentVideoId),
         modifier = modifier
     )
 }

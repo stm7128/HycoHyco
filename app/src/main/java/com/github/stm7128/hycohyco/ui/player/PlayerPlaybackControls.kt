@@ -122,10 +122,7 @@ fun PlayerViewModel.setDanmakuAreaMode(areaMode: DanmakuAreaMode) {
 fun PlayerViewModel.updateDanmakuSettings(newSettings: DanmakuDisplaySettings) {
     val prev = uiState.value.danmakuSettings
     // スライダー（不透明度）のみの連続変更時はドラッグ中の DataStore I/O 競合を防ぐためデバウンス保存する
-    val isAlphaOnlyChange = prev.isEnabled == newSettings.isEnabled &&
-        prev.scale == newSettings.scale &&
-        prev.speedScale == newSettings.speedScale &&
-        prev.areaMode == newSettings.areaMode &&
+    val isAlphaOnlyChange = prev.copy(alpha = newSettings.alpha) == newSettings &&
         prev.alpha != newSettings.alpha
     persistDanmakuSettings(newSettings, debounceMs = if (isAlphaOnlyChange) 150L else 0L)
 }
