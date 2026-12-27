@@ -50,7 +50,8 @@ internal fun CommentListFilterBar(
     isSearchExpanded: Boolean,
     onOptionChange: (CommentListFilterOption) -> Unit,
     textColor: Color,
-    secondaryColor: Color
+    secondaryColor: Color,
+    hasOwnerComments: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -74,10 +75,31 @@ internal fun CommentListFilterBar(
                 selected = option.onlyMyComments,
                 textColor = textColor,
                 secondaryColor = secondaryColor,
-                modifier = Modifier.toggleable(option.onlyMyComments, role = Role.Checkbox) {
-                    onOptionChange(option.copy(onlyMyComments = it))
+                modifier = Modifier.toggleable(option.onlyMyComments, role = Role.Checkbox) { checked ->
+                    onOptionChange(
+                        option.copy(
+                            onlyMyComments = checked,
+                            onlyOwnerComments = if (checked) false else option.onlyOwnerComments,
+                        )
+                    )
                 }
             )
+            if (hasOwnerComments) {
+                CommentFilterChip(
+                    label = "投稿者",
+                    selected = option.onlyOwnerComments,
+                    textColor = textColor,
+                    secondaryColor = secondaryColor,
+                    modifier = Modifier.toggleable(option.onlyOwnerComments, role = Role.Checkbox) { checked ->
+                        onOptionChange(
+                            option.copy(
+                                onlyOwnerComments = checked,
+                                onlyMyComments = if (checked) false else option.onlyMyComments,
+                            )
+                        )
+                    }
+                )
+            }
         }
         AnimatedVisibility(isSearchExpanded || searchText.text.isNotEmpty()) {
             CommentSearchField(searchText, textColor, secondaryColor)

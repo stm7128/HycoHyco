@@ -9,18 +9,24 @@ enum class CommentSortOrder(val label: String, internal val comparator: Comparat
 data class CommentListFilterOption(
     val sortOrder: CommentSortOrder = CommentSortOrder.VPOS_ASC,
     val searchQuery: String = "",
-    val onlyMyComments: Boolean = false
+    val onlyMyComments: Boolean = false,
+    val onlyOwnerComments: Boolean = false,
 ) {
     val isFilteringOrSorting: Boolean
-        get() = sortOrder != CommentSortOrder.VPOS_ASC || searchQuery.isNotBlank() || onlyMyComments
+        get() = sortOrder != CommentSortOrder.VPOS_ASC ||
+            searchQuery.isNotBlank() ||
+            onlyMyComments ||
+            onlyOwnerComments
 }
 
 object CommentListFilter {
     fun apply(ngFilteredComments: List<CommentItem>, option: CommentListFilterOption): List<CommentItem> {
         val query = option.searchQuery.trim()
-        val matches = if (option.onlyMyComments || query.isNotEmpty()) {
+        val matches = if (option.onlyMyComments || option.onlyOwnerComments || query.isNotEmpty()) {
             ngFilteredComments.filter {
-                (!option.onlyMyComments || it.isMyComment) && it.body.contains(query, ignoreCase = true)
+                (!option.onlyMyComments || it.isMyComment) &&
+                    (!option.onlyOwnerComments || it.fork == CommentFork.OWNER) &&
+                    it.body.contains(query, ignoreCase = true)
             }
         } else {
             ngFilteredComments

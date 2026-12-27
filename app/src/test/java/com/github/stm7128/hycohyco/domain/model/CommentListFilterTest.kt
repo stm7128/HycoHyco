@@ -49,8 +49,29 @@ class CommentListFilterTest {
         assertTrue(canAutoScrollComments(CommentListFilterOption(searchQuery = "　 ")))
         assertFalse(canAutoScrollComments(CommentListFilterOption(searchQuery = "検索")))
         assertFalse(canAutoScrollComments(CommentListFilterOption(onlyMyComments = true)))
+        assertFalse(canAutoScrollComments(CommentListFilterOption(onlyOwnerComments = true)))
         assertFalse(canAutoScrollComments(CommentListFilterOption(sortOrder = CommentSortOrder.NICORU_DESC)))
         assertFalse(canAutoScrollComments(CommentListFilterOption(sortOrder = CommentSortOrder.NO_DESC)))
+    }
+
+    @Test
+    fun `投稿者コメント絞り込みは検索語とソート順と併用できisFilteringOrSortingがtrueになる`() {
+        val comments = listOf(
+            comment("通常", 1, 100, "解説ABC", 10, fork = CommentFork.MAIN),
+            comment("投コメ1", 2, 300, "解説abc 前半", 2, fork = CommentFork.OWNER),
+            comment("投コメ2", 3, 200, "解説ABC 後半", 7, fork = CommentFork.OWNER),
+            comment("投コメ別", 4, 400, "関係なし", 9, fork = CommentFork.OWNER),
+            comment("かんたん", 5, 150, "ABC", 5, fork = CommentFork.EASY),
+        )
+        val option = CommentListFilterOption(
+            sortOrder = CommentSortOrder.NICORU_DESC,
+            searchQuery = " abc ",
+            onlyOwnerComments = true,
+        )
+        assertTrue(option.isFilteringOrSorting)
+        assertFalse(canAutoScrollComments(option))
+        assertEquals(listOf("投コメ2", "投コメ1"), CommentListFilter.apply(comments, option).map { it.id })
+        assertEquals(listOf("投コメ2", "投コメ1", "投コメ別"), CommentListFilter.apply(comments, CommentListFilterOption(onlyOwnerComments = true)).map { it.id })
     }
 
     @Test
@@ -72,6 +93,7 @@ class CommentListFilterTest {
         vposMs: Long,
         body: String = "本文",
         nicoru: Int = 0,
-        mine: Boolean = false
-    ): CommentItem = CommentItem(id, no, vposMs, body, nicoruCount = nicoru, isMyComment = mine)
+        mine: Boolean = false,
+        fork: CommentFork = CommentFork.MAIN,
+    ): CommentItem = CommentItem(id, no, vposMs, body, nicoruCount = nicoru, isMyComment = mine, fork = fork)
 }

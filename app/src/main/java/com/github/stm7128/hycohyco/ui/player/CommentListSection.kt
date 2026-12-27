@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentItem
 import com.github.stm7128.hycohyco.domain.model.CommentListFilter
 import com.github.stm7128.hycohyco.domain.model.CommentListFilterOption
@@ -97,6 +98,14 @@ fun CommentListSection(
     val query = searchText.text.toString()
     val filterOption = remember(selection, query) { selection.copy(searchQuery = query) }
     val ngFilteredComments = remember(comments, ngConfig) { CommentNgFilter.filter(comments, ngConfig) }
+    val hasOwnerComments = remember(ngFilteredComments) {
+        ngFilteredComments.any { it.fork == CommentFork.OWNER }
+    }
+    LaunchedEffect(hasOwnerComments) {
+        if (!hasOwnerComments && selection.onlyOwnerComments) {
+            selection = selection.copy(onlyOwnerComments = false)
+        }
+    }
     val displayComments = remember(ngFilteredComments, filterOption) {
         CommentListFilter.apply(ngFilteredComments, filterOption)
     }
@@ -181,7 +190,7 @@ fun CommentListSection(
                 isSearchActive = isSearchExpanded || filterOption.searchQuery.isNotEmpty(),
                 onToggleSearch = { isSearchExpanded = !isSearchExpanded }
             )
-            CommentListFilterBar(selection, searchText, isSearchExpanded, { selection = it }, textColor, secondaryColor)
+            CommentListFilterBar(selection, searchText, isSearchExpanded, { selection = it }, textColor, secondaryColor, hasOwnerComments)
             CommentListHighlightRow(highlightPeaks, onSeekTo, textColor, secondaryColor)
             CommentListPastLogBanner(pastLogDateLabel, onResetToLatestComments)
             AnimatedVisibility(visible = isSettingsExpanded) {
