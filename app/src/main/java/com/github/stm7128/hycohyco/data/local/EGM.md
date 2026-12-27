@@ -9,6 +9,9 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 - `[AuthStoreMigration.kt:AuthStoreMigration]`: 旧一般設定 DataStore（`hycohyco_preferences`）から認証用 5 キー（`auth_*`）のみを暗号化専用ストアへ片道移行し、暗号化完了確定後に旧 5 キーのみ削除する `DataMigration<Preferences>`。
 - `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`: `ngConfig: Flow<CommentNgConfig>`, `saveNgConfig()`, `addNgUserId()`, `addNgWord()` を提供する。
 - `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`: `gestureMode`, `autoplayEnabled`, `doubleTapSeekSeconds`, `useNicovideoGay`, `defaultQualityWifi`, `defaultQualityCellular`, `coexistAudio`, `autoEnterPip`, `showShortsBottomTab`, `isResumePlaybackEnabled`, `danmakuSettings` の各 `Flow` および対応する `set*()` メソッドを提供する。
+- `[DanmakuFontPreferencesDataSource.kt:DanmakuFontPreferencesDataSource]`: `config: Flow<DanmakuFontConfig>`、`setMode()`、`setCustomFileName()`、`clearCustomFileName()` を共有 `hycohyco_preferences` DataStore 上で提供する（バックアップ JSON 対象外）。
+- `[DanmakuFontStorage.kt:DanmakuFontStorage]`: `filesDir/danmaku_fonts/noto/`・`custom/` の保存、SFNT マジックヘッダー＆`Typeface.createFromFile` 検証、単一/一括アトミック置換、上限 30 MB・拡張子（`.ttf`/`.otf`/`.ttc`）検証付き SAF 取込、容量集計、削除、`.tmp` 掃除を提供する。
+- `[DanmakuFontDownloader.kt:DanmakuFontDownloader]`: 公式 `notofonts/noto-cjk`（`raw.githubusercontent.com` HTTPS 固定・単一ファイル上限 25 MB）から 3 ファイルを Ktor で進捗通知付き取得し、全件検証後に一括置換する。キャンセル・失敗時は `.tmp` を削除し、`deleteNotoPackAndFallbackIfNeeded()` は `NOTO_COMPAT` 選択時に自動で `SYSTEM` へ戻す。
 - `[AppUpdatePreferencesDataSource.kt:AppUpdatePreferencesDataSource]`: `auto_check_updates_enabled`・`update_check_interval`・`last_update_check_epoch_ms`・`ignored_update_tag`・`update_install_method` の `AppUpdatePreferencesState` を管理する。
 - `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `themeSettings: Flow<ThemeSettings>`, `themeSettingsStrict: Flow<ThemeSettings>`, `homeTabLayout: Flow<HomeTabLayout>`, `setThemeMode()`, `setDarkThemeConfig()`, `setDynamicColor()`, `setAmoledBlack()`, `setBlurEnabled()`, `completeFirstLaunch()`, `setDefaultHomeMode()`, `loadHomeTabLayout()`, `saveHomeTabLayout()` を提供する。
 - `[StorageCacheManager.kt:StorageCacheManager]`: IO 上で内部・外部の一時キャッシュ容量とオフライン保存合計を取得し、キャッシュ領域と指定のメモリキャッシュを削除する。ファイル走査時はリンクをたどらず、キャッシュルートディレクトリを保持する。
@@ -25,6 +28,7 @@ Jetpack DataStore（Preferences）を用いたログインセッション・NG�
 
 ## Side Effects
 - `[AuthPreferencesDataSource.kt:AuthPreferencesDataSource]`, `[AuthStoreMigration.kt:AuthStoreMigration]`, `[NgPreferencesDataSource.kt:NgPreferencesDataSource]`, `[PlayerPreferencesDataSource.kt:PlayerPreferencesDataSource]`, `[ThemePreferencesDataSource.kt:ThemePreferencesDataSource]`: `dataStore.edit` により暗号化認証 DataStore（`hycohyco_auth`）および一般設定 DataStore（`hycohyco_preferences`）へ設定・セッション値を永続化・削除する。両ストアは `backup_rules.xml` / `data_extraction_rules.xml` でバックアップと端末間転送から除外する。`[AndroidKeystoreSessionCipher]` は初回暗号化時に Android Keystore 鍵（`hycohyco_auth_session_v1`）を生成する。
+- `[DanmakuFontStorage.kt:DanmakuFontStorage]`, `[DanmakuFontDownloader.kt:DanmakuFontDownloader]`, `[DanmakuFontPreferencesDataSource.kt:DanmakuFontPreferencesDataSource]`: 端末内 `filesDir/danmaku_fonts/` へのフォントファイル読み書き・削除、HTTPS 固定の公式 `notofonts/noto-cjk` ダウンロード、および `hycohyco_preferences` へのモード・カスタム表示名保存を行う。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

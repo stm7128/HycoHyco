@@ -122,6 +122,9 @@
 | `data/local/AuthStoreMigration.kt` | 旧 `hycohyco_preferences` から認証 5 キーのみを暗号化専用ストアへ片道移行する `DataMigration` |
 | `data/local/NgPreferencesDataSource.kt` | コメント NG 設定（NG スコア閾値・NG ワード・正規表現・NG ユーザー ID・184 非表示）を DataStore で永続化 |
 | `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
+| `data/local/DanmakuFontPreferencesDataSource.kt` | 弾幕互換フォントモード・カスタム 3 スロットの表示用ファイル名を DataStore で永続化 |
+| `data/local/DanmakuFontStorage.kt` | `filesDir/danmaku_fonts/` 配下の Noto/カスタムフォント保存・形式検証・容量集計・SAF 取込・削除 |
+| `data/local/DanmakuFontDownloader.kt` | Ktor で公式 `notofonts/noto-cjk` の 3 ファイルを上限 25 MB・進捗通知・一括検証置換・キャンセル掃除付きで取得 |
 | `data/local/AppUpdatePreferencesDataSource.kt` | 起動時アップデート確認 ON/OFF・最終確認時刻・スキップ対象タグ・適用方式 (`AppInstallMethod`) を DataStore で永続化 |
 | `data/local/ThemePreferencesDataSource.kt` | アプリテーマ（HyperOS / Material You）・ダークモード・Dynamic Color・AMOLED・初期ホームタブを DataStore で永続化 |
 | `data/local/db/HycoDatabaseHelper.kt` | 視聴履歴・ローカルプレイリスト・検索履歴を管理する SQLite ヘルパー。検索履歴はピン留め優先の日時降順で、画面には最大 30 件、バックアップには全件を返す |
@@ -232,6 +235,7 @@
 | `CommentNgRule.kt` | NG 判定設定 `CommentNgConfig` と高速フィルターエンジン `CommentNgFilter` |
 | `ContentTree.kt` | コンテンツツリー（親作品・子作品）アイテム `ContentTreeItem` および `ContentTreeRelatives` モデル |
 | `DanmakuSettings.kt` | 弾幕表示領域モード（`DanmakuAreaMode`）、カスタマイズ設定、範囲定数および正規化ヘルパー（`normalizeDanmakuAlpha` 等） |
+| `DanmakuFontSettings.kt` | コメント互換フォントモード・スロット・設定・パック状態・検証/容量整形ルール・案内文言定数（純粋 Kotlin） |
 | `DownloadDeleteModels.kt` | 予約単位削除の対象モデル (`DownloadDeleteTarget`)・判定結果 (`DownloadDeleteOutcome`)・集計結果 (`BatchDownloadDeleteResult`) |
 | `DownloadEnqueueResult.kt` | オフライン保存予約結果（5 状態シールド型）と共通通知メッセージ整形 |
 | `DownloadStatus.kt` | オフライン保存ステータス Enum（待機・DL 中・完了・失敗等） |
@@ -316,6 +320,7 @@
 | `danmaku/DanmakuConfig.kt` | 16:9 (`683×384`) / 9:16 仮想キャンバス座標系・公式基準行高/臨界改行・スクロール/猶予時間定数 |
 | `danmaku/DanmakuScaleMetrics.kt` | 文字倍率・速度倍率の正規化、臨界改行縮小・`ender`/`full` 幅上限、`@秒数` 表示時間計算ヘルパー |
 | `danmaku/DanmakuTextMeasurer.kt` | Android `Paint.measureText` によるスレッド安全な実フォント幅計測ファクトリ |
+| `danmaku/DanmakuFontRegistry.kt` | 弾幕描画・計測で共有する `Typeface` スナップショットと `revision: StateFlow<Long>` レジストリ |
 | `danmaku/DanmakuCollisionPlacer.kt` | `NAKA` 連続 Y 空き探索（追い越し回避）および固定 `UE`/`SHITA`（`200ms` 終了猶予）衝突判定ヘルパー |
 | `danmaku/DanmakuRenderItem.kt` | 事前計算済み弾幕アイテムおよび適用済み倍率を考慮した時刻・倍速別仮想 X 座標計算ロジック |
 | `danmaku/DanmakuLayoutEngine.kt` | `isInvisible` 除外・安定整列・寸法計算・`DanmakuCollisionPlacer` 呼び出し・描画レイヤー順整列エンジン |
@@ -679,7 +684,10 @@
 | `ui/settings/HomeTabEditorRow.kt` | ドラッグハンドル・上下ボタン・表示スイッチ・起動先表示・狭幅折り返しを備えるタブ行 UI |
 | `ui/settings/HomeTabEditorControls.kt` | タブ行の縦ドラッグハンドル・上下/スイッチ操作部・読込/エラーフッター部品 |
 | `ui/settings/HomeTabEditorSheet.kt` | 編集下書きの保存/破棄・起動先変更予告・自動スクロールを備えた編集ボトムシート |
-| `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域・上限/固定・プレビュー導線セクション |
+| `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域・上限/固定・フォント互換性・プレビュー導線セクション |
+| `ui/settings/SettingsDanmakuFontViewModel.kt` | コメント互換フォント設定シートのモード切替・Noto パック取得/削除・SAF カスタム取込/クリア ViewModel |
+| `ui/settings/SettingsDanmakuFontSheet.kt` | AOSP 標準端末向け案内・モード選択・削除確認・ライセンス表記を備えた互換フォント設定ボトムシート |
+| `ui/settings/SettingsDanmakuFontCards.kt` | Noto パック状態/進捗カードとカスタムフォント 3 スロット選択/クリアカード |
 | `ui/settings/DanmakuPreviewModels.kt` | コメントアート・弾幕プレビュー用の純粋 Kotlin モデル・変換ビルダー・標準 4 プリセット定義 |
 | `ui/settings/SettingsDanmakuPreviewSheet.kt` | 通常再生と同一描画経路・16:9/9:16 切替・背景色・設定比較・ループ再生を備えたプレビューボトムシート |
 | `ui/settings/SettingsDanmakuPreviewEditor.kt` | プレビュー用の複数行本文・コマンド・開始時刻入力フォームおよびエントリ一覧エディタ |
@@ -700,7 +708,7 @@
 | `ui/settings/SettingsUpdateSection.kt` | アップデート確認（自動確認 ON/OFF・間隔・適用方式・手動確認・更新履歴入口・Debug 表示）セクション |
 | `ui/settings/search/SettingsSearchTarget.kt` | 設定検索の安定カテゴリ ID・項目 ID・条件区分・移動先ターゲット型定義 |
 | `ui/settings/SettingsPlaybackStatsEntry.kt` | 設定画面先頭（アカウント直下）の視聴統計入口カードとステートレス `SettingsPlaybackStatsEntryContent` |
-| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本57項目の静的検索カタログと表示名参照 API |
+| `ui/settings/search/SettingsCatalog.kt` | 14カテゴリ・基本58項目の静的検索カタログと表示名参照 API |
 | `ui/settings/search/SettingsCatalogCoreEntries.kt` | 設定カタログ前半（アカウント〜共有設定）の静的項目定義 |
 | `ui/settings/search/SettingsCatalogSystemEntries.kt` | 設定カタログ後半（視聴履歴同期〜サポート）の静的項目定義 |
 | `ui/settings/search/SettingsSearchAvailability.kt` | テーマ・OS・ログイン・同期状態に応じた検索結果の移動先・案内解決 |
