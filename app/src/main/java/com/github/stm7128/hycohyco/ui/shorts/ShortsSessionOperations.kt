@@ -2,9 +2,11 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import com.github.stm7128.hycohyco.ui.player.CommentDraft
 import com.github.stm7128.hycohyco.ui.player.resolveCommentAccountKey
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -75,6 +77,10 @@ internal fun ShortsViewModel.observeShortsPreferencesAndLibrary() {
             updateUiState { it.copy(downloadsByVideoId = downloads.associateBy { item -> item.videoId }) }
         }
         ?.launchIn(scope)
+    DanmakuFontRegistry.revision
+        .drop(1)
+        .onEach { recomputeActiveDanmakuLayout() }
+        .launchIn(scope)
 }
 
 internal fun ShortsViewModel.resetSessionBoundState(

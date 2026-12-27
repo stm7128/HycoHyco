@@ -172,6 +172,12 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
         aliases = listOf("ue", "shita", "固定", "字幕", "上", "下"),
     ),
     catalogEntry(
+        id = SettingId.DANMAKU_FONT,
+        category = SettingsCategoryId.DANMAKU,
+        title = "コメントフォント（互換性）",
+        aliases = listOf("フォント", "Noto", "明朝", "CA", "職人コメント", "互換性", "カスタムフォント", "ゴシック"),
+    ),
+    catalogEntry(
         id = SettingId.DANMAKU_PREVIEW,
         category = SettingsCategoryId.DANMAKU,
         title = "コメントアート・弾幕プレビュー",

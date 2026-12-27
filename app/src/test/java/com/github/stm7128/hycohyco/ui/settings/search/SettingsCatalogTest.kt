@@ -15,7 +15,7 @@ class SettingsCatalogTest {
     @Test
     fun allSettingIdsAreUniqueAndCoverEveryEnumValue() {
         val ids = SettingsCatalog.entries.map { it.id }
-        assertEquals(57, ids.size)
+        assertEquals(58, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertEquals(SettingId.entries.toSet(), ids.toSet())
     }
@@ -134,6 +134,27 @@ class SettingsCatalogTest {
         assertTrue(caTargets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)))
 
         assertEquals(SettingsCategoryId.DANMAKU, SettingsCatalog.entryOf(SettingId.DANMAKU_PREVIEW).categoryId)
+    }
+
+    @Test
+    fun danmakuFontEntryIsRegisteredAndSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+
+        val fontEntry = SettingsCatalog.entryOf(SettingId.DANMAKU_FONT)
+        assertEquals(SettingsCategoryId.DANMAKU, fontEntry.categoryId)
+        assertEquals("コメントフォント（互換性）", fontEntry.title)
+        listOf("フォント", "Noto", "明朝", "CA", "職人コメント", "互換性").forEach { query ->
+            val targets = matcher.search(query, context).map { it.target }
+            assertTrue("キーワード「$query」で DANMAKU_FONT がヒットすること", targets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_FONT)))
+        }
     }
 
     @Test

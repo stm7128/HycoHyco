@@ -1,16 +1,17 @@
 package com.github.stm7128.hycohyco.player.danmaku
 
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.preferredFrameRate
 import androidx.core.graphics.withSave
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.CommentFork
 import com.github.stm7128.hycohyco.domain.model.CommentPosition
@@ -41,11 +42,12 @@ fun DanmakuCanvas(
         return
     }
 
-    // 描画ループ外で Typeface および Paint オブジェクトを事前生成し、毎フレームの Typeface.create() 生成負荷を完全根絶
-    // 公式ウェイト準拠: DEFONT=SANS_SERIF 太字, GOTHIC=SANS_SERIF 通常, MINCHO=SERIF 通常
-    val typefaceDefont = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
-    val typefaceGothic = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) }
-    val typefaceMincho = remember { Typeface.create(Typeface.SERIF, Typeface.NORMAL) }
+    // 描画ループ外で Typeface および Paint オブジェクトを事前生成し、毎フレームの生成負荷を完全根絶
+    // DanmakuFontRegistry の revision 変化時のみ再解決する
+    val fontRevision by DanmakuFontRegistry.revision.collectAsStateWithLifecycle()
+    val typefaceDefont = remember(fontRevision) { DanmakuFontRegistry.resolveTypeface(CommentFont.DEFONT) }
+    val typefaceGothic = remember(fontRevision) { DanmakuFontRegistry.resolveTypeface(CommentFont.GOTHIC) }
+    val typefaceMincho = remember(fontRevision) { DanmakuFontRegistry.resolveTypeface(CommentFont.MINCHO) }
 
     val fillPaint = remember(typefaceDefont) {
         Paint().apply {

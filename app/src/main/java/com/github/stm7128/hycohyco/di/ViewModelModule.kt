@@ -7,6 +7,7 @@ import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
+import com.github.stm7128.hycohyco.ui.settings.SettingsDanmakuFontViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsViewModel
@@ -97,6 +98,14 @@ val viewModelModule = module {
     viewModel {
         SettingsCrashDiagnosticsViewModel(
             controller = get(),
+        )
+    }
+
+    viewModel {
+        SettingsDanmakuFontViewModel(
+            preferences = get(),
+            storage = get(),
+            downloader = get(),
         )
     }
 

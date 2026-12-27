@@ -32,6 +32,7 @@ import com.github.stm7128.hycohyco.ui.player.PlayerViewModel
 import com.github.stm7128.hycohyco.ui.search.SearchViewModel
 import com.github.stm7128.hycohyco.ui.settings.HomeTabEditorViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsCrashDiagnosticsViewModel
+import com.github.stm7128.hycohyco.ui.settings.SettingsDanmakuFontViewModel
 import com.github.stm7128.hycohyco.ui.settings.SettingsWatchHistorySyncViewModel
 import com.github.stm7128.hycohyco.ui.shorts.ShortsViewModel
 import com.github.stm7128.hycohyco.ui.stats.PlaybackStatsViewModel
@@ -100,6 +101,7 @@ class KoinModulesVerificationTest {
             DownloadRepository::class, InteractionRepository::class, VideoRepository::class,
             AppUpdateRepository::class, WatchHistorySyncRepository::class, WatchHistorySyncScheduler::class,
             SessionCipher::class, CrashDiagnosticsStore::class, CrashDiagnosticsController::class,
+            DanmakuFontPreferencesDataSource::class, DanmakuFontStorage::class, DanmakuFontDownloader::class,
         ).forEach { requireDef(it, Kind.Singleton) }
 
         requireDef(CoroutineScope::class, Kind.Singleton, qualifierName = "applicationIoScope")
@@ -114,7 +116,8 @@ class KoinModulesVerificationTest {
         listOf(
             MainViewModel::class, PlayerViewModel::class, SearchViewModel::class, HomeViewModel::class,
             LibraryViewModel::class, SettingsWatchHistorySyncViewModel::class,
-            HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class, ShortsViewModel::class,
+            HomeTabEditorViewModel::class, SettingsCrashDiagnosticsViewModel::class,
+            SettingsDanmakuFontViewModel::class, ShortsViewModel::class,
             PlaybackStatsViewModel::class,
         ).forEach { requireDef(it, Kind.Factory) }
     }

@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuAreaMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.common.DanmakuSettingsOptions
@@ -21,6 +23,7 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsCategoryId
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * メイン設定画面用の弾幕表示カスタマイズセクション
@@ -29,11 +32,15 @@ import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 fun SettingsDanmakuSection(
     danmakuSettings: DanmakuDisplaySettings,
     onUpdateDanmakuSettings: (DanmakuDisplaySettings) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    danmakuFontViewModel: SettingsDanmakuFontViewModel = koinViewModel(),
 ) {
+    val context = LocalContext.current
+    val fontUiState by danmakuFontViewModel.uiState.collectAsStateWithLifecycle()
     var alphaDraft by remember(danmakuSettings.alpha) { mutableFloatStateOf(danmakuSettings.alpha) }
     var isPreviewSheetVisible by remember { mutableStateOf(false) }
     val previewOverlayTag = remember { Any() }
+    val fontOverlayTag = remember { Any() }
     val fontScaleIndex = resolveFloatOptionIndex(
         currentValue = danmakuSettings.scale,
         options = DanmakuSettingsOptions.FONT_SCALE_VALUES
@@ -134,12 +141,33 @@ fun SettingsDanmakuSection(
         )
 
         HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.DANMAKU_FONT),
+            summary = fontUiState.preferenceSummary,
+            onClick = danmakuFontViewModel::openSheet,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_FONT)),
+        )
+
+        HycoArrowPreference(
             title = SettingsCatalog.titleOf(SettingId.DANMAKU_PREVIEW),
             summary = "現在の設定や標準設定でコメントアート・コマンドの表示を確認します",
             onClick = { isPreviewSheetVisible = true },
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.DANMAKU_PREVIEW)),
         )
     }
+
+    SettingsDanmakuFontSheet(
+        uiState = fontUiState,
+        overlayTag = fontOverlayTag,
+        onDismissRequest = danmakuFontViewModel::dismissSheet,
+        onSelectMode = danmakuFontViewModel::selectMode,
+        onStartDownload = danmakuFontViewModel::startNotoDownload,
+        onCancelDownload = danmakuFontViewModel::cancelNotoDownload,
+        onRequestDeletePack = danmakuFontViewModel::requestDeleteNotoPack,
+        onConfirmDeletePack = danmakuFontViewModel::confirmDeleteNotoPack,
+        onDismissDeletePack = danmakuFontViewModel::dismissDeleteNotoPack,
+        onImportCustomFont = { uri, slot -> danmakuFontViewModel.importCustomFont(context, uri, slot) },
+        onClearCustomFont = danmakuFontViewModel::clearCustomFont,
+    )
 
     SettingsDanmakuPreviewSheet(
         visible = isPreviewSheetVisible,

@@ -4,8 +4,10 @@ import com.github.stm7128.hycohyco.domain.model.VideoTag
 import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -75,6 +77,15 @@ internal fun PlayerViewModel.observePlayerPreferences() {
     }?.launchIn(scope)
     sleepTimerManager?.currentMode?.onEach { mode -> updatePlayerUiState { it.copy(sleepTimerMode = mode) } }?.launchIn(scope)
     sleepTimerManager?.remainingSeconds?.onEach { sec -> updatePlayerUiState { it.copy(sleepTimerRemainingSeconds = sec) } }?.launchIn(scope)
+    DanmakuFontRegistry.revision
+        .drop(1)
+        .onEach {
+            launchDanmakuRecompute(
+                targetNgConfig = uiState.value.ngConfig,
+                targetSettings = uiState.value.danmakuSettings,
+            )
+        }
+        .launchIn(scope)
 }
 
 private fun PlayerViewModel.resetSessionBoundState(
