@@ -7,8 +7,9 @@
 ## 座標系・寸法・コマンド
 
 - [DanmakuConfig](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuConfig.kt) の基準では 16:9 仮想画面は `683×384`（公式 Web プレイヤー `nvpc_next` 準拠）、9:16 縦型ショートは `360×640`（公式 `nvpc_next` `isShort = true` 準拠・基準移動幅 `PORTRAIT_BASE_WIDTH = 480`・`G_` 一次式）。固定コメント（`UE`/`SHITA`）の横幅上限は 16:9 で通常 `512` / `full` 指定時 `683`、縦型は通常 `338.4`（幅の 94%） / `full` 指定時 `360`（画面全幅 100%）。
-- [DanmakuScaleMetrics](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuScaleMetrics.kt) が表示領域・倍率・臨界改行縮小（`big >= 3` / `medium >= 5` / `small >= 7` 行）・横幅超過縮小・最小フォントサイズ保護（`10.0f`）を 16:9 と縦型ショートの双方へ一貫適用する。`ender` 指定時は臨界改行縮小を無効化する。縦型ショートの上下セーフエリア（上部 `52.0f`・下部 `0.72` 比率）はスマホ UI 回避のため維持する。
-- 文字幅は [DanmakuTextMeasurer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuTextMeasurer.kt) の `Paint.measureText` で実測し、JVM テストや未指定時は既定の推定関数（全角 `1.0em` / 半角 `0.55em`）へフォールバックする。
+- [DanmakuScaleMetrics](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuScaleMetrics.kt) が表示領域・倍率・臨界改行縮小（`big >= 3` / `medium >= 5` / `small >= 7` 行）・固定コメント横幅超過オートフィット・臨界改行＋横幅超過時の公式 `d` 補正（二重縮小せず元サイズへ縮小率を掛け直す）・公式 `measureHeight` 総高さ（`lines.size > 1` は `lineHeight * (lines.size - 1) + charSize`、単行は `charSize`）・最小安全下限（`1.0f`、旧 `10.0f` 強制拡大および 95% 高さ縮小は撤廃）を 16:9 と縦型ショートの双方へ一貫適用する。`ender` 指定時は臨界改行縮小を無効化する。縦型ショートの上下セーフエリア（上部 `52.0f`・下部 `0.72` 比率）はスマホ UI 回避のため維持する。
+- [DanmakuLayoutEngine](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutEngine.kt) は本文行生成時にタブ文字 `\t` を `\u2003\u2003`（全角 em スペース 2 文字）へ正規化し、幅計測と描画の双方へ一貫反映する。
+- 文字幅は [DanmakuTextMeasurer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuTextMeasurer.kt) の `Paint.measureText` で実測し、JVM テストや未指定時は既定の推定関数（全角 `1.0em` / 半角 `0.55em`）へフォールバックする。フォントウェイトは計測・描画とも公式準拠（`defont`=`SANS_SERIF` 太字、`gothic`=`SANS_SERIF` 通常、`mincho`=`SERIF` 通常）で一致させる。
 - `invisible` 指定のコメントはレイアウト時に除外され、描画アイテムを生成しない。
 
 ## 時間軸とソート順
@@ -20,23 +21,22 @@
 
 ## 連続 Y 衝突判定と再描画
 
-1. [DanmakuCollisionPlacer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCollisionPlacer.kt) の `assignContinuousNakaY` は公式 `getStagingY` に準拠し、アクティブな先行 `NAKA` 占有区間リストに対して `usableTop` から連続 Y 空き探索を行う（Y 重複 `ε = 1e-4f`、X 追い越し判定 `occ.tailEnterMs > startMs || occ.endMs > selfHeadLeaveScreenMs`、期限切れ `occ.endMs <= startMs` をインプレース除去）。縦型ショート時は公式基準幅 `480`（`moveStartX = 420` → `-60 - textWidth`）を `virtualWidth` として渡し、実移動速度と追い越し判定を一致させる。満杯時は最速解消（`minBy { it.tailEnterMs }`）区間へ決定論的フォールバックし、`[usableTop, usableBottom - totalHeight]` へクランプする。
+1. [DanmakuCollisionPlacer](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCollisionPlacer.kt) の `assignContinuousNakaY` は公式 `getStagingY` に準拠し、画面高超過（`totalHeight >= usableHeight`）時は上下中央（`usableTop - (totalHeight - usableHeight) / 2f`）を返す。通常時はアクティブな先行 `NAKA` 占有区間リストに対して `usableTop` から連続 Y 空き探索を行う（Y 重複 `ε = 1e-4f`、X 追い越し判定 `occ.tailEnterMs > startMs || occ.endMs > selfHeadLeaveScreenMs`、期限切れ `occ.endMs <= startMs` をインプレース除去）。縦型ショート時は公式基準幅 `480`（`moveStartX = 420` → `-60 - textWidth`）を `virtualWidth` として渡し、実移動速度と追い越し判定を一致させる。満杯時は最速解消（`minBy { it.tailEnterMs }`）区間へ決定論的フォールバックし、`[usableTop, usableBottom - totalHeight]` へクランプする。
 2. [DanmakuRenderItem](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuRenderItem.kt) の X 座標計算には `moveStartX` / `moveTravelWidth`（16:9 は `683` / `683`、縦型は `420` / `480`）と配置時の `appliedSpeedScale` を用いる。設定変更後、再配置前のフレームで新しい倍率を重ねない。
-3. 固定コメント（`UE`/`SHITA`）は上と下で別々の連続 Y 占有区間を管理する。期限切れ（`occ.endMs <= startMs`）を除去したうえで、残存時間が `FIXED_REUSE_GRACE_MS`（`200ms`）以下の先行コメントは衝突とみなさず同じ位置を再利用可能にする。上と下の相互交差は許容する。満杯時は終了の早い区間に統合するため、重なり得る。
-4. 描画時は仮想座標を等比変換し、再利用する `Paint.FontMetrics` で基準線を補正する。縁取り幅と行高は別に決める。自コメント枠は実際に適用した文字倍率も確認する。
+3. 固定コメント（`UE`/`SHITA`）は上と下で別々の連続 Y 占有区間を管理する。画面高超過（`totalHeight >= usableHeight`）時は公式 `getStagingY` 準拠で `UE`=`usableTop`、`SHITA`=`usableBottom - totalHeight` を返す。通常時は期限切れ（`occ.endMs <= startMs`）を除去したうえで、残存時間が `FIXED_REUSE_GRACE_MS`（`200ms`）以下の先行コメントは衝突とみなさず同じ位置を再利用可能にする。上と下の相互交差は許容する。満杯時は終了の早い区間に統合するため、重なり得る。
+4. 描画時は仮想座標を等比変換し、再利用する `Paint.FontMetrics` と `charSize`（`fontSize / 0.8f`）基準で各行の基準線を補正する。縁取り幅と行高は別に決める。自コメント枠は `totalHeight` と実際に適用した文字倍率に連動させる。
 
 ## 再現できる範囲と残る差異
 
 ### 再現できる範囲
-- 16:9 仮想座標 `683×384`（通常幅 `512` / `full` `683`）、9:16 縦型ショート仮想座標 `360×640`（公式 `isShort = true` `G_` 一次式、基準移動幅 `480` の移動軌跡 `420 → -60 - textWidth`、表示時間 `5000ms` / `4000ms`、固定幅上限通常 `338.4` / `full` `360`）、公式一次式による行高・臨界改行縮小・`ender` による無効化。
-- `invisible` 除外、`@秒数` 表示時間延長、動的二分探索窓、同一 `vposMs`・`no` 昇順の段組み、連続 Y 衝突判定（`NAKA` 追い越し回避・固定 `200ms` 終了猶予）、描画レイヤー順整列。
+- 16:9 仮想座標 `683×384`（通常幅 `512` / `full` `683`）、9:16 縦型ショート仮想座標 `360×640`（公式 `isShort = true` `G_` 一次式、基準移動幅 `480` の移動軌跡 `420 → -60 - textWidth`、表示時間 `5000ms` / `4000ms`、固定幅上限通常 `338.4` / `full` `360`）、公式一次式による行高・臨界改行縮小・`ender` による無効化・臨界改行＋横幅超過時の公式 `d` 補正・`measureHeight` 総高さ・極小フォント維持（下限 `1.0f` のみ）・タブ文字の `\u2003\u2003` 置換・画面高超過時の `UE`/`SHITA`/`NAKA` Y 配置。
+- `invisible` 除外、`@秒数` 表示時間延長、動的二分探索窓、同一 `vposMs`・`no` 昇順の段組み、連続 Y 衝突判定（`NAKA` 追い越し回避・固定 `200ms` 終了猶予）、描画レイヤー順整列、公式ウェイト準拠（`defont`=太字 / `gothic`・`mincho`=通常）。
 
 ### 残る差異（仕様上の割り切り）
-1. **フォントグリフ差**: Android 標準フォント（Noto Sans/Serif CJK）と PC ブラウザ（游ゴシック・MS Pゴシック・ヒラギノ等）の文字幅・メトリクス差。`defont` と `gothic` は Android では同一サンセリフ太字へ統合する。
-2. **ダブルリサイズ（DR）の厳密再現**: 極端な長文＋臨界改行の二重反転現象は、臨界改行縮小＋幅超過縮小の安定動作を優先し、端末フォント差の影響が大きい DR の厳密再現は行わない。
-3. **`NAKA` の左右出現範囲**: `full` 非指定時でも、16:9 視聴時の自然な見た目を優先して `0..683` 全幅を流れる仕様を維持する（`full` の `512`/`683` 切替は固定 `UE`/`SHITA` の幅上限に適用）。
-4. **満杯時の決定論的フォールバック**: ランダム Y 配置は採用せず、最速解消位置への決定論的フォールバックを維持する。
-5. **対象外**: Flash 時代のレガシー挙動（`gulim`/`simsun` フォント変化、旧 `512×385` 計算、特殊スペース互換テーブル）およびニコスクリプト実行（`@ジャンプ`・`@ボタン`・`@置換`・`@デフォルト` 等）は対象外。
+1. **フォントグリフ差**: Android 標準フォント（Noto Sans/Serif CJK）と PC ブラウザ（游ゴシック・MS Pゴシック・ヒラギノ等）の文字幅・メトリクス差（APK 肥大化・ライセンス制約のため OS 標準フォント＋ウェイト準拠で対応）。
+2. **`NAKA` の左右出現範囲**: `full` 非指定時でも、16:9 視聴時の自然な見た目を優先して `0..683` 全幅を流れる仕様を維持する（`full` の `512`/`683` 切替は固定 `UE`/`SHITA` の幅上限に適用）。
+3. **満杯時の決定論的フォールバック**: ランダム Y 配置は採用せず、最速解消位置への決定論的フォールバックを維持する。
+4. **対象外**: Flash 時代のレガシー挙動（`gulim`/`simsun` フォント変化、旧 `512×385` 計算、特殊スペース互換テーブル）およびニコスクリプト実行（`@ジャンプ`・`@ボタン`・`@置換`・`@デフォルト` 等）は対象外。
 
 ## 盛り上がりピーク抽出・ジャンプ導線
 
@@ -65,4 +65,4 @@
 
 ## 確認
 
-[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)、[DanmakuHtml5MetricsTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuHtml5MetricsTest.kt)、[DanmakuCommentArtRegressionTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCommentArtRegressionTest.kt)、[DanmakuHighlightPeakTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/DanmakuHighlightPeakTest.kt)、[DanmakuVisibilityLimitTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuVisibilityLimitTest.kt)、[DanmakuPreviewBuilderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/settings/DanmakuPreviewBuilderTest.kt) で冒頭の時刻、臨界改行、`ender`、連続 Y 衝突判定、固定 `200ms` 猶予、`invisible`、`@秒数`、縦型ショート回帰、盛り上がりピーク抽出・次ピーク選択、上限/固定コメント描画判定、プレビュー変換と全 4 プリセットの描画アイテム生成を確認する。
+[DanmakuLayoutBoundariesTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutBoundariesTest.kt)、[DanmakuLayoutTimingAndFixedTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutTimingAndFixedTest.kt)、[DanmakuLayoutScaleTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutScaleTest.kt)、[DanmakuHtml5MetricsTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuHtml5MetricsTest.kt)、[DanmakuCommentArtRegressionTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCommentArtRegressionTest.kt)、[DanmakuOfficialCompatTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuOfficialCompatTest.kt)、[DanmakuHighlightPeakTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/player/DanmakuHighlightPeakTest.kt)、[DanmakuVisibilityLimitTest](../../app/src/test/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuVisibilityLimitTest.kt)、[DanmakuPreviewBuilderTest](../../app/src/test/java/com/github/stm7128/hycohyco/ui/settings/DanmakuPreviewBuilderTest.kt) で冒頭の時刻、臨界改行、`ender`、公式 `d` 補正、`measureHeight`、タブ置換、画面高超過配置、連続 Y 衝突判定、固定 `200ms` 猶予、`invisible`、`@秒数`、縦型ショート回帰、盛り上がりピーク抽出・次ピーク選択、上限/固定コメント描画判定、プレビュー変換と全 4 プリセットの描画アイテム生成を確認する。
