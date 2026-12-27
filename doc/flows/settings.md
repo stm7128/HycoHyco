@@ -34,14 +34,14 @@ M72 以降で設定項目やカテゴリを追加・変更する場合は、同�
 2. [SettingsCatalogCoreEntries.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsCatalogCoreEntries.kt) または [SettingsCatalogSystemEntries.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsCatalogSystemEntries.kt) に表示名・関連別名・条件を登録し、表示側の静的タイトルも同じ定義を参照させる。
 3. 条件付き表示項目は [SettingsSearchAvailability.kt](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAvailability.kt) の解決処理と `resolveExecutableTarget` を更新する。
 4. 対象コンポーザブルの先頭に `Modifier.settingsSearchAnchor(...)` を付与する。
-5. `SettingsCatalogTest`・`SettingsSearchMatcherTest`・`SettingsSearchAvailabilityTest` と両テーマの UI テスト（`SettingsSearchSheetTest`・`SettingsSearchNavigationTest`）へ検証ケースを追加し、[ソース索引](../FILE_GUIDE.md)・[ui/settings/EGM.md](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md) を更新する。
+5. `SettingsCatalogTest`・`SettingsSearchMatcherTest`・`SettingsSearchAvailabilityTest` と両テーマの UI テスト（`SettingsSearchSheetTest`・`SettingsSearchNavigationTest`）へ検証ケースを追加し、[ui/settings/EGM.md](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)・[ui/settings/search/EGM.md](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/EGM.md) を更新する。
 
 ## 検証先と実機未確認事項
 
 - 単体テスト（JVM 実行確認対象）: `SettingsCatalogTest`、`SettingsSearchMatcherTest`、`SettingsSearchAvailabilityTest`、`SettingsSearchStateTest`、`SettingsSearchClosingCallbackTest`、`SettingsSearchCompetingOverlayTest`、`SettingsSearchSheetLayoutTest`、`SettingsSearchPositionTest`、`SettingsSearchScrollStabilityTest`、`SettingsSearchAnnouncementTest`、`OverlayPresenceRegistryTest`、`HomeTabEditorViewModelTest`、`HomeTabDragStateTest`、`DanmakuPreviewBuilderTest`
 - AndroidTest（コンパイル・APK 組み立てまで、端末未実行）:
   - `SettingsSearchSheetTest`（両テーマの表示・検索・消去・0件・閉鎖要求ID通知・通常閉鎖後の再表示、HyperOS での逐次連続入力・クリア・再オープン時のリセット）
-  - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・全50項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表項目［Shizuku・不具合・キャッシュ削除・復元・ホームタブ並べ替え］の検索〜移動確認、16種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
+  - `SettingsSearchNavigationTest`（本番 `SettingsSectionsColumn` 経由・基本58項目と全14カテゴリの**アンカー登録確認**、HyperOS/Material You × ログイン/ゲストの4条件における代表項目［Shizuku・不具合・キャッシュ削除・復元・ホームタブ並べ替え］の検索〜移動確認、16種副作用コールバック監視と陽性対照［バックアップ書き出し］、競合オーバーレイ継続中の移動抑止確認、`LiveRegionMode.Polite` Semantics 検証）
   - `SettingsSearchSideEffectGuardTest`（代表ケース［履歴削除・ログアウト・Monet の両テーマ誘導・ゲスト時の履歴同期カテゴリ集約・ホームタブ検索・操作ガイド検索］の検索〜移動と副作用非発生検証）
   - `HomeTabEditorSheetTest`（両テーマでの実ポインター操作によるドラッグ並べ替え・往復・非表示行またぎ・キャンセル・誤閉鎖防止・上下ボタン併用・最後の1件非表示無効・起動先変更予告・保存後再表示・TalkBack ラベル確認）
 - ホームタブ編集シートは設定検索シートと同時表示せず、強制離脱時は編集下書きを破棄して次回保存済み値を読み直す。

@@ -1,4 +1,4 @@
-"""Git で共有される開発文書の相対リンクと本体 Kotlin 索引を読み取り専用で検査する。"""
+"""Git で共有される開発文書の相対リンクと本体 Kotlin パッケージの EGM 配置を読み取り専用で検査する。"""
 
 from __future__ import annotations
 
@@ -6,16 +6,15 @@ import posixpath
 import re
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
-GUIDE = "doc/FILE_GUIDE.md"
 KOTLIN_ROOT = "app/src/main/java/com/github/stm7128/hycohyco/"
 REQUIRED = {
-    "AGENTS.md", "README.md", "EGM.md", GUIDE, "doc/00_overview.md",
+    "AGENTS.md", "README.md", "EGM.md", "doc/00_overview.md",
     "doc/AGENT_HANDOFF_TEMPLATE.md", "doc/NICO_API_REFERENCE.md",
     "doc/development/verification.md", "doc/development/design_system.md",
 }
@@ -27,8 +26,6 @@ LINK = re.compile(
     r"""|<(?:img|a)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["']""",
     re.IGNORECASE,
 )
-ROW = re.compile(r"^\s*\|\s*`([^`]+\.kt)`\s*\|")
-FOLDER = re.compile(r"`([\w./-]+/)`")
 
 
 def tracked_files(root: Path) -> set[str]:
@@ -71,16 +68,12 @@ def link_targets(line: str) -> Iterator[str]:
             yield target
 
 
-def index_rows(rows: Iterable[tuple[int, str]]) -> Iterator[tuple[int, str]]:
-    # 単一のフォルダを示す節はその直下、複数フォルダの節はパッケージ直下から解決する。
-    folder = ""
-    for number, line in rows:
-        if line.startswith(("## ", "### ")):
-            folders = FOLDER.findall(line)
-            folder = folders[0] if len(folders) == 1 else ""
-        match = ROW.match(line)
-        if match:
-            yield number, KOTLIN_ROOT + folder + match[1]
+def kotlin_package_dirs(files: set[str]) -> set[str]:
+    return {
+        posixpath.dirname(name)
+        for name in files
+        if name.startswith(KOTLIN_ROOT) and name.endswith(".kt")
+    }
 
 
 def validate(files: set[str], documents: dict[str, str]) -> list[str]:
@@ -102,18 +95,10 @@ def validate(files: set[str], documents: dict[str, str]) -> list[str]:
                         f"({target})"
                     )
 
-    if GUIDE not in documents:
-        return errors
-    sources = {name for name in files if name.startswith("app/src/main/java/") and name.endswith(".kt")}
-    seen: dict[str, int] = {}
-    for number, source in index_rows(prose(documents[GUIDE])):
-        if source in seen:
-            errors.append(f"{GUIDE}:{number} {seen[source]} 行目と重複しています ({source})")
-        if source not in sources:
-            errors.append(f"{GUIDE}:{number} 対応する本体ソースがありません ({source})")
-        seen[source] = number
-    for missing in sorted(sources - seen.keys()):
-        errors.append(f"{GUIDE} に未記載です ({missing})")
+    for package_dir in sorted(kotlin_package_dirs(files)):
+        egm_path = posixpath.join(package_dir, "EGM.md")
+        if egm_path not in files:
+            errors.append(f"{egm_path} がありません（{package_dir} に本体 Kotlin ソースがあります）")
     return errors
 
 
@@ -130,8 +115,8 @@ def main() -> int:
         return 1
     for message in errors:
         print(message, file=sys.stderr)
-    count = sum(1 for _ in index_rows(prose(documents.get(GUIDE, ""))))
-    print(f"開発文書 {len(documents)} 件、Kotlin 索引 {count} 件、問題 {len(errors)} 件")
+    pkg_count = len(kotlin_package_dirs(files))
+    print(f"開発文書 {len(documents)} 件、EGM 対象パッケージ {pkg_count} 件、問題 {len(errors)} 件")
     return int(bool(errors))
 
 

@@ -166,16 +166,16 @@ M74 第3段階完了後（JaCoCo ルートと差分 0）は全体 **15,630 / 46,
 - **ショート・通常切替**: `ShortsPageRaceAndCacheTest`（A→B→C 遷移の遅延応答/失敗耐性・重複通知抑止・先読み重複抑止/キャッシュ再利用/切替汚染防止・履歴保存失敗継続）、`SharedEnginePlaybackSwitchTest`（共有 `PlaybackEngine` 上での速度・リピート退避復帰・離脱後遅延応答の保護・外部停止）。
 - **視聴履歴同期・オフライン再生**: `WatchHistorySyncEdgeCasesTest`（複数頁重複統合・停滞中断・途中取消後の再開）、`OfflinePlaybackResolverEdgeCasesTest`（未完了/欠損/0 byte/audio-only/コメント破損と空正常の区別）。`SyncWatchHistoryUseCase` は純粋委譲であり実ロジックは Repository 層にある。`OfflinePlaybackResolver` は端末共通データを扱う。
 - **クラッシュ診断**: `CrashDiagnosticCodecTest`（許可項目・R8 難読化記号・機密値/パス除外・32 フレーム/16 KiB 上限・破損/旧形式拒否）、`CrashDiagnosticsStoreAndHandlerTest`（初期オフ・破損フラグ・原子上書き・再起動維持・無効化削除・削除保留マーカー隔離と再起動保護・無効化フラグ失敗区別・破損マーカーフェイルクローズ・新記録置換解除・OOM/書込失敗時委譲・再入/並行抑止・世代競合）、`CrashDiagnosticsControllerTest`（ViewModel 未生成時の切替/削除失敗・初回読込維持・初回収集前の明示的遷移による旧記録の削除・重複監視抑止・再読込と書込の非干渉・進行中サンプル/読込と切替競合・初期化失敗時の `UnavailableCrashDiagnosticsStore` 固定返却・取消再送出）、`SettingsCrashDiagnosticsViewModelTest`（状態購読・削除失敗後の再表示と再試行・無効化フラグ失敗区別・コピー保護・無効化中のシート再表示・共有コントローラ経由の 1 回破棄）、`SettingsCrashDiagnosticsSearchTest`（両テーマ設定検索ヒット）。`SettingsCrashDiagnosticsSheetTest`（両テーマでの小画面スクロール・32 フレーム長文プレビュー・削除確認ダイアログ表示・キャンセル非削除・確定 1 回削除・保留失敗別再試行ボタン）は APK 組み立てまで確認済み（端末未実行）。
-- **Koin 4.2.2 検証**: テスト専用に `koin-test-junit4:4.2.2`（`testImplementation` のみ、本番 APK 影響なし）を追加。本番モジュールはラムダ DSL のため `verify()` の静的検査はラムダ内部の `get()` 漏れを検出できない。そのため [KoinModulesVerificationTest](../../app/src/test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt) で `playbackModule.verify()`・全 4 モジュールの定義/寿命（`Singleton` vs `Factory`）/副バインド検査（`CrashDiagnosticsStore`・`CrashDiagnosticsController`・`SettingsCrashDiagnosticsViewModel` 含む）・独立コンテナでの純 Kotlin ラムダ実解決（共有同一性・`ViewModelStore` 解放・欠落時の負のテスト）を行い、Android Context 必須依存（SQLite・ExoPlayer・WorkManager・全 9 ViewModel）は [KoinGraphAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt) へ委ねる。なお同一の `val module` オブジェクトを同時に 2 コンテナへ読むと `SingleInstanceFactory` が共有されるため、再作成検証は前コンテナを閉じてから行う。
+- **Koin 4.2.2 検証**: テスト専用に `koin-test-junit4:4.2.2`（`testImplementation` のみ、本番 APK 影響なし）を追加。本番モジュールはラムダ DSL のため `verify()` の静的検査はラムダ内部の `get()` 漏れを検出できない。そのため [KoinModulesVerificationTest](../../app/src/test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt) で `playbackModule.verify()`・全 4 モジュールの定義/寿命（`Singleton` vs `Factory`）/副バインド検査（`CrashDiagnosticsStore`・`CrashDiagnosticsController`・`SettingsCrashDiagnosticsViewModel` 含む）・独立コンテナでの純 Kotlin ラムダ実解決（共有同一性・`ViewModelStore` 解放・欠落時の負のテスト）を行い、Android Context 必須依存（SQLite・ExoPlayer・WorkManager・全 11 ViewModel）は [KoinGraphAndroidTest](../../app/src/androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt) へ委ねる。なお同一の `val module` オブジェクトを同時に 2 コンテナへ読むと `SingleInstanceFactory` が共有されるため、再作成検証は前コンテナを閉じてから行う。
 
 コミット前は `git diff --check` と `git diff --cached --check` で差分を確認し、未追跡の追加ファイルも含めて対象を照合する。リリース手順は [リリースノート運用](../releases/README.md) を参照。
 
 ## 文書を更新した時の確認
 
-リポジトリ直下から `python -B .github/scripts/check_documentation.py` を実行する。新しい参照先は先に Git の追跡対象に含める。検査は現在のファイル内容を読み、追跡外のファイル、削除、パスの大小文字違い、Kotlin 索引の漏れ・重複・古い行を報告する。
+リポジトリ直下から `python -B .github/scripts/check_documentation.py` を実行する。新しい参照先や新規 `EGM.md` は先に Git の追跡対象に含める。検査は現在のファイル内容を読み、追跡外のファイル、削除、パスの大小文字違い、および本体 Kotlin パッケージにおける `EGM.md` の欠落を報告する。
 
-- 対象は開発規約、README、EGM、概要、引き継ぎ、開発手順、機能仕様、ソース索引、API 資料。本文中の相対リンク・画像と HTML の `href`・`src` を確認する。外部 URL、見出しの存在、コード例、説明内容の正確性は検査しない。見出しを変えたら目次と他の文書からの遷移も確認する。
-- [ソース索引](../FILE_GUIDE.md) の Kotlin 行は、表の先頭列にバッククォートで囲んだパスを書く。単一フォルダの節は見出しのフォルダから、複数または指定なしの節はパッケージルートから解決する。変更後は `python -B -m unittest discover -s .github/scripts -p "test_check_documentation.py"` で検査自体の回帰を確認できる。
+- 対象は開発規約、README、EGM、概要、引き継ぎ、開発手順、機能仕様、API 資料。本文中の相対リンク・画像と HTML の `href`・`src` を確認する。外部 URL、見出しの存在、コード例、説明内容の正確性は検査しない。見出しを変えたら目次と他の文書からの遷移も確認する。
+- `app/src/main/java/com/github/stm7128/hycohyco/` 配下で `.kt` ファイルを持つ各パッケージには `EGM.md` を配置する。変更後は `python -B -m unittest discover -s .github/scripts -p "test_check_documentation.py"` で検査自体の回帰を確認できる。
 
 ## 変更内容と CI の対応
 

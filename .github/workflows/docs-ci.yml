@@ -41,7 +41,7 @@ jobs:
       - name: Kotlin の 300 行制限とレイヤー境界を確認
         id: kotlin_boundaries
         run: python3 -B .github/scripts/check_kotlin_boundaries.py
-      - name: 参照先と Kotlin 索引を照合
+      - name: 参照先と EGM 配置を照合
         id: documentation
         run: python3 -B .github/scripts/check_documentation.py
       - name: 失敗時の安全な要約レポートを生成

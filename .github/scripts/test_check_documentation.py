@@ -1,18 +1,18 @@
-"""公開文書の参照、コード例、ソース索引の回帰テスト。"""
+"""公開文書の参照、コード例、EGM 配置検査の回帰テスト。"""
 
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from check_documentation import GUIDE, KOTLIN_ROOT, REQUIRED, is_document, tracked_files, validate
+from check_documentation import KOTLIN_ROOT, REQUIRED, is_document, tracked_files, validate
 
 
 class DocumentationTest(unittest.TestCase):
-    def check(self, guide="", overview="", extras=()):
+    def check(self, overview="", extras=()):
         return validate(
             REQUIRED.union(extras),
-            {GUIDE: guide, "doc/00_overview.md": overview},
+            {"doc/00_overview.md": overview},
         )
 
     def test_相対リンクと画像とフォルダと見出し付きリンク(self):
@@ -56,28 +56,17 @@ class DocumentationTest(unittest.TestCase):
 """
         self.assertEqual([], self.check(overview=text))
 
-    def test_同じ名前でも異なるディレクトリのソースを区別(self):
-        files = {KOTLIN_ROOT + sub + "/Item.kt" for sub in ("ui", "data")}
-        guide = "### 画面 (`ui/`)\n| `Item.kt` | 表示 |\n"
-        errors = self.check(guide, extras=files)
+    def test_本体KotlinパッケージにEGMがあることを検査(self):
+        files = {
+            KOTLIN_ROOT + "ui/Item.kt",
+            KOTLIN_ROOT + "ui/EGM.md",
+            KOTLIN_ROOT + "data/Item.kt",
+        }
+        errors = self.check(extras=files)
         self.assertEqual(1, len(errors))
-        self.assertIn("data/Item.kt", errors[0])
-        guide += "### 通信 (`data/`)\n| `Item.kt` | 通信 |"
-        self.assertEqual([], self.check(guide, extras=files))
-
-    def test_複数フォルダと小見出し(self):
-        guide = "### 共通 (`ui/`, `di/`)\n#### 部品\n| `ui/Button.kt` | ボタン |"
-        self.assertEqual([], self.check(guide, extras={KOTLIN_ROOT + "ui/Button.kt"}))
-
-    def test_古い行と重複と本文にしかないファイル名(self):
-        guide = "| `Old.kt` | New.kt に移動 |\n| `Old.kt` | 重複 |"
-        errors = self.check(guide, extras={KOTLIN_ROOT + "New.kt"})
-        self.assertEqual(4, len(errors))
-        self.assertIn("重複", errors[1])
-        self.assertIn("New.kt", errors[-1])
-
-    def test_見本の表は索引に数えない(self):
-        self.assertEqual([], self.check("```markdown\n| `Old.kt` | 例 |\n```"))
+        self.assertIn("data/EGM.md", errors[0])
+        files.add(KOTLIN_ROOT + "data/EGM.md")
+        self.assertEqual([], self.check(extras=files))
 
     def test_対象文書と過去資料を分ける(self):
         for name in ("app/src/main/EGM.md", "doc/flows/example.md", "doc/development/test.md"):
@@ -86,9 +75,9 @@ class DocumentationTest(unittest.TestCase):
             self.assertFalse(is_document(name))
 
     def test_必須文書自体の削除(self):
-        errors = validate(REQUIRED - {GUIDE}, {})
+        errors = validate(REQUIRED - {"doc/00_overview.md"}, {})
         self.assertEqual(1, len(errors))
-        self.assertIn(GUIDE, errors[0])
+        self.assertIn("doc/00_overview.md", errors[0])
 
 
 if __name__ == "__main__":
