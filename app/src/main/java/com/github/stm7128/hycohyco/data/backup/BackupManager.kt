@@ -5,6 +5,7 @@ import android.net.Uri
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.WatchedTagPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
 import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
 import com.github.stm7128.hycohyco.data.local.db.importLibraryBackup
@@ -27,6 +28,7 @@ class BackupManager(
     private val playerPreferences: PlayerPreferencesDataSource,
     private val ngPreferences: NgPreferencesDataSource,
     private val libraryRepository: LibraryRepository? = null,
+    private val watchedTagPreferences: WatchedTagPreferencesDataSource? = null,
 ) {
     private val playbackStatsDao = PlaybackStatsDao(dbHelper)
     private val json = Json {
@@ -113,12 +115,8 @@ class BackupManager(
         val playbackStatsMetaToImport = if (sections.playbackStats) validatedRoot.playbackStatsVideoMeta else emptyList()
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
-                    themePreferences = themePreferences,
-                    playerPreferences = playerPreferences,
-                    ngPreferences = ngPreferences,
-                    root = validatedRoot,
-                    compiledRegexes = prepared.compiledNgRegexes,
-                    sections = sections,
+                    themePreferences, playerPreferences, ngPreferences, validatedRoot,
+                    prepared.compiledNgRegexes, sections, watchedTagPreferences, prepared.hasWatchedTags,
                 )
 
                 try {
@@ -280,6 +278,7 @@ class BackupManager(
             watchHistory = history,
             playbackStats = playbackStats,
             playbackStatsVideoMeta = playbackStatsVideoMeta,
+            watchedTags = watchedTagPreferences?.watchedTags?.first().orEmpty(),
         )
     }
 }

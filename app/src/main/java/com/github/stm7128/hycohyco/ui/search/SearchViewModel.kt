@@ -107,6 +107,8 @@ class SearchViewModel internal constructor(
 
     private val _searchHistory = MutableStateFlow<List<SearchHistoryItem>>(emptyList())
     val searchHistory: StateFlow<List<SearchHistoryItem>> = _searchHistory.asStateFlow()
+    private val _submittedTagQuery = MutableStateFlow<String?>(null)
+    val submittedTagQuery: StateFlow<String?> = _submittedTagQuery.asStateFlow()
 
     init {
         libraryRepository.getSearchHistory()
@@ -154,12 +156,14 @@ class SearchViewModel internal constructor(
             searchJob?.cancel()
             loadMoreJob?.cancel()
             submittedRequest = null
+            _submittedTagQuery.value = null
             _isRefreshing.value = false
             _uiState.value = SearchUiState.Idle
             return
         }
         val request = SearchRequest(query, _target.value, _sort.value, _isShortsTagSearch.value, _filterCriteria.value)
         submittedRequest = request
+        _submittedTagQuery.value = if (request.target == SearchTarget.TAG_EXACT || request.isShortsTagSearch) request.query else null
         fetchFirstPage(request)
     }
 

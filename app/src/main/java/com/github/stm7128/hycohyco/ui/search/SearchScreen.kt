@@ -28,6 +28,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.util.NicoParsedIntent
 import com.github.stm7128.hycohyco.domain.util.NicoUrlParser
+import com.github.stm7128.hycohyco.ui.common.LocalWatchedTagActions
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAnimatedOverlaySlot
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextField
@@ -58,6 +59,8 @@ fun SearchScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val submittedTagQuery by viewModel.submittedTagQuery.collectAsStateWithLifecycle()
+    val watchedTagActions = LocalWatchedTagActions.current
     val focusManager = LocalFocusManager.current
     var inputQuery by remember { mutableStateOf(query) }
     var isInputFocused by remember { mutableStateOf(false) }
@@ -164,6 +167,21 @@ fun SearchScreen(
                 SearchSortSelectorButton(
                     selectedSort = sort,
                     onSortSelected = { viewModel.onSortChange(it) }
+                )
+            }
+        }
+
+        // タグ検索結果上部のワンタップ タグウォッチ追加/解除導線
+        val activeTag = submittedTagQuery
+        if (activeTag != null && watchedTagActions != null &&
+            (uiState is SearchUiState.Results || uiState is SearchUiState.Empty)
+        ) {
+            val isWatched = watchedTagActions.isWatched(activeTag)
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+                HycoFilterChip(
+                    selected = isWatched,
+                    onClick = { watchedTagActions.onToggleWatchTag(activeTag) },
+                    label = if (isWatched) "「$activeTag」をウォッチ中（解除）" else "「$activeTag」をタグウォッチに追加",
                 )
             }
         }

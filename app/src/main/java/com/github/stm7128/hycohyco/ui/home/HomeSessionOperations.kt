@@ -27,7 +27,9 @@ internal fun HomeViewModel.observeAccountSession() {
                         HomeMode.SHORTS,
                         HomeMode.FOLLOW,
                         -> ensureFeedLoadedForMode(homeMode.value)
-                        HomeMode.RANKING -> Unit
+                        HomeMode.RANKING,
+                        HomeMode.TAG_WATCH,
+                        -> Unit
                     }
                 }
             } else if (isLoggedIn && hasAppliedInitialMode && homeMode.value == HomeMode.FOLLOW) {

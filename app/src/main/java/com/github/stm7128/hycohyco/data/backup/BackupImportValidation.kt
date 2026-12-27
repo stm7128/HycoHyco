@@ -3,6 +3,7 @@ package com.github.stm7128.hycohyco.data.backup
 import com.github.stm7128.hycohyco.data.local.MAX_DOUBLE_TAP_SEEK_SECONDS
 import com.github.stm7128.hycohyco.data.local.MIN_DOUBLE_TAP_SEEK_SECONDS
 import com.github.stm7128.hycohyco.domain.model.WatchHistoryContentType
+import com.github.stm7128.hycohyco.domain.model.WatchedTagSettings
 import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuAlpha
 import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuScale
 import com.github.stm7128.hycohyco.domain.model.normalizeDanmakuSpeedScale
@@ -23,6 +24,7 @@ internal data class PreparedBackupPayload(
     val report: BackupValidationReport,
     val presentSections: BackupImportSections = BackupImportSections(),
     val sectionReports: BackupSectionReports = BackupSectionReports(),
+    val hasWatchedTags: Boolean = false,
 )
 
 internal fun BackupRootDto.withValidatedVideos(): BackupRootDto =
@@ -77,9 +79,10 @@ internal fun decodePreparedBackupForImport(
     require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
     }
+    val hasWatchedTags = jsonObject.hasBackupSection("watchedTags")
     val sanitizedJsonObject = JsonObject(jsonObject.filterValues { it !is JsonNull })
     val root = json.decodeFromJsonElement<BackupRootDto>(sanitizedJsonObject)
-    return prepareValidatedBackup(root, presentSections)
+    return prepareValidatedBackup(root, presentSections).copy(hasWatchedTags = hasWatchedTags)
 }
 
 internal fun encodeValidatedBackupForExport(
@@ -269,6 +272,7 @@ private fun sanitizeBackupPayload(
         searchHistory = sanitizedSearch,
         playbackStats = playbackStatsResult.items,
         playbackStatsVideoMeta = playbackStatsMetaResult.items,
+        watchedTags = WatchedTagSettings.normalizeList(root.watchedTags),
     )
     return PreparedBackupPayload(
         root = sanitizedRoot,

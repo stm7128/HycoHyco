@@ -9,12 +9,12 @@ import org.junit.Test
 class HomeTabLayoutTest {
 
     @Test
-    fun `全24順序と全15非空表示集合と全4起動先の組み合わせを正しく導出する`() {
+    fun `全120順序と全31非空表示集合と全5起動先の組み合わせを正しく導出する`() {
         val allPermutations = permutations(HomeMode.entries)
-        assertEquals(24, allPermutations.size)
+        assertEquals(120, allPermutations.size)
 
         val nonEmptyHiddenSets = allSubsets(HomeMode.entries).filter { it.size < HomeMode.entries.size }
-        assertEquals(15, nonEmptyHiddenSets.size)
+        assertEquals(31, nonEmptyHiddenSets.size)
 
         for (order in allPermutations) {
             for (hidden in nonEmptyHiddenSets) {
@@ -50,6 +50,25 @@ class HomeTabLayoutTest {
     }
 
     @Test
+    fun `旧4タブ保存データから読み込んだ場合にTAG_WATCHが末尾へ自動補完される`() {
+        val legacy = HomeTabLayout.resolveFromStorage(
+            orderedModeNames = "SHORTS,FOLLOW,RECOMMEND,RANKING",
+            hiddenModeNames = setOf("RANKING"),
+            defaultHomeModeName = "FOLLOW",
+        )
+        assertEquals(
+            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.TAG_WATCH),
+            legacy.orderedModes,
+        )
+        assertEquals(setOf(HomeMode.RANKING), legacy.hiddenModes)
+        assertEquals(
+            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.TAG_WATCH),
+            legacy.visibleModes,
+        )
+        assertEquals(HomeMode.FOLLOW, legacy.defaultHomeMode)
+    }
+
+    @Test
     fun `未知IDや重複や欠損と全非表示を安全に正規化する`() {
         assertNull(HomeMode.fromNameOrNull("UNKNOWN"))
         assertNull(HomeMode.fromNameOrNull(null))
@@ -61,11 +80,11 @@ class HomeTabLayoutTest {
             defaultHomeModeName = "UNKNOWN_STARTUP",
         )
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING),
+            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.TAG_WATCH),
             fromIds.orderedModes,
         )
         assertEquals(setOf(HomeMode.FOLLOW), fromIds.hiddenModes)
-        assertEquals(listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING), fromIds.visibleModes)
+        assertEquals(listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.TAG_WATCH), fromIds.visibleModes)
         // 未知起動先は従来の RANKING にフォールバックし、表示中なら維持される
         assertEquals(HomeMode.RANKING, fromIds.defaultHomeMode)
 
@@ -77,7 +96,7 @@ class HomeTabLayoutTest {
         )
         assertTrue(allHiddenRecovered.hiddenModes.isEmpty())
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
+            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
             allHiddenRecovered.visibleModes,
         )
         assertEquals(HomeMode.RANKING, allHiddenRecovered.defaultHomeMode)
@@ -94,7 +113,7 @@ class HomeTabLayoutTest {
     @Test
     fun `移動の境界条件と非表示行をまたぐ移動で表示状態と起動先IDを保つ`() {
         val base = HomeTabLayout.resolve(
-            orderedModes = listOf(HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.SHORTS),
+            orderedModes = listOf(HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.TAG_WATCH),
             hiddenModes = setOf(HomeMode.FOLLOW),
             defaultHomeMode = HomeMode.SHORTS,
         )
@@ -102,27 +121,30 @@ class HomeTabLayoutTest {
         // 端での判定と無変化
         assertFalse(base.canMoveUp(HomeMode.RECOMMEND))
         assertTrue(base.canMoveDown(HomeMode.RECOMMEND))
-        assertTrue(base.canMoveUp(HomeMode.SHORTS))
-        assertFalse(base.canMoveDown(HomeMode.SHORTS))
+        assertTrue(base.canMoveUp(HomeMode.TAG_WATCH))
+        assertFalse(base.canMoveDown(HomeMode.TAG_WATCH))
         assertEquals(base, base.moveUp(HomeMode.RECOMMEND))
-        assertEquals(base, base.moveDown(HomeMode.SHORTS))
+        assertEquals(base, base.moveDown(HomeMode.TAG_WATCH))
 
         // 範囲外インデックスはクランプされる
         val toTop = base.moveMode(HomeMode.SHORTS, -10)
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
+            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
             toTop.orderedModes,
         )
         assertEquals(setOf(HomeMode.FOLLOW), toTop.hiddenModes)
         assertEquals(HomeMode.SHORTS, toTop.defaultHomeMode)
 
         val toBottom = toTop.moveMode(HomeMode.SHORTS, 99)
-        assertEquals(base.orderedModes, toBottom.orderedModes)
+        assertEquals(
+            listOf(HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH, HomeMode.SHORTS),
+            toBottom.orderedModes,
+        )
 
         // 非表示タブ自体を移動しても非表示集合と起動先 ID は維持される
         val movedHidden = base.moveUp(HomeMode.FOLLOW)
         assertEquals(
-            listOf(HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.RANKING, HomeMode.SHORTS),
+            listOf(HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.RANKING, HomeMode.SHORTS, HomeMode.TAG_WATCH),
             movedHidden.orderedModes,
         )
         assertEquals(setOf(HomeMode.FOLLOW), movedHidden.hiddenModes)
@@ -132,7 +154,7 @@ class HomeTabLayoutTest {
     @Test
     fun `最後の1件は非表示にできず起動先非表示と初期化と選択解決が規則通りに動く`() {
         val singleVisible = HomeTabLayout.resolve(
-            hiddenModes = setOf(HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS),
+            hiddenModes = setOf(HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.TAG_WATCH),
             defaultHomeMode = HomeMode.RANKING,
         )
         assertEquals(listOf(HomeMode.RANKING), singleVisible.visibleModes)

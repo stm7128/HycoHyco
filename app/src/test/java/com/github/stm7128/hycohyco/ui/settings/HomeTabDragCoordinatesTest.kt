@@ -169,7 +169,7 @@ class HomeTabDragCoordinatesTest {
         val committedOrder = HomeTabLayout.reorderModes(defaultOrder, committed.first, committed.second)
         assertEquals(previewOrder, committedOrder)
         assertEquals(
-            listOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS),
+            listOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.TAG_WATCH),
             committedOrder,
         )
     }

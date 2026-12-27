@@ -5,8 +5,8 @@ package com.github.stm7128.hycohyco.domain.model
  *
  * 保存や並び替えの識別子には表示名や ordinal ではなく [HomeMode.name] を固定 ID として使用する。
  *
- * @property orderedModes 非表示を含む全4タブの並び順
- * @property hiddenModes 非表示に設定されたタブの集合（全4件の同時非表示は許容しない）
+ * @property orderedModes 非表示を含む全5タブの並び順
+ * @property hiddenModes 非表示に設定されたタブの集合（全5件の同時非表示は許容しない）
  * @property defaultHomeMode 表示中のタブから解決された有効な起動先
  */
 data class HomeTabLayout(
@@ -124,7 +124,7 @@ data class HomeTabLayout(
     fun encodeHiddenModes(): Set<String> = encodeHiddenModes(hiddenModes)
 
     companion object {
-        /** 既定のホームタブ順序（おすすめ / ランキング / フォロー新着 / ショート）。 */
+        /** 既定のホームタブ順序（おすすめ / ランキング / フォロー新着 / ショート / タグ）。 */
         val DEFAULT_ORDER: List<HomeMode> = HomeMode.entries
 
         /** 未設定時・未知起動先時の既定起動タブ。 */

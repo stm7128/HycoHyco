@@ -6,12 +6,12 @@ import org.junit.Test
 class HomeTabLayoutReorderParityTest {
 
     @Test
-    fun `全24順序の全移動元と全移動先でドラッグ直接移動と上下ボタン反復移動が一致する`() {
+    fun `全120順序の全移動元と全移動先でドラッグ直接移動と上下ボタン反復移動が一致する`() {
         val allOrders = permutations(HomeMode.entries)
-        assertEquals(24, allOrders.size)
+        assertEquals(120, allOrders.size)
 
         val nonEmptyHiddenSets = allSubsets(HomeMode.entries).filter { it.size < HomeMode.entries.size }
-        assertEquals(15, nonEmptyHiddenSets.size)
+        assertEquals(31, nonEmptyHiddenSets.size)
 
         for (order in allOrders) {
             for (fromIndex in order.indices) {

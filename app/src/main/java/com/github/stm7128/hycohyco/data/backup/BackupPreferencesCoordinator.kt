@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.WatchedTagPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuAreaMode
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
@@ -45,6 +46,9 @@ private val ALL_NG_KEYS: List<Preferences.Key<*>> = listOf(
     NgKeys.KEY_HIDE_184, NgKeys.KEY_MIN_SCORE, NgKeys.KEY_NG_USER_IDS,
     NgKeys.KEY_NG_WORDS, NgKeys.KEY_NG_REGEX_PATTERNS,
 )
+private val ALL_WATCHED_TAG_KEYS: List<Preferences.Key<*>> = listOf(
+    WatchedTagPreferencesDataSource.PreferencesKeys.KEY_WATCHED_TAGS_JSON,
+)
 
 /** バックアップ復元対象キーのみの事前スナップショット */
 internal class BackupPreferencesSnapshot(
@@ -75,6 +79,8 @@ internal object BackupPreferencesCoordinator {
         root: BackupRootDto,
         compiledRegexes: List<Regex>,
         sections: BackupImportSections = BackupImportSections(),
+        watchedTagPreferences: WatchedTagPreferencesDataSource? = null,
+        hasWatchedTags: Boolean = false,
     ): BackupPreferencesSnapshot {
         val writersByStore = linkedMapOf<DataStore<Preferences>, MutableList<Pair<List<Preferences.Key<*>>, (MutablePreferences) -> Unit>>>()
 
@@ -149,6 +155,12 @@ internal object BackupPreferencesCoordinator {
                 prefs[NgKeys.KEY_NG_USER_IDS] = root.ngConfig.ngUserIds.toSet()
                 prefs[NgKeys.KEY_NG_WORDS] = root.ngConfig.ngWords.toSet()
                 prefs[NgKeys.KEY_NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
+            }
+        }
+        if (hasWatchedTags && watchedTagPreferences != null) {
+            register(watchedTagPreferences.preferenceStore, ALL_WATCHED_TAG_KEYS) { prefs ->
+                prefs[WatchedTagPreferencesDataSource.PreferencesKeys.KEY_WATCHED_TAGS_JSON] =
+                    watchedTagPreferences.encodeTags(root.watchedTags)
             }
         }
 

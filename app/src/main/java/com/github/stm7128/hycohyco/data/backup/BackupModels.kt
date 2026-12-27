@@ -40,6 +40,9 @@ data class BackupRootDto(
 
     /** 視聴統計用の動画メタデータ一覧 */
     val playbackStatsVideoMeta: List<BackupPlaybackStatsVideoMetaDto> = emptyList(),
+
+    /** タグウォッチ登録タグ一覧（旧バックアップ互換・省略可能） */
+    val watchedTags: List<String> = emptyList(),
 )
 
 @Serializable

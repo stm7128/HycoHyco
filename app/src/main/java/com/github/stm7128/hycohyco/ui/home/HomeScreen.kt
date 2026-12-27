@@ -47,6 +47,7 @@ fun HomeScreen(
     val shortsFeed by viewModel.shortsFeed.collectAsStateWithLifecycle()
     val isShortsLoading by viewModel.isShortsLoading.collectAsStateWithLifecycle()
     val shortsError by viewModel.shortsError.collectAsStateWithLifecycle()
+    val tagWatchState by viewModel.tagWatchUiState.collectAsStateWithLifecycle()
 
     var inputVideoId by remember { mutableStateOf("") }
     var isDirectInputExpanded by remember { mutableStateOf(false) }
@@ -118,6 +119,21 @@ fun HomeScreen(
                 onSelectTerm = viewModel::selectTerm,
                 onRefresh = viewModel::refresh,
                 onPlayVideo = onPlayVideo,
+            )
+
+            HomeMode.TAG_WATCH -> HomeTagWatchView(
+                state = tagWatchState,
+                onSelectTag = viewModel::selectWatchTag,
+                onSelectSort = viewModel::selectTagWatchSort,
+                onRefresh = viewModel::refreshTagWatch,
+                onLoadMore = viewModel::loadNextTagWatchPage,
+                onAddTag = viewModel::addWatchedTag,
+                onRemoveTag = viewModel::removeWatchedTag,
+                onMoveTag = viewModel::moveWatchedTag,
+                onClearFeedback = viewModel::clearTagWatchFeedback,
+                onPlayVideo = onPlayVideo,
+                onOpenShort = onOpenShort,
+                bottomPadding = bottomPadding,
             )
         }
     }

@@ -121,7 +121,8 @@
 | `data/local/AuthSessionCipher.kt` | `SessionCipher` インターフェース・`SessionJsonCodec`・Android Keystore（AES-256-GCM）暗号化実装 |
 | `data/local/AuthStoreMigration.kt` | 旧 `hycohyco_preferences` から認証 5 キーのみを暗号化専用ストアへ片道移行する `DataMigration` |
 | `data/local/NgPreferencesDataSource.kt` | コメント NG 設定（NG スコア閾値・NG ワード・正規表現・NG ユーザー ID・184 非表示）を DataStore で永続化 |
-| `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・弾幕設定を DataStore で永続化 |
+| `data/local/PlayerPreferencesDataSource.kt` | ジェスチャーモード・自動再生・レジューム再生・ダブルタップ秒数・画質・音声共存・自動 PiP・ショートタブ・スリープタイマーカスタム分数・弾幕設定を DataStore で永続化 |
+| `data/local/WatchedTagPreferencesDataSource.kt` | タグウォッチ登録タグ一覧（JSON 配列・最大 50 件）および並び替え設定を DataStore で永続化 |
 | `data/local/DanmakuFontPreferencesDataSource.kt` | 弾幕互換フォントモード・カスタム 3 スロットの表示用ファイル名を DataStore で永続化 |
 | `data/local/DanmakuFontStorage.kt` | `filesDir/danmaku_fonts/` 配下の Noto/カスタムフォント保存・形式検証・容量集計・SAF 取込・削除 |
 | `data/local/DanmakuFontDownloader.kt` | Ktor で公式 `notofonts/noto-cjk` の 3 ファイルを上限 25 MB・進捗通知・一括検証置換・キャンセル掃除付きで取得 |
@@ -242,7 +243,8 @@
 | `DownloadType.kt` | 保存種別 Enum（動画＋弾幕 / 音声＋弾幕） |
 | `DownloadedVideoItem.kt` | 保存済みダウンロード項目のメタデータ・容量モデル |
 | `HomeMode.kt` | ホーム画面タブ種別（おすすめ / ランキング / フォロー新着 / ショート）と厳密識別子解決 |
-| `HomeTabLayout.kt` | ホーム上部タブの表示順・非表示集合・有効起動先の正規化、共通移動規則、ストレージ形式変換 |
+| `HomeTabLayout.kt` | ホーム上部 5 タブの表示順・非表示集合・有効起動先の正規化、共通移動規則、ストレージ形式変換 |
+| `WatchedTagSettings.kt` | タグウォッチの正規化・重複排除・上限 50 件／64 文字・追加/削除/トグル/並び替え純粋モデルと `TagWatchSortOption` |
 | `HomeRecommendFeed.kt` | ホーム「おすすめ」タブの推薦動画（理由タグ付き）およびフィードモデル |
 | `InteractionModels.kt` | いいね操作結果モデル `LikeResult` |
 | `LibraryModels.kt` | 端末視聴履歴・動画種別・由来・ローカルプレイリスト・検索履歴ドメインモデル |
@@ -351,6 +353,7 @@
 | `ui/MainThemeObserver.kt` | `themeSettingsStrict` の世代管理監視・正常取得後 IOException の有限待機自動再購読・手動再試行・初回保存競合保護を担うコーディネーター |
 | `ui/MainViewModel.kt` | `MainThemeObserver`・`ThemeRepository`・`PlayerPreferencesDataSource` と連携したアプリ全体のテーマ管理・初回確定・ジェスチャー・ショートタブ設定管理 |
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
+| `ui/common/WatchedTagActions.kt` | タグウォッチ追加/解除を動画詳細・検索結果から共有利用する `LocalWatchedTagActions` と `ProvideWatchedTagActions` |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
 | `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`, `toAppUpdatePhase`)・`AppUpdateUiState`・未適用バージョン抽出・進捗表示フォーマット |
@@ -466,6 +469,9 @@
 | `HomeScreen.kt` | ホーム画面タブ状態解決・フィードコンテナ |
 | `HomeRecommendFeedView.kt` | パーソナライズ「おすすめ」フィード（おすすめタグ抽出・理由タグ付きカード） |
 | `HomeFollowFeedView.kt` | フォロー中投稿者の新着動画フィード＆共通ヘッダー更新ボタン `HomeRefreshButton` |
+| `HomeTagWatchOperations.kt` | タグウォッチ状態管理・既存タグ検索 API 再利用・ページネーション・追加/削除/並び替え拡張 |
+| `HomeTagWatchView.kt` | ホーム「タグ」タブ画面（タグチップ行・並び替えチップ・無限スクロール・空状態） |
+| `HomeTagWatchManageSheet.kt` | タグウォッチの追加・上下並び替え・削除を行う管理ボトムシート |
 | `HomeShortsFeedView.kt` | 9:16 縦型 2 列グリッドのショート動画フィード |
 
 ### 6.4 検索画面 (`ui/search/`)
@@ -475,7 +481,7 @@
 | `SearchViewModel.kt` | 動画・タグ・ユーザー・ショート検索、詳細絞り込みの適用、ページネーション、検索履歴・ピン留め管理 |
 | `SearchFilterSupport.kt` | 確定した検索条件、詳細絞り込みに対応する対象の判定、一覧の更新状態 |
 | `SearchFilterSheet.kt` | キーワード・タグ検索の絞り込みボタンと詳細条件を下書き編集・適用するシート |
-| `SearchScreen.kt` | 検索バー・検索対象切替・ソート連携を備えた検索画面本体 |
+| `SearchScreen.kt` | 検索バー・検索対象切替・タグウォッチ追加/解除チップ・ソート連携を備えた検索画面本体 |
 | `SearchHistorySection.kt` | 検索履歴・お気に入りタグピン留め・人気タグショートカット表示 |
 | `SearchResultsContent.kt` | 検索結果リスト（動画無限スクロール・ユーザー結果・Pull-to-Refresh） |
 | `SearchSortSelector.kt` | スナップショット検索 API 準拠 全14項目の並び替えボタン＆ボトムシート |

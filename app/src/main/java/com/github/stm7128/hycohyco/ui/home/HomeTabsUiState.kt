@@ -174,5 +174,6 @@ internal fun HomeViewModel.ensureFeedLoadedForMode(mode: HomeMode) {
                 loadRanking(selectedGenre.value, selectedTerm.value)
             }
         }
+        HomeMode.TAG_WATCH -> ensureTagWatchLoadedInternal()
     }
 }

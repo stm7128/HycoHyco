@@ -10,7 +10,7 @@
 - `[VideoSortSelector.kt:VideoSortBar]`, `[VideoSortSelector.kt:VideoSortBottomSheet]` - `VideoSortOrder` 配列を切り替えるソートバー（`enabled` 制御・無効化時シート自動閉鎖付き）および常駐 `HycoModalBottomSheet` ソート選択シート。
 - `[CollectionDetailState.kt:CollectionDetailState]`, `[CollectionDetailState.kt:rememberCollectionDetailState]`, `[CollectionDetailState.kt:CollectionSortErrorBanner]`, `[CollectionDetailState.kt:CollectionLoadErrorBox]` - マイリスト詳細・シリーズ詳細・投稿者詳細ドリルダウンで共用する世代・キャンセル・エラー保持（並び替え失敗時の直前一覧維持と再試行）状態ホルダーおよびエラー表示 UI。
 - `[VideoTagChipGroup.kt:VideoTagChipGroup]` はタグチップを並べ、`[VideoTagChips.kt]` のロック鍵・大百科「百」バッジ・追加チップを使う。編集可能なときは「編集」ボタンも表示する。
-- `[VideoTagDialogs.kt:VideoTagActionDialog]` / `[VideoTagDialogs.kt:TagBatchDeleteConfirmDialog]` は検索・大百科・投稿者向けロック切替・削除確認・一括削除時の対象/ロック除外数確認を表示する。`[VideoTagDialogs.kt:AddVideoTagDialog]` はタグの単発追加を受け付ける。
+- `[VideoTagDialogs.kt:VideoTagActionDialog]` / `[VideoTagDialogs.kt:TagBatchDeleteConfirmDialog]` は検索・タグウォッチ追加/解除（`LocalWatchedTagActions` 提供時）・大百科・投稿者向けロック切替・削除確認・一括削除時の対象/ロック除外数確認を表示する。`[VideoTagDialogs.kt:AddVideoTagDialog]` はタグの単発追加を受け付ける。
 - `[VideoTagActions.kt:VideoTagActions]` と `[VideoTagActions.kt:VideoTagEditState]` に画面間で共有する操作と送信状態を定義する。`[VideoTagEditOperations.kt:buildBatchTagDeletePlan]` で一括削除プランを算出し、`[VideoTagEditOperations.kt:submitTagEdit]` はリポジトリを呼び出して進捗・部分成功・エラーを画面へ返す。
 - `[VideoTagEditSheet.kt:VideoTagEditSheet]` は部分展開、複数行の連続追加、行単位の操作、複数選択による一括操作を提供する。
 

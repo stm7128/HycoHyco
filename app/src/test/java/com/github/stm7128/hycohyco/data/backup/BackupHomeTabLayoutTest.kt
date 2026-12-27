@@ -191,7 +191,7 @@ class BackupHomeTabLayoutTest {
         )
         val applied = themePrefs.themeSettings.first().homeTabLayout
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING),
+            listOf(HomeMode.SHORTS, HomeMode.FOLLOW, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.TAG_WATCH),
             applied.orderedModes,
         )
         assertEquals(setOf(HomeMode.FOLLOW), applied.hiddenModes)

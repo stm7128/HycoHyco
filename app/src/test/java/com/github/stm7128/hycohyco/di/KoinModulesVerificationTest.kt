@@ -102,6 +102,7 @@ class KoinModulesVerificationTest {
             AppUpdateRepository::class, WatchHistorySyncRepository::class, WatchHistorySyncScheduler::class,
             SessionCipher::class, CrashDiagnosticsStore::class, CrashDiagnosticsController::class,
             DanmakuFontPreferencesDataSource::class, DanmakuFontStorage::class, DanmakuFontDownloader::class,
+            WatchedTagPreferencesDataSource::class,
         ).forEach { requireDef(it, Kind.Singleton) }
 
         requireDef(CoroutineScope::class, Kind.Singleton, qualifierName = "applicationIoScope")

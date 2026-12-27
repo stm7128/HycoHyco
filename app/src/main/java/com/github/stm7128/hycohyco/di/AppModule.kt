@@ -40,6 +40,7 @@ import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.SessionCipher
 import com.github.stm7128.hycohyco.data.local.StorageCacheManager
 import com.github.stm7128.hycohyco.data.local.ThemePreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.WatchedTagPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.db.DownloadDao
 import com.github.stm7128.hycohyco.data.local.db.HycoDatabaseHelper
 import com.github.stm7128.hycohyco.data.local.db.PlaybackStatsDao
@@ -103,7 +104,7 @@ val appModule = module {
     single { ThemePreferencesDataSource(dataStore = get()) }
     single { NgPreferencesDataSource(dataStore = get()) }
     single { PlayerPreferencesDataSource(dataStore = get()) }
-    single { AppUpdatePreferencesDataSource(dataStore = get()) }
+    single { AppUpdatePreferencesDataSource(dataStore = get()) }; single { WatchedTagPreferencesDataSource(dataStore = get()) }
     single { DanmakuFontPreferencesDataSource(dataStore = get()) }
     single { DanmakuFontStorage.createDefault(androidContext()) }
     single { DanmakuFontDownloader(httpClient = get(), storage = get(), preferences = get()) }
@@ -118,15 +119,7 @@ val appModule = module {
     single { PlaybackStatsRecorder(store = get(), scope = get(org.koin.core.qualifier.named("applicationIoScope"))) }
 
     // バックアップマネージャー
-    single {
-        BackupManager(
-            dbHelper = get(),
-            themePreferences = get(),
-            playerPreferences = get(),
-            ngPreferences = get(),
-            libraryRepository = get()
-        )
-    }
+    single { BackupManager(dbHelper = get(), themePreferences = get(), playerPreferences = get(), ngPreferences = get(), libraryRepository = get(), watchedTagPreferences = getOrNull()) }
 
     // オフラインダウンロード DAO & リポジトリ
     single { DownloadDao(dbHelper = get()) }

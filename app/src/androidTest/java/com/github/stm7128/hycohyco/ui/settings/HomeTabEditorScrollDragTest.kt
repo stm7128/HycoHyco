@@ -174,7 +174,7 @@ class HomeTabEditorScrollDragTest {
         composeRule.waitForIdle()
         assertTrue(vm.uiState.value.isVisible)
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
+            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
             vm.uiState.value.draftLayout.orderedModes,
         )
 

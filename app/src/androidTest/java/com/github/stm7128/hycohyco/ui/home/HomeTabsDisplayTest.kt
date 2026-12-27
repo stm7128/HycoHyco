@@ -64,8 +64,8 @@ class HomeTabsDisplayTest {
 
     private fun verifyHomeAndSettings(themeMode: AppThemeMode) {
         val initialLayout = HomeTabLayout.resolve(
-            orderedModes = listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.RANKING),
-            hiddenModes = setOf(HomeMode.RANKING),
+            orderedModes = listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.RANKING, HomeMode.TAG_WATCH),
+            hiddenModes = setOf(HomeMode.RANKING, HomeMode.TAG_WATCH),
             defaultHomeMode = HomeMode.SHORTS,
         )
         val settingsFlow = MutableStateFlow(
@@ -134,7 +134,7 @@ class HomeTabsDisplayTest {
 
         // 表示タブを FOLLOW のみ1件にするとタブ列が省略されフォロー画面本文が直接表示される
         settingsFlow.value = settingsFlow.value.copy(
-            hiddenHomeTabs = setOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING),
+            hiddenHomeTabs = setOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.TAG_WATCH),
             defaultHomeMode = HomeMode.FOLLOW,
         )
         composeRule.waitForIdle()

@@ -39,6 +39,7 @@ class HomeViewModel(
     internal val themeRepository: ThemeRepository? = null,
     accountSessionTracker: AccountSessionTracker? = null,
     requestScope: CoroutineScope? = null,
+    internal val watchedTagPreferences: com.github.stm7128.hycohyco.data.local.WatchedTagPreferencesDataSource? = null,
 ) : ViewModel() {
 
     internal val scope = requestScope ?: viewModelScope
@@ -92,6 +93,10 @@ class HomeViewModel(
 
     private val _shortsError = MutableStateFlow<String?>(null)
     val shortsError: StateFlow<String?> = _shortsError.asStateFlow()
+    private val _tagWatchUiState = MutableStateFlow(HomeTagWatchUiState())
+    val tagWatchUiState: StateFlow<HomeTagWatchUiState> = _tagWatchUiState.asStateFlow()
+    internal var tagWatchJob: Job? = null; internal var tagWatchLoadMoreJob: Job? = null; internal var tagWatchOffset: Int = 0
+    internal fun updateTagWatchUiState(transform: (HomeTagWatchUiState) -> HomeTagWatchUiState) { _tagWatchUiState.value = transform(_tagWatchUiState.value) }
 
     internal var hasAppliedInitialMode = false
     internal var hasLoadedAuthoritativeLayout = false
@@ -111,7 +116,7 @@ class HomeViewModel(
 
     init {
         // 先にセッション購読を開始し、初期タブ判定前にログイン状態を同期する
-        observeAccountSession()
+        observeAccountSession(); observeWatchedTagsInternal()
 
         // タブ配置確定前の暫定ランキング取得を防ぎ、設定変更にも追従する
         if (themeRepository == null) {
@@ -196,6 +201,7 @@ class HomeViewModel(
             )
             HomeMode.FOLLOW -> loadFollowFeed()
             HomeMode.SHORTS -> loadShortsFeed()
+            HomeMode.TAG_WATCH -> refreshTagWatch()
         }
     }
 

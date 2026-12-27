@@ -1,13 +1,14 @@
 package com.github.stm7128.hycohyco.domain.model
 
 /**
- * ホーム画面の表示モード (おすすめ / ランキング / フォロー新着 / ショート)
+ * ホーム画面の表示モード (おすすめ / ランキング / フォロー新着 / ショート / タグ)
  */
 enum class HomeMode(val title: String) {
     RECOMMEND("おすすめ"),
     RANKING("ランキング"),
     FOLLOW("フォロー新着"),
-    SHORTS("ショート");
+    SHORTS("ショート"),
+    TAG_WATCH("タグ");
 
     companion object {
         /**

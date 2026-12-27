@@ -16,7 +16,8 @@
 - `[DownloadStatus.kt:DownloadStatus]`, `[DownloadType.kt:DownloadType]`, `[DownloadedVideoItem.kt:DownloadedVideoItem]` - オフライン保存状態・保存種別・メタデータ（容量/時間フォーマット・`ownerAccountKey`・`reservationId` 予約識別子および `ACCOUNT_KEY_GUEST`/`ACCOUNT_KEY_UNKNOWN` 判定付き）。
 - `[DownloadDeleteModels.kt:DownloadDeleteTarget]`, `[DownloadDeleteModels.kt:DownloadDeleteOutcome]`, `[DownloadDeleteModels.kt:BatchDownloadDeleteResult]` - 予約識別子付きのダウンロード削除対象、単体判定結果（`DELETED`/`OBSOLETE`/`ALREADY_DELETING`/`FAILED`）、一括削除結果集計。
 - `[DownloadEnqueueResult.kt:DownloadEnqueueResult]`, `[DownloadEnqueueResult.kt:feedbackMessage]` - オフライン保存予約結果（`Enqueued`, `AlreadyRegistered`, `DeletingInProgress`, `ServiceStartFailed`, `Failed`）および共通日本語メッセージ整形。
-- `[HomeMode.kt:HomeMode]`, `[HomeTabLayout.kt:HomeTabLayout]`, `[HomeRecommendFeed.kt:HomeRecommendVideo]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（厳密解決 `fromNameOrNull` / 既定付き `fromName`）、タブ並び順・非表示集合・有効起動先の純粋正規化モデル、およびパーソナライズ推薦フィードモデル。
+- `[HomeMode.kt:HomeMode]`, `[HomeTabLayout.kt:HomeTabLayout]`, `[HomeRecommendFeed.kt:HomeRecommendFeed]` - ホームタブ種別 Enum（5タブ: `RECOMMEND` / `RANKING` / `FOLLOW` / `SHORTS` / `TAG_WATCH`・厳密解決 `fromNameOrNull` / 既定付き `fromName`）、タブ並び順・非表示集合・有効起動先の純粋正規化モデル、およびパーソナライズ推薦フィードモデル。
+- `[WatchedTagSettings.kt:WatchedTagSettings]`, `[WatchedTagSettings.kt:TagWatchSortOption]`, `[WatchedTagSettings.kt:WatchedTagMutationResult]` - タグウォッチの正規化・重複排除・最大 50 件／64 文字・追加/削除/トグル/並び替え純粋モデル。
 - `[InteractionModels.kt:LikeResult]` - いいね操作結果および投稿者お礼メッセージモデル。
 - `[LibraryModels.kt:WatchHistoryItem]`, `[LibraryModels.kt:LocalPlaylist]`, `[LibraryModels.kt:PlaylistVideoItem]`, `[LibraryModels.kt:SearchHistoryItem]` - 端末視聴履歴・ローカルプレイリスト・検索履歴エンティティ。
 - `[PlaybackStatsModels.kt:PlaybackStatsClockSample]`, `[PlaybackStatsModels.kt:PlaybackStatsDelta]`, `[PlaybackStatsModels.kt:PlaybackStatsTotal]`, `[PlaybackStatsModels.kt:PlaybackStatsDailyHourSummary]`, `[PlaybackStatsModels.kt:PlaybackStatsDateRange]`, `[PlaybackStatsModels.kt:PlaybackStatsVideoMeta]`, `[PlaybackStatsTracker.kt:PlaybackStatsTracker]` - 単調時計・1 時間境界分割（`watch_hour` / 不明 `-1`）ベースの時間帯別・動画別視聴時間・再生回数集計器と差分・合計・動画メタモデル（アカウント ID 非保持）。
@@ -44,7 +45,7 @@
 - `VideoDetail.isOwner` は現在の視聴者が投稿者本人かを示す。投稿者判定が得られない場合の既定値は `false`。
 - `[LibraryModels.kt:WatchHistoryItem.progressRatio]` および `[CloudHistoryModels.kt:CloudWatchHistoryItem.progressFraction]`: 動画長が `<= 0` の場合は `0f`、それ以外は `0f..1f` にクランプする。
 - Enum の `fromName` ヘルパー（`DanmakuAreaMode`, `DownloadStatus`, `DownloadType`, `HomeMode`, `PlayerGestureMode`, `QualityPreference`）は `null` や未知文字列に対し各 Enum の既定値へフォールバックする。一方 `HomeMode.fromNameOrNull` は未知値を `null` のまま返し、`HomeTabLayout` のリスト・集合解析で未知値が `RANKING` に化けるのを防ぐ。
-- `[HomeTabLayout.kt:HomeTabLayout]`: 全4タブの重複なし並び順、全4件同時非表示の禁止（全非表示時は全表示へ回復）、表示先頭への起動先自動補正、およびドラッグ・上下ボタン共通の `reorderModes` を純粋関数で保証する。
+- `[HomeTabLayout.kt:HomeTabLayout]`: 全5タブの重複なし並び順（旧4タブ保存データは `TAG_WATCH` を末尾補完）、全5件同時非表示の禁止（全非表示時は全表示へ回復）、表示先頭への起動先自動補正、およびドラッグ・上下ボタン共通の `reorderModes` を純粋関数で保証する。
 - `[PlaybackStatsTracker.kt:PlaybackStatsTracker]`: 動画 ID 不明時は計測せず直前の ID を流用しない。累計 5 秒の実再生（または 5 秒未満かつ先頭から実再生済みの自然終了／初回ループ到達）でセッションあたり 1 回のみ加算し、250ms 以下の極短尺動画では `0ms` のみを先頭とみなす。末尾シーク単独・倍速倍率・壁時計急変・単調時計逆行で増減・重複させない。1 時間・日付境界では実経過時間を終端から逆算して分割し、回数は条件成立時刻（午前0時ちょうどは翌日）の日付・時間帯に付与する。`onStatsDeleted` は対象動画（null は全件）の未保存差分を破棄し、計測中の動画が対象なら累計再生時間・回数カウント・短尺完走判定を削除時点からやり直す。
 
 ## Side Effects

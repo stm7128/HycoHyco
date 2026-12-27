@@ -23,6 +23,7 @@ import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.ui.LocalIsInPipMode
 import com.github.stm7128.hycohyco.ui.common.LocalLoginLauncher
+import com.github.stm7128.hycohyco.ui.common.ProvideWatchedTagActions
 import com.github.stm7128.hycohyco.ui.designsystem.HycoDarkThemeScope
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoBottomBar
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoBottomBarItem
@@ -128,6 +129,7 @@ fun MainShellScreen(
         LocalCollectionQueuePlayHandler provides actions.playCollectionItem,
         LocalLoginLauncher provides { isGlobalLoginSheetVisible = true },
     ) {
+    ProvideWatchedTagActions {
     HycoOverlayHost(
         isFullscreen = isFullscreen,
         modifier = modifier.fillMaxSize()
@@ -287,6 +289,7 @@ fun MainShellScreen(
             onDismissRequest = { isGlobalLoginSheetVisible = false },
             onLoginSuccess = { isGlobalLoginSheetVisible = false },
         )
+    }
     }
     }
     }

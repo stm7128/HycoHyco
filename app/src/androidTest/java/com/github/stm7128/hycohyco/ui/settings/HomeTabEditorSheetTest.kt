@@ -65,21 +65,21 @@ class HomeTabEditorSheetTest {
 
         // TalkBack 向け操作ラベルと端のボタン無効確認
         composeRule.onNodeWithContentDescription("おすすめを上へ").assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription("ショートを下へ").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("タグを下へ").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("ランキングの並び替えハンドル").assertIsDisplayed()
 
-        // 1. ポインター操作（複数 MOVE）で先頭「おすすめ」を末尾「ショート」の下へドラッグ（誤閉鎖もしない）
+        // 1. ポインター操作（複数 MOVE）で先頭「おすすめ」を「ショート」の下へドラッグ（誤閉鎖もしない）
         val deltaToBottom = (composeRule.rowCenterY(HomeMode.SHORTS) - composeRule.rowCenterY(HomeMode.RECOMMEND)) + 30f
         composeRule.dragHandleVertically(HomeMode.RECOMMEND, totalDeltaY = deltaToBottom)
         assertTrue(vm.uiState.value.isVisible)
         assertEquals(
-            listOf(HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.RECOMMEND),
+            listOf(HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.TAG_WATCH),
             vm.uiState.value.draftLayout.orderedModes,
         )
         composeRule.onNodeWithTag(HomeTabEditorTags.ANNOUNCEMENT)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
 
-        // 1b. 高速な単発 MOVE（R01 回帰）で末尾「おすすめ」を先頭へ一気に戻す
+        // 1b. 高速な単発 MOVE（R01 回帰）で「おすすめ」を先頭へ一気に戻す
         val singleMoveBackDelta = (composeRule.rowCenterY(HomeMode.RANKING) - composeRule.rowCenterY(HomeMode.RECOMMEND)) - 30f
         composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = singleMoveBackDelta)
         assertEquals(HomeTabLayout.DEFAULT_ORDER, vm.uiState.value.draftLayout.orderedModes)
@@ -88,7 +88,7 @@ class HomeTabEditorSheetTest {
         val singleNeighborDelta = (composeRule.rowCenterY(HomeMode.RANKING) - composeRule.rowCenterY(HomeMode.RECOMMEND)) + 20f
         composeRule.dragHandleSingleMove(HomeMode.RECOMMEND, deltaY = singleNeighborDelta)
         assertEquals(
-            listOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS),
+            listOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.SHORTS, HomeMode.TAG_WATCH),
             vm.uiState.value.draftLayout.orderedModes,
         )
 
@@ -122,7 +122,7 @@ class HomeTabEditorSheetTest {
         composeRule.onNodeWithTag(HomeTabEditorTags.STARTUP_NOTICE, useUnmergedTree = true)
             .assert(hasAnyDescendant(hasText("ショート", substring = true)))
         assertEquals(
-            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
+            listOf(HomeMode.SHORTS, HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
             vm.uiState.value.draftLayout.orderedModes,
         )
         assertEquals(HomeMode.SHORTS, vm.uiState.value.draftLayout.defaultHomeMode)
@@ -131,11 +131,12 @@ class HomeTabEditorSheetTest {
         composeRule.onNodeWithTag(HomeTabEditorTags.moveDown(HomeMode.SHORTS)).performClick()
         composeRule.waitForIdle()
         assertEquals(
-            listOf(HomeMode.RECOMMEND, HomeMode.SHORTS, HomeMode.RANKING, HomeMode.FOLLOW),
+            listOf(HomeMode.RECOMMEND, HomeMode.SHORTS, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
             vm.uiState.value.draftLayout.orderedModes,
         )
 
-        // 7. 最後の1件は非表示にできない（RECOMMEND を隠すと SHORTS が残り1件になりスイッチ無効）
+        // 7. 最後の1件は非表示にできない（RECOMMEND と TAG_WATCH を隠すと SHORTS が残り1件になりスイッチ無効）
+        composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.TAG_WATCH)).performClick()
         composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.RECOMMEND)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(HomeTabEditorTags.visibilitySwitch(HomeMode.SHORTS)).assertIsNotEnabled()
@@ -146,8 +147,8 @@ class HomeTabEditorSheetTest {
         assertFalse(vm.uiState.value.isVisible)
         assertEquals(
             HomeTabLayout.resolve(
-                orderedModes = listOf(HomeMode.RECOMMEND, HomeMode.SHORTS, HomeMode.RANKING, HomeMode.FOLLOW),
-                hiddenModes = setOf(HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW),
+                orderedModes = listOf(HomeMode.RECOMMEND, HomeMode.SHORTS, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
+                hiddenModes = setOf(HomeMode.RECOMMEND, HomeMode.RANKING, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
                 defaultHomeMode = HomeMode.SHORTS,
             ),
             repo.storedLayout,

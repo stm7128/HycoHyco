@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.model.VideoTag
+import com.github.stm7128.hycohyco.ui.common.LocalWatchedTagActions
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoAlertDialog
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
@@ -49,6 +50,7 @@ internal fun VideoTagActionDialog(
     onToggleLock: () -> Unit = {}
 ) {
     val colors = HycoTheme.colors
+    val watchedTagActions = LocalWatchedTagActions.current
     var confirmDelete by remember(tag.name) { mutableStateOf(false) }
 
     LaunchedEffect(visible) {
@@ -104,11 +106,17 @@ internal fun VideoTagActionDialog(
                         icon = { HycoIcon(HycoIcons.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
                         label = "このタグで検索する",
                         labelColor = colors.onSurface,
-                        onClick = {
-                            onDismiss()
-                            onSearchTag()
-                        }
+                        onClick = { onDismiss(); onSearchTag() }
                     )
+                    if (watchedTagActions != null) {
+                        val isWatched = watchedTagActions.isWatched(tag.name)
+                        TagDialogActionItem(
+                            icon = { HycoIcon(HycoIcons.Bookmark, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
+                            label = if (isWatched) "タグウォッチから解除" else "タグウォッチに追加",
+                            labelColor = if (isWatched) colors.primary else colors.onSurface,
+                            onClick = { onDismiss(); watchedTagActions.onToggleWatchTag(tag.name) }
+                        )
+                    }
                     TagDialogActionItem(
                         icon = { HycoIcon(HycoIcons.OpenInNew, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp)) },
                         label = if (tag.isNicodicArticleExists) {

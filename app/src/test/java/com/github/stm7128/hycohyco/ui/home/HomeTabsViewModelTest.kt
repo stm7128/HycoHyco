@@ -205,7 +205,7 @@ class HomeTabsViewModelTest {
         // ランキングが非表示中のジャンル変更は無視される
         themeRepo.emitLayout(
             HomeTabLayout.resolve(
-                hiddenModes = setOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW),
+                hiddenModes = setOf(HomeMode.RANKING, HomeMode.RECOMMEND, HomeMode.FOLLOW, HomeMode.TAG_WATCH),
                 defaultHomeMode = HomeMode.SHORTS,
             )
         )
