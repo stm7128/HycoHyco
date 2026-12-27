@@ -175,8 +175,7 @@ internal fun SettingsDanmakuFontSheet(
         visible = uiState.isDeleteConfirmVisible,
         onDismissRequest = onDismissDeletePack,
         title = "Noto 互換パックを削除しますか？",
-        message = "端末内に保存されている Noto フォント 3 ファイルを削除します。" +
-            "選択中のモードが「Noto 互換パック」の場合は自動で「端末標準」に戻ります。",
+        message = "保存されている Noto 互換パックを削除します。使用中の場合は「端末標準」に戻ります。",
         confirmText = "削除する",
         dismissText = "キャンセル",
         isDestructive = true,

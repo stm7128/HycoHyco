@@ -139,7 +139,7 @@ fun SettingsPlayerSection(
 
         HycoSwitchPreference(
             title = SettingsCatalog.titleOf(SettingId.AUTO_ENTER_PIP),
-            summary = "オフにすると小窓を出さずバックグラウンド再生＋スーパー島（通知）へ移行します",
+            summary = "オフにすると小窓を出さずバックグラウンド再生（通知コントローラー）へ移行します",
             checked = isAutoEnterPip,
             onCheckedChange = onAutoEnterPipChanged,
             modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.AUTO_ENTER_PIP)),

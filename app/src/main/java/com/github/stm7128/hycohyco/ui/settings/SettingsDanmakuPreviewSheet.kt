@@ -30,8 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuCanvas
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoFilterChip
@@ -64,11 +66,7 @@ private enum class PreviewBackground(val label: String, val color: Color) {
     LIGHT_GRAY("明灰", Color(PREVIEW_BG_LIGHT_GRAY)),
 }
 
-/**
- * コメントアート・弾幕プレビュー用ボトムシート。
- * 通常再生と同じ [DanmakuRenderPipeline.buildFromFiltered] と [DanmakuCanvas] を用い、
- * 通信・動画再生なしで表示確認を行う（`ui/designsystem/` 共通部品のみ使用）。
- */
+/** コメントアート・弾幕プレビュー用ボトムシート（通常再生と同一描画経路を使用）。 */
 @Composable
 internal fun SettingsDanmakuPreviewSheet(
     visible: Boolean,
@@ -86,10 +84,11 @@ internal fun SettingsDanmakuPreviewSheet(
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
 
+    val fontRevision by DanmakuFontRegistry.revision.collectAsStateWithLifecycle()
     val effectiveSettings = remember(danmakuSettings, useCurrentSettings) {
         if (useCurrentSettings) danmakuSettings.copy(isEnabled = true) else DanmakuDisplaySettings()
     }
-    val renderItems = remember(entries, effectiveSettings, isPortraitMode) {
+    val renderItems = remember(entries, effectiveSettings, isPortraitMode, fontRevision) {
         DanmakuRenderPipeline.buildFromFiltered(
             filteredComments = DanmakuPreviewBuilder.toCommentItems(entries),
             settings = effectiveSettings,

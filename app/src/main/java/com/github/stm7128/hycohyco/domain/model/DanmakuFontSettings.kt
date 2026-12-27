@@ -12,7 +12,7 @@ enum class DanmakuFontMode(
     /** 端末標準フォント（公式 Android 版と同等） */
     SYSTEM(
         label = "端末標準",
-        description = "OS 標準の sans-serif / serif を使用します（追加容量 0 MB）",
+        description = "端末の標準フォントを使用します",
     ),
 
     /** 公式 Noto JP 互換パック */
@@ -53,7 +53,7 @@ enum class DanmakuFontSlot(
     ),
     MINCHO(
         label = "明朝（mincho）",
-        roleSummary = "mincho 指定（職人コメント用）",
+        roleSummary = "mincho 指定（明朝体）",
         storageFileName = "mincho.font",
     ),
 }
@@ -120,9 +120,8 @@ object DanmakuFontSpecs {
     val ALLOWED_CUSTOM_EXTENSIONS: Set<String> = setOf("ttf", "otf", "ttc")
 
     const val COMPAT_GUIDE_MESSAGE =
-        "Pixel などの一般的な Android（AOSP ベース）端末では標準で Noto フォントが使われているため、" +
-            "通常は変更不要です。端末のフォントを変更している場合や、明朝体が正しく表示されない端末で" +
-            "職人コメントの崩れを抑えたい場合にご利用ください。"
+        "多くの Android 端末では標準で Noto フォントが使われているため、通常は変更不要です。" +
+            "端末のフォントを変更している場合や、明朝体・コメントの表示崩れが気になるときにご利用ください。"
 
     const val NOTO_LICENSE_NOTICE =
         "互換フォントパック（Noto Sans JP / Noto Serif JP）は SIL Open Font License 1.1 で提供されています。"

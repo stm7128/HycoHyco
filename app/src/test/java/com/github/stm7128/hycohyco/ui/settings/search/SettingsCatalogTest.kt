@@ -150,7 +150,7 @@ class SettingsCatalogTest {
 
         val fontEntry = SettingsCatalog.entryOf(SettingId.DANMAKU_FONT)
         assertEquals(SettingsCategoryId.DANMAKU, fontEntry.categoryId)
-        assertEquals("コメントフォント（互換性）", fontEntry.title)
+        assertEquals("コメントフォント", fontEntry.title)
         listOf("フォント", "Noto", "明朝", "CA", "職人コメント", "互換性").forEach { query ->
             val targets = matcher.search(query, context).map { it.target }
             assertTrue("キーワード「$query」で DANMAKU_FONT がヒットすること", targets.contains(SettingsSearchTarget.Item(SettingId.DANMAKU_FONT)))

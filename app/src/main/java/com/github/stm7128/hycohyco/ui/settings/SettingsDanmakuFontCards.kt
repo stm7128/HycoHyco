@@ -68,7 +68,7 @@ internal fun NotoFontPackCard(
             )
 
             HycoText(
-                text = "内容: NotoSansJP-Bold（defont）/ NotoSansJP-Regular（gothic）/ NotoSerifJP-Regular（mincho）",
+                text = "Noto Sans JP（標準・ゴシック）/ Noto Serif JP（明朝）",
                 style = HycoTheme.typography.bodySmall,
                 color = HycoTheme.colors.onSurfaceVariant,
             )

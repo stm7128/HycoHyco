@@ -174,7 +174,7 @@ internal val settingsCoreCatalogEntries: List<SettingsSearchEntry> = listOf(
     catalogEntry(
         id = SettingId.DANMAKU_FONT,
         category = SettingsCategoryId.DANMAKU,
-        title = "コメントフォント（互換性）",
+        title = "コメントフォント",
         aliases = listOf("フォント", "Noto", "明朝", "CA", "職人コメント", "互換性", "カスタムフォント", "ゴシック"),
     ),
     catalogEntry(
