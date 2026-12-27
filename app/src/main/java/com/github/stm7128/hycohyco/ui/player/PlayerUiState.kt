@@ -181,10 +181,13 @@ data class PlayerUiState(
     /** スリープタイマー自動停止までの残り秒数 */
     val sleepTimerRemainingSeconds: Int? = null,
 
+    /** 前回確定したスリープタイマーのカスタム分数 (1〜180分) */
+    val sleepTimerCustomMinutes: Int = 20,
+
     /** 他アプリの音と共存して同時再生するかどうか */
     val isCoexistAudio: Boolean = false,
 
-    /** ホーム移動時に自動で PiP 小窓化するかどうか (false の場合はバックグラウンド＋スーパー島/通知へ直行) */
+    /** ホーム移動時に自動で PiP 小窓化するかどうか (false の場合はバックグラウンド＋通知コントローラーへ直行) */
     val isAutoEnterPip: Boolean = true,
 
     /** 動画再生時に前回の続きから自動レジューム再生するかどうか */

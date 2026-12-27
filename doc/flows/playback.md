@@ -23,7 +23,7 @@
 - **NicoPlaybackManager（プロセス寿命）**: Koin `single` として `ExoPlayer` と内部 `CoroutineScope` を所有する。`release()` は `stopPositionPolling()` とともに `scope.cancel()` を呼び、`ExoPlayer` を解放する。
 - **HycoPlaybackService（サービス寿命）**: `MediaSession`・`QueueAwareSessionPlayer`・`serviceScope` を所有する。`onDestroy()` では `serviceScope.cancel()`、`mediaSession.release()`、`sessionPlayer.dispose()` のみを実行し、共有 `ExoPlayer` は破棄しない。
 - **サービス再接続契約**: `QueueAwareSessionPlayer.dispose()` が登録済みリスナーを全解除して `ExoPlayer` の非所有状態を保つため、再生成された `HycoPlaybackService` は同一 `ExoPlayer` へ新しいラッパーを再接続できる（`QueueAwareSessionPlayerTest` で検証済み）。
-- **SleepTimerManager（プロセス寿命）**: `NicoPlaybackManager` と同じくプロセス寿命で動作し、`Dispatchers.Main` 上のカウントダウンジョブを管理する。
+- **SleepTimerManager（プロセス寿命）**: `NicoPlaybackManager` と同じくプロセス寿命で動作し、`Dispatchers.Main` 上のカウントダウンジョブを管理する。`OFF` / `15分` / `30分` / `45分` / `60分` / `カスタム`（1〜180 分、前回値を `PlayerPreferencesDataSource.sleepTimerCustomMinutes` に永続化）/ `この動画の終了時` に対応し、`extendMinutes`（既定 +10 分・最大 180 分上限）で延長できる。終了直前 10 秒で `NicoPlaybackManager.setVolume` 経由の線形フェードアウトを行い、一時停止直後・解除・再設定・延長・動画終了時・リピート周回終了の全経路で必ず `1.0f` へ復元する。
 
 ## 視聴統計の記録と削除
 

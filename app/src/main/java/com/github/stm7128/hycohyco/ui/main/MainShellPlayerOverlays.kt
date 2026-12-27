@@ -183,6 +183,8 @@ internal fun MainShellPlayerOverlays(
             onDoubleTapSeekSecondsChange = { playerViewModel.setDoubleTapSeekSeconds(it) },
             onUseNicovideoGayChange = { playerViewModel.setUseNicovideoGay(it) },
             onTimerModeSelected = { playerViewModel.setSleepTimerMode(it) },
+            onCustomTimerMinutesSelected = { playerViewModel.setSleepTimerCustomMinutes(it) },
+            onExtendTimer = { playerViewModel.extendSleepTimer() },
             onCoexistAudioChange = { playerViewModel.setCoexistAudio(it) },
             onAutoEnterPipChange = { playerViewModel.setAutoEnterPip(it) },
             onBottomTabChange = { playerViewModel.setBottomTab(it) },

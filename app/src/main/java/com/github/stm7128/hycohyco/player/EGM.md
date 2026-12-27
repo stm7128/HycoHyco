@@ -17,8 +17,8 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 - `[PlaybackCommandDispatcher.kt:PlaybackCommandDispatcher]` - 再生サービスの安全起動集約と、`Dispatchers.Main.immediate` ＋ `MediaController` 優先によるウィジェット操作（再生/一時停止・シーク・実状態同期）を担うディスパッチャ。
 - `[PlaybackCommandPolicies.kt:executeWidgetActionWithSession]` - `WidgetCommandResult`、`resolveWidgetCommandOutcome`、`resolvePlaybackToggleAction`、`resolveSeekTargetMs`、`startHycoPlaybackServiceSafely`、および `Transitioning` 中（`mediaItemCount == 0` 含む）ウィジェット操作判定を集約したポリシーモジュール。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから、存在・非空検証のうえ `mediaId` 付き `MediaSource` を構築する内部ヘルパー。
-- `[SleepTimerManager.kt:SleepTimerMode]` - タイマー種別列挙型（`OFF`, `MIN_15`, `MIN_30`, `MIN_60`, `END_OF_VIDEO`）。
-- `[SleepTimerManager.kt:SleepTimerManager]` - `currentMode: StateFlow<SleepTimerMode>`、`remainingSeconds: StateFlow<Int?>`、`setTimer(mode)`、`onVideoEnded()`、`onRepeatCycleEnded()`、`consumePendingVideoEndStop()`、`clearPendingVideoEndStop()`、`cancelTimer()` を公開するスリープタイマー管理クラス。
+- `[SleepTimerManager.kt:SleepTimerMode]` - タイマー種別列挙型（`OFF`, `MIN_15`, `MIN_30`, `MIN_45`, `MIN_60`, `CUSTOM`, `END_OF_VIDEO`）。
+- `[SleepTimerManager.kt:SleepTimerManager]` - `currentMode: StateFlow<SleepTimerMode>`、`remainingSeconds: StateFlow<Int?>`、`setTimer(mode)`、`setCustomMinutes(minutes)`、`extendMinutes(deltaMinutes)`、`onVideoEnded()`、`onRepeatCycleEnded()`、`consumePendingVideoEndStop()`、`clearPendingVideoEndStop()`、`cancelTimer()` を公開し、終了直前 10 秒の線形音量フェードアウトと全終了/解除経路での音量 `1.0f` 復元を担うスリープタイマー管理クラス。
 - [danmaku](./danmaku/EGM.md) - 仮想キャンバス弾幕レイアウトエンジンとゼロアロケーション Compose `Canvas` 描画器。
 - [gesture](./gesture/EGM.md) - タッチジェスチャー重ね合わせコンテナ（`PlayerGestureBox`）と HUD フィードバック（`PlayerGestureHud`）。
 - [model](./model/EGM.md) - `PlaybackState` シールドインターフェースと状態参照拡張。

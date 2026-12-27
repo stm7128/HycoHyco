@@ -619,7 +619,8 @@
 | `PastCommentDatePickerDialog.kt` | 過去ログ日時選択ダイアログおよび過去ログ表示中バナー |
 | `PlayerDialogsAndSheets.kt` | プレイヤー上に重なる全シート（設定/プレイリスト追加/投稿者詳細/お礼/コメ投稿）の統合ホスト |
 | `PlayerSettingsSheet.kt` | 再生設定ボトムシート本体（再生速度・タイマー・各種オプション・オフライン保存・画質選択） |
-| `PlayerSettingsTimerSection.kt` | スリープタイマー・音声共存・ホーム時自動 PiP トグルセクション |
+| `PlayerSettingsTimerSection.kt` | スリープタイマー（カスタム・+10分延長・解除対応）・音声共存・ホーム時自動 PiP トグルセクション |
+| `SleepTimerCustomDialog.kt` | スリープタイマーのカスタム分数入力ダイアログ（1〜180 分・前回値初期表示） |
 | `PlayerSettingsPlaybackOptionsSection.kt` | リピート・自動再生・レジューム再生・ジェスチャー・ダブルタップ秒数・`nicovideo.gay` セクション |
 | `PlayerSettingsDownloadSection.kt` | 動画＋弾幕 / 音声のみオフライン保存トリガーセクション |
 | `PlayerSettingsQualitySection.kt` | 画質一覧選択セクション |

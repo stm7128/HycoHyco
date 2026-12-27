@@ -76,6 +76,12 @@ internal fun PlayerSheetSurfaceSlot(
         resolveQueueNavigation(uiState.playbackQueue, uiState.resolvedCurrentVideoId)
     }
 
+    val sleepTimerBadgeText = when {
+        uiState.sleepTimerRemainingSeconds != null && uiState.sleepTimerRemainingSeconds > 0 ->
+            formatDuration(uiState.sleepTimerRemainingSeconds * 1000L)
+        uiState.sleepTimerMode == com.github.stm7128.hycohyco.player.SleepTimerMode.END_OF_VIDEO -> "動画終了時"
+        else -> null
+    }
     VideoPlayerSurface(
         exoPlayer = exoPlayer,
         playbackState = uiState.playbackState,
@@ -120,6 +126,7 @@ internal fun PlayerSheetSurfaceSlot(
         onPlayNextInQueue = onPlayNextInQueue,
         previewController = previewController,
         isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(uiState.resolvedCurrentVideoId),
+        sleepTimerBadgeText = sleepTimerBadgeText,
         modifier = modifier
     )
 }

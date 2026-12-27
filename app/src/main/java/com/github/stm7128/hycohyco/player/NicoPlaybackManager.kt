@@ -236,7 +236,8 @@ class NicoPlaybackManager(
 
     override fun setPlaybackSpeed(speed: Float) = exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 4.0f))
     override fun setRepeatOne(enabled: Boolean) { exoPlayer.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }
-
+    /** 再生音量を設定する（0.0f〜1.0f にクランプ、スリープタイマーのフェードアウト用）。 */
+    fun setVolume(volume: Float) { exoPlayer.volume = volume.coerceIn(0f, 1f) }
     override fun stop() = stopInternal(notifyExternal = false)
     override fun stopPreservingPlaybackStatsSession() = stopInternal(notifyExternal = false, preservePlaybackStatsSession = true)
 

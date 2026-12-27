@@ -64,6 +64,7 @@ internal fun PlayerViewModel.observePlayerPreferences() {
     }?.launchIn(scope)
     playerPreferencesDataSource?.autoEnterPip?.onEach { pip -> updatePlayerUiState { it.copy(isAutoEnterPip = pip) } }?.launchIn(scope)
     playerPreferencesDataSource?.isResumePlaybackEnabled?.onEach { resume -> updatePlayerUiState { it.copy(isResumePlaybackEnabled = resume) } }?.launchIn(scope)
+    playerPreferencesDataSource?.sleepTimerCustomMinutes?.onEach { minutes -> updatePlayerUiState { it.copy(sleepTimerCustomMinutes = minutes) } }?.launchIn(scope)
     playerPreferencesDataSource?.danmakuSettings?.onEach { settings ->
         val current = uiState.value.danmakuSettings
         if (danmakuSaveJob?.isActive == true && settings != current) return@onEach

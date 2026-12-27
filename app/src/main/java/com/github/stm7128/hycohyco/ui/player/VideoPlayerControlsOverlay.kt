@@ -77,6 +77,7 @@ fun VideoPlayerControlsOverlay(
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
     previewController: SeekBarPreviewController? = null,
+    sleepTimerBadgeText: String? = null,
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -133,6 +134,22 @@ fun VideoPlayerControlsOverlay(
                 onToggleDanmaku = onToggleDanmaku,
                 modifier = Modifier.align(Alignment.TopStart),
             )
+
+            if (sleepTimerBadgeText != null) {
+                HycoSurface(
+                    onClick = onOpenSettings,
+                    shape = RoundedCornerShape(50),
+                    color = Color.Black.copy(alpha = 0.62f),
+                    modifier = Modifier.align(Alignment.TopStart)
+                        .padding(start = topStartPadding + 8.dp, top = topVerticalPadding + TopButtonSize)
+                        .heightIn(min = 28.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HycoIcon(HycoIcons.Schedule, "スリープタイマー設定を開く", tint = HycoTheme.colors.primary, modifier = Modifier.size(14.dp))
+                        HycoText(sleepTimerBadgeText, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
 
             PlayerOverlayCenterControls(
                 isPlaying = isPlaying,

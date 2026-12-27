@@ -131,7 +131,7 @@ fun VideoPlayerSurface(
     onPlayNextInQueue: () -> Unit = {},
     previewController: SeekBarPreviewController? = null,
     playbackStateFlow: StateFlow<PlaybackState>? = null,
-    isPortraitMode: Boolean = false,
+    isPortraitMode: Boolean = false, sleepTimerBadgeText: String? = null,
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     val context = LocalContext.current
@@ -267,7 +267,7 @@ fun VideoPlayerSurface(
                 hasNextInQueue = hasNextInQueue,
                 onPlayPreviousInQueue = onPlayPreviousInQueue,
                 onPlayNextInQueue = onPlayNextInQueue,
-                previewController = previewController,
+                previewController = previewController, sleepTimerBadgeText = sleepTimerBadgeText,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー

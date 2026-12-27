@@ -2,11 +2,18 @@ package com.github.stm7128.hycohyco.player
 
 import androidx.media3.common.Player
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SleepTimerManagerTest {
 
     @Test
@@ -71,5 +78,98 @@ class SleepTimerManagerTest {
         assertFalse(shouldNotifyRepeatSleepTimer(Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED))
         assertFalse(shouldNotifyRepeatSleepTimer(Player.MEDIA_ITEM_TRANSITION_REASON_SEEK))
         assertFalse(shouldNotifyRepeatSleepTimer(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO))
+    }
+
+    @Test
+    fun `45分プリセットとカスタム分数クランプと180分上限延長が正しく動作する`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var lastVolume = 1.0f
+        val manager = SleepTimerManager(
+            pausePlaybackAction = {},
+            setVolumeAction = { lastVolume = it },
+            mainDispatcher = dispatcher,
+        )
+
+        manager.setTimer(SleepTimerMode.MIN_45)
+        assertEquals(SleepTimerMode.MIN_45, manager.currentMode.value)
+        assertEquals(45 * 60, manager.remainingSeconds.value)
+
+        manager.setCustomMinutes(0)
+        assertEquals(SleepTimerMode.CUSTOM, manager.currentMode.value)
+        assertEquals(SleepTimerManager.MIN_CUSTOM_MINUTES * 60, manager.remainingSeconds.value)
+
+        manager.setCustomMinutes(999)
+        assertEquals(SleepTimerManager.MAX_CUSTOM_MINUTES * 60, manager.remainingSeconds.value)
+
+        manager.setCustomMinutes(175)
+        manager.extendMinutes(10)
+        assertEquals(SleepTimerManager.MAX_CUSTOM_MINUTES * 60, manager.remainingSeconds.value)
+        assertEquals(1.0f, lastVolume, 0.001f)
+
+        manager.cancelTimer()
+        assertNull(manager.remainingSeconds.value)
+        manager.extendMinutes(10)
+        assertEquals(SleepTimerMode.OFF, manager.currentMode.value)
+        assertNull(manager.remainingSeconds.value)
+    }
+
+    @Test
+    fun `終了直前10秒で線形フェードアウトし停止直後と解除時と動画終了時に音量1へ復元する`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var pauseCount = 0
+        val volumes = mutableListOf<Float>()
+        val manager = SleepTimerManager(
+            pausePlaybackAction = { pauseCount++ },
+            setVolumeAction = { volumes.add(it) },
+            mainDispatcher = dispatcher,
+        )
+
+        manager.setCustomMinutes(1)
+        advanceTimeBy(50_000L)
+        runCurrent()
+        assertEquals(10, manager.remainingSeconds.value)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertEquals(5, manager.remainingSeconds.value)
+        assertEquals(0.5f, volumes.last(), 0.001f)
+
+        // フェードアウト中の +10 分延長で即座に 1.0f へ戻ること
+        manager.extendMinutes(10)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+        assertEquals(605, manager.remainingSeconds.value)
+
+        // 満了まで進めて一時停止直後に 1.0f へ復元されること
+        volumes.clear()
+        advanceTimeBy(605_000L)
+        runCurrent()
+        assertEquals(1, pauseCount)
+        assertEquals(SleepTimerMode.OFF, manager.currentMode.value)
+        assertNull(manager.remainingSeconds.value)
+        assertTrue(volumes.contains(0.1f))
+        assertEquals(1.0f, volumes.last(), 0.001f)
+
+        // END_OF_VIDEO 停止時・解除時にも 1.0f が復元されること
+        volumes.clear()
+        manager.setTimer(SleepTimerMode.END_OF_VIDEO)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+        manager.onVideoEnded()
+        assertEquals(2, pauseCount)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+
+        volumes.clear()
+        manager.setTimer(SleepTimerMode.END_OF_VIDEO)
+        manager.onRepeatCycleEnded()
+        assertEquals(3, pauseCount)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+
+        volumes.clear()
+        manager.setCustomMinutes(1)
+        advanceTimeBy(55_000L)
+        runCurrent()
+        assertEquals(0.5f, volumes.last(), 0.001f)
+        manager.cancelTimer()
+        assertEquals(1.0f, volumes.last(), 0.001f)
     }
 }

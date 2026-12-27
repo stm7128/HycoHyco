@@ -41,6 +41,7 @@ class PlayerPreferencesDataSource(
         val KEY_AUTO_ENTER_PIP = booleanPreferencesKey("auto_enter_pip")
         val KEY_SHOW_SHORTS_BOTTOM_TAB = booleanPreferencesKey("show_shorts_bottom_tab")
         val KEY_RESUME_PLAYBACK_ENABLED = booleanPreferencesKey("is_resume_playback_enabled")
+        val KEY_SLEEP_TIMER_CUSTOM_MINUTES = intPreferencesKey("sleep_timer_custom_minutes")
 
         // 弾幕表示設定キー
         val KEY_DANMAKU_ENABLED = booleanPreferencesKey("danmaku_enabled")
@@ -112,6 +113,14 @@ class PlayerPreferencesDataSource(
         .map { it[PreferencesKeys.KEY_RESUME_PLAYBACK_ENABLED] ?: true }
         .distinctUntilChanged()
 
+    /** 前回設定したスリープタイマーのカスタム分数 Flow (デフォルト: 20分、1〜180分に制限) */
+    val sleepTimerCustomMinutes: Flow<Int> = safeData
+        .map {
+            (it[PreferencesKeys.KEY_SLEEP_TIMER_CUSTOM_MINUTES] ?: DEFAULT_SLEEP_TIMER_CUSTOM_MINUTES)
+                .coerceIn(MIN_SLEEP_TIMER_CUSTOM_MINUTES, MAX_SLEEP_TIMER_CUSTOM_MINUTES)
+        }
+        .distinctUntilChanged()
+
     /** 弾幕表示・描画設定 Flow (デフォルト: 表示ON, 透明度90%, 等倍, 全画面) */
     val danmakuSettings: Flow<DanmakuDisplaySettings> = safeData
         .map { prefs ->
@@ -172,6 +181,13 @@ class PlayerPreferencesDataSource(
         dataStore.edit { it[PreferencesKeys.KEY_RESUME_PLAYBACK_ENABLED] = enabled }
     }
 
+    suspend fun setSleepTimerCustomMinutes(minutes: Int) {
+        dataStore.edit {
+            it[PreferencesKeys.KEY_SLEEP_TIMER_CUSTOM_MINUTES] =
+                minutes.coerceIn(MIN_SLEEP_TIMER_CUSTOM_MINUTES, MAX_SLEEP_TIMER_CUSTOM_MINUTES)
+        }
+    }
+
     /** 弾幕表示・描画設定を一括保存する */
     suspend fun setDanmakuSettings(settings: DanmakuDisplaySettings) {
         dataStore.edit { prefs ->
@@ -191,3 +207,6 @@ class PlayerPreferencesDataSource(
 internal const val MIN_DOUBLE_TAP_SEEK_SECONDS = 5
 internal const val MAX_DOUBLE_TAP_SEEK_SECONDS = 60
 private const val DEFAULT_DOUBLE_TAP_SEEK_SECONDS = 10
+internal const val MIN_SLEEP_TIMER_CUSTOM_MINUTES = 1
+internal const val MAX_SLEEP_TIMER_CUSTOM_MINUTES = 180
+internal const val DEFAULT_SLEEP_TIMER_CUSTOM_MINUTES = 20

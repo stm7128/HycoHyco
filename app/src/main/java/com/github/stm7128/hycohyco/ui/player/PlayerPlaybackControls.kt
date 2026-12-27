@@ -154,6 +154,22 @@ fun PlayerViewModel.setSleepTimerMode(mode: com.github.stm7128.hycohyco.player.S
     sleepTimerManager?.setTimer(mode)
 }
 
+fun PlayerViewModel.setSleepTimerCustomMinutes(minutes: Int) {
+    val safeMinutes = minutes.coerceIn(
+        com.github.stm7128.hycohyco.player.SleepTimerManager.MIN_CUSTOM_MINUTES,
+        com.github.stm7128.hycohyco.player.SleepTimerManager.MAX_CUSTOM_MINUTES,
+    )
+    updatePlayerUiState { it.copy(sleepTimerCustomMinutes = safeMinutes) }
+    sleepTimerManager?.setCustomMinutes(safeMinutes)
+    scope.launch { playerPreferencesDataSource?.setSleepTimerCustomMinutes(safeMinutes) }
+}
+
+fun PlayerViewModel.extendSleepTimer(
+    deltaMinutes: Int = com.github.stm7128.hycohyco.player.SleepTimerManager.DEFAULT_EXTEND_MINUTES,
+) {
+    sleepTimerManager?.extendMinutes(deltaMinutes)
+}
+
 fun PlayerViewModel.setCoexistAudio(enabled: Boolean) {
     scope.launch { playerPreferencesDataSource?.setCoexistAudio(enabled) }
 }
