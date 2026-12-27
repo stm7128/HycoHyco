@@ -18,9 +18,9 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 
 private val NG_SCORE_LEVELS = listOf(
-    -100 to "強 (-100)",
-    -1000 to "中 (-1000)",
-    -4800 to "弱 (-4800)",
+    -1000 to "強 (-1000)",
+    -4800 to "中 (-4800)",
+    -10000 to "弱 (-10000)",
     -100000 to "無効",
 )
 

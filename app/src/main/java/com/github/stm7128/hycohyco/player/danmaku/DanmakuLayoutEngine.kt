@@ -30,11 +30,10 @@ object DanmakuLayoutEngine {
         { it.comment.no },
     )
 
-    /** 公式 `nvpc_next` 準拠のレイヤー Z 順（`EASY` 最背面 → `MAIN` 中間 → `OWNER` 最前面） */
+    /** 公式 watch API `data.comment.layers` 準拠のレイヤー Z 順（index 0: `OWNER` 背面 → index 1: `MAIN`/`EASY` 前面） */
     private fun forkLayerOrder(fork: CommentFork): Int = when (fork) {
-        CommentFork.EASY -> 0
-        CommentFork.MAIN -> 1
-        CommentFork.OWNER -> 2
+        CommentFork.OWNER -> 0
+        CommentFork.MAIN, CommentFork.EASY -> 1
     }
 
     /**
@@ -57,9 +56,8 @@ object DanmakuLayoutEngine {
         val (usableTop, usableBottom) = DanmakuScaleMetrics.resolveUsableBounds(isPortraitMode, scaleSpec.areaMode)
         val usableHeight = (usableBottom - usableTop).coerceAtLeast(1f)
 
-        val easyOccupancies = ForkOccupancies()
-        val mainOccupancies = ForkOccupancies()
         val ownerOccupancies = ForkOccupancies()
+        val viewerOccupancies = ForkOccupancies()
         val preAppearMs = DanmakuScaleMetrics.resolvePreAppearMs(scaleSpec.speedScale)
         val frontAdjustMs = if (isPortraitMode) 0L else DanmakuScaleMetrics.resolveFrontAdjustStagingMs(scaleSpec.speedScale)
         val behindAdjustMs = if (isPortraitMode) 0L else DanmakuScaleMetrics.resolveBehindAdjustViewMs(scaleSpec.speedScale)
@@ -103,9 +101,8 @@ object DanmakuLayoutEngine {
             val endMs = if (comment.position == CommentPosition.NAKA) vEndMs + behindAdjustMs else vEndMs
 
             val forkOccupancies = when (comment.fork) {
-                CommentFork.EASY -> easyOccupancies
-                CommentFork.MAIN -> mainOccupancies
                 CommentFork.OWNER -> ownerOccupancies
+                CommentFork.MAIN, CommentFork.EASY -> viewerOccupancies
             }
             val targetX = moveStartX - moveTravelWidth - metrics.textWidth
 

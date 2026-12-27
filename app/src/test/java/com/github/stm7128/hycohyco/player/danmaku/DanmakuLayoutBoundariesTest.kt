@@ -167,6 +167,7 @@ class DanmakuLayoutBoundariesTest {
         val expectedMediumLine = (DanmakuConfig.VIRTUAL_HEIGHT - expectedMediumChar) / (DanmakuConfig.LINE_COUNT_FOR_LINE_HEIGHT_MEDIUM - 1f)
         assertEquals(expectedMediumFont, DanmakuConfig.FONT_SIZE_MEDIUM, 0.001f)
         assertEquals(expectedMediumLine, DanmakuConfig.LINE_HEIGHT_MEDIUM, 0.001f)
-        assertEquals(expectedMediumFont * 0.12f, DanmakuConfig.FONT_SIZE_MEDIUM * DanmakuConfig.STROKE_WIDTH_RATIO, 0.001f)
+        assertEquals(2.8f, DanmakuConfig.STROKE_THICKNESS, 0.001f)
+        assertEquals(0.4f, DanmakuConfig.STROKE_ALPHA_RATIO, 0.001f)
     }
 }

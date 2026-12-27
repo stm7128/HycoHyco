@@ -139,8 +139,11 @@ object DanmakuConfig {
         (PORTRAIT_VIRTUAL_HEIGHT - PORTRAIT_VIRTUAL_HEIGHT / PORTRAIT_LINE_COUNT_FOR_CHAR_SIZE_SMALL) /
             (PORTRAIT_LINE_COUNT_FOR_LINE_HEIGHT_SMALL - 1f)
 
-    /** コメントのアウトライン (黒縁取り) の太さ比率 */
-    const val STROKE_WIDTH_RATIO = 0.12f
+    /** 公式 `nvpc_next` 準拠の縁取り太さ（仮想座標 px・`n1 = 2.8`） */
+    const val STROKE_THICKNESS = 2.8f
+
+    /** 公式 `nvpc_next` 準拠の縁取り不透明度比率（`r1 = 0.4`） */
+    const val STROKE_ALPHA_RATIO = 0.4f
 
     /** 公式 `charSize` を取得する（16:9 / 縦型対応） */
     fun getCharSize(size: CommentSize, isPortraitMode: Boolean = false): Float {

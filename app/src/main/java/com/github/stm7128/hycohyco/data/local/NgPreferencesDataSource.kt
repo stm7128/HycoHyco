@@ -43,7 +43,7 @@ class NgPreferencesDataSource(
         }
         .map { preferences ->
             val hide184 = preferences[PreferencesKeys.KEY_HIDE_184] ?: false
-            val minScore = preferences[PreferencesKeys.KEY_MIN_SCORE] ?: -1000
+            val minScore = preferences[PreferencesKeys.KEY_MIN_SCORE] ?: -4800
             val userIds = preferences[PreferencesKeys.KEY_NG_USER_IDS].orEmpty().toList()
             val words = preferences[PreferencesKeys.KEY_NG_WORDS].orEmpty().toList()
             val regexStrings = preferences[PreferencesKeys.KEY_NG_REGEX_PATTERNS].orEmpty().toList()

@@ -15,32 +15,28 @@ import org.junit.Test
 class DanmakuOfficialLayerAndMotionTest {
 
     @Test
-    fun `CommentFork別に衝突判定レイヤーが分離され固定と移動が相互に押し出し合わない`() {
+    fun `公式layers準拠でOWNERと通常_簡単レイヤーの衝突判定が分離される`() {
         val comments = listOf(
-            CommentItem("easy_ue", 1L, 1_000L, "簡単上", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.EASY),
+            CommentItem("owner_ue", 1L, 1_000L, "投コメ上", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.OWNER),
             CommentItem("main_ue", 2L, 1_000L, "通常上", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.MAIN),
-            CommentItem("owner_ue", 3L, 1_000L, "投コメ上", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.OWNER),
-            CommentItem("easy_naka", 4L, 1_000L, "簡単流", CommentPosition.NAKA, CommentSize.MEDIUM, fork = CommentFork.EASY),
+            CommentItem("easy_ue", 3L, 1_000L, "簡単上", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.EASY),
+            CommentItem("owner_naka", 4L, 1_000L, "投コメ流", CommentPosition.NAKA, CommentSize.MEDIUM, fork = CommentFork.OWNER),
             CommentItem("main_naka", 5L, 1_000L, "通常流", CommentPosition.NAKA, CommentSize.MEDIUM, fork = CommentFork.MAIN),
-            CommentItem("owner_naka", 6L, 1_000L, "投コメ流", CommentPosition.NAKA, CommentSize.MEDIUM, fork = CommentFork.OWNER),
-            CommentItem("main_ue_2", 7L, 1_000L, "通常上2", CommentPosition.UE, CommentSize.BIG, fork = CommentFork.MAIN),
         )
         val byId = DanmakuLayoutEngine.buildRenderItems(comments).associateBy { it.comment.id }
 
-        // 別 fork の固定・移動はすべて先頭位置に重なって独立配置される
-        assertEquals(0f, byId.getValue("easy_ue").virtualY, 0.001f)
-        assertEquals(0f, byId.getValue("main_ue").virtualY, 0.001f)
+        // index 0 (OWNER) と index 1 (MAIN/EASY) は独立レイヤーのため互いに先頭へ配置される
         assertEquals(0f, byId.getValue("owner_ue").virtualY, 0.001f)
-        assertEquals(0f, byId.getValue("easy_naka").virtualY, 0.001f)
-        assertEquals(0f, byId.getValue("main_naka").virtualY, 0.001f)
+        assertEquals(0f, byId.getValue("main_ue").virtualY, 0.001f)
         assertEquals(0f, byId.getValue("owner_naka").virtualY, 0.001f)
+        assertEquals(0f, byId.getValue("main_naka").virtualY, 0.001f)
 
-        // 同一 fork (MAIN) 同士は通常通り衝突回避される
-        assertEquals(byId.getValue("main_ue").totalHeight, byId.getValue("main_ue_2").virtualY, 0.001f)
+        // 同一レイヤー (index 1) 内の MAIN と EASY は衝突回避される
+        assertEquals(byId.getValue("main_ue").totalHeight, byId.getValue("easy_ue").virtualY, 0.001f)
     }
 
     @Test
-    fun `同一startMsではEASYからMAINそしてOWNERのZ順および同一レイヤー内no昇順で整列される`() {
+    fun `同一startMsではOWNER背面からMAIN_EASY前面のZ順およびレイヤー内no昇順で整列される`() {
         val comments = listOf(
             CommentItem("owner_2", 20L, 1_000L, "投2", CommentPosition.NAKA, fork = CommentFork.OWNER),
             CommentItem("main_2", 15L, 1_000L, "通2", CommentPosition.UE, fork = CommentFork.MAIN),
@@ -51,7 +47,7 @@ class DanmakuOfficialLayerAndMotionTest {
         )
         val sameStart = DanmakuLayoutEngine.buildRenderItems(comments).filter { it.comment.position == CommentPosition.NAKA }
         assertEquals(
-            listOf("easy_1", "easy_2", "main_1", "owner_1", "owner_2"),
+            listOf("owner_1", "owner_2", "easy_1", "main_1", "easy_2"),
             sameStart.map { it.comment.id },
         )
     }

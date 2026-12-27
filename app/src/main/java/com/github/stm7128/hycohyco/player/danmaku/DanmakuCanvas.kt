@@ -59,6 +59,7 @@ fun DanmakuCanvas(
         Paint().apply {
             isAntiAlias = true
             style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
             color = android.graphics.Color.BLACK
             typeface = typefaceDefont
         }
@@ -132,21 +133,17 @@ fun DanmakuCanvas(
                 }
             }
 
-            // 公式 nvpc_next 準拠: EASY（最背面）→ MAIN（中間）→ OWNER（最前面）の 3 パス走査でゼロアロケーションのまま Z 順を厳密保証
+            // 公式 watch API data.comment.layers 準拠: index 0 = OWNER（背面）→ index 1 = MAIN/EASY（前面）の 2 パス走査でゼロアロケーション描画
             var drawnNormalCount = 0
-            for (layerPass in 0 until 3) {
-                val targetFork = when (layerPass) {
-                    0 -> CommentFork.EASY
-                    1 -> CommentFork.MAIN
-                    else -> CommentFork.OWNER
-                }
+            for (layerPass in 0 until 2) {
+                val isOwnerPass = layerPass == 0
                 for (i in startIndex until renderItems.size) {
                     val item = renderItems[i]
                     // 未来のコメントに達したら走査を早期終了
                     if (item.startMs > currentPositionMs) {
                         break
                     }
-                    if (item.comment.fork != targetFork) {
+                    if ((item.comment.fork == CommentFork.OWNER) != isOwnerPass) {
                         continue
                     }
 
@@ -175,7 +172,7 @@ fun DanmakuCanvas(
 
                     val realFontSize = item.fontSize * scale
                     val realLineHeight = item.lineHeight * scale
-                    val strokeWidth = realFontSize * DanmakuConfig.STROKE_WIDTH_RATIO
+                    val strokeWidth = DanmakuConfig.STROKE_THICKNESS * scale
 
                     // フォント設定 (defont / gothic / mincho) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
                     val targetTypeface = when (item.comment.font) {
@@ -191,24 +188,20 @@ fun DanmakuCanvas(
                     // 不透明度計算 (半透明コマンド _live 対応)
                     val commentAlpha = if (item.comment.isTranslucent) 0.5f else 1.0f
                     val finalAlpha = (globalAlpha * commentAlpha * 255f).roundToInt().coerceIn(0, 255)
+                    val strokeAlpha = (finalAlpha * DanmakuConfig.STROKE_ALPHA_RATIO).roundToInt().coerceIn(0, 255)
 
-                    // コメント色の相対輝度判定: 黒・暗色コメントは白縁取り、通常・明色コメントは黒縁取り
-                    // ITU-R BT.601 相対輝度: (299*R + 587*G + 114*B) / 1000
+                    // 公式 getShadowColor 準拠: 純黒 (#000000) のみ白縁取り、それ以外は黒縁取り
                     val commentColor = item.comment.colorInt
-                    val r = (commentColor shr 16) and 0xFF
-                    val g = (commentColor shr 8) and 0xFF
-                    val b = commentColor and 0xFF
-                    val isDarkColor = ((r * 299 + g * 587 + b * 114) < 60000)
-
-                    val targetStrokeColor = if (isDarkColor) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                    val isPureBlack = (commentColor and 0x00FFFFFF) == 0
+                    val targetStrokeColor = if (isPureBlack) android.graphics.Color.WHITE else android.graphics.Color.BLACK
                     if (strokePaint.color != targetStrokeColor) {
                         strokePaint.color = targetStrokeColor
                     }
 
-                    // 縁取り (アウトライン)
+                    // 縁取り (アウトライン: 公式準拠 2.8px・alpha 0.4)
                     strokePaint.textSize = realFontSize
                     strokePaint.strokeWidth = strokeWidth
-                    strokePaint.alpha = finalAlpha
+                    strokePaint.alpha = strokeAlpha
 
                     // 本体塗りつぶし色
                     fillPaint.textSize = realFontSize

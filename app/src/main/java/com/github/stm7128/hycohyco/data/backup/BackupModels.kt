@@ -82,7 +82,7 @@ data class BackupDanmakuDto(
 @Serializable
 data class BackupNgDto(
     val hide184Comments: Boolean = false,
-    val minScoreThreshold: Int = -1000,
+    val minScoreThreshold: Int = -4800,
     val ngUserIds: List<String> = emptyList(),
     val ngWords: List<String> = emptyList(),
     val ngRegexPatterns: List<String> = emptyList(),

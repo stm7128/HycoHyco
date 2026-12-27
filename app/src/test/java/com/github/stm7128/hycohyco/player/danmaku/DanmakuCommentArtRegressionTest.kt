@@ -166,9 +166,9 @@ class DanmakuCommentArtRegressionTest {
         assertEquals(0L, byId.getValue("long_ue").startMs)
         assertEquals(10_000L, byId.getValue("long_ue").endMs)
 
-        // startMs == -1000: EASY -> MAIN(no 昇順) -> OWNER
+        // startMs == -1000: OWNER (index 0 背面) -> MAIN/EASY (index 1 前面・no 昇順)
         val atMinus1000Ids = rendered.filter { it.startMs == -1_000L }.map { it.comment.id }
-        assertEquals(listOf("easy_m1", "naka1", "naka2", "long_naka", "owner_m1"), atMinus1000Ids)
+        assertEquals(listOf("owner_m1", "naka1", "naka2", "long_naka", "easy_m1"), atMinus1000Ids)
 
         // owner (vpos=0) は vStart=-1000, startMs=-2000 で先頭
         assertEquals("owner", rendered.first().comment.id)

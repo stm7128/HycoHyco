@@ -17,8 +17,8 @@
 
 - 流れる `NAKA` は等速で投稿時刻の 1 秒前を基準開始 `vStartMs` とする。基準通過時間は `(FLOW_PRE_APPEAR_MS + (customDurationMs ?: defaultPostAppearMs)) / speedScale` をミリ秒に切り捨てた値（最小 `1ms`）。既定の基準後表示時間は 16:9 が `FLOW_POST_APPEAR_MS`（`3000ms`・計 `4000ms`）、縦型ショートが `PORTRAIT_FLOW_POST_APPEAR_MS`（`4000ms`・計 `5000ms`）。16:9 では公式 `nvpc_next`（`w_`）準拠で基準前後に生存余白（`frontAdjust = 1000ms / speedScale`, `behindAdjust = 1000ms / speedScale`）を付与した `startMs = vStartMs - frontAdjust` / `endMs = vEndMs + behindAdjust` を描画生存期間とする（縦型ショートは既存 M87 の `startMs = vStartMs` / `endMs = vEndMs`・`5000ms` を維持）。例として 16:9 で投稿時刻 `500ms`・速度 `1.0` なら `vStartMs = -500`, `vEndMs = 3500`, 描画生存区間は `[-1500, 4500)`。冒頭で負の開始時刻をゼロへ丸めない。
 - 固定の `UE` と `SHITA` は `customDurationMs ?: defaultFixedMs`（既定は 16:9 が `3000ms`、縦型ショートが `4000ms`）。流れる速度の影響を受けない。自分の投稿にも同じ時刻の規則を適用する。`@秒数` はパーサーで `100ms..60_000ms` にクランプされる。
-- [DanmakuLayoutEngine](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutEngine.kt) の `buildRenderItems` は配置前に `vposMs` → `no` 昇順で安定整列し、`CommentFork`（`EASY` / `MAIN` / `OWNER`）別の独立占有リストで配置した後に `startMs` → レイヤー順（`EASY` → `MAIN` → `OWNER`）→ `no` 昇順で整列する。
-- [DanmakuCanvas](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCanvas.kt) は `remember(renderItems)` で算出した最大表示時間（`maxItemDurationMs`）から二分探索の起点を求め、抽出範囲を `EASY`（最背面）→ `MAIN`（中間）→ `OWNER`（最前面）の 3 パスで走査描画する。`@60` 等の長時間コメントも欠落させず、`onDraw` 内のゼロアロケーションと `drawnNormalCount` の同時表示数上限制御を維持する。
+- [DanmakuLayoutEngine](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuLayoutEngine.kt) の `buildRenderItems` は配置前に `vposMs` → `no` 昇順で安定整列し、公式 `data.comment.layers` 準拠の 2 レイヤー（`OWNER` 背面 / `MAIN`+`EASY` 前面）別占有リストで配置した後に `startMs` → レイヤー順（`OWNER` → `MAIN`/`EASY`）→ `no` 昇順で整列する。
+- [DanmakuCanvas](../../app/src/main/java/com/github/stm7128/hycohyco/player/danmaku/DanmakuCanvas.kt) は `remember(renderItems)` で算出した最大表示時間（`maxItemDurationMs`）から二分探索の起点を求め、抽出範囲を `OWNER`（背面）→ `MAIN`/`EASY`（前面）の 2 パスで走査描画する。`@60` 等の長時間コメントも欠落させず、`onDraw` 内のゼロアロケーション・公式準拠縁取り（`2.8f * scale`・`alpha 0.4`・純黒のみ白縁取り）・`drawnNormalCount` の同時表示数上限制御を維持する。
 
 ## 連続 Y 衝突判定と再描画
 
@@ -31,7 +31,7 @@
 
 ### 再現できる範囲
 - 16:9 仮想座標 `683×384`（固定幅通常 `512` / `full` `683`、`NAKA` 4:3 基準幅 `512` の `597.5 → 85.5 - textWidth` クランプなし等速外挿）、9:16 縦型ショート仮想座標 `360×640`（公式 `isShort = true` `G_` 一次式、基準移動幅 `480` の移動軌跡 `420 → -60 - textWidth`、表示時間 `5000ms` / `4000ms`、固定幅上限通常 `338.4` / `full` `360`）、公式一次式による行高・臨界改行縮小・`ender` による無効化・臨界改行＋横幅超過時の公式 `d` 補正・`measureHeight` 総高さ・極小フォント維持（下限 `1.0f` のみ）・タブ文字の `\u2003\u2003` 置換・`\r\n|\r|\n` 改行分割・コマンド重複先勝ち（`it(e)`）・画面高超過時の `UE`/`SHITA`/`NAKA` Y 配置。
-- `invisible` 除外、`@秒数` 表示時間延長、動的二分探索窓、同一 `vposMs`・`no` 昇順の段組み、`CommentFork` 別衝突判定レイヤー分離、`EASY` → `MAIN` → `OWNER` の 3 パス描画 Z 順保証、連続 Y 衝突判定（公式 `u(e, f)` 追い越し回避・固定 `do ... while` 探索と `200ms` 終了猶予・満杯時非破壊フォールバック）、公式ウェイト準拠（`defont`=太字 / `gothic`・`mincho`=通常）。
+- `invisible` 除外、`@秒数` 表示時間延長、動的二分探索窓、同一 `vposMs`・`no` 昇順の段組み、公式 `data.comment.layers` 準拠の 2 レイヤー分離（`OWNER` 背面 → `MAIN`/`EASY` 前面）、公式準拠縁取り（`2.8px`・`alpha 0.4`・純黒のみ白縁取り）、連続 Y 衝突判定（公式 `u(e, f)` 追い越し回避・固定 `do ... while` 探索と `200ms` 終了猶予・満杯時非破壊フォールバック）、公式ウェイト準拠（`defont`=太字 / `gothic`・`mincho`=通常）。
 
 ### 残る差異（仕様上の割り切り）
 1. **フォントグリフ差**: Android 標準フォント（Noto Sans/Serif CJK）と PC ブラウザ（游ゴシック・MS Pゴシック・ヒラギノ等）の文字幅・メトリクス差（APK 肥大化・ライセンス制約のため OS 標準フォント＋ウェイト準拠で対応）。

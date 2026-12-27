@@ -10,7 +10,7 @@ package com.github.stm7128.hycohyco.domain.model
  * @property hide184Comments 184（匿名）コメントを非表示にするか
  */
 data class CommentNgConfig(
-    val minScoreThreshold: Int = -1000,
+    val minScoreThreshold: Int = -4800,
     val ngWords: List<String> = emptyList(),
     val ngRegexes: List<Regex> = emptyList(),
     val ngUserIds: List<String> = emptyList(),
