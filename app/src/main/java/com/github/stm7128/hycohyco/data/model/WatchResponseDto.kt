@@ -1,6 +1,10 @@
 package com.github.stm7128.hycohyco.data.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * ニコニコ watch v3_guest API のルートレスポンス DTO
@@ -173,9 +177,34 @@ data class WatchMediaDto(
 @Serializable
 data class WatchDomandDto(
     val accessRightKey: String = "",
+    val isStoryboardAvailable: Boolean = false,
     val videos: List<DomandVideoTrackDto> = emptyList(),
     val audios: List<DomandAudioTrackDto> = emptyList()
 )
+
+/** Domand ストーリーボードマニフェスト（storyboard.json）のルート DTO */
+@Serializable
+data class StoryboardManifestDto(
+    val images: List<StoryboardImageDto> = emptyList()
+)
+
+/** Domand ストーリーボードの各画像シート定義 DTO */
+@Serializable
+data class StoryboardImageDto(
+    val thumbnailWidth: Int = 0,
+    val thumbnailHeight: Int = 0,
+    val columns: Int = 0,
+    val rows: Int = 0,
+    val interval: JsonElement? = null,
+    val urls: List<String> = emptyList(),
+) {
+    /** 数値・文字列の両形式を取り得る `interval` をミリ秒の正の整数へ変換する。 */
+    fun resolveIntervalMs(): Long {
+        val p = interval as? JsonPrimitive ?: return 0L
+        val parsed = if (p.isString) p.content.trim().toDoubleOrNull()?.toLong() else p.longOrNull ?: p.doubleOrNull?.toLong()
+        return parsed?.takeIf { it > 0L } ?: 0L
+    }
+}
 
 @Serializable
 data class DomandVideoTrackDto(

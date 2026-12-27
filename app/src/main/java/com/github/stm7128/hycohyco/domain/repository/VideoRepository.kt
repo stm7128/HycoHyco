@@ -11,6 +11,7 @@ import com.github.stm7128.hycohyco.domain.model.SearchFilterCriteria
 import com.github.stm7128.hycohyco.domain.model.SearchSort
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.VideoStoryboard
 import com.github.stm7128.hycohyco.domain.model.VideoStreamSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.domain.model.VideoTag
@@ -195,4 +196,20 @@ interface VideoRepository {
         offset: Int = 0,
         limit: Int = 20
     ): Result<ContentTreePage> = Result.success(ContentTreePage())
+
+    /**
+     * 指定動画の公式ストーリーボード情報を取得する。非対応動画では `null` を返す。
+     */
+    suspend fun getVideoStoryboard(
+        videoId: String,
+        expectedSession: SessionRequestGuard? = null,
+    ): Result<VideoStoryboard?> = Result.success(null)
+
+    /**
+     * 指定されたストーリーボードのスプライトシート画像バイト列を取得する。
+     */
+    suspend fun fetchStoryboardSheetBytes(
+        sheetUrl: String,
+        domandBidCookie: String,
+    ): Result<ByteArray> = Result.failure(UnsupportedOperationException("ストーリーボード取得に未対応です"))
 }

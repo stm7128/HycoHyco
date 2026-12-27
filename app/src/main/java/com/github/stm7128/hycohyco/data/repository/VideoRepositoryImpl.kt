@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.data.api.NicoDicApiClient
 import com.github.stm7128.hycohyco.data.api.NicoRecommendApiClient
 import com.github.stm7128.hycohyco.data.api.NicoSearchApiClient
 import com.github.stm7128.hycohyco.data.api.NicoShortsApiClient
+import com.github.stm7128.hycohyco.data.api.NicoStoryboardApiClient
 import com.github.stm7128.hycohyco.data.api.NicoTagApiClient
 import com.github.stm7128.hycohyco.data.api.NicoVideoApiClient
 import com.github.stm7128.hycohyco.data.api.NicoWatchApiClient
@@ -39,6 +40,7 @@ class VideoRepositoryImpl(
     private val commonsApiClient: NicoCommonsApiClient = NicoCommonsApiClient(),
     private val watchDataCache: WatchDataCache = WatchDataCache(apiClient),
     private val sessionTracker: AccountSessionTracker? = null,
+    private val storyboardApiClient: NicoStoryboardApiClient = NicoStoryboardApiClient(),
 ) : VideoRepository {
     private val tagMutationHelper by lazy {
         VideoTagMutationHelper(tagApiClient = tagApiClient, watchDataCache = watchDataCache)
@@ -274,4 +276,20 @@ class VideoRepositoryImpl(
         offset = offset,
         limit = limit
     )
+
+    override suspend fun getVideoStoryboard(
+        videoId: String,
+        expectedSession: SessionRequestGuard?,
+    ): Result<VideoStoryboard?> = suspendRunCatching {
+        fetchVideoStoryboardWithCache(videoId, watchDataCache, storyboardApiClient) {
+            verifySessionCookie(expectedSession)
+        }
+    }
+
+    override suspend fun fetchStoryboardSheetBytes(
+        sheetUrl: String,
+        domandBidCookie: String,
+    ): Result<ByteArray> = suspendRunCatching {
+        storyboardApiClient.fetchStoryboardSheetBytes(sheetUrl, domandBidCookie)
+    }
 }
