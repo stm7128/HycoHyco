@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.model.ContentTreeRelatives
 import com.github.stm7128.hycohyco.domain.model.LocalPlaylist
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.domain.model.VideoDetail
+import com.github.stm7128.hycohyco.domain.model.VideoStoryboard
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
@@ -206,6 +207,9 @@ data class PlayerUiState(
 
     /** 現在のアカウント×動画に紐づくコメント下書き */
     val activeCommentDraft: CommentDraft = CommentDraft(),
+
+    /** シークバープレビュー用の公式ストーリーボード情報 */
+    val storyboard: VideoStoryboard? = null,
 ) {
     /** キュー現在位置・前後判定・削除保護で共通利用する現在の動画ID */
     val resolvedCurrentVideoId: String?

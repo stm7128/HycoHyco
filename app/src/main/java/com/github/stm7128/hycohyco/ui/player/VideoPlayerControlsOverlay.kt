@@ -76,6 +76,7 @@ fun VideoPlayerControlsOverlay(
     hasNextInQueue: Boolean = false,
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
+    previewController: SeekBarPreviewController? = null,
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -180,6 +181,8 @@ fun VideoPlayerControlsOverlay(
                     onPreviewPositionMs = onPreviewPositionMs,
                     heatmapDensity = heatmapDensity,
                     highlightPeaks = highlightPeaks,
+                    previewController = previewController,
+                    isFullscreen = isFullscreen,
                     modifier = Modifier.fillMaxWidth()
                 )
 

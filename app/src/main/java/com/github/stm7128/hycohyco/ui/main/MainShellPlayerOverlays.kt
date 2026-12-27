@@ -89,6 +89,13 @@ internal fun MainShellPlayerOverlays(
         )
     }
 
+    val previewController = remember(playerViewModel, playerUiState.storyboard) {
+        SeekBarPreviewController(
+            storyboard = playerUiState.storyboard,
+            loadSheetBytes = playerViewModel::loadStoryboardSheetBytes,
+        )
+    }
+
     // 展開プレイヤー（EXPANDED モードまたは PiP モード時に表示）
     AnimatedVisibility(
         visible = (playerUiState.displayMode == PlayerDisplayMode.EXPANDED || isInPip) &&
@@ -184,6 +191,7 @@ internal fun MainShellPlayerOverlays(
             onResetToLatestComments = { playerViewModel.resetToLatestComments() },
             tagActions = tagActions,
             queueActions = queueActions,
+            previewController = previewController,
         )
     }
 

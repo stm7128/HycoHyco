@@ -286,6 +286,7 @@ internal fun buildPlaybackStartUiState(
         contentTree = null,
         isContentTreeLoading = true,
         contentTreeError = null,
+        storyboard = null,
         playbackQueue = queueMutation.playbackQueue,
         queueOrigin = queueMutation.queueOrigin,
         queueVideoSummaries = queueMutation.queueVideoSummaries,

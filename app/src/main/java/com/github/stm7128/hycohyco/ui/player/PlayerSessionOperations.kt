@@ -5,6 +5,7 @@ import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.model.mergeNicodicMetadataFrom
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -93,6 +94,7 @@ private fun PlayerViewModel.resetSessionBoundState(
     nicoruJob?.cancel(); nicoruJob = null
     tagMutationJob?.cancel(); tagMutationJob = null
     sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
+    storyboardLoadJob?.cancel(); storyboardLoadJob = null
 
     val hasActiveInitialOwner =
         playJob?.isActive == true && requestCoordinator.hasActiveInitialPlayTicket()
@@ -140,6 +142,7 @@ private fun PlayerViewModel.resetSessionBoundState(
             activeCommentDraft = currentVideoId?.let(::currentCommentDraft) ?: CommentDraft(),
             comments = cleanedComments,
             danmakuRenderItems = cleanedDanmaku,
+            storyboard = null,
         )
     }
     if (commentsChanged) {
@@ -187,5 +190,16 @@ private fun PlayerViewModel.refreshSessionScopedVideoState(videoId: String) {
             }
             syncOwnerFollowStatus(detail.ownerId)
         }
+    }
+    storyboardLoadJob = scope.launch {
+        val storyboard = try {
+            videoRepository.getVideoStoryboard(videoId, expectedSession = guard).getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return@launch
+        if (!isSessionCurrent(guard) || activeVideoId != videoId || uiState.value.isOfflineMode) return@launch
+        updatePlayerUiState { it.copy(storyboard = storyboard) }
     }
 }

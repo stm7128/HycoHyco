@@ -21,12 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoSurface
-import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import kotlin.math.abs
 
 /**
@@ -38,11 +35,16 @@ fun InteractiveMiniBottomSeekBar(
     durationMs: Long,
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    bufferedPositionMs: Long = 0L
+    bufferedPositionMs: Long = 0L,
+    highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
+    previewController: SeekBarPreviewController? = null,
+    isFullscreen: Boolean = false,
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
+    var barWidthPx by remember { mutableFloatStateOf(0f) }
+    val sheetCache = rememberStoryboardSheetCache(previewController)
 
     val actualRatio = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
     val bufferedRatio = (bufferedPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
@@ -58,31 +60,25 @@ fun InteractiveMiniBottomSeekBar(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // ドラッグ中のプレビュー時刻ピル（22.dp タッチ領域の外に出して縦潰れを防止）
-        if (isDragging) {
-            val previewMs = (dragRatio * safeDuration).toLong()
-            HycoSurface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color.Black.copy(alpha = 0.85f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-            ) {
-                HycoText(
-                    text = "${formatDuration(previewMs)} / ${formatDuration(durationMs)}",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
+        // ドラッグ中のプレビュー（サムネイルまたは時刻ピル）を 22.dp タッチ領域の上へ配置
+        SeekBarPreviewPopup(
+            isVisible = isDragging,
+            dragRatio = dragRatio,
+            previewPositionMs = (dragRatio * safeDuration).toLong(),
+            durationMs = durationMs,
+            barWidthPx = barWidthPx,
+            storyboard = previewController?.storyboard,
+            sheetCache = sheetCache,
+            highlightPeaks = highlightPeaks,
+            isFullscreen = isFullscreen,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(22.dp)
+                .onSizeChanged { barWidthPx = it.width.toFloat() }
                 .align(Alignment.BottomCenter)
                 .hycoSeekBarSemantics(
                     positionProvider = {

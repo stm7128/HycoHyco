@@ -100,6 +100,7 @@ fun PlayerSheetContent(
     onOpenMylist: (Long) -> Unit = {},
     onOpenSeries: (Long) -> Unit = {},
     queueActions: PlayerQueueActions = PlayerQueueActions(),
+    previewController: SeekBarPreviewController? = null,
     playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     val isInPip = LocalIsInPipMode.current
@@ -161,6 +162,7 @@ fun PlayerSheetContent(
             onOpenQueueSheet = queueActions.onOpenQueueSheet,
             onPlayPreviousInQueue = queueActions.onPlayPreviousInQueue,
             onPlayNextInQueue = queueActions.onPlayNextInQueue,
+            previewController = previewController,
             playbackStateFlow = playbackStateFlow,
             modifier = surfMod
         )

@@ -54,6 +54,7 @@ internal fun PlayerSheetSurfaceSlot(
     onOpenQueueSheet: () -> Unit = {},
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
+    previewController: SeekBarPreviewController? = null,
     playbackStateFlow: StateFlow<PlaybackState>? = null,
 ) {
     val totalMs = (uiState.videoDetail?.durationSeconds ?: 0L) * 1000L
@@ -117,6 +118,7 @@ internal fun PlayerSheetSurfaceSlot(
         hasNextInQueue = queueNav.nextVideoId != null,
         onPlayPreviousInQueue = onPlayPreviousInQueue,
         onPlayNextInQueue = onPlayNextInQueue,
+        previewController = previewController,
         isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(uiState.resolvedCurrentVideoId),
         modifier = modifier
     )

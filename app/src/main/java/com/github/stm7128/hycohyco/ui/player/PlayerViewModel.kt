@@ -88,6 +88,7 @@ class PlayerViewModel(
     internal var commentSubmitJob: Job? = null
     internal var nicoruJob: Job? = null
     internal var sessionDetailRefreshJob: Job? = null
+    internal var storyboardLoadJob: Job? = null
     internal val commentDeleteJobs = mutableSetOf<Job>()
     internal val requestCoordinator = PlaybackRequestCoordinator()
     internal val activeVideoId: String?
@@ -213,6 +214,10 @@ class PlayerViewModel(
         playbackManager.seekTo(positionMs)
     }
     fun seekBy(deltaMs: Long) = playbackManager.seekBy(deltaMs)
+
+    /** ストーリーボードのスプライトシート画像バイト列を取得する */
+    suspend fun loadStoryboardSheetBytes(sheetUrl: String, domandBidCookie: String): ByteArray? =
+        videoRepository.fetchStoryboardSheetBytes(sheetUrl, domandBidCookie).getOrNull()
     fun setPlaybackSpeed(speed: Float) { playbackManager.setPlaybackSpeed(speed); _uiState.update { it.copy(playbackSpeed = speed) } }
     fun setSpeed(speed: Float) = setPlaybackSpeed(speed)
     fun setRepeatOne(enabled: Boolean) { playbackManager.setRepeatOne(enabled); _uiState.update { it.copy(isRepeatOne = enabled) } }
@@ -239,6 +244,7 @@ class PlayerViewModel(
         nicoruJob?.cancel(); nicoruJob = null
         playlistJob?.cancel(); playlistJob = null
         sessionDetailRefreshJob?.cancel(); sessionDetailRefreshJob = null
+        storyboardLoadJob?.cancel(); storyboardLoadJob = null
         commentDeleteJobs.toList().forEach { it.cancel() }
         commentDeleteJobs.clear()
         danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null

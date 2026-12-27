@@ -93,6 +93,7 @@ object PlayerOfflinePlaybackHelper {
         val renderItems = buildOfflineDanmaku(sanitizedOffline, ngSnapshot, settingsSnapshot)
         if (!isStillCurrent()) return
         viewModel.tagMutationJob?.cancel()
+        viewModel.storyboardLoadJob?.cancel(); viewModel.storyboardLoadJob = null
         viewModel.danmakuRecomputeJob?.cancel(); viewModel.danmakuRecomputeJob = null
         viewModel.danmakuLayoutGeneration++
         var needsRecompute = false
@@ -110,6 +111,7 @@ object PlayerOfflinePlaybackHelper {
                 // 再計算完了までは前動画の弾幕を残さない
                 danmakuRenderItems = if (canReuse) renderItems else emptyList(),
                 isCommentLoading = false,
+                storyboard = null,
             )
         }
         if (needsRecompute && isStillCurrent()) viewModel.launchDanmakuRecompute()

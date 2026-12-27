@@ -88,4 +88,5 @@ internal fun buildClosedPlayerUiState(current: PlayerUiState): PlayerUiState =
         nextVideoCountdownSeconds = null,
         isQueueSheetVisible = false,
         isQueueMetadataLoading = false,
+        storyboard = null,
     )

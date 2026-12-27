@@ -22,9 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 
@@ -48,9 +47,13 @@ fun HycoVideoSeekBar(
     onPreviewPositionMs: (Long?) -> Unit = {},
     heatmapDensity: FloatArray? = null,
     highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
+    previewController: SeekBarPreviewController? = null,
+    isFullscreen: Boolean = false,
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
+    var barWidthPx by remember { mutableFloatStateOf(0f) }
+    val sheetCache = rememberStoryboardSheetCache(previewController)
 
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     val actualRatio = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
@@ -71,6 +74,7 @@ fun HycoVideoSeekBar(
         modifier = modifier
             .fillMaxWidth()
             .height(totalHeight)
+            .onSizeChanged { barWidthPx = it.width.toFloat() }
             .hycoSeekBarSemantics(
                 positionProvider = {
                     if (isDragging) (dragRatio * safeDuration).toLong() else currentPositionMs
@@ -173,6 +177,19 @@ fun HycoVideoSeekBar(
                 )
             }
         }
+
+        SeekBarPreviewPopup(
+            isVisible = isDragging,
+            dragRatio = dragRatio,
+            previewPositionMs = (dragRatio * safeDuration).toLong(),
+            durationMs = durationMs,
+            barWidthPx = barWidthPx,
+            storyboard = previewController?.storyboard,
+            sheetCache = sheetCache,
+            highlightPeaks = highlightPeaks,
+            isFullscreen = isFullscreen,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
     }
 }
 

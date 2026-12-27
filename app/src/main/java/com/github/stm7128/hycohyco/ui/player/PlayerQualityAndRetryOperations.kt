@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import android.content.Context
 import com.github.stm7128.hycohyco.domain.model.toPlaybackStatsVideoMeta
+import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -113,6 +114,7 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
     }
     requestCoordinator.markInitialVideoPrepared(ticket)
     updatePlayerUiState { it.copy(selectedQualityId = initialQualityId) }
+    launchStoryboardLoad(ticket, guard)
     val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first() ?: uiState.value.isResumePlaybackEnabled
     if (!requestCoordinator.isQualityCurrent(ticket)) return
     PlayerResumeHelper.restoreResumePosition(
