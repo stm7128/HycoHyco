@@ -206,6 +206,7 @@ internal fun MainShellAuxiliaryOverlays(
             onOpenUnknownAppSourcesSettings = {
                 unknownSourcesLauncher.launch(IntentApkInstaller.buildUnknownAppSourcesSettingsIntent(context))
             },
+            unappliedReleases = updateState.unappliedReleases,
         )
     }
 

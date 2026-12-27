@@ -35,6 +35,7 @@ import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
 import com.github.stm7128.hycohyco.domain.model.InstallMethodAvailability
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
 import com.github.stm7128.hycohyco.ui.common.AppUpdatePhase
+import com.github.stm7128.hycohyco.ui.common.hasImportantRelease
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHorizontalDivider
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
@@ -66,10 +67,17 @@ fun AppUpdateSheet(
     onCancelDownload: () -> Unit = {},
     onFallbackToNativeInstall: () -> Unit = {},
     onOpenUnknownAppSourcesSettings: () -> Unit = {},
+    unappliedReleases: List<AppReleaseInfo> = emptyList(),
 ) {
     val isBusy = updatePhase is AppUpdatePhase.Downloading || updatePhase is AppUpdatePhase.Installing
     val timelineScrollState = rememberScrollState()
     var sheetPresentation by remember { mutableIntStateOf(0) }
+    val timelineReleases = remember(release, unappliedReleases) {
+        unappliedReleases.ifEmpty { listOf(release) }
+    }
+    val showImportantBadge = remember(release, unappliedReleases) {
+        hasImportantRelease(release, unappliedReleases)
+    }
 
     key(sheetPresentation) {
         HycoModalBottomSheet(
@@ -94,6 +102,7 @@ fun AppUpdateSheet(
                 UpdateSheetHeader(
                     release = release,
                     currentVersion = currentVersion,
+                    isImportant = showImportantBadge,
                     dismissEnabled = !isBusy,
                     onDismissRequest = onDismissRequest,
                 )
@@ -104,7 +113,7 @@ fun AppUpdateSheet(
                         .weight(1f)
                         .verticalScroll(timelineScrollState),
                 ) {
-                    UpdateTimelineBody(release = release)
+                    UpdateTimelineBody(releases = timelineReleases)
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
@@ -134,6 +143,7 @@ fun AppUpdateSheet(
 private fun UpdateSheetHeader(
     release: AppReleaseInfo,
     currentVersion: String,
+    isImportant: Boolean,
     dismissEnabled: Boolean,
     onDismissRequest: () -> Unit,
 ) {
@@ -173,7 +183,7 @@ private fun UpdateSheetHeader(
                     style = HycoTheme.typography.bodySmall,
                     color = HycoTheme.colors.onSurfaceVariant,
                 )
-                if (release.notes.important) {
+                if (isImportant) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))

@@ -90,10 +90,11 @@ class AppUpdateController(
             val release = appUpdateRepository.fetchLatestRelease().getOrNull() ?: return@launch
             appUpdatePreferences.recordCheckTimestamp(now)
             if (AppUpdatePolicy.shouldShowAutoPrompt(currentVersion, release, prefs.ignoredTag)) {
+                val unapplied = fetchUnappliedReleases(appUpdateRepository, currentVersion, release)
                 refreshInstallAvailability(appContext)
                 _uiState.update {
                     if (it.activeRelease == null) {
-                        it.copy(activeRelease = release, currentVersion = currentVersion, updatePhase = AppUpdatePhase.Idle)
+                        it.copy(activeRelease = release, unappliedReleases = unapplied, currentVersion = currentVersion, updatePhase = AppUpdatePhase.Idle)
                     } else it
                 }
             } else if (_uiState.value.activeRelease == null) {
@@ -117,15 +118,11 @@ class AppUpdateController(
             }
             appUpdatePreferences.recordCheckTimestamp(System.currentTimeMillis())
             if (SemanticVersion.isNewer(currentVersion, release.tagName)) {
+                val unapplied = fetchUnappliedReleases(appUpdateRepository, currentVersion, release)
                 refreshInstallAvailability(appContext)
                 _uiState.update {
                     if (it.activeRelease == null) {
-                        it.copy(
-                            isChecking = false,
-                            activeRelease = release,
-                            currentVersion = currentVersion,
-                            updatePhase = AppUpdatePhase.Idle,
-                        )
+                        it.copy(isChecking = false, activeRelease = release, unappliedReleases = unapplied, currentVersion = currentVersion, updatePhase = AppUpdatePhase.Idle)
                     } else it.copy(isChecking = false)
                 }
             } else {
@@ -264,7 +261,7 @@ class AppUpdateController(
         _uiState.update {
             when (it.updatePhase) {
                 is AppUpdatePhase.Downloading, is AppUpdatePhase.Installing -> it
-                else -> it.copy(activeRelease = null, updatePhase = AppUpdatePhase.Idle)
+                else -> it.copy(activeRelease = null, unappliedReleases = emptyList(), updatePhase = AppUpdatePhase.Idle)
             }
         }
     }
@@ -284,12 +281,9 @@ class AppUpdateController(
         val appContext = context.applicationContext
         refreshInstallAvailability(appContext)
         val currentVersion = resolveInstalledAppVersionName(appContext)
+        val samples = createDebugSampleReleases()
         _uiState.update {
-            it.copy(
-                activeRelease = createDebugSampleRelease(),
-                currentVersion = currentVersion,
-                updatePhase = AppUpdatePhase.Idle,
-            )
+            it.copy(activeRelease = samples.first(), unappliedReleases = samples, currentVersion = currentVersion, updatePhase = AppUpdatePhase.Idle)
         }
     }
 }

@@ -6,7 +6,7 @@
 ## Interface
 - `[ExternalWebLink.kt:isExternalWebLink]`, `[ExternalWebLink.kt:openExternalWebLink]` - 外部リンク文字列の `http`/`https` スキーム・ホスト検証、ユーザー情報除外、起動失敗時の警告ログ・Toast 通知、および起動成功時のみ実行される `afterOpen` フックを提供する共通ヘルパー。
 - `[AppVersionHelper.kt:resolveInstalledAppVersionName]` - インストール済みアプリの `versionName` を取得する共通ヘルパー。
-- `[AppUpdateController.kt:AppUpdateController]`, `[AppUpdateUiModels.kt:AppUpdateUiState]`, `[AppUpdateUiModels.kt:AppUpdatePhase]`, `[AppUpdateUiModels.kt:toAppUpdatePhase]` - 起動時設定間隔クールダウン自動チェック・手動確認・スキップ記憶・直接 APK ダウンロード進捗/インストール制御・Debug サンプルシート表示を統括するアプリ共有コントローラー。
+- `[AppUpdateController.kt:AppUpdateController]`, `[AppUpdateUiModels.kt:AppUpdateUiState]`, `[AppUpdateUiModels.kt:AppUpdatePhase]`, `[AppUpdateUiModels.kt:toAppUpdatePhase]`, `[AppUpdateUiModels.kt:resolveUnappliedReleases]`, `[AppUpdateUiModels.kt:fetchUnappliedReleases]`, `[AppUpdateUiModels.kt:hasImportantRelease]` - 起動時設定間隔クールダウン自動チェック・手動確認・未適用バージョン降順抽出（上限 20 件・重複排除・失敗時最新 1 件フォールバック）・スキップ記憶・直接 APK ダウンロード進捗/インストール制御・複数バージョン Debug サンプルシート表示を統括するアプリ共有コントローラー。
 - `[BoundedSummaryCache.kt:BoundedSummaryCache]` - 最大保持件数（既定 500 件）付きのスレッドセーフ LRU メモリキャッシュ（`invalidate` / `invalidateAll` / `clear` 対応）。
 - `[DanmakuSettingsOptions.kt:DanmakuSettingsOptions]` - 弾幕設定画面・プレイヤー設定パネルで共有する文字サイズ倍率・速度倍率・同時表示数上限の選択肢定数。
 - `[EndlessScrollEffect.kt:shouldAutoLoadMore]`, `[EndlessScrollEffect.kt:EndlessScrollEffect]` - 6 画面で共有する `LazyColumn` 末尾スクロール自動追加読込エフェクト（`threshold`・`loadWhenEmpty`・`triggerKey` 引数化、エラー時は自動再要求停止）。

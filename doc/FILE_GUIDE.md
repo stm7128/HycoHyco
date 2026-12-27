@@ -353,7 +353,7 @@
 | `ui/common/ExternalWebLink.kt` | 外部リンクの `http`/`https`・ホスト検証および安全な外部ブラウザ起動ヘルパー |
 | `ui/common/AppVersionHelper.kt` | インストール済みアプリの `versionName` 取得共通ヘルパー |
 | `ui/common/AppUpdateController.kt` | 起動時 24h クールダウン自動チェック・手動確認・APK 直接 DL ＆ 4 方式インストール制御を司るアプリ共有コントローラー |
-| `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`, `toAppUpdatePhase`)・`AppUpdateUiState`・進捗表示フォーマット |
+| `ui/common/AppUpdateUiModels.kt` | アップデート適用フェーズ状態 (`AppUpdatePhase`, `toAppUpdatePhase`)・`AppUpdateUiState`・未適用バージョン抽出・進捗表示フォーマット |
 | `ui/common/BoundedSummaryCache.kt` | 最大保持件数 500 件の LRU 動画補完メモリキャッシュ（スレッドセーフ・無効化 API 付き） |
 | `ui/common/DanmakuSettingsOptions.kt` | 弾幕設定画面・プレイヤー設定パネルで共有する文字サイズ・速度・同時表示上限の選択肢定数 |
 | `ui/common/EndlessScrollEffect.kt` | 6 画面共通の `LazyColumn` 末尾スクロール自動追加読込判定（`shouldAutoLoadMore`）および `EndlessScrollEffect` |

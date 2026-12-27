@@ -43,10 +43,27 @@ private val FIX_ACCENT_COLOR = Color(0xFFF59E0B)
 private val IMPROVEMENT_ACCENT_COLOR = Color(0xFF10B981)
 
 /**
- * タイムライン縦線＋日付/件数サマリー＋重要お知らせ＋カテゴリ別カード群を描画する本文領域
+ * タイムライン縦線＋日付/件数サマリー＋重要お知らせ＋カテゴリ別カード群を複数未適用バージョン分連結描画する本文領域
  */
 @Composable
-internal fun UpdateTimelineBody(release: AppReleaseInfo) {
+internal fun UpdateTimelineBody(releases: List<AppReleaseInfo>) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        releases.forEachIndexed { index, release ->
+            UpdateTimelineReleaseNode(
+                release = release,
+                isLatest = index == 0,
+                isLast = index == releases.lastIndex,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateTimelineReleaseNode(
+    release: AppReleaseInfo,
+    isLatest: Boolean,
+    isLast: Boolean,
+) {
     val notes = release.notes
     val summaryParts = buildList {
         if (release.displayDate.isNotBlank()) add(release.displayDate)
@@ -54,31 +71,20 @@ internal fun UpdateTimelineBody(release: AppReleaseInfo) {
         if (notes.fixes.isNotEmpty()) add("${notes.fixes.size} 件の修正")
         if (notes.improvements.isNotEmpty()) add("${notes.improvements.size} 件の改善")
     }
+    val lineColor = HycoTheme.colors.outline.copy(alpha = 0.25f)
+    val dotSize = if (isLatest) 10.dp else 7.dp
+    val dotColor = if (isLatest) HycoTheme.colors.primary else HycoTheme.colors.onSurfaceVariant.copy(alpha = 0.65f)
 
     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(
-            modifier = Modifier.width(20.dp).fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(HycoTheme.colors.primary),
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.5.dp)
-                    .weight(1f)
-                    .background(HycoTheme.colors.outline.copy(alpha = 0.25f)),
-            )
+        Column(modifier = Modifier.width(20.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!isLatest) Box(modifier = Modifier.width(1.5.dp).height(6.dp).background(lineColor))
+            else Spacer(modifier = Modifier.height(6.dp))
+            Box(modifier = Modifier.size(dotSize).clip(CircleShape).background(dotColor))
+            if (!isLast) Box(modifier = Modifier.width(1.5.dp).weight(1f).background(lineColor))
+            else Box(modifier = Modifier.width(1.5.dp).weight(1f).background(lineColor.copy(alpha = 0.15f)))
         }
         Spacer(modifier = Modifier.width(6.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f).padding(bottom = if (isLast) 0.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
                 HycoText(
                     text = release.displayVersion,
