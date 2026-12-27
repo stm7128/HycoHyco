@@ -1,6 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
-import android.view.ViewGroup
+import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuCanvas
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderItem
@@ -149,12 +150,7 @@ fun FloatingMiniPlayer(
         // 1. ExoPlayer 映像サーフェス (排他アタッチ制御 & リリース時 null 化)
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
+                (LayoutInflater.from(ctx).inflate(R.layout.view_texture_player, FrameLayout(ctx), false) as PlayerView).apply {
                     keepScreenOn = shouldKeepScreenOn
                     if (isSurfaceActive) player = exoPlayer
                 }

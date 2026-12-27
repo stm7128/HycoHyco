@@ -100,7 +100,7 @@ internal fun ShortPageContent(
             AndroidView(
                 factory = { ctx ->
                     val pv = LayoutInflater.from(ctx).inflate(
-                        R.layout.view_shorts_texture_player,
+                        R.layout.view_texture_player,
                         FrameLayout(ctx),
                         false
                     ) as PlayerView

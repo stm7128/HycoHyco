@@ -1,7 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import android.os.SystemClock
-import android.view.ViewGroup
+import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.PlayerGestureMode
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuCanvas
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
@@ -133,11 +134,9 @@ fun VideoPlayerSurface(
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value ?: playbackState
     val context = LocalContext.current
+    // TextureView を使うことで SurfaceView の独立レイヤー由来の 30Hz 低下を防ぎ、弾幕の高 FPS を維持する
     val playerView = remember {
-        PlayerView(context).apply {
-            useController = false
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        }
+        LayoutInflater.from(context).inflate(R.layout.view_texture_player, FrameLayout(context), false) as PlayerView
     }
     var previewPositionMs by remember { mutableStateOf<Long?>(null) }
 
