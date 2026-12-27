@@ -112,19 +112,22 @@ class NicoStoryboardApiClient(
                 throw IllegalStateException("ストーリーボードマニフェストの解析に失敗しました ($videoId)", e)
             }
 
-            val image = manifest.images.firstOrNull { entry ->
-                entry.thumbnailWidth > 0 &&
-                    entry.thumbnailHeight > 0 &&
-                    entry.columns > 0 &&
-                    entry.rows > 0 &&
-                    entry.resolveIntervalMs() > 0L &&
-                    entry.urls.isNotEmpty()
-            } ?: return@execute null
+            val intervalMs = manifest.resolveIntervalMs()
+            if (
+                manifest.thumbnailWidth <= 0 ||
+                manifest.thumbnailHeight <= 0 ||
+                manifest.columns <= 0 ||
+                manifest.rows <= 0 ||
+                intervalMs <= 0L ||
+                manifest.images.isEmpty()
+            ) {
+                return@execute null
+            }
 
             val manifestUrlString = manifestUrl.toString()
-            val resolvedSheetUrls = ArrayList<String>(image.urls.size)
-            for (rawUrl in image.urls) {
-                val resolved = resolveStoryboardSheetUrl(manifestUrlString, rawUrl)
+            val resolvedSheetUrls = ArrayList<String>(manifest.images.size)
+            for (entry in manifest.images) {
+                val resolved = resolveStoryboardSheetUrl(manifestUrlString, entry.url)
                     ?.let(::parseNicoServiceUrl)
                     ?.toString()
                     ?: return@execute null
@@ -133,11 +136,11 @@ class NicoStoryboardApiClient(
 
             VideoStoryboard(
                 videoId = videoId,
-                thumbnailWidth = image.thumbnailWidth,
-                thumbnailHeight = image.thumbnailHeight,
-                columns = image.columns,
-                rows = image.rows,
-                intervalMs = image.resolveIntervalMs(),
+                thumbnailWidth = manifest.thumbnailWidth,
+                thumbnailHeight = manifest.thumbnailHeight,
+                columns = manifest.columns,
+                rows = manifest.rows,
+                intervalMs = intervalMs,
                 sheetUrls = resolvedSheetUrls,
                 domandBidCookie = domandBidCookie,
             )

@@ -185,18 +185,13 @@ data class WatchDomandDto(
 /** Domand ストーリーボードマニフェスト（storyboard.json）のルート DTO */
 @Serializable
 data class StoryboardManifestDto(
-    val images: List<StoryboardImageDto> = emptyList()
-)
-
-/** Domand ストーリーボードの各画像シート定義 DTO */
-@Serializable
-data class StoryboardImageDto(
+    val version: String = "",
     val thumbnailWidth: Int = 0,
     val thumbnailHeight: Int = 0,
     val columns: Int = 0,
     val rows: Int = 0,
     val interval: JsonElement? = null,
-    val urls: List<String> = emptyList(),
+    val images: List<StoryboardImageDto> = emptyList(),
 ) {
     /** 数値・文字列の両形式を取り得る `interval` をミリ秒の正の整数へ変換する。 */
     fun resolveIntervalMs(): Long {
@@ -205,6 +200,13 @@ data class StoryboardImageDto(
         return parsed?.takeIf { it > 0L } ?: 0L
     }
 }
+
+/** Domand ストーリーボードの各スプライトシート参照 DTO */
+@Serializable
+data class StoryboardImageDto(
+    val timestamp: Long = 0L,
+    val url: String = "",
+)
 
 @Serializable
 data class DomandVideoTrackDto(

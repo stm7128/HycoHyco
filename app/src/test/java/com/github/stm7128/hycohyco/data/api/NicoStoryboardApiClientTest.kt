@@ -73,15 +73,15 @@ class NicoStoryboardApiClientTest {
     fun `fetchStoryboardManifest は数値と文字列の interval を解釈し相対シートURLを解決する`() = runTest {
         val manifestJson = """
             {
+              "version": "1",
+              "thumbnailWidth": 160,
+              "thumbnailHeight": 90,
+              "columns": 5,
+              "rows": 5,
+              "interval": "4000",
               "images": [
-                {
-                  "thumbnailWidth": 160,
-                  "thumbnailHeight": 90,
-                  "columns": 5,
-                  "rows": 5,
-                  "interval": "4000",
-                  "urls": ["sheet_0.jpg", "sheet_1.jpg"]
-                }
+                {"timestamp": 0, "url": "sheet_0.jpg"},
+                {"timestamp": 100000, "url": "sheet_1.jpg"}
               ]
             }
         """.trimIndent()
@@ -118,7 +118,7 @@ class NicoStoryboardApiClientTest {
         val client = HttpClient(
             MockEngine {
                 respond(
-                    content = """{"images":[{"thumbnailWidth":120,"thumbnailHeight":68,"columns":4,"rows":3,"interval":2500.0,"urls":["0.jpg"]}]}""",
+                    content = """{"thumbnailWidth":120,"thumbnailHeight":68,"columns":4,"rows":3,"interval":2500.0,"images":[{"timestamp":0,"url":"0.jpg"}]}""",
                     status = HttpStatusCode.OK,
                 )
             }
