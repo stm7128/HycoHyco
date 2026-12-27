@@ -2,10 +2,10 @@
 
 関連する処理と回帰テストは [クラウド一覧の更新](../../../../../../../../../../doc/flows/cloud_library.md) を参照。
 
-## 概要
+## Overview
 HycoHyco のライブラリ機能を実装するパッケージ。端末ローカル視聴履歴、ローカルプレイリスト、オフラインダウンロード、および認証済みニコニコアカウントのクラウド資源（視聴履歴・いいね！履歴・ニコられた/ニコった履歴・あとで見る・公式マイリスト一覧/詳細およびディープリンク用マイリストシート）を統合管理する。
 
-## インターフェース
+## Interface
 - `[LibraryUiState.kt:LibrarySubTab]` - 大分類タブ列挙型（`HISTORY`, `MYLIST`, `DOWNLOADS`）。
 - `[LibraryUiState.kt:HistorySubTab]` - 履歴サブタブ列挙型（`LOCAL`, `CLOUD_WATCH`, `CLOUD_LIKE`, `CLOUD_NICORU_PASSIVE`, `CLOUD_NICORU_ACTIVE`）。
 - `[LibraryUiState.kt:MylistSubTab]` - マイリストサブタブ列挙型（`LOCAL`, `WATCH_LATER`, `CLOUD_MYLIST`）。
@@ -38,7 +38,7 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - `[DownloadViews.kt:DownloadListView]` / `[DownloadItemCard.kt:DownloadItemCard]` - 合計容量・`HycoLinearProgressIndicator`・`HycoCard(contentPadding)` を用いるオフライン保存一覧／カード。
 - サブディレクトリ: なし。
 
-## 不変条件
+## Invariants
 - 履歴全削除・いいね解除・ニコる解除の確認ダイアログ（`[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudNicoruHistoryViews.kt]`）は `HycoAlertDialog`／`HycoAnimatedOverlaySlot` で常駐管理し、`[MylistDetailSheet.kt:MylistDetailSheet]` は共通 `rememberCollectionDetailState` により表示時のみ読込を開始し、非表示・対象切替・セッション交代時に進行中リクエストをキャンセルする。
 - `[WatchHistoryViews.kt]`・`[CloudHistoryViews.kt]`・`[CloudLibraryViews.kt]`・`[CloudMylistDetailView.kt]`・`[PlaylistDetailView.kt]` の各動画カードにおける個別削除・いいね解除操作は `VideoItemCard(contextActions = ...)`（および「あとで見る」一覧の `hideWatchLaterAction = true`）経由で右上 `⋮`／長押し共通アクションシートへ統合する。
 - `[LibraryViewModel.kt:LibraryViewModel.selectSubTab]` / `[LibrarySessionOperations.kt:switchLibrarySubTab]` / `[LibraryCloudHistoryOperations.kt:selectHistorySubTab]` / `[LibraryCloudMylistOperations.kt:selectMylistSubTab]` / `[LibraryCloudMylistOperations.kt:closeCloudMylist]` は進行中 `cloudHistoryJob` / `cloudMylistJob` をキャンセルし、要求世代（`cloudHistoryRequestId` / `cloudMylistRequestId`）を進めて Loading フラグを同期リセットし、詳細切替（`A -> B`）時は古い詳細結果をクリアし、閉鎖時に未解決の `dirtyCloudMylists` 等があれば `loadMylistTabIfNeeded` で再取得する。
@@ -50,14 +50,14 @@ HycoHyco のライブラリ機能を実装するパッケージ。端末ロー�
 - `[WatchLaterListView.kt]`・`[CloudMylistDetailView.kt]`・`[MylistDetailSheet.kt]` は動画タップ時に表示済み（ソート後）一覧を `onVideoClickWithQueue` 経由でコレクション再生キューへ渡す。ローカルプレイリスト (`[PlaylistDetailView.kt:PlaylistDetailView]`) も「全曲再生」・個別動画タップの双方で画面表示中のソート順（`sortedSummaries`）を基準に連続再生し、手動並べ替えで保存された `orderIndex` は破壊しない。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` は `CollectionDetailState` と `repo.getVideoCollection(VideoCollectionTarget.Mylist(mylistId, CloudMylistAccessScope.UNKNOWN_OWNER), sortOrder, expectedSession)` を用いてサーバー並び替え付き全件を取得し、二重取得フォールバックは行わない（並び替え失敗時は直前の確定一覧・並び順を保持）。共有ボタン・共有シートは `isPublicKnown && isPublic` が真の場合のみ表示する。
 
-## 副作用
+## Side Effects
 - `[LibrarySessionOperations.kt:observeAccountSession]` - セッション交代時は進行中のクラウド履歴／マイリスト／編集 Job をキャンセルし、公式マイリスト・詳細・あとで見る・4種クラウド履歴および読込済みフラグ・`cloudRateLimitUntilMs`・`dirtyCloudScopes`・`suppressedAutoReloadScopes`・クラウド側選択状態（`isBusy == true` 含む）を即座に初期化する（端末ローカル履歴・ローカルプレイリスト・オフライン保存とローカル側 `isBusy` 選択は維持）。遅延クラウド応答も `SessionRequestGuard` 一致時のみ反映する。
 - `[LibraryViewModel.kt:LibraryViewModel]` - `scope` 上で `libraryRepository.getWatchHistory`、`libraryRepository.getPlaylists`、`offlineDownloadManager?.allDownloads`、`sessionTracker.state`、`cloudLibraryRepository?.cloudMutations` を購読し、ローカル履歴・プレイリスト変更（`deleteWatchHistory`, `clearAllWatchHistory`, `createPlaylist`, `deletePlaylist`, `removeVideoFromPlaylist`）および `offlineDownloadManager?.deleteDownload` を実行する。
 - `[LibraryCloudSingleActions.kt]` / `[LibraryCloudBatchActions.kt]` / `[LibraryCloudReloadOperations.kt]` - `CloudBatchCoordinator.mutationMutex` + `CoroutineStart.UNDISPATCHED` + `operationId` 所有権と必須 `expectedSessionGeneration` / 使い捨て確認トークン検証下で楽観削除・CRUD を実行する（マイリスト単体・一括削除時は親一覧 `itemsCount` 更新と単体成功時 `dirtyCloudMylists = true` を反映し、一括再取得要時は完了後に先に対象を `dirtyCloudScopes` へ記録して途中キャンセル時も更新要求を失わない）。429 は `cloudRateLimitUntilMs` による時限クールダウン、401/403/通信障害は `suppressedAutoReloadScopes` による手動更新までの永続抑止として記録し、どちらも `EndlessScrollEffect`（`isCloudScopeAutoLoadAllowed`）まで一貫して自動取得を抑止する。同一セッション内キャンセル時のみ `succeededKeys` の楽観除去反映＋`dirtyCloudScopes` 記録を行い、別画面からの「あとで見る」「マイリスト」追加イベント（`CloudLibraryMutationEvent`）受信時は排他実行中も含めて同一セッション分を必ず dirty 化・非排他かつ可視中なら即時 1 回再読込する。
 - `[LibraryScreen.kt:LibraryScreen]` - `uiState.actionMessage` から Android `Toast` を表示し、`clearActionMessage()` で消去する。
 - `[MylistDetailSheet.kt:MylistDetailSheet]` - `CloudLibraryRepository` 経由で公式マイリスト詳細／動画一覧を直接取得する。
 
-## 検証
+## Verification
 - 実行コマンド: `.\gradlew.bat :app:assembleDebug`
 
 統合履歴はセッションごとに購読する。切替時は元一覧と絞り込み結果を同時に空にし、旧購読・補完・絞り込みを破棄する。投稿者名の補完後も現在の検索条件で表示を再計算する。同期中止には表示中の実行 ID を渡す。

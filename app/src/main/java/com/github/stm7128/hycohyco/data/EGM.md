@@ -11,6 +11,7 @@
 - `local`: [./local/EGM.md](./local/EGM.md) - Preferences DataStore による認証・NG・プレイヤー/弾幕・テーマ設定永続化データソース（配下に SQLite 層 [./local/db/EGM.md](./local/db/EGM.md) を含む）。
 - `model`: [./model/EGM.md](./model/EGM.md) - 各外部 API 向けの `@Serializable` DTO 群とドメインモデル変換・エラー整形ヘルパー。
 - `repository`: [./repository/EGM.md](./repository/EGM.md) - `domain/repository` 実装群、Watch v3 キャッシュ（`WatchDataCache`）、タグ編集リトライヘルパー、および `VideoDetailMapper`。
+- `sync`: [./sync/EGM.md](./sync/EGM.md) - クラウド視聴履歴の起動時同期、WorkManager 定期同期、およびアカウント切替・設定変更時の予約整合コーディネーター。
 - `update`: [./update/EGM.md](./update/EGM.md) - アプリ内 APK 直接ダウンロード・署名検証・4 方式（標準 / Shizuku / Shevery / InstallerX Revived）インストーラー群。
 
 - `[repository/VideoRepositoryImpl.kt:VideoRepositoryImpl.searchVideos]` は詳細絞り込み条件を変換し、`[api/NicoSearchApiClient.kt:NicoSearchApiClient.searchVideos]` に渡す。指定された境界値だけをスナップショット検索 v2 に送信する。
