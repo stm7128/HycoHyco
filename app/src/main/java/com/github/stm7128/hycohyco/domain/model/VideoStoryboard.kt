@@ -71,6 +71,8 @@ data class StoryboardFrameSpec(
 
 /**
  * マニフェスト URL のディレクトリを基準に、シート URL（相対・絶対）を解決する。
+ * 公式 `nvpc_next` と同様に、同一オリジンの相対シート URL へはマニフェスト URL の
+ * 署名クエリパラメータ（`Policy` / `Signature` 等）を引き継ぐ。
  * 不正な構文や HTTPS 以外の URL は `null` を返す。
  */
 fun resolveStoryboardSheetUrl(manifestUrl: String, relativeOrAbsoluteUrl: String): String? {
@@ -84,6 +86,15 @@ fun resolveStoryboardSheetUrl(manifestUrl: String, relativeOrAbsoluteUrl: String
         if (!resolved.scheme.equals("https", ignoreCase = true) || resolved.host.isNullOrBlank()) {
             return null
         }
-        resolved.toString()
+        val sameOrigin = resolved.scheme.equals(baseUri.scheme, ignoreCase = true) &&
+            resolved.host.equals(baseUri.host, ignoreCase = true) &&
+            resolved.port == baseUri.port
+        val rawQuery = resolved.rawQuery ?: if (sameOrigin) baseUri.rawQuery else null
+        if (rawQuery.isNullOrEmpty() || resolved.rawQuery != null) {
+            resolved.toString()
+        } else {
+            val baseWithoutFragment = resolved.toString().substringBefore('#')
+            "$baseWithoutFragment?$rawQuery"
+        }
     }.getOrNull()
 }

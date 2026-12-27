@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -131,7 +132,14 @@ fun SeekBarPreviewPopup(
             }
         }
     ) { measurables, constraints ->
-        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val placeable = measurables.first().measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = constraints.maxWidth,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            )
+        )
         val desiredCenterX = dragRatio.coerceIn(0f, 1f) * barWidthPx
         val halfWidth = placeable.width / 2f
         val maxCenterX = (barWidthPx - halfWidth).coerceAtLeast(halfWidth)

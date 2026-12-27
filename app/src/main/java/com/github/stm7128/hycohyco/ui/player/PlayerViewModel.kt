@@ -217,7 +217,12 @@ class PlayerViewModel(
 
     /** ストーリーボードのスプライトシート画像バイト列を取得する */
     suspend fun loadStoryboardSheetBytes(sheetUrl: String, domandBidCookie: String): ByteArray? =
-        videoRepository.fetchStoryboardSheetBytes(sheetUrl, domandBidCookie).getOrNull()
+        videoRepository.fetchStoryboardSheetBytes(sheetUrl, domandBidCookie)
+            .onFailure { e ->
+                val host = runCatching { java.net.URI(sheetUrl).host }.getOrNull().orEmpty()
+                com.github.stm7128.hycohyco.util.safeLogW("Storyboard", "シート取得失敗 host=$host (${e.javaClass.simpleName}: ${e.message})")
+            }
+            .getOrNull()
     fun setPlaybackSpeed(speed: Float) { playbackManager.setPlaybackSpeed(speed); _uiState.update { it.copy(playbackSpeed = speed) } }
     fun setSpeed(speed: Float) = setPlaybackSpeed(speed)
     fun setRepeatOne(enabled: Boolean) { playbackManager.setRepeatOne(enabled); _uiState.update { it.copy(isRepeatOne = enabled) } }

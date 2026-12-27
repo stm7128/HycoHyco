@@ -109,4 +109,22 @@ class VideoStoryboardTest {
         assertNull(resolveStoryboardSheetUrl(base, ""))
         assertNull(resolveStoryboardSheetUrl("", "sheet_0.jpg"))
     }
+
+    @Test
+    fun `resolveStoryboardSheetUrl は同一オリジンの相対シートURLへマニフェストの署名クエリを引き継ぐ`() {
+        val signedBase = "https://asset.domand.nicovideo.jp/sb/storyboard.json?Policy=abc&Signature=def&Key-Pair-Id=K1"
+
+        assertEquals(
+            "https://asset.domand.nicovideo.jp/sb/001.jpg?Policy=abc&Signature=def&Key-Pair-Id=K1",
+            resolveStoryboardSheetUrl(signedBase, "001.jpg")
+        )
+        assertEquals(
+            "https://asset.domand.nicovideo.jp/sb/002.jpg?custom=1",
+            resolveStoryboardSheetUrl(signedBase, "002.jpg?custom=1")
+        )
+        assertEquals(
+            "https://other.domand.nicovideo.jp/001.jpg",
+            resolveStoryboardSheetUrl(signedBase, "https://other.domand.nicovideo.jp/001.jpg")
+        )
+    }
 }

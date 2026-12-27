@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.github.stm7128.hycohyco.domain.model.VideoStoryboard
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,10 +38,13 @@ internal fun PlayerViewModel.launchStoryboardLoad(
     storyboardLoadJob?.cancel()
     storyboardLoadJob = scope.launch {
         val storyboard = try {
-            videoRepository.getVideoStoryboard(ticket.videoId, expectedSession = guard).getOrNull()
+            videoRepository.getVideoStoryboard(ticket.videoId, expectedSession = guard)
+                .onFailure { e -> safeLogW("Storyboard", "取得失敗: ${ticket.videoId} (${e.javaClass.simpleName}: ${e.message})") }
+                .getOrNull()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            safeLogW("Storyboard", "取得例外: ${ticket.videoId} (${e.javaClass.simpleName})")
             null
         } ?: return@launch
         if (!requestCoordinator.isPlaybackCurrent(ticket) || !isSessionCurrent(guard)) return@launch
@@ -118,6 +122,7 @@ class StoryboardSheetCache(
                     lru[sheetIndex] = decoded
                 } else {
                     failedSheets.add(sheetIndex)
+                    safeLogW("Storyboard", "シートデコード失敗 idx=$sheetIndex bytes=${bytes.size}")
                 }
                 version++
             } catch (e: CancellationException) {

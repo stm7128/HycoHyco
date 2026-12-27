@@ -62,7 +62,7 @@ class NicoStoryboardApiClientTest {
         assertEquals(HttpMethod.Post, capturedMethod)
         assertEquals("https://nvapi.nicovideo.jp/v1/watch/sm9/access-rights/storyboard?actionTrackId=track_abc", capturedUrl)
         assertEquals("ark_xyz", capturedAccessKey)
-        assertEquals("https://www.nicovideo.jp", capturedRequestWith)
+        assertEquals("nicovideo", capturedRequestWith)
         assertEquals("nicosid=nico_1; user_session=sess_1", capturedCookie)
         assertEquals("{}", capturedBody)
         assertEquals("https://asset.domand.nicovideo.jp/sb/storyboard.json", contentUrl)

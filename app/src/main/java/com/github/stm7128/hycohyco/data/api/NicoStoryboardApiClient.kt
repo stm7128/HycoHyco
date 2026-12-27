@@ -39,7 +39,9 @@ class NicoStoryboardApiClient(
 
         return httpClient.preparePost(url) {
             parameter("actionTrackId", watchTrackId)
-            applyNicoHeaders(null)
+            applyNicoHeaders(null, referer = "https://www.nicovideo.jp/", requestWith = null)
+            header("X-Request-With", "nicovideo")
+            header("Origin", "https://www.nicovideo.jp")
             header("X-Access-Right-Key", accessRightKey)
 
             val cookies = mutableListOf<String>()
@@ -99,6 +101,8 @@ class NicoStoryboardApiClient(
             ?: throw IOException("ストーリーボードマニフェスト URL の接続先を許可できません")
 
         return httpClient.prepareGet(manifestUrl.toString()) {
+            header(HttpHeaders.UserAgent, NicoApiConstants.USER_AGENT)
+            header(HttpHeaders.Referrer, "https://www.nicovideo.jp/")
             domandBidCookieForHost(domandBidCookie, manifestUrl.host)?.let { cookie ->
                 header(HttpHeaders.Cookie, cookie)
             }
@@ -158,6 +162,8 @@ class NicoStoryboardApiClient(
             ?: throw IOException("ストーリーボードシート URL の接続先を許可できません")
 
         return httpClient.prepareGet(parsedUrl.toString()) {
+            header(HttpHeaders.UserAgent, NicoApiConstants.USER_AGENT)
+            header(HttpHeaders.Referrer, "https://www.nicovideo.jp/")
             domandBidCookieForHost(domandBidCookie, parsedUrl.host)?.let { cookie ->
                 header(HttpHeaders.Cookie, cookie)
             }
