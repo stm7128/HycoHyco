@@ -18,15 +18,13 @@
 -keep,allowobfuscation,allowshrinking class com.github.stm7128.hycohyco.data.model.** { *; }
 -keep,allowobfuscation,allowshrinking class com.github.stm7128.hycohyco.data.backup.** { *; }
 
-# 2. Ktor Client & OkHttp
+# 2. Ktor Client & OkHttp（公式 META-INF/proguard/ktor.pro を自動適用）
 -dontwarn io.ktor.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
--keep class io.ktor.** { *; }
 
-# 3. AndroidX Media3 / ExoPlayer
+# 3. AndroidX Media3 / ExoPlayer（公式 AAR 内 proguard.txt を自動適用）
 -dontwarn androidx.media3.**
--keep class androidx.media3.** { *; }
 
 # 4. AndroidX Room / WorkManager / Glance (R8 9.1 で <init>() が削除されるクラッシュを防止)
 -keep class * extends androidx.room.RoomDatabase {
