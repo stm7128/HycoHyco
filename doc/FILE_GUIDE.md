@@ -89,6 +89,7 @@
 | `NicoVideoSortMapping.kt` | `VideoSortOrder` から投稿動画 API 並び替えクエリ文字列への型付き変換ヘルパー |
 | `NicoVideoApiClient.kt` | 動画基本情報 API（`/v1/videos?watchIds=`）クライアント（検索未反映の最新動画補完用） |
 | `NicoWatchApiClient.kt` | Watch API（`v3` / `v3_guest`）および Domand HLS ストリームアクセス権（`access-rights/hls`）取得クライアント |
+| `NicoStoryboardApiClient.kt` | Domand ストーリーボードアクセス権（`access-rights/storyboard`）・マニフェスト（1 MB 上限）・シート画像（4 MB 上限）取得クライアント |
 | `GitHubReleaseApiClient.kt` | GitHub Releases API (`releases/latest`) から最新安定版情報を取得するクライアント |
 
 ### 3.2 データモデル DTO (`data/model/`)
@@ -211,7 +212,8 @@
 | `WatchHistorySyncStorage.kt` | `WatchHistorySyncRepositoryImpl` が利用する同期ストレージ契約・DAO アダプタ・レコード変換 |
 | `ThemeRepositoryImpl.kt` | `ThemePreferencesDataSource` をラップするテーマ設定リポジトリ実装 |
 | `VideoDetailMapper.kt` | Watch API DTO から `VideoDetail` への変換と `video.viewer.isOwner` による投稿者本人判定 |
-| `VideoRepositoryImpl.kt` | 動画詳細・HLS ストリーム・コメント・検索・ランキング・おすすめ・ショート取得実装 |
+| `VideoRepositoryImpl.kt` | 動画詳細・HLS ストリーム・コメント・検索・ランキング・おすすめ・ショート・ストーリーボード取得実装 |
+| `VideoStoryboardHelper.kt` | 既存 `WatchDataCache` を再利用して `isStoryboardAvailable` 確認後にストーリーボードを取得する内部補助 |
 | `VideoTagMutationHelper.kt` | タグの単発・順次編集、ロック済み削除のスキップ、編集キー更新、部分成功の通知、Watch キャッシュ無効化 |
 | `WatchDataCache.kt` | 動画再生開始時の Watch 通信を共有し、取得元のキャンセル時に待機中の呼び出しが再取得できる短時間インメモリキャッシュ |
 
@@ -260,6 +262,7 @@
 | `AppUpdateInfo.kt` | `SemanticVersion` 比較・クールダウン／スキップ判定・`<!-- hyco-update:{...} -->` 抽出＆フォールバック整形 |
 | `AppInstallMethod.kt` | アプリ内 APK 更新適用方式 Enum（`NATIVE` / `SHIZUKU` / `SHEVERY` / `INSTALLER_X_REVIVED`）と利用可否モデル |
 | `VideoDetail.kt` | 動画詳細・投稿者本人フラグ・タグ・シリーズ・統計に加え、`TagMutationOperation` と `TagBatchMutationResult` を定義 |
+| `VideoStoryboard.kt` | 公式ストーリーボードメタデータ、`resolveFrame(positionMs)`（`nvpc_next` 準拠の切り出し座標算出）、および相対シート URL 解決 |
 | `VideoCollection.kt` | サーバーから全件取得するコレクションの対象種別（`VideoCollectionTarget`）・メタ情報（`CollectionMetadata`）・行モデル（`CollectionVideoEntry`）・結果モデル（`LoadedVideoCollection`） |
 | `VideoSortOrder.kt` | ユーザー投稿動画・マイリスト・プレイリスト向け共通ソート順序定義＆ソート拡張 |
 | `VideoSummary.kt` | 一覧・検索・ランキングカード共通の動画サマリモデル（表示フォーマッタ付き） |
@@ -527,7 +530,7 @@
 #### 状態管理・ViewModel・操作拡張
 | ファイル | 役割・概要 |
 | :--- | :--- |
-| `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定等のプレイヤー全体 UI 状態 |
+| `PlayerUiState.kt` | 展開/ミニ状態・動画詳細・弾幕・NG・画質/速度・キュー・いいね/フォロー・タイマー・レジューム設定・ストーリーボード等のプレイヤー全体 UI 状態 |
 | `PlayerViewModel.kt` | 動画読み込み・`PlaybackEngine` 再生・コメント取得・レジューム保存を司る中核 ViewModel |
 | `PlaybackRequestCoordinator.kt` | 再生開始・失敗時再試行・画質変更の世代と最新要求を調停する純粋 Kotlin コーディネーター |
 | `PlayerQualityAndRetryOperations.kt` | オンライン再生初期化・初回失敗後リトライ・画質切替調停（最新位置/`playWhenReady`/非破壊通知）拡張 |
@@ -568,7 +571,9 @@
 | `VideoPlayerStatusOverlay.kt` | プレイヤーサーフェス上のバッファリング／エラー再試行ステータスオーバーレイ |
 | `VideoPlayerControlsOverlay.kt` | シークバー・下部操作・全画面切替・サイドパネル開閉オーバーレイ |
 | `VideoPlayerOverlayControls.kt` | 映像オーバーレイの上部操作列および中央再生・前後スキップ操作列 |
-| `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画と `hycoSeekBarSemantics` に対応したスマート動画シークバー |
+| `HycoVideoSeekBar.kt` | 弾幕ヒートマップ波形重ね描画と `hycoSeekBarSemantics`、`SeekBarPreviewPopup` 連携に対応したスマート動画シークバー |
+| `StoryboardSheetCache.kt` | 動画単位のオンデマンド取得・前後 1 シート先読み・LRU 最大 6 シートのスプライトシート画像キャッシュと `SeekBarPreviewController` / `launchStoryboardLoad` |
+| `SeekBarPreviewPopup.kt` | シークバードラッグ中に指追従・左右端クランプ表示するサムネイルプレビューカード＆時刻ピル（盛り上がり近傍表示付き） |
 | `SeekBarAccessibility.kt` | 3 種のシークバーで共有する TalkBack 用 `progressBarRangeInfo`（1% 量子化）・`setProgress`・長さ未確定ガード |
 | `InteractiveMiniBottomSeekBar.kt` | コントロール非表示時も直接タップ/ドラッグ可能な画面下端 2.dp シークバー |
 | `NextVideoCountdownOverlay.kt` | シリーズ次枠自動再生カウントダウンオーバーレイ |

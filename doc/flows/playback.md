@@ -75,6 +75,13 @@ Debug APK（`com.github.stm7128.hycohyco.debug`）を起動し、端末の日付
    - 再生が続く場合は、切替操作中も含めて同一セッションで計測する。切替前 3 秒と切替後 2 秒なら、合計 5 秒・1 回。操作に時間がかかっても回数は 1 回のまま。
    - 切替時にプレイヤーが停止した場合は、再度開いた時点で新しいセッションになる。停止前 3 秒と再生し直した後の 2 秒なら合計 5 秒・0 回。新しいセッションだけで 5 秒に達すると 1 回になる。
 
+## シークバーのストーリーボードプレビュー（M88）
+
+- オンライン再生準備完了後、`PlayerQualityAndRetryOperations` から `launchStoryboardLoad` がバックグラウンドで `VideoRepository.getVideoStoryboard` を 1 回だけ呼び出す（既存 `WatchDataCache` を再利用し、`isStoryboardAvailable != true` なら追加通信なし）。失敗はサイレント無視し、再生を阻害しない。
+- 動画切替・`closePlayer()`・外部 STOP・オフライン移行・アカウント切替時は `storyboardLoadJob` をキャンセルし、`PlayerUiState.storyboard` を `null` へ初期化する。
+- `StoryboardSheetCache` はシーク操作されるまでシート画像を取得せず、ドラッグ時に該当シート＋前後 1 シートのみをオンデマンド取得（LRU 最大 6 シート・重複抑止・IO デコード）する。`videoId` 変化または破棄時に即解放する。
+- `SeekBarPreviewPopup` は `HycoVideoSeekBar` と `InteractiveMiniBottomSeekBar` の双方から共通利用され、サムネイル読込済み時は `Canvas.drawImage` で該当 1 フレームを切り出し描画し、非対応・取得失敗時は指追従の時刻ピル（盛り上がり区間近傍表示付き）へフォールバックする。
+
 ## ショートの端末履歴
 
 `ShortsQueueOperations.saveHistoryIfNeeded` は保存に失敗しても再生を続け、動画 ID や例外の内容を含まない警告を記録する。キャンセルはログに残さず再送出する。`ShortsHistoryFailureTest` で両経路を確認する。

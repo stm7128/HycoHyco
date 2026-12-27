@@ -21,7 +21,8 @@
 - `[PlaybackStatsStoreImpl.kt:PlaybackStatsStoreImpl]`: `PlaybackStatsDao` / `PlaybackStatsVideoMetaDao` を `Dispatchers.IO` 上で `Mutex` 直列実行する `PlaybackStatsStore` 実装。差分加算・期間/時間帯集計・記録範囲・初回視聴日・動画メタ非破壊 upsert/取得・動画指定削除・全削除を提供する。
 - `[PlaybackStatsRecorder.kt:PlaybackStatsRecorder]`: `PlaybackStatsTracker` のイベントを処理し、未保存差分の 30 秒定期保存と境界保存、`recordVideoMeta()` による非同期メタデータ保存、保存失敗時の復元、キャンセル再送出、統計削除との直列化を担う単一の記録担当。
 - `[ThemeRepositoryImpl.kt:ThemeRepositoryImpl]`: `ThemeRepository` 実装。`themeSettings`・`themeSettingsStrict`・`homeTabLayout`・各設定更新・`completeFirstLaunch`・ホームタブ配置の `loadHomeTabLayout` / `saveHomeTabLayout` を `ThemePreferencesDataSource` へ委譲する。
-- `[VideoRepositoryImpl.kt:VideoRepositoryImpl]` は `VideoRepository` の動画詳細・再生・検索・タグ編集等を実装し、タグ編集ではログイン情報を取得して `VideoTagMutationHelper` に委譲する。
+- `[VideoRepositoryImpl.kt:VideoRepositoryImpl]` は `VideoRepository` の動画詳細・再生・検索・タグ編集・ストーリーボード取得等を実装し、タグ編集ではログイン情報を取得して `VideoTagMutationHelper` に委譲する。
+- `[VideoStoryboardHelper.kt:fetchVideoStoryboardWithCache]`: 既存 `WatchDataCache` を再利用して `isStoryboardAvailable` を確認し、対応時のみ `NicoStoryboardApiClient` でストーリーボードを取得する。
 - `[VideoDetailMapper.kt:VideoDetailMapper]`: `mapToVideoDetail(rootDto: WatchResponseRootDto): VideoDetail` を提供する（`data.genre` の `isNotSet`/`"none"` 正規化を含む）。
 - `[VideoTagMutationHelper.kt:VideoTagMutationHelper]` は `mutateTag` で単発編集を行い、`executeBatch` で入力順に実行する。成功時の最新一覧とスキップ件数を途中通知し、最初の失敗でそれまでの確定結果を返す。
 - `[WatchDataCache.kt:WatchDataCache]`: `getWatchData()`, `invalidate()` により Watch v3 API レスポンスを短時間キャッシュおよび重複リクエスト統合する。

@@ -140,6 +140,17 @@ sequenceDiagram
 ### 2.3 ExoPlayer (Media3) での再生
 - `contentUrl` を `HlsMediaSource` に渡す際、OkHttp `DataSource.Factory` に `Cookie: domand_bid=...` を付加します。
 
+### 2.4 Domand ストーリーボード（シークバープレビュー）取得
+- **前提**: Watch API 応答の `data.media.domand.isStoryboardAvailable == true` の場合のみリクエストします。
+- **URL**: `POST https://nvapi.nicovideo.jp/v1/watch/{videoId}/access-rights/storyboard?actionTrackId={watchTrackId}`
+- **必須ヘッダー・ボディ**:
+  - `X-Access-Right-Key`: `{accessRightKey}`
+  - `X-Frontend-Id: 6`, `X-Frontend-Version: 0`, `X-Request-With: https://www.nicovideo.jp`
+  - `Cookie: nicosid={nicosid}; user_session={user_session}`
+  - `Content-Type: application/json`、ボディ `"{}"`
+- **レスポンス**: `data.contentUrl`（マニフェスト `storyboard.json` URL）と `Set-Cookie: domand_bid=...`。
+- **セキュリティ・上限**: `contentUrl` およびシート URL は `parseNicoServiceUrl` で公式 HTTPS ドメインのみ許可し、`domand_bid` Cookie は `domandBidCookieForHost` で `domand.nicovideo.jp` 配下のみ送信する。マニフェストは 1 MB、各シート画像は 4 MB を上限とする。`interval` は数値・文字列の両形式を受け付ける。
+
 ---
 
 ## 3. nvcomment API (コメント取得・投稿・自コメント削除・ニコる)

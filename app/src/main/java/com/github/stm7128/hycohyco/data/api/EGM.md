@@ -9,6 +9,7 @@
 - `[NicoApiCommon.kt:NicoApiConstants]`, `[NicoApiCommon.kt:applyNicoHeaders]`, `[NicoApiCommon.kt:NicoApiException]`, `[NicoApiCommon.kt:ensureSuccess]`, `[NicoApiCommon.kt:toDomainComments]`: 共通定数、認証/フロントエンドヘッダ付与、HTTP ステータス検証、`NvCommentResponseRootDto` から `List<CommentItem>` への変換を提供する。
 - `[NicoAuthApiClient.kt:NicoAuthApiClient]`: `fetchMe()` でログイン中ユーザープロフィールを取得する。
 - `[NicoWatchApiClient.kt:NicoWatchApiClient]`: `fetchWatchData()`（Watch v3 / v3_guest と `nicosid` 取得）および `fetchDomandHlsAccessRight()`（HLS マスターURL と `domand_bid` Cookie 取得）を提供する。
+- `[NicoStoryboardApiClient.kt:NicoStoryboardApiClient]`: `fetchDomandStoryboardAccessRight()`, `fetchStoryboardManifest()`（1 MB 上限）, `fetchStoryboardSheetBytes()`（4 MB 上限）を提供し、`parseNicoServiceUrl` と `domandBidCookieForHost` で接続先と Cookie 送信先を制限する。
 - `[NicoCommentApiClient.kt:NicoCommentApiClient]`: `fetchThreads()` で nvcomment `/v1/threads` からコメントスレッドを取得する。
 - `[NicoTrustedUrls.kt:parseNicoServiceUrl]`, `[NicoTrustedUrls.kt:nicoCommentEndpointUrl]` と `[BoundedResponseBody.kt:readBoundedResponse]`: 公式 HTTPS URL の確認・コメント系エンドポイント URL 組み立て・応答のバイト数制限を提供する。
 - `[NicoSearchApiClient.kt:NicoSearchApiClient]`: `searchVideos()` および `fetchVideoSummariesByContentIds()` でスナップショット検索 API v2 を呼び出す（`SEARCH_FIELDS` に `genre,tags` を含め、視聴統計メタ補完にも対応）。
