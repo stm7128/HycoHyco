@@ -32,6 +32,9 @@ import com.github.stm7128.hycohyco.data.local.AndroidKeystoreSessionCipher
 import com.github.stm7128.hycohyco.data.local.AppUpdatePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthStoreMigration
+import com.github.stm7128.hycohyco.data.local.DanmakuFontDownloader
+import com.github.stm7128.hycohyco.data.local.DanmakuFontPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.DanmakuFontStorage
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.SessionCipher
@@ -94,15 +97,17 @@ private val Context.authDataStore: DataStore<Preferences> by preferencesDataStor
  */
 val appModule = module {
     // DataStore
-    single<DataStore<Preferences>> {
-        androidContext().dataStore
-    }
+    single<DataStore<Preferences>> { androidContext().dataStore }
 
     // データソース
     single { ThemePreferencesDataSource(dataStore = get()) }
     single { NgPreferencesDataSource(dataStore = get()) }
     single { PlayerPreferencesDataSource(dataStore = get()) }
     single { AppUpdatePreferencesDataSource(dataStore = get()) }
+    single { DanmakuFontPreferencesDataSource(dataStore = get()) }
+    single { DanmakuFontStorage.createDefault(androidContext()) }
+    single { DanmakuFontDownloader(httpClient = get(), storage = get(), preferences = get()) }
+    single { com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry }
     single<SessionCipher> { authSessionCipher }
     single { AuthPreferencesDataSource(dataStore = androidContext().authDataStore, cipher = get()) }
 
@@ -125,20 +130,12 @@ val appModule = module {
 
     // オフラインダウンロード DAO & リポジトリ
     single { DownloadDao(dbHelper = get()) }
-
-    single<DownloadRepository> {
-        DownloadRepositoryImpl(downloadDao = get())
-    }
+    single<DownloadRepository> { DownloadRepositoryImpl(downloadDao = get()) }
     single { StorageCacheManager(context = androidContext(), downloadRepository = get()) }
 
     // 共通通信エンジン (OkHttpClient & Ktor HttpClient シングルトン)
-    single<OkHttpClient> {
-        HycoHttpClientProvider.sharedOkHttpClient
-    }
-
-    single<HttpClient> {
-        HycoHttpClientProvider.sharedKtorClient
-    }
+    single<OkHttpClient> { HycoHttpClientProvider.sharedOkHttpClient }
+    single<HttpClient> { HycoHttpClientProvider.sharedKtorClient }
 
     // オフラインダウンロードコア & マネージャー
     single {
@@ -261,9 +258,7 @@ val appModule = module {
     }
 
     // 再生状態スナップショット・再生マネージャー・コマンドディスパッチャ
-    single {
-        com.github.stm7128.hycohyco.player.PlaybackSnapshotStore()
-    }
+    single { com.github.stm7128.hycohyco.player.PlaybackSnapshotStore() }
 
     single {
         NicoPlaybackManager(

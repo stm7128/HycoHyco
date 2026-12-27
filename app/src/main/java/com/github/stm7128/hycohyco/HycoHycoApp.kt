@@ -6,19 +6,24 @@ import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsRuntime
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
+import com.github.stm7128.hycohyco.data.local.DanmakuFontPreferencesDataSource
+import com.github.stm7128.hycohyco.data.local.DanmakuFontStorage
 import com.github.stm7128.hycohyco.di.appModule
 import com.github.stm7128.hycohyco.di.playbackModule
 import com.github.stm7128.hycohyco.di.viewModelModule
 import com.github.stm7128.hycohyco.di.watchHistorySyncModule
 import com.github.stm7128.hycohyco.domain.session.AccountSessionTracker
 import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.ui.widget.HycoWidgetUpdater
 import com.github.stm7128.hycohyco.util.SafeLogConfig
+import kotlinx.coroutines.CoroutineScope
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
+import org.koin.core.qualifier.named
 
 /**
  * HycoHyco アプリケーションクラス
@@ -49,5 +54,10 @@ class HycoHycoApp : Application() {
         val snapshotStore = koin.get<PlaybackSnapshotStore>()
         HycoWidgetUpdater.startObserving(this, snapshotStore)
         koin.get<OfflineDownloadManager>().recoverInterruptedDownloadsAsync()
+        DanmakuFontRegistry.initializeAsync(
+            storage = koin.get<DanmakuFontStorage>(),
+            preferences = koin.get<DanmakuFontPreferencesDataSource>(),
+            scope = koin.get<CoroutineScope>(named("applicationIoScope")),
+        )
     }
 }
