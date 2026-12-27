@@ -686,7 +686,7 @@
 | `ui/settings/HomeTabEditorSheet.kt` | 編集下書きの保存/破棄・起動先変更予告・自動スクロールを備えた編集ボトムシート |
 | `ui/settings/SettingsDanmakuSection.kt` | 弾幕表示 ON/OFF・不透明度・文字サイズ・速度・表示領域・上限/固定・フォント互換性・プレビュー導線セクション |
 | `ui/settings/SettingsDanmakuFontViewModel.kt` | コメント互換フォント設定シートのモード切替・Noto パック取得/削除・SAF カスタム取込/クリア ViewModel |
-| `ui/settings/SettingsDanmakuFontSheet.kt` | AOSP 標準端末向け案内・モード選択・削除確認・ライセンス表記を備えた互換フォント設定ボトムシート |
+| `ui/settings/SettingsDanmakuFontSheet.kt` | モード選択・案内・削除確認・ライセンス表記を備えたコメントフォント設定ボトムシート |
 | `ui/settings/SettingsDanmakuFontCards.kt` | Noto パック状態/進捗カードとカスタムフォント 3 スロット選択/クリアカード |
 | `ui/settings/DanmakuPreviewModels.kt` | コメントアート・弾幕プレビュー用の純粋 Kotlin モデル・変換ビルダー・標準 4 プリセット定義 |
 | `ui/settings/SettingsDanmakuPreviewSheet.kt` | 通常再生と同一描画経路・16:9/9:16 切替・背景色・設定比較・ループ再生を備えたプレビューボトムシート |
