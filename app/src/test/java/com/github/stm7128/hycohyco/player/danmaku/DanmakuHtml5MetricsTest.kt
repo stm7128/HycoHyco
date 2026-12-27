@@ -150,10 +150,10 @@ class DanmakuHtml5MetricsTest {
     }
 
     @Test
-    fun `16対9最小フォント保護発動時はlineHeightとtotalHeightが保護後fontSizeに連動する`() {
-        val lines = List(40) { "あ" }
-        val metrics = DanmakuScaleMetrics.computeTextMetrics(
-            lines = lines,
+    fun `16対9極小フォントは10px強制拡大せず安全下限1pxのみ保護しmeasureHeightで総高さを算出する`() {
+        val longLine = "あ".repeat(100)
+        val smallMetrics = DanmakuScaleMetrics.computeTextMetrics(
+            lines = listOf(longLine),
             size = CommentSize.MEDIUM,
             position = CommentPosition.UE,
             isPortraitMode = false,
@@ -161,13 +161,22 @@ class DanmakuHtml5MetricsTest {
             virtualWidth = DanmakuConfig.VIRTUAL_WIDTH,
             usableHeight = DanmakuConfig.VIRTUAL_HEIGHT,
         )
+        assertEquals(5.12f, smallMetrics.fontSize, 0.01f)
+        assertEquals(DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT, smallMetrics.textWidth, 0.05f)
+        assertEquals(smallMetrics.fontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO, smallMetrics.totalHeight, 0.01f)
 
-        assertEquals(DanmakuConfig.MIN_FONT_SIZE, metrics.fontSize, 0.001f)
-        assertTrue(
-            "最小フォント保護時も lineHeight (${metrics.lineHeight}) >= fontSize (${metrics.fontSize})",
-            metrics.lineHeight >= metrics.fontSize,
+        val extremeLine = "あ".repeat(1000)
+        val floorMetrics = DanmakuScaleMetrics.computeTextMetrics(
+            lines = listOf(extremeLine),
+            size = CommentSize.MEDIUM,
+            position = CommentPosition.UE,
+            isPortraitMode = false,
+            textScale = 1.0f,
+            virtualWidth = DanmakuConfig.VIRTUAL_WIDTH,
+            usableHeight = DanmakuConfig.VIRTUAL_HEIGHT,
         )
-        assertEquals(metrics.lineHeight * lines.size, metrics.totalHeight, 0.01f)
+        assertEquals(DanmakuConfig.MIN_FONT_SIZE, floorMetrics.fontSize, 0.001f)
+        assertTrue(floorMetrics.lineHeight >= floorMetrics.fontSize)
     }
 
     @Test
@@ -219,10 +228,14 @@ class DanmakuHtml5MetricsTest {
         assertEquals(DanmakuConfig.PORTRAIT_LINE_HEIGHT_BIG, withEnder.lineHeight, 0.001f)
 
         val denseLines = List(45) { "あ" }
-        val minProtected = portraitMetrics(denseLines, CommentSize.MEDIUM, usableHeight = 400.0f)
-        assertEquals(DanmakuConfig.MIN_FONT_SIZE, minProtected.fontSize, 0.001f)
-        assertTrue(minProtected.lineHeight >= minProtected.fontSize)
-        assertEquals(minProtected.lineHeight * denseLines.size, minProtected.totalHeight, 0.01f)
+        val denseMetrics = portraitMetrics(denseLines, CommentSize.MEDIUM, usableHeight = 400.0f)
+        assertEquals(DanmakuConfig.getResizedFontSize(CommentSize.MEDIUM, isPortraitMode = true), denseMetrics.fontSize, 0.001f)
+        val expectedCharSize = denseMetrics.fontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+        assertEquals(
+            denseMetrics.lineHeight * (denseLines.size - 1) + expectedCharSize,
+            denseMetrics.totalHeight,
+            0.01f,
+        )
     }
 
     @Test

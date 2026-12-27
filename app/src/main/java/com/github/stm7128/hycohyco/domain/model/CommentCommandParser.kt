@@ -98,7 +98,8 @@ object CommentCommandParser {
 
                 // フォント
                 "mincho" -> font = CommentFont.MINCHO
-                "gothic", "defont" -> font = CommentFont.DEFONT
+                "gothic" -> font = CommentFont.GOTHIC
+                "defont" -> font = CommentFont.DEFONT
 
                 // 透過
                 "_live", "translucent" -> isTranslucent = true

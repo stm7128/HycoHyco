@@ -42,23 +42,25 @@ fun DanmakuCanvas(
     }
 
     // 描画ループ外で Typeface および Paint オブジェクトを事前生成し、毎フレームの Typeface.create() 生成負荷を完全根絶
-    val typefaceMincho = remember { Typeface.create(Typeface.SERIF, Typeface.BOLD) }
-    val typefaceGothic = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+    // 公式ウェイト準拠: DEFONT=SANS_SERIF 太字, GOTHIC=SANS_SERIF 通常, MINCHO=SERIF 通常
+    val typefaceDefont = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+    val typefaceGothic = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) }
+    val typefaceMincho = remember { Typeface.create(Typeface.SERIF, Typeface.NORMAL) }
 
-    val fillPaint = remember(typefaceGothic) {
+    val fillPaint = remember(typefaceDefont) {
         Paint().apply {
             isAntiAlias = true
             style = Paint.Style.FILL
-            typeface = typefaceGothic
+            typeface = typefaceDefont
         }
     }
 
-    val strokePaint = remember(typefaceGothic) {
+    val strokePaint = remember(typefaceDefont) {
         Paint().apply {
             isAntiAlias = true
             style = Paint.Style.STROKE
             color = android.graphics.Color.BLACK
-            typeface = typefaceGothic
+            typeface = typefaceDefont
         }
     }
 
@@ -165,8 +167,12 @@ fun DanmakuCanvas(
                 val realLineHeight = item.lineHeight * scale
                 val strokeWidth = realFontSize * DanmakuConfig.STROKE_WIDTH_RATIO
 
-                // フォント設定 (ゴシック / 明朝) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
-                val targetTypeface = if (item.comment.font == CommentFont.MINCHO) typefaceMincho else typefaceGothic
+                // フォント設定 (defont / gothic / mincho) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
+                val targetTypeface = when (item.comment.font) {
+                    CommentFont.DEFONT -> typefaceDefont
+                    CommentFont.GOTHIC -> typefaceGothic
+                    CommentFont.MINCHO -> typefaceMincho
+                }
                 if (fillPaint.typeface !== targetTypeface) {
                     fillPaint.typeface = targetTypeface
                     strokePaint.typeface = targetTypeface
@@ -199,9 +205,10 @@ fun DanmakuCanvas(
                 fillPaint.color = commentColor
                 fillPaint.alpha = finalAlpha
 
-                // 複数行コメント (CA) の行ごとの描画（FontMetrics 垂直中央補正＋インデックスループ）
+                // 複数行コメント (CA) の行ごとの描画（公式 measureHeight の charSize 基準で垂直中央補正＋インデックスループ）
                 fillPaint.getFontMetrics(fontMetrics)
-                var currentLineY = baseRealY + (realLineHeight - (fontMetrics.ascent + fontMetrics.descent)) / 2f
+                val realCharSize = realFontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+                var currentLineY = baseRealY + (realCharSize - (fontMetrics.ascent + fontMetrics.descent)) / 2f
                 for (lineIndex in 0 until item.lines.size) {
                     val line = item.lines[lineIndex]
                     drawText(line, realX, currentLineY, strokePaint)

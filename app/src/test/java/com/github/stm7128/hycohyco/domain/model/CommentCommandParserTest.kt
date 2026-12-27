@@ -33,9 +33,12 @@ class CommentCommandParserTest {
         )
         assertEquals(CommentPosition.SHITA, parsed.position)
         assertEquals(CommentSize.SMALL, parsed.size)
-        assertEquals(CommentFont.DEFONT, parsed.font)
+        assertEquals(CommentFont.GOTHIC, parsed.font)
         assertTrue(parsed.isTranslucent)
         assertTrue(parsed.is184)
+
+        val defontParsed = CommentCommandParser.parse(listOf("gothic", "defont"))
+        assertEquals(CommentFont.DEFONT, defontParsed.font)
     }
 
     @Test

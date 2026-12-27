@@ -77,15 +77,19 @@ class DanmakuLayoutBoundariesTest {
     }
 
     @Test
-    fun `F08_F09_空行含む複数行CAの95パーセント縮小と満杯時の異高さクランプを検証する`() {
+    fun `F08_F09_空行含む複数行CAは95パーセント強制縮小せず公式配置し満杯時の異高さクランプを検証する`() {
         val caWithBlanks = (1..20).joinToString("\n") { if (it % 4 == 0) "" else "CA行$it" }
         val itemsCa = DanmakuLayoutEngine.buildRenderItems(
             listOf(comment("ca", 1_000L, body = caWithBlanks, position = CommentPosition.UE, size = CommentSize.BIG)),
             settings = DanmakuDisplaySettings(areaMode = DanmakuAreaMode.ALL),
         )
         val rCa = itemsCa.single()
-        assertTrue(rCa.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT * 0.95f + 0.1f)
-        assertTrue(rCa.virtualY >= 0f && rCa.virtualY + rCa.totalHeight <= DanmakuConfig.VIRTUAL_HEIGHT + 0.01f)
+        val expectedResizedFont = DanmakuConfig.getResizedFontSize(CommentSize.BIG)
+        val expectedResizedLine = DanmakuConfig.getResizedLineHeight(CommentSize.BIG)
+        val expectedHeight = expectedResizedLine * 19 + expectedResizedFont / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+        assertEquals(expectedResizedFont, rCa.fontSize, 0.01f)
+        assertEquals(expectedHeight, rCa.totalHeight, 0.01f)
+        assertEquals(0f, rCa.virtualY, 0.01f)
 
         // F09: 満杯状態で異なる高さ（BIG/SMALL）が追加されても [usableTop, usableBottom] に収まる
         val fullAndMixed = buildList {

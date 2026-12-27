@@ -32,10 +32,13 @@ enum class CommentSize {
  * コメントフォント種別
  */
 enum class CommentFont {
-    /** 標準フォント (角ゴシック) */
+    /** 標準フォント (サンセリフ太字・公式 `defont`) */
     DEFONT,
 
-    /** 明朝体 */
+    /** ゴシック体 (サンセリフ通常・公式 `gothic`) */
+    GOTHIC,
+
+    /** 明朝体 (セリフ通常・公式 `mincho`) */
     MINCHO,
 }
 

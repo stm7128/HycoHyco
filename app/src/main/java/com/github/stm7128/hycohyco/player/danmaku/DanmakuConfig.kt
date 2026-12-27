@@ -63,8 +63,8 @@ object DanmakuConfig {
     /** 公式一次式における文字サイズから描画 fontSize への比率 */
     const val CHAR_TO_FONT_SIZE_RATIO = 0.8f
 
-    /** 最小フォントサイズ保護下限 (仮想キャンバス px・16:9 / 縦型共通) */
-    const val MIN_FONT_SIZE = 10.0f
+    /** ゼロ除算・極端な非正値防止の最小フォントサイズ安全下限 (仮想キャンバス px・旧 10px 強制拡大は撤廃) */
+    const val MIN_FONT_SIZE = 1.0f
 
     /** 公式 `LINE_COUNT_FOR_CHARACTER_SIZE` 定数 (16:9) */
     const val LINE_COUNT_FOR_CHAR_SIZE_BIG = 7.8f

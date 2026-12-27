@@ -11,16 +11,19 @@ import com.github.stm7128.hycohyco.domain.model.CommentFont
 object DanmakuTextMeasurer {
 
     /**
-     * `SANS_SERIF` / `SERIF` 太字のローカル [Paint] を使う幅計測関数を生成する。
+     * 公式ウェイト準拠（`DEFONT`=SANS_SERIF 太字、`GOTHIC`=SANS_SERIF 通常、`MINCHO`=SERIF 通常）のローカル [Paint] 幅計測関数を生成する。
      * 純粋 JVM テスト等で `Paint` が未モック（例外または空文字以外の非正値）の場合は推定幅へフォールバックする。
      */
     fun createPaintLineWidthMeasurer(): (String, Float, CommentFont) -> Float {
-        val (paint, sansTypeface, serifTypeface) = try {
-            Triple(
-                Paint(Paint.ANTI_ALIAS_FLAG),
-                Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
-                Typeface.create(Typeface.SERIF, Typeface.BOLD),
-            )
+        val paint: Paint
+        val defontTypeface: Typeface
+        val gothicTypeface: Typeface
+        val minchoTypeface: Typeface
+        try {
+            paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            defontTypeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            gothicTypeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            minchoTypeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         } catch (_: Throwable) {
             return DanmakuScaleMetrics::estimateLineWidth
         }
@@ -31,8 +34,9 @@ object DanmakuTextMeasurer {
             } else {
                 try {
                     paint.typeface = when (font) {
-                        CommentFont.MINCHO -> serifTypeface
-                        CommentFont.DEFONT -> sansTypeface
+                        CommentFont.DEFONT -> defontTypeface
+                        CommentFont.GOTHIC -> gothicTypeface
+                        CommentFont.MINCHO -> minchoTypeface
                     }
                     paint.textSize = fontSize
                     val measured = paint.measureText(line)

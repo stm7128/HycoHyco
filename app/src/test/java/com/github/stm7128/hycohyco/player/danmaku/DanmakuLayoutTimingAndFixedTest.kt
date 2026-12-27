@@ -135,8 +135,8 @@ class DanmakuLayoutTimingAndFixedTest {
 
     @Test
     fun `FR-25_自動縮小された自コメントでeffectiveTextScaleが実縮小率と一致し0_5fで頭打ちにならない`() {
-        // 15 行超・横長 CA の自コメント（16:9 仮想高さ 1080 / 行高 約64 * 15行 -> heightScale < 1, かつ幅縮小）
-        val multiLineBody = (1..25).joinToString("\n") { "テストコメントアート行$it" }
+        // 複数行＋横長 CA の自コメント（臨界改行＋横幅超過または単行横幅超過で実効倍率が 0.5f 未満へ縮小）
+        val multiLineBody = (1..25).joinToString("\n") { "あ".repeat(60) + it }
         val longWideBody = "あ".repeat(60)
         val myMulti = CommentItem("m1", 1L, 1_000L, multiLineBody, CommentPosition.UE, CommentSize.BIG, isMyComment = true)
         val myWide = CommentItem("m2", 2L, 5_000L, longWideBody, CommentPosition.UE, CommentSize.BIG, isMyComment = true)

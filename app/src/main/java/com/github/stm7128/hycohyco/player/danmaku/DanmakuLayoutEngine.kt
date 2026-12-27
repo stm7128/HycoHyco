@@ -10,6 +10,9 @@ import com.github.stm7128.hycohyco.domain.model.CommentPosition
  */
 object DanmakuLayoutEngine {
 
+    /** 公式 `getDisplayText` 準拠のタブ置換文字列（全角 em スペース 2 文字） */
+    private const val TAB_REPLACEMENT = "\u2003\u2003"
+
     private val PLACEMENT_COMPARATOR = compareBy<CommentItem>({ it.vposMs }, { it.no })
     private val RENDER_COMPARATOR = compareBy<DanmakuRenderItem>(
         { it.startMs },
@@ -50,7 +53,12 @@ object DanmakuLayoutEngine {
         for (comment in sortedComments) {
             if (comment.isInvisible) continue
 
-            val lines = comment.body.split("\n")
+            val normalizedBody = if ('\t' in comment.body) {
+                comment.body.replace("\t", TAB_REPLACEMENT)
+            } else {
+                comment.body
+            }
+            val lines = normalizedBody.split("\n")
             val metrics = DanmakuScaleMetrics.computeTextMetrics(
                 lines = lines,
                 size = comment.size,

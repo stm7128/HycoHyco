@@ -34,7 +34,6 @@ object DanmakuScaleMetrics {
     const val DEFAULT_SCALE = 1.0f
     const val MIN_EFFECTIVE_BORDER_SCALE = 0.15f
     const val MIN_VALID_SPEED_THRESHOLD = 0.1f
-    const val MAX_MULTI_LINE_HEIGHT_RATIO = 0.95f
     const val MAX_FIXED_WIDTH_RATIO = 0.94f
     const val MAX_LANE_COUNT = 32
 
@@ -135,7 +134,7 @@ object DanmakuScaleMetrics {
         (usableHeight / baseLaneHeight.coerceAtLeast(1f)).toInt().coerceIn(1, MAX_LANE_COUNT)
 
     /**
-     * 文字倍率・臨界改行縮小および画面縦横安全枠を適用した仮想座標寸法を算出する
+     * 文字倍率・臨界改行縮小および固定コメント横幅オートフィット（公式 `resizeSlotIfNeed` 準拠）を適用した仮想座標寸法を算出する
      */
     fun computeTextMetrics(
         lines: List<String>,
@@ -144,7 +143,7 @@ object DanmakuScaleMetrics {
         isPortraitMode: Boolean,
         textScale: Float,
         virtualWidth: Float,
-        usableHeight: Float,
+        @Suppress("UNUSED_PARAMETER") usableHeight: Float,
         isFull: Boolean = false,
         isEnder: Boolean = false,
         font: CommentFont = CommentFont.DEFONT,
@@ -152,33 +151,25 @@ object DanmakuScaleMetrics {
     ): ScaledTextMetrics {
         val safeTextScale = normalizeTextScale(textScale)
         val unresizedFontSize = DanmakuConfig.getFontSize(size, isPortraitMode)
-        val useResizedMetrics = !isEnder &&
-            lines.size >= DanmakuConfig.getCriticalLineCount(size)
-        val baseFontSize = if (useResizedMetrics) {
-            DanmakuConfig.getResizedFontSize(size, isPortraitMode)
-        } else {
-            unresizedFontSize
-        }
-        val baseLineHeight = if (useResizedMetrics) {
-            DanmakuConfig.getResizedLineHeight(size, isPortraitMode)
-        } else {
-            DanmakuConfig.getLineHeight(size, isPortraitMode)
-        }
-        val rawFontSize = baseFontSize * safeTextScale
-        val rawLineHeight = baseLineHeight * safeTextScale
-        val rawTotalHeight = lines.size * rawLineHeight
+        val rawFontSize = unresizedFontSize * safeTextScale
+        val rawLineHeight = DanmakuConfig.getLineHeight(size, isPortraitMode) * safeTextScale
 
-        // 1. 複数行 CA の高さ縮小計算 (安全領域の95%を超える場合は等倍リサイズ)
-        val maxSafeHeight = usableHeight * MAX_MULTI_LINE_HEIGHT_RATIO
-        val heightScale = if (rawTotalHeight > maxSafeHeight && rawTotalHeight > 0f) {
-            maxSafeHeight / rawTotalHeight
+        // Step 1: 臨界改行縮小（!isEnder かつ 臨界行数以上）
+        val isCriticalWrap = lines.size >= DanmakuConfig.getCriticalLineCount(size)
+        val applyCriticalResize = isCriticalWrap && !isEnder
+        val step1FontSize = if (applyCriticalResize) {
+            DanmakuConfig.getResizedFontSize(size, isPortraitMode) * safeTextScale
         } else {
-            1.0f
+            rawFontSize
+        }
+        val step1LineHeight = if (applyCriticalResize) {
+            DanmakuConfig.getResizedLineHeight(size, isPortraitMode) * safeTextScale
+        } else {
+            rawLineHeight
         }
 
-        // 2. 固定コメント (UE / SHITA) の横幅オートフィット (16:9 は full で 683f / 通常 512f、縦型は full で 360f / 通常 94%)
-        val initialFontSize = rawFontSize * heightScale
-        val initialTextWidth = calculateMaxLineWidth(lines, initialFontSize, font, measureLineWidth)
+        // Step 2: 固定コメント (UE / SHITA) の横幅オートフィット (16:9: full 683f / 通常 512f、縦型: full 360f / 通常 94%)
+        val isFixed = position != CommentPosition.NAKA
         val maxSafeWidth = if (isPortraitMode) {
             if (isFull) virtualWidth else virtualWidth * MAX_FIXED_WIDTH_RATIO
         } else if (isFull) {
@@ -186,25 +177,42 @@ object DanmakuScaleMetrics {
         } else {
             DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT
         }
-        val widthScale = if (position != CommentPosition.NAKA && initialTextWidth > maxSafeWidth && initialTextWidth > 0f) {
-            maxSafeWidth / initialTextWidth
+        val step1TextWidth = calculateMaxLineWidth(lines, step1FontSize, font, measureLineWidth)
+        val overflowAfterStep1 = step1TextWidth > maxSafeWidth && step1TextWidth > 0f
+        val applyOfficialDRevert = overflowAfterStep1 && applyCriticalResize && isFixed
+
+        val candidateFontSize: Float
+        val candidateLineHeight: Float
+        if (overflowAfterStep1 && isFixed) {
+            val widthRatio = maxSafeWidth / step1TextWidth
+            if (applyOfficialDRevert) {
+                // 公式 Z_ (`d` 補正): 臨界改行縮小後も幅超過した固定コメントは二重縮小せず元サイズへ ratio を掛け直す
+                candidateFontSize = rawFontSize * widthRatio
+                candidateLineHeight = rawLineHeight * widthRatio
+            } else {
+                candidateFontSize = step1FontSize * widthRatio
+                candidateLineHeight = step1LineHeight * widthRatio
+            }
         } else {
-            1.0f
+            candidateFontSize = step1FontSize
+            candidateLineHeight = step1LineHeight
         }
 
-        val finalScale = heightScale * widthScale
-        val scaledFontSize = rawFontSize * finalScale
         val minFontSize = minOf(DanmakuConfig.MIN_FONT_SIZE, rawFontSize)
-        val fontSize = max(scaledFontSize, minFontSize)
-        val appliedScale = if (fontSize > scaledFontSize && rawFontSize > 0f) {
-            fontSize / rawFontSize
+        val fontSize = max(candidateFontSize, minFontSize)
+        val lineHeight = if (fontSize > candidateFontSize && candidateFontSize > 0f) {
+            candidateLineHeight * (fontSize / candidateFontSize)
         } else {
-            finalScale
+            candidateLineHeight
         }
-        val lineHeight = rawLineHeight * appliedScale
-        val totalHeight = lineHeight * lines.size
+        val charSize = fontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+        val totalHeight = if (lines.size > 1) {
+            lineHeight * (lines.size - 1) + charSize
+        } else {
+            charSize
+        }
         val textWidth = calculateMaxLineWidth(lines, fontSize, font, measureLineWidth)
-        val effectiveTextScale = if (unresizedFontSize > 0f) fontSize / unresizedFontSize else safeTextScale * finalScale
+        val effectiveTextScale = if (unresizedFontSize > 0f) fontSize / unresizedFontSize else safeTextScale
         return ScaledTextMetrics(
             fontSize = fontSize,
             lineHeight = lineHeight,

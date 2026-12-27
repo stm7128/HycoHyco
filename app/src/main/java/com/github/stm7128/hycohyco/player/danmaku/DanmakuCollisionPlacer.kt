@@ -31,6 +31,12 @@ internal object DanmakuCollisionPlacer {
     ): Float {
         removeExpiredNakaInPlace(occupancies, startMs)
 
+        // 公式 getStagingY 準拠: 画面高超過コメントは上下中央配置
+        val usableHeight = usableBottom - usableTop
+        if (totalHeight >= usableHeight) {
+            return usableTop - (totalHeight - usableHeight) / 2f
+        }
+
         val speed = (virtualWidth + textWidth) / durationMs.toFloat().coerceAtLeast(1f)
         val selfTailEnterMs = startMs + (textWidth / speed).toLong()
         val selfHeadLeaveScreenMs = startMs + (virtualWidth / speed).toLong()
@@ -98,6 +104,13 @@ internal object DanmakuCollisionPlacer {
         usableBottom: Float,
     ): Float {
         removeExpiredFixedInPlace(occupancies, startMs)
+
+        // 公式 getStagingY 準拠: 画面高超過コメントは UE=上端 / SHITA=下端配置
+        val usableHeight = usableBottom - usableTop
+        if (totalHeight >= usableHeight) {
+            return if (isBottomUp) usableBottom - totalHeight else usableTop
+        }
+
         val maxAllowedY = (usableBottom - totalHeight).coerceAtLeast(usableTop)
         var candidateY: Float? = null
         var insertIndex = occupancies.size
