@@ -12,8 +12,11 @@ object DanmakuConfig {
     /** 16:9 仮想キャンバスの高さ（公式 Web プレイヤー `nvpc_next` 準拠） */
     const val VIRTUAL_HEIGHT = 384.0f
 
+    /** 16:9 公式 4:3 基準領域の幅 (`ceil(384 * 4 / 3)`・通常固定幅上限および移動コメント基準幅) */
+    const val BASE_WIDTH = 512.0f
+
     /** 16:9 通常（`full` 非指定）固定コメントの横幅上限 */
-    const val NORMAL_FIXED_WIDTH_LIMIT = 512.0f
+    const val NORMAL_FIXED_WIDTH_LIMIT = BASE_WIDTH
 
     /** 9:16 縦型ショート仮想キャンバスの幅 */
     const val PORTRAIT_VIRTUAL_WIDTH = 360.0f
@@ -33,8 +36,14 @@ object DanmakuConfig {
     /** 流れるコメント (NAKA) の基準時刻前の先行出現時間 (ミリ秒) */
     const val FLOW_PRE_APPEAR_MS = 1000L
 
+    /** 流れるコメント (NAKA) の基準開始前の描画生存余白時間 (ミリ秒・公式 `frontAdjustStagingTimeMs`) */
+    const val FLOW_FRONT_ADJUST_STAGING_MS = 1000L
+
     /** 流れるコメント (NAKA) の基準時刻後の表示継続時間 (ミリ秒) */
     const val FLOW_POST_APPEAR_MS = 3000L
+
+    /** 流れるコメント (NAKA) の基準終了後の描画生存余白時間 (ミリ秒・公式 `behindAdjustViewTimeMs`) */
+    const val FLOW_BEHIND_ADJUST_VIEW_MS = 1000L
 
     /** 流れるコメント (NAKA) の画面通過時間 (ミリ秒・公式互換を目指した描画タイミング) */
     const val FLOW_DURATION_MS = FLOW_PRE_APPEAR_MS + FLOW_POST_APPEAR_MS

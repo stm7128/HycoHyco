@@ -132,106 +132,117 @@ fun DanmakuCanvas(
                 }
             }
 
+            // 公式 nvpc_next 準拠: EASY（最背面）→ MAIN（中間）→ OWNER（最前面）の 3 パス走査でゼロアロケーションのまま Z 順を厳密保証
             var drawnNormalCount = 0
-            for (i in startIndex until renderItems.size) {
-                val item = renderItems[i]
-                // 未来のコメントに達したら走査を早期終了
-                if (item.startMs > currentPositionMs) {
-                    break
+            for (layerPass in 0 until 3) {
+                val targetFork = when (layerPass) {
+                    0 -> CommentFork.EASY
+                    1 -> CommentFork.MAIN
+                    else -> CommentFork.OWNER
                 }
+                for (i in startIndex until renderItems.size) {
+                    val item = renderItems[i]
+                    // 未来のコメントに達したら走査を早期終了
+                    if (item.startMs > currentPositionMs) {
+                        break
+                    }
+                    if (item.comment.fork != targetFork) {
+                        continue
+                    }
 
-                // 半開区間 [startMs, endMs) で表示判定し、再レイアウト完了前は appliedSpeedScale で一貫描画する
-                if (currentPositionMs >= item.endMs) {
-                    continue
-                }
+                    // 半開区間 [startMs, endMs) で表示判定し、再レイアウト完了前は appliedSpeedScale で一貫描画する
+                    if (currentPositionMs >= item.endMs) {
+                        continue
+                    }
 
-                if (!shouldDrawDanmakuItem(item, settings, drawnNormalCount)) {
-                    continue
-                }
+                    if (!shouldDrawDanmakuItem(item, settings, drawnNormalCount)) {
+                        continue
+                    }
 
-                val realTextWidth = item.textWidth * scale
-                val realX = if (item.comment.position != CommentPosition.NAKA) {
-                    offsetX + ((virtualWidth * scale) - realTextWidth) / 2f
-                } else {
-                    val virtualX = item.calculateVirtualX(currentPositionMs, item.appliedSpeedScale)
-                    offsetX + (virtualX * scale)
-                }
-                val baseRealY = offsetY + (item.virtualY * scale)
+                    val realTextWidth = item.textWidth * scale
+                    val realX = if (item.comment.position != CommentPosition.NAKA) {
+                        offsetX + ((virtualWidth * scale) - realTextWidth) / 2f
+                    } else {
+                        val virtualX = item.calculateVirtualX(currentPositionMs, item.appliedSpeedScale)
+                        offsetX + (virtualX * scale)
+                    }
+                    val baseRealY = offsetY + (item.virtualY * scale)
 
-                // 画面外（左右にはみ出しすぎている場合）はクリップして描画負荷を低減
-                if (realX + realTextWidth < -50f || realX > canvasWidth + 50f) {
-                    continue
-                }
+                    // 画面外（左右にはみ出しすぎている場合）はクリップして描画負荷を低減
+                    if (realX + realTextWidth < -50f || realX > canvasWidth + 50f) {
+                        continue
+                    }
 
-                val realFontSize = item.fontSize * scale
-                val realLineHeight = item.lineHeight * scale
-                val strokeWidth = realFontSize * DanmakuConfig.STROKE_WIDTH_RATIO
+                    val realFontSize = item.fontSize * scale
+                    val realLineHeight = item.lineHeight * scale
+                    val strokeWidth = realFontSize * DanmakuConfig.STROKE_WIDTH_RATIO
 
-                // フォント設定 (defont / gothic / mincho) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
-                val targetTypeface = when (item.comment.font) {
-                    CommentFont.DEFONT -> typefaceDefont
-                    CommentFont.GOTHIC -> typefaceGothic
-                    CommentFont.MINCHO -> typefaceMincho
-                }
-                if (fillPaint.typeface !== targetTypeface) {
-                    fillPaint.typeface = targetTypeface
-                    strokePaint.typeface = targetTypeface
-                }
+                    // フォント設定 (defont / gothic / mincho) のキャッシュ適用 (同一インスタンス時は再代入をスキップ)
+                    val targetTypeface = when (item.comment.font) {
+                        CommentFont.DEFONT -> typefaceDefont
+                        CommentFont.GOTHIC -> typefaceGothic
+                        CommentFont.MINCHO -> typefaceMincho
+                    }
+                    if (fillPaint.typeface !== targetTypeface) {
+                        fillPaint.typeface = targetTypeface
+                        strokePaint.typeface = targetTypeface
+                    }
 
-                // 不透明度計算 (半透明コマンド _live 対応)
-                val commentAlpha = if (item.comment.isTranslucent) 0.5f else 1.0f
-                val finalAlpha = (globalAlpha * commentAlpha * 255f).roundToInt().coerceIn(0, 255)
+                    // 不透明度計算 (半透明コマンド _live 対応)
+                    val commentAlpha = if (item.comment.isTranslucent) 0.5f else 1.0f
+                    val finalAlpha = (globalAlpha * commentAlpha * 255f).roundToInt().coerceIn(0, 255)
 
-                // コメント色の相対輝度判定: 黒・暗色コメントは白縁取り、通常・明色コメントは黒縁取り
-                // ITU-R BT.601 相対輝度: (299*R + 587*G + 114*B) / 1000
-                val commentColor = item.comment.colorInt
-                val r = (commentColor shr 16) and 0xFF
-                val g = (commentColor shr 8) and 0xFF
-                val b = commentColor and 0xFF
-                val isDarkColor = ((r * 299 + g * 587 + b * 114) < 60000)
+                    // コメント色の相対輝度判定: 黒・暗色コメントは白縁取り、通常・明色コメントは黒縁取り
+                    // ITU-R BT.601 相対輝度: (299*R + 587*G + 114*B) / 1000
+                    val commentColor = item.comment.colorInt
+                    val r = (commentColor shr 16) and 0xFF
+                    val g = (commentColor shr 8) and 0xFF
+                    val b = commentColor and 0xFF
+                    val isDarkColor = ((r * 299 + g * 587 + b * 114) < 60000)
 
-                val targetStrokeColor = if (isDarkColor) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                if (strokePaint.color != targetStrokeColor) {
-                    strokePaint.color = targetStrokeColor
-                }
+                    val targetStrokeColor = if (isDarkColor) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                    if (strokePaint.color != targetStrokeColor) {
+                        strokePaint.color = targetStrokeColor
+                    }
 
-                // 縁取り (アウトライン)
-                strokePaint.textSize = realFontSize
-                strokePaint.strokeWidth = strokeWidth
-                strokePaint.alpha = finalAlpha
+                    // 縁取り (アウトライン)
+                    strokePaint.textSize = realFontSize
+                    strokePaint.strokeWidth = strokeWidth
+                    strokePaint.alpha = finalAlpha
 
-                // 本体塗りつぶし色
-                fillPaint.textSize = realFontSize
-                fillPaint.color = commentColor
-                fillPaint.alpha = finalAlpha
+                    // 本体塗りつぶし色
+                    fillPaint.textSize = realFontSize
+                    fillPaint.color = commentColor
+                    fillPaint.alpha = finalAlpha
 
-                // 複数行コメント (CA) の行ごとの描画（公式 measureHeight の charSize 基準で垂直中央補正＋インデックスループ）
-                fillPaint.getFontMetrics(fontMetrics)
-                val realCharSize = realFontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
-                var currentLineY = baseRealY + (realCharSize - (fontMetrics.ascent + fontMetrics.descent)) / 2f
-                for (lineIndex in 0 until item.lines.size) {
-                    val line = item.lines[lineIndex]
-                    drawText(line, realX, currentLineY, strokePaint)
-                    drawText(line, realX, currentLineY, fillPaint)
-                    currentLineY += realLineHeight
-                }
+                    // 複数行コメント (CA) の行ごとの描画（公式 measureHeight の charSize 基準で垂直中央補正＋インデックスループ）
+                    fillPaint.getFontMetrics(fontMetrics)
+                    val realCharSize = realFontSize / DanmakuConfig.CHAR_TO_FONT_SIZE_RATIO
+                    var currentLineY = baseRealY + (realCharSize - (fontMetrics.ascent + fontMetrics.descent)) / 2f
+                    for (lineIndex in 0 until item.lines.size) {
+                        val line = item.lines[lineIndex]
+                        drawText(line, realX, currentLineY, strokePaint)
+                        drawText(line, realX, currentLineY, fillPaint)
+                        currentLineY += realLineHeight
+                    }
 
-                // パス 3: 自分が投稿したコメントの場合は黄色い枠線を描画（自動縮小を含む実効倍率に連動）
-                if (item.comment.isMyComment) {
-                    val myPadScale = DanmakuScaleMetrics.resolveMyCommentBorderScale(scale, item.effectiveTextScale)
-                    val padX = 4f * myPadScale
-                    val padY = 2f * myPadScale
-                    val boxLeft = realX - padX
-                    val boxTop = baseRealY - padY
-                    val boxRight = realX + realTextWidth + padX
-                    val boxBottom = baseRealY + (item.totalHeight * scale) + padY
-                    myBorderPaint.strokeWidth = 2.5f * myPadScale
-                    myBorderPaint.alpha = finalAlpha
-                    drawRect(boxLeft, boxTop, boxRight, boxBottom, myBorderPaint)
-                }
+                    // パス 3: 自分が投稿したコメントの場合は黄色い枠線を描画（自動縮小を含む実効倍率に連動）
+                    if (item.comment.isMyComment) {
+                        val myPadScale = DanmakuScaleMetrics.resolveMyCommentBorderScale(scale, item.effectiveTextScale)
+                        val padX = 4f * myPadScale
+                        val padY = 2f * myPadScale
+                        val boxLeft = realX - padX
+                        val boxTop = baseRealY - padY
+                        val boxRight = realX + realTextWidth + padX
+                        val boxBottom = baseRealY + (item.totalHeight * scale) + padY
+                        myBorderPaint.strokeWidth = 2.5f * myPadScale
+                        myBorderPaint.alpha = finalAlpha
+                        drawRect(boxLeft, boxTop, boxRight, boxBottom, myBorderPaint)
+                    }
 
-                if (!isPriorityDanmakuComment(item)) {
-                    drawnNormalCount++
+                    if (!isPriorityDanmakuComment(item)) {
+                        drawnNormalCount++
+                    }
                 }
             }
         }

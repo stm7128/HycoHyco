@@ -88,6 +88,14 @@ object DanmakuScaleMetrics {
     fun resolvePreAppearMs(speedScale: Float): Long =
         (DanmakuConfig.FLOW_PRE_APPEAR_MS / normalizeSpeedScale(speedScale)).toLong()
 
+    /** 流れるコメントの基準開始前の描画生存余白時間（ミリ秒）を速度倍率に応じて算出する。 */
+    fun resolveFrontAdjustStagingMs(speedScale: Float): Long =
+        (DanmakuConfig.FLOW_FRONT_ADJUST_STAGING_MS / normalizeSpeedScale(speedScale)).toLong()
+
+    /** 流れるコメントの基準終了後の描画生存余白時間（ミリ秒）を速度倍率に応じて算出する。 */
+    fun resolveBehindAdjustViewMs(speedScale: Float): Long =
+        (DanmakuConfig.FLOW_BEHIND_ADJUST_VIEW_MS / normalizeSpeedScale(speedScale)).toLong()
+
     /**
      * 2つの表示設定の間でレイアウト再計算が必要な変更（scale / speedScale）があるかを判定する
      */

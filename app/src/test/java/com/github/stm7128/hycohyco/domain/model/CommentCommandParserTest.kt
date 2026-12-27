@@ -27,17 +27,23 @@ class CommentCommandParserTest {
     }
 
     @Test
-    fun `位置・サイズ・フォント・透過・184フラグを後勝ちで解釈する`() {
+    fun `位置・サイズ・フォント・色・透過・184フラグを公式it準拠の先勝ちで解釈する`() {
         val parsed = CommentCommandParser.parse(
-            listOf(" UE ", "big", "mincho", "_live", "184", "shita", "small", "gothic")
+            listOf(" UE ", "big", "mincho", "white", "_live", "184", "shita", "small", "gothic", "#123456")
         )
-        assertEquals(CommentPosition.SHITA, parsed.position)
-        assertEquals(CommentSize.SMALL, parsed.size)
-        assertEquals(CommentFont.GOTHIC, parsed.font)
+        assertEquals(CommentPosition.UE, parsed.position)
+        assertEquals(CommentSize.BIG, parsed.size)
+        assertEquals(CommentFont.MINCHO, parsed.font)
+        assertEquals(0xFFFFFFFF.toInt(), parsed.colorInt)
         assertTrue(parsed.isTranslucent)
         assertTrue(parsed.is184)
 
-        val defontParsed = CommentCommandParser.parse(listOf("gothic", "defont"))
+        val reversed = CommentCommandParser.parse(listOf("shita", "ue", "big", "small", "gothic", "mincho"))
+        assertEquals(CommentPosition.SHITA, reversed.position)
+        assertEquals(CommentSize.BIG, reversed.size)
+        assertEquals(CommentFont.GOTHIC, reversed.font)
+
+        val defontParsed = CommentCommandParser.parse(listOf("defont", "gothic"))
         assertEquals(CommentFont.DEFONT, defontParsed.font)
     }
 
@@ -56,12 +62,14 @@ class CommentCommandParserTest {
     }
 
     @Test
-    fun `不正または符号付きのHEXコマンドは先行色を維持する`() {
+    fun `不正または符号付きのHEXコマンドは無視され後続の有効色を採用する`() {
         assertEquals(0xFFFF0000.toInt(), CommentCommandParser.parse(listOf("red", "#invalid")).colorInt)
+        assertEquals(0xFFFF0000.toInt(), CommentCommandParser.parse(listOf("#invalid", "red", "blue")).colorInt)
         assertEquals(0xFF00FFFF.toInt(), CommentCommandParser.parse(listOf("cyan", "#12345")).colorInt)
         assertEquals(0xFFFF0000.toInt(), CommentCommandParser.parse(listOf("red", "#-12345")).colorInt)
         assertEquals(0xFF00FF00.toInt(), CommentCommandParser.parse(listOf("green", "#+123456")).colorInt)
         assertEquals(0xFFFFFF00.toInt(), CommentCommandParser.parse(listOf("yellow", "#")).colorInt)
+        assertEquals(0xFF123456.toInt(), CommentCommandParser.parse(listOf("#123456", "red")).colorInt)
     }
 
     @Test
@@ -80,7 +88,7 @@ class CommentCommandParserTest {
     }
 
     @Test
-    fun `秒数指定コマンドは正の有限値のみ100msから60000msへクランプし後勝ちで解釈する`() {
+    fun `秒数指定コマンドは正の有限値のみ100msから60000msへクランプし先勝ちで解釈する`() {
         assertEquals(3_000L, CommentCommandParser.parse(listOf("@3")).customDurationMs)
         assertEquals(2_500L, CommentCommandParser.parse(listOf("@2.5")).customDurationMs)
         assertEquals(100L, CommentCommandParser.parse(listOf("@0.01")).customDurationMs)
@@ -94,6 +102,7 @@ class CommentCommandParserTest {
         assertNull(CommentCommandParser.parse(listOf("@Infinity")).customDurationMs)
         assertNull(CommentCommandParser.parse(listOf("@abc")).customDurationMs)
 
-        assertEquals(4_200L, CommentCommandParser.parse(listOf("@5", "@4.2", "@invalid")).customDurationMs)
+        assertEquals(5_000L, CommentCommandParser.parse(listOf("@5", "@10", "@invalid")).customDurationMs)
+        assertEquals(4_200L, CommentCommandParser.parse(listOf("@invalid", "@0", "@4.2", "@5")).customDurationMs)
     }
 }

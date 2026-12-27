@@ -97,13 +97,13 @@ class DanmakuLayoutScaleTest {
             val naka = CommentItem(id = "n", no = 1L, vposMs = 1000L, body = "ああああ", position = CommentPosition.NAKA)
             val fixed = CommentItem(id = "u", no = 2L, vposMs = 1000L, body = "上", position = CommentPosition.UE)
             val items = DanmakuLayoutEngine.buildRenderItems(listOf(naka, fixed), settings = DanmakuDisplaySettings(speedScale = speed))
-            assertEquals(expectedDuration, items[0].endMs - items[0].startMs)
+            assertEquals(expectedDuration, items[0].vEndMs - items[0].vStartMs)
             assertEquals(DanmakuConfig.FIXED_DURATION_MS, items[1].endMs - items[1].startMs)
-            val halfTime = items[0].startMs + expectedDuration / 2L
+            val halfTime = items[0].vStartMs + expectedDuration / 2L
             val defaultX = items[0].calculateVirtualX(halfTime)
             val explicitX = items[0].calculateVirtualX(halfTime, speed)
             assertEquals(defaultX, explicitX, 0.01f)
-            assertEquals(DanmakuConfig.VIRTUAL_WIDTH - (DanmakuConfig.VIRTUAL_WIDTH + items[0].textWidth) * 0.5f, explicitX, 0.5f)
+            assertEquals(items[0].moveStartX - (items[0].moveTravelWidth + items[0].textWidth) * 0.5f, explicitX, 0.5f)
         }
     }
 
@@ -133,7 +133,7 @@ class DanmakuLayoutScaleTest {
 
         // 経路3: 過去ログ
         playerVm.loadPastComments(1_700_000_000L, "2023/11/15")
-        awaitState(playerVm.uiState) { it.danmakuRenderItems.any { r -> r.comment.id == "p1" && r.appliedScale == 1.25f && r.endMs - r.startMs == 5000L } }
+        awaitState(playerVm.uiState) { it.danmakuRenderItems.any { r -> r.comment.id == "p1" && r.appliedScale == 1.25f && r.vEndMs - r.vStartMs == 5000L } }
 
         // 経路4: オフライン
         val offlineItems = PlayerOfflinePlaybackHelper.buildOfflineDanmaku(

@@ -71,10 +71,11 @@ object CommentCommandParser {
      * @return [ParsedCommentCommands]
      */
     fun parse(commands: List<String>): ParsedCommentCommands {
-        var position = CommentPosition.NAKA
-        var size = CommentSize.MEDIUM
-        var colorInt = 0xFFFFFFFF.toInt()
-        var font = CommentFont.DEFONT
+        // 公式 nvpc_next の it(e) 準拠: 位置・サイズ・フォント・色・@秒数はいずれも先勝ち（||=）
+        var position: CommentPosition? = null
+        var size: CommentSize? = null
+        var colorInt: Int? = null
+        var font: CommentFont? = null
         var isTranslucent = false
         var is184 = false
         var isFull = false
@@ -86,20 +87,20 @@ object CommentCommandParser {
             val lower = cmd.trim().lowercase()
 
             when (lower) {
-                // 位置
-                "ue" -> position = CommentPosition.UE
-                "shita" -> position = CommentPosition.SHITA
-                "naka" -> position = CommentPosition.NAKA
+                // 位置（先勝ち）
+                "ue" -> if (position == null) position = CommentPosition.UE
+                "shita" -> if (position == null) position = CommentPosition.SHITA
+                "naka" -> if (position == null) position = CommentPosition.NAKA
 
-                // サイズ
-                "big" -> size = CommentSize.BIG
-                "small" -> size = CommentSize.SMALL
-                "medium" -> size = CommentSize.MEDIUM
+                // サイズ（先勝ち）
+                "big" -> if (size == null) size = CommentSize.BIG
+                "small" -> if (size == null) size = CommentSize.SMALL
+                "medium" -> if (size == null) size = CommentSize.MEDIUM
 
-                // フォント
-                "mincho" -> font = CommentFont.MINCHO
-                "gothic" -> font = CommentFont.GOTHIC
-                "defont" -> font = CommentFont.DEFONT
+                // フォント（先勝ち）
+                "mincho" -> if (font == null) font = CommentFont.MINCHO
+                "gothic" -> if (font == null) font = CommentFont.GOTHIC
+                "defont" -> if (font == null) font = CommentFont.DEFONT
 
                 // 透過
                 "_live", "translucent" -> isTranslucent = true
@@ -112,25 +113,29 @@ object CommentCommandParser {
                 "ender" -> isEnder = true
                 "invisible" -> isInvisible = true
 
-                // カラー解析 (プリセットまたは #HEX) および @秒数
+                // カラー解析 (プリセットまたは #HEX) および @秒数（いずれも先勝ち）
                 else -> {
                     val presetColor = COLOR_MAP[lower]
                     if (presetColor != null) {
-                        colorInt = presetColor
+                        if (colorInt == null) colorInt = presetColor
                     } else if (lower.startsWith("@")) {
-                        parseDurationMs(lower)?.let { customDurationMs = it }
+                        if (customDurationMs == null) {
+                            parseDurationMs(lower)?.let { customDurationMs = it }
+                        }
                     } else if (lower.startsWith("#")) {
-                        parseHexColor(lower)?.let { colorInt = it }
+                        if (colorInt == null) {
+                            parseHexColor(lower)?.let { colorInt = it }
+                        }
                     }
                 }
             }
         }
 
         return ParsedCommentCommands(
-            position = position,
-            size = size,
-            colorInt = colorInt,
-            font = font,
+            position = position ?: CommentPosition.NAKA,
+            size = size ?: CommentSize.MEDIUM,
+            colorInt = colorInt ?: 0xFFFFFFFF.toInt(),
+            font = font ?: CommentFont.DEFONT,
             isTranslucent = isTranslucent,
             is184 = is184,
             isFull = isFull,

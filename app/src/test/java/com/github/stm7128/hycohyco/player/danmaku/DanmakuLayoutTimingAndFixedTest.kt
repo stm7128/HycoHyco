@@ -31,9 +31,12 @@ class DanmakuLayoutTimingAndFixedTest {
             settings = DanmakuDisplaySettings(speedScale = 1.0f),
         )
         val byId = items.associateBy { it.comment.id }
-        assertEquals(-1000L, byId.getValue("n0").startMs)
-        assertEquals(3000L, byId.getValue("n0").endMs)
-        assertEquals(-500L, byId.getValue("n1").startMs)
+        assertEquals(-1000L, byId.getValue("n0").vStartMs)
+        assertEquals(3000L, byId.getValue("n0").vEndMs)
+        assertEquals(-2000L, byId.getValue("n0").startMs)
+        assertEquals(4000L, byId.getValue("n0").endMs)
+        assertEquals(-500L, byId.getValue("n1").vStartMs)
+        assertEquals(-1500L, byId.getValue("n1").startMs)
         assertEquals(100L, byId.getValue("u1").startMs)
         assertEquals(items.map { it.startMs }.sorted(), items.map { it.startMs })
 

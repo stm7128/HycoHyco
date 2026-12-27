@@ -142,33 +142,35 @@ class DanmakuCommentArtRegressionTest {
     }
 
     @Test
-    fun `長時間コメントの表示区間と描画ソート順_startMs_レイヤー_noを検証する`() {
+    fun `長時間コメントの表示区間と描画ソート順_startMs_forkレイヤー_noを検証する`() {
         val longNaka = CommentItem("long_naka", 10L, 1_000L, "長流", CommentPosition.NAKA, customDurationMs = 10_000L)
         val longUe = CommentItem("long_ue", 5L, 0L, "長上", CommentPosition.UE, customDurationMs = 10_000L)
         val owner = CommentItem("owner", 1L, 0L, "投稿者", CommentPosition.NAKA, fork = CommentFork.OWNER)
         val nakaNo2 = CommentItem("naka2", 2L, 1_000L, "二番", CommentPosition.NAKA)
         val nakaNo1 = CommentItem("naka1", 1L, 1_000L, "一番", CommentPosition.NAKA)
-
-        val ownerAtZero = CommentItem("owner_zero", 99L, 1_000L, "投稿者同時", CommentPosition.NAKA, fork = CommentFork.OWNER)
+        val easyAtMinus1000 = CommentItem("easy_m1", 999L, 1_000L, "簡単", CommentPosition.NAKA, fork = CommentFork.EASY)
+        val ownerAtMinus1000 = CommentItem("owner_m1", 99L, 1_000L, "投稿者同時", CommentPosition.NAKA, fork = CommentFork.OWNER)
 
         val rendered = DanmakuLayoutEngine.buildRenderItems(
-            listOf(longUe, owner, ownerAtZero, nakaNo2, nakaNo1, longNaka),
+            listOf(longUe, owner, ownerAtMinus1000, easyAtMinus1000, nakaNo2, nakaNo1, longNaka),
             settings = DanmakuDisplaySettings(speedScale = 1.0f),
         )
         val byId = rendered.associateBy { it.comment.id }
 
-        // NAKA @10s -> PRE(1000) + 10000 = 11000ms
-        assertEquals(0L, byId.getValue("long_naka").startMs)
-        assertEquals(11_000L, byId.getValue("long_naka").endMs)
+        // 16:9 NAKA @10s -> vStart=0, vEnd=11000, vStaging=-1000, vRemove=12000
+        assertEquals(0L, byId.getValue("long_naka").vStartMs)
+        assertEquals(11_000L, byId.getValue("long_naka").vEndMs)
+        assertEquals(-1_000L, byId.getValue("long_naka").startMs)
+        assertEquals(12_000L, byId.getValue("long_naka").endMs)
         // UE @10s -> 10000ms
         assertEquals(0L, byId.getValue("long_ue").startMs)
         assertEquals(10_000L, byId.getValue("long_ue").endMs)
 
-        // startMs == 0: NAKA(layer 0) -> UE(layer 1) -> OWNER(layer 2)
-        val atZeroIds = rendered.filter { it.startMs == 0L }.map { it.comment.id }
-        assertEquals(listOf("naka1", "naka2", "long_naka", "long_ue", "owner_zero"), atZeroIds)
+        // startMs == -1000: EASY -> MAIN(no 昇順) -> OWNER
+        val atMinus1000Ids = rendered.filter { it.startMs == -1_000L }.map { it.comment.id }
+        assertEquals(listOf("easy_m1", "naka1", "naka2", "long_naka", "owner_m1"), atMinus1000Ids)
 
-        // owner は vpos=0 -> startMs=-1000 で先頭
+        // owner (vpos=0) は vStart=-1000, startMs=-2000 で先頭
         assertEquals("owner", rendered.first().comment.id)
     }
 

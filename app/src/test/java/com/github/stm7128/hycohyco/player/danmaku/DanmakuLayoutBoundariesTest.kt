@@ -29,20 +29,27 @@ class DanmakuLayoutBoundariesTest {
             vposList.mapIndexed { idx, v -> comment("n$idx", vposMs = v, body = "境界$idx") },
             settings = DanmakuDisplaySettings(speedScale = 1.0f),
         )
-        assertEquals(listOf(-1_000L, -999L, -500L, -1L, 0L), items.map { it.startMs })
-        assertEquals(listOf(3_000L, 3_001L, 3_500L, 3_999L, 4_000L), items.map { it.endMs })
+        assertEquals(listOf(-1_000L, -999L, -500L, -1L, 0L), items.map { it.vStartMs })
+        assertEquals(listOf(3_000L, 3_001L, 3_500L, 3_999L, 4_000L), items.map { it.vEndMs })
+        assertEquals(listOf(-2_000L, -1_999L, -1_500L, -1_001L, -1_000L), items.map { it.startMs })
+        assertEquals(listOf(4_000L, 4_001L, 4_500L, 4_999L, 5_000L), items.map { it.endMs })
 
-        val n1 = items[1] // start=-999, end=3001
+        val n1 = items[1] // start=-1999, end=4001
         // 半開区間 [startMs, endMs): startMs は表示内、endMs は表示外
-        assertTrue(-999L in n1.startMs until n1.endMs)
-        assertFalse(3_001L in n1.startMs until n1.endMs)
+        assertTrue(-1_999L in n1.startMs until n1.endMs)
+        assertFalse(4_001L in n1.startMs until n1.endMs)
 
-        // vpos=10_000 の位置式: startMs=9_000 で右端、vpos=10_000 で進捗0.25、endMs=13_000 で左端外
+        // 16:9 vpos=10_000: vStart=9_000 で 597.5f、vpos=10_000 で進捗0.25、vEnd=13_000 で 85.5f-textWidth
         val ref = DanmakuLayoutEngine.buildRenderItems(listOf(comment("ref", 10_000L, "あ"))).single()
-        assertEquals(ref.virtualCanvasWidth, ref.calculateVirtualX(9_000L), 0.1f)
-        val expectedAtVpos = ref.virtualCanvasWidth - (ref.virtualCanvasWidth + ref.textWidth) * 0.25f
+        assertEquals(597.5f, ref.moveStartX, 0.01f)
+        assertEquals(512.0f, ref.moveTravelWidth, 0.01f)
+        assertEquals(597.5f, ref.calculateVirtualX(9_000L), 0.1f)
+        val expectedAtVpos = 597.5f - (512.0f + ref.textWidth) * 0.25f
         assertEquals(expectedAtVpos, ref.calculateVirtualX(10_000L), 0.1f)
-        assertEquals(-ref.textWidth, ref.calculateVirtualX(13_000L), 0.1f)
+        assertEquals(85.5f - ref.textWidth, ref.calculateVirtualX(13_000L), 0.1f)
+        // クランプなし外挿: startMs(8_000) は画面右外、endMs(14_000) は画面左外
+        assertTrue(ref.calculateVirtualX(8_000L) > DanmakuConfig.VIRTUAL_WIDTH)
+        assertTrue(ref.calculateVirtualX(14_000L) < -ref.textWidth)
     }
 
     @Test
@@ -56,14 +63,16 @@ class DanmakuLayoutBoundariesTest {
             settings = DanmakuDisplaySettings(speedScale = 2.0f),
         ).single()
 
-        assertEquals(8_000L, item05.endMs - item05.startMs)
-        assertEquals(2_000L, item20.endMs - item20.startMs)
+        assertEquals(8_000L, item05.vEndMs - item05.vStartMs)
+        assertEquals(2_000L, item20.vEndMs - item20.vStartMs)
+        assertEquals(12_000L, item05.endMs - item05.startMs)
+        assertEquals(3_000L, item20.endMs - item20.startMs)
         assertEquals(item05.calculateVirtualX(12_000L), item05.calculateVirtualX(12_000L, item05.appliedSpeedScale), 0.01f)
         assertEquals(item20.calculateVirtualX(10_500L), item20.calculateVirtualX(10_500L, item20.appliedSpeedScale), 0.01f)
 
-        // F05: 速度変更後の再計算前に、既存の DanmakuRenderItem を appliedSpeedScale で描画すると半開区間で一貫進行する
-        val midX = item05.calculateVirtualX(item05.startMs + 4_000L, item05.appliedSpeedScale)
-        assertEquals(item05.virtualCanvasWidth - (item05.virtualCanvasWidth + item05.textWidth) * 0.5f, midX, 0.5f)
+        // F05: 速度変更後の再計算前に、既存の DanmakuRenderItem を appliedSpeedScale で描画すると一貫進行する
+        val midX = item05.calculateVirtualX(item05.vStartMs + 4_000L, item05.appliedSpeedScale)
+        assertEquals(597.5f - (512.0f + item05.textWidth) * 0.5f, midX, 0.5f)
     }
 
     @Test
