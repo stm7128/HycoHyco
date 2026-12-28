@@ -129,7 +129,7 @@ fun VideoPlayerSurface(
     hasNextInQueue: Boolean = false,
     onPlayPreviousInQueue: () -> Unit = {},
     onPlayNextInQueue: () -> Unit = {},
-    previewController: SeekBarPreviewController? = null,
+    previewController: SeekBarPreviewController? = null, sheetCache: StoryboardSheetCache? = null,
     playbackStateFlow: StateFlow<PlaybackState>? = null,
     isPortraitMode: Boolean = false, sleepTimerBadgeText: String? = null,
 ) {
@@ -267,7 +267,7 @@ fun VideoPlayerSurface(
                 hasNextInQueue = hasNextInQueue,
                 onPlayPreviousInQueue = onPlayPreviousInQueue,
                 onPlayNextInQueue = onPlayNextInQueue,
-                previewController = previewController, sleepTimerBadgeText = sleepTimerBadgeText,
+                previewController = previewController, sheetCache = sheetCache, sleepTimerBadgeText = sleepTimerBadgeText,
             )
 
             // 2. コントロール非表示時: 直接タップ・ドラッグシーク可能なインタラクティブ極細シークバー
@@ -278,7 +278,7 @@ fun VideoPlayerSurface(
                     bufferedPositionMs = livePlaybackState.bufferedPositionMs,
                     onSeekTo = onSeekTo,
                     highlightPeaks = highlightPeaks,
-                    previewController = previewController,
+                    previewController = previewController, sheetCache = sheetCache,
                     isFullscreen = isFullscreen,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )

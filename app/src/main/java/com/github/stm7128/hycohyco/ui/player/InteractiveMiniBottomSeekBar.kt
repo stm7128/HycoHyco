@@ -38,13 +38,13 @@ fun InteractiveMiniBottomSeekBar(
     bufferedPositionMs: Long = 0L,
     highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
     previewController: SeekBarPreviewController? = null,
+    sheetCache: StoryboardSheetCache? = null,
     isFullscreen: Boolean = false,
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
     var barWidthPx by remember { mutableFloatStateOf(0f) }
-    val sheetCache = rememberStoryboardSheetCache(previewController)
 
     val actualRatio = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
     val bufferedRatio = (bufferedPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)

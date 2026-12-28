@@ -90,9 +90,13 @@ internal fun MainShellPlayerOverlays(
     }
 
     val previewController = remember(playerViewModel, playerUiState.storyboard) {
+        val storyboardVideoId = playerUiState.storyboard?.videoId
         SeekBarPreviewController(
             storyboard = playerUiState.storyboard,
             loadSheetBytes = playerViewModel::loadStoryboardSheetBytes,
+            onRefreshStoryboard = storyboardVideoId?.let { videoId ->
+                { playerViewModel.refreshStoryboardIfCurrent(videoId) }
+            },
         )
     }
 

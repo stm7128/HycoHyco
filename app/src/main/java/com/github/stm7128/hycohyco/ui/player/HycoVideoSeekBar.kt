@@ -48,12 +48,12 @@ fun HycoVideoSeekBar(
     heatmapDensity: FloatArray? = null,
     highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
     previewController: SeekBarPreviewController? = null,
+    sheetCache: StoryboardSheetCache? = null,
     isFullscreen: Boolean = false,
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragRatio by remember { mutableFloatStateOf(0f) }
     var barWidthPx by remember { mutableFloatStateOf(0f) }
-    val sheetCache = rememberStoryboardSheetCache(previewController)
 
     val safeDuration = durationMs.coerceAtLeast(1L).toFloat()
     val actualRatio = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)

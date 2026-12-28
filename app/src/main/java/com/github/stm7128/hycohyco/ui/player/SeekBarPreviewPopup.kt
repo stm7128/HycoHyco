@@ -65,8 +65,13 @@ fun SeekBarPreviewPopup(
     val sheetBitmap = if (frame != null && sheetCache != null) {
         sheetCache.getSheet(frame.sheetIndex)
     } else null
+    val isCropInBounds = frame != null && sheetBitmap != null &&
+        frame.srcX >= 0 && frame.srcY >= 0 &&
+        frame.width > 0 && frame.height > 0 &&
+        frame.srcX.toLong() + frame.width.toLong() <= sheetBitmap.width.toLong() &&
+        frame.srcY.toLong() + frame.height.toLong() <= sheetBitmap.height.toLong()
     val isFailed = frame != null && sheetCache != null && sheetCache.isSheetFailed(frame.sheetIndex)
-    val showCard = frame != null && sheetCache != null && !isFailed
+    val showCard = frame != null && sheetCache != null && !isFailed && (sheetBitmap == null || isCropInBounds)
 
     val highlightToleranceMs = maxOf(2_500L, durationMs / 60L)
     val isNearHighlight = highlightPeaks.any { peak ->
@@ -101,7 +106,7 @@ fun SeekBarPreviewPopup(
                             .border(0.75.dp, Color.White.copy(alpha = 0.55f), cardShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (sheetBitmap != null) {
+                        if (sheetBitmap != null && isCropInBounds) {
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val dstW = size.width.roundToInt().coerceAtLeast(1)
                                 val dstH = size.height.roundToInt().coerceAtLeast(1)

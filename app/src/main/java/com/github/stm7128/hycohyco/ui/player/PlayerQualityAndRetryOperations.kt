@@ -114,7 +114,7 @@ internal suspend fun PlayerViewModel.playOnlineVideo(
     }
     requestCoordinator.markInitialVideoPrepared(ticket)
     updatePlayerUiState { it.copy(selectedQualityId = initialQualityId) }
-    launchStoryboardLoad(ticket, guard)
+    launchStoryboardLoad(ticket, currentSessionGuard())
     val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first() ?: uiState.value.isResumePlaybackEnabled
     if (!requestCoordinator.isQualityCurrent(ticket)) return
     PlayerResumeHelper.restoreResumePosition(
@@ -198,6 +198,10 @@ fun PlayerViewModel.changeQuality(qualityId: String) {
                     )
                 }
                 if (wasInitialPreparation) {
+                    launchStoryboardLoad(
+                        PlaybackRequestTicket(ticket.videoId, ticket.playbackGeneration, ticket.qualityGeneration),
+                        currentSessionGuard(),
+                    )
                     val isResumeEnabled = playerPreferencesDataSource?.isResumePlaybackEnabled?.first()
                         ?: uiState.value.isResumePlaybackEnabled
                     if (!requestCoordinator.isQualityCurrent(ticket)) return@onSuccess

@@ -75,6 +75,7 @@ internal fun PlayerSheetSurfaceSlot(
     val queueNav = remember(uiState.playbackQueue, uiState.resolvedCurrentVideoId) {
         resolveQueueNavigation(uiState.playbackQueue, uiState.resolvedCurrentVideoId)
     }
+    val sheetCache = rememberStoryboardSheetCache(previewController)
 
     val sleepTimerBadgeText = when {
         uiState.sleepTimerRemainingSeconds != null && uiState.sleepTimerRemainingSeconds > 0 ->
@@ -125,6 +126,7 @@ internal fun PlayerSheetSurfaceSlot(
         onPlayPreviousInQueue = onPlayPreviousInQueue,
         onPlayNextInQueue = onPlayNextInQueue,
         previewController = previewController,
+        sheetCache = sheetCache,
         isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(uiState.resolvedCurrentVideoId),
         sleepTimerBadgeText = sleepTimerBadgeText,
         modifier = modifier

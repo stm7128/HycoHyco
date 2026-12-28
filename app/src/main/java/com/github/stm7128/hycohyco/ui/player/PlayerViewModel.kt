@@ -215,14 +215,28 @@ class PlayerViewModel(
     }
     fun seekBy(deltaMs: Long) = playbackManager.seekBy(deltaMs)
 
-    /** ストーリーボードのスプライトシート画像バイト列を取得する */
+    /** ストーリーボードのスプライトシート画像バイト列を取得する（401/403 は再取得判定用に通知）。 */
     suspend fun loadStoryboardSheetBytes(sheetUrl: String, domandBidCookie: String): ByteArray? =
         videoRepository.fetchStoryboardSheetBytes(sheetUrl, domandBidCookie)
             .onFailure { e ->
                 val host = runCatching { java.net.URI(sheetUrl).host }.getOrNull().orEmpty()
                 com.github.stm7128.hycohyco.util.safeLogW("Storyboard", "シート取得失敗 host=$host (${e.javaClass.simpleName}: ${e.message})")
+                if (e is com.github.stm7128.hycohyco.data.api.NicoApiException && (e.statusCode == 401 || e.statusCode == 403)) {
+                    throw StoryboardAuthException(e.statusCode, e.message)
+                }
             }
             .getOrNull()
+
+    /** 認証失効時に現在動画のストーリーボードマニフェストを 1 回だけ再取得する。 */
+    suspend fun refreshStoryboardIfCurrent(videoId: String): com.github.stm7128.hycohyco.domain.model.VideoStoryboard? {
+        val guard = currentSessionGuard()
+        val refreshed = try {
+            videoRepository.getVideoStoryboard(videoId, expectedSession = guard).getOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } ?: return null
+        if (!isSessionCurrent(guard) || activeVideoId != videoId || uiState.value.isOfflineMode) return null
+        updatePlayerUiState { it.copy(storyboard = refreshed) }
+        return refreshed
+    }
     fun setPlaybackSpeed(speed: Float) { playbackManager.setPlaybackSpeed(speed); _uiState.update { it.copy(playbackSpeed = speed) } }
     fun setSpeed(speed: Float) = setPlaybackSpeed(speed)
     fun setRepeatOne(enabled: Boolean) { playbackManager.setRepeatOne(enabled); _uiState.update { it.copy(isRepeatOne = enabled) } }
