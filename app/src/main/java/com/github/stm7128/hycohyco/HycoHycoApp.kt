@@ -78,7 +78,7 @@ class HycoHycoApp : Application() {
                 safeLogW("HycoHycoApp", "互換フォント一時ファイルの起動時清掃に失敗しました", e)
             }
             try {
-                autoBackupScheduler.syncSchedule(autoBackupPrefs.settings.first())
+                autoBackupScheduler.syncSchedule(autoBackupPrefs.settingsStrict.first())
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {

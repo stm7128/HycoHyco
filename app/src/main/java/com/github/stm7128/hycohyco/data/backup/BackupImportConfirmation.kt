@@ -12,7 +12,8 @@ enum class BackupImportSectionKind(
     THEME_SETTINGS("テーマ設定", "上書き", "上書き"),
     PLAYER_SETTINGS("プレイヤー設定", "上書き", "上書き"),
     DANMAKU_SETTINGS("弾幕設定", "上書き", "上書き"),
-    NG_CONFIG("NG設定", "上書き", "上書き", dividerAfter = true),
+    NG_CONFIG("NG設定", "上書き", "上書き"),
+    WATCHED_TAGS("ウォッチタグ", "上書き", "上書き", dividerAfter = true),
     PLAYLISTS("プレイリスト", "統合・同ID上書き", "統合"),
     WATCH_HISTORY("視聴履歴", "統合・同ID上書き", "統合"),
     SEARCH_HISTORY("検索履歴", "統合", "統合"),
@@ -23,6 +24,7 @@ enum class BackupImportSectionKind(
         PLAYER_SETTINGS -> sections.playerSettings
         DANMAKU_SETTINGS -> sections.danmakuSettings
         NG_CONFIG -> sections.ngConfig
+        WATCHED_TAGS -> sections.watchedTags
         PLAYLISTS -> sections.playlists
         WATCH_HISTORY -> sections.watchHistory
         SEARCH_HISTORY -> sections.searchHistory
@@ -34,6 +36,7 @@ enum class BackupImportSectionKind(
         PLAYER_SETTINGS -> sections.copy(playerSettings = selected)
         DANMAKU_SETTINGS -> sections.copy(danmakuSettings = selected)
         NG_CONFIG -> sections.copy(ngConfig = selected)
+        WATCHED_TAGS -> sections.copy(watchedTags = selected)
         PLAYLISTS -> sections.copy(playlists = selected)
         WATCH_HISTORY -> sections.copy(watchHistory = selected)
         SEARCH_HISTORY -> sections.copy(searchHistory = selected)
@@ -43,6 +46,7 @@ enum class BackupImportSectionKind(
     fun countDetail(preview: BackupImportPreview): String? = when (this) {
         THEME_SETTINGS, PLAYER_SETTINGS, DANMAKU_SETTINGS -> null
         NG_CONFIG -> "NG項目 ${preview.ngWordCount} 件"
+        WATCHED_TAGS -> "${preview.watchedTagCount} 件"
         PLAYLISTS -> "${preview.playlistCount} 件"
         WATCH_HISTORY -> "${preview.watchHistoryCount} 件"
         SEARCH_HISTORY -> "${preview.searchHistoryCount} 件"
@@ -65,7 +69,7 @@ data class BackupImportConfirmRow(
 }
 
 /**
- * バックアップ確認ダイアログ・テキスト双方向けの全 8 セクション行モデルを構築する
+ * バックアップ確認ダイアログ・テキスト双方向けの全 9 セクション行モデルを構築する
  */
 fun buildBackupImportConfirmRows(
     preview: BackupImportPreview,
@@ -148,6 +152,7 @@ internal fun buildBackupImportPreview(prepared: PreparedBackupPayload): BackupIm
         watchHistoryCount = root.watchHistory.size,
         searchHistoryCount = root.searchHistory.size,
         playbackStatsCount = root.playbackStats.size,
+        watchedTagCount = root.watchedTags.size,
         ngWordCount = countValidNgEntries(root.ngConfig, prepared.compiledNgRegexes.size),
         excludedItemCount = previewReport.excludedItemCount,
         adjustedFieldCount = previewReport.adjustedFieldCount,

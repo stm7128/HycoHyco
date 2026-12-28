@@ -22,19 +22,16 @@ class AutoBackupWorker(
         val koin = GlobalContext.getOrNull() ?: return retryOrFinish(runAttemptCount)
         val preferences = koin.get<AutoBackupPreferencesDataSource>()
         val executor = koin.get<AutoBackupExecutor>()
-
-        val settings = preferences.settings.first()
-        if (!settings.isConfiguredAndEnabled) {
-            return Result.success()
-        }
+        val scheduler = koin.get<WorkManagerAutoBackupScheduler>()
 
         return try {
-            when (executor.execute()) {
-                AutoBackupStatus.SUCCESS -> Result.success()
-                AutoBackupStatus.PERMISSION_LOST -> Result.failure()
-                AutoBackupStatus.FAILED,
-                AutoBackupStatus.IDLE -> retryOrFinish(runAttemptCount)
-            }
+            val settings = preferences.settingsStrict.first()
+            executeAutoBackupWorker(
+                isConfiguredAndEnabled = settings.isConfiguredAndEnabled,
+                runAttemptCount = runAttemptCount,
+                execute = { executor.execute() },
+                cancelPeriodic = { scheduler.cancelPeriodic() },
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
@@ -46,6 +43,24 @@ class AutoBackupWorker(
     companion object {
         private const val TAG = "AutoBackupWorker"
         const val MAX_ATTEMPTS = 3
+
+        internal suspend fun executeAutoBackupWorker(
+            isConfiguredAndEnabled: Boolean,
+            runAttemptCount: Int,
+            execute: suspend () -> AutoBackupStatus,
+            cancelPeriodic: () -> Unit,
+        ): Result {
+            if (!isConfiguredAndEnabled) return Result.success()
+            return when (execute()) {
+                AutoBackupStatus.SUCCESS -> Result.success()
+                AutoBackupStatus.PERMISSION_LOST -> {
+                    cancelPeriodic()
+                    Result.failure()
+                }
+                AutoBackupStatus.FAILED,
+                AutoBackupStatus.IDLE -> retryOrFinish(runAttemptCount)
+            }
+        }
 
         internal fun retryOrFinish(runAttemptCount: Int): Result =
             if (runAttemptCount < MAX_ATTEMPTS - 1) Result.retry() else Result.success()

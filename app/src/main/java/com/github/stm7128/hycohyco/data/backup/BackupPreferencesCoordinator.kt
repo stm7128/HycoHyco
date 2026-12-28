@@ -80,7 +80,6 @@ internal object BackupPreferencesCoordinator {
         compiledRegexes: List<Regex>,
         sections: BackupImportSections = BackupImportSections(),
         watchedTagPreferences: WatchedTagPreferencesDataSource? = null,
-        hasWatchedTags: Boolean = false,
     ): BackupPreferencesSnapshot {
         val writersByStore = linkedMapOf<DataStore<Preferences>, MutableList<Pair<List<Preferences.Key<*>>, (MutablePreferences) -> Unit>>>()
 
@@ -157,7 +156,7 @@ internal object BackupPreferencesCoordinator {
                 prefs[NgKeys.KEY_NG_REGEX_PATTERNS] = compiledRegexes.map { it.pattern }.toSet()
             }
         }
-        if (hasWatchedTags && watchedTagPreferences != null) {
+        if (sections.watchedTags && watchedTagPreferences != null) {
             register(watchedTagPreferences.preferenceStore, ALL_WATCHED_TAG_KEYS) { prefs ->
                 prefs[WatchedTagPreferencesDataSource.PreferencesKeys.KEY_WATCHED_TAGS_JSON] =
                     watchedTagPreferences.encodeTags(root.watchedTags)

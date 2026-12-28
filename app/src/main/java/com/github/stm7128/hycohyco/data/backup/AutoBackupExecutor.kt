@@ -13,10 +13,12 @@ import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.util.safeLogW
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.OutputStream
 
 /**
  * 標準 `DocumentsContract` API を用いて SAF フォルダへ自動バックアップを保存・ローテーションする実行器。
@@ -63,15 +65,15 @@ class AutoBackupExecutor(
                     val (bytes, summary) = backupManager.exportBackupBytesWithReport().getOrThrow()
                     val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
                     val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
-                    val fileName = AutoBackupSettings.buildFileName(DateTimeFormatters.formatCurrentForBackup())
+                    val fileName = AutoBackupSettings.buildFileName(DateTimeFormatters.formatEpochMillisForBackup(now))
                     val createdUri = DocumentsContract.createDocument(resolver, parentDocUri, JSON_MIME_TYPE, fileName)
                         ?: throw IllegalStateException("バックアップファイルを作成できませんでした")
 
-                    openTruncatingOutputStream { mode ->
-                        resolver.openOutputStream(createdUri, mode)
-                    }.use { os ->
-                        os.write(bytes)
-                    }
+                    writeAutoBackupDocument(
+                        bytes = bytes,
+                        openStream = { mode -> resolver.openOutputStream(createdUri, mode) },
+                        deleteIncomplete = { DocumentsContract.deleteDocument(resolver, createdUri) },
+                    )
 
                     // 書き出し成功後にのみ古い自動バックアップファイルをローテーション削除する
                     pruneOldBackupsSafely(resolver, treeUri, treeDocId, settings.maxGenerations)
@@ -121,13 +123,17 @@ class AutoBackupExecutor(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
             )
             val entries = mutableListOf<AutoBackupFileEntry>()
             resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val modIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 while (cursor.moveToNext()) {
+                    val mimeType = if (mimeIdx >= 0 && !cursor.isNull(mimeIdx)) cursor.getString(mimeIdx) else null
+                    if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) continue
                     val docId = if (idIdx >= 0) cursor.getString(idIdx).orEmpty() else ""
                     val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
                     val modified = if (modIdx >= 0 && !cursor.isNull(modIdx)) cursor.getLong(modIdx) else 0L
@@ -173,5 +179,25 @@ class AutoBackupExecutor(
                 fallback
             }
         }
+    }
+}
+
+/**
+ * 作成済み SAF ドキュメントへ書き込み、失敗またはキャンセル時は未完成ファイルを [NonCancellable] 下で削除する。
+ */
+internal suspend fun writeAutoBackupDocument(
+    bytes: ByteArray,
+    openStream: (String) -> OutputStream?,
+    deleteIncomplete: () -> Unit,
+) {
+    try {
+        openTruncatingOutputStream(openStream).use { os ->
+            os.write(bytes)
+        }
+    } catch (error: Throwable) {
+        withContext(NonCancellable) {
+            runCatching { deleteIncomplete() }
+        }
+        throw error
     }
 }

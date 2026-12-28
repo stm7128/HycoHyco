@@ -119,7 +119,7 @@ class BackupManager(
 
                 val snapshot = BackupPreferencesCoordinator.applyWithSnapshot(
                     themePreferences, playerPreferences, ngPreferences, validatedRoot,
-                    prepared.compiledNgRegexes, sections, watchedTagPreferences, prepared.hasWatchedTags,
+                    prepared.compiledNgRegexes, sections, watchedTagPreferences,
                 )
 
                 try {
@@ -169,6 +169,7 @@ class BackupManager(
                 0
             },
             playbackStatsCount = playbackStatsToImport.size,
+            watchedTagCount = if (sections.watchedTags) validatedRoot.watchedTags.size else 0,
             excludedItemCount = appliedReport.excludedItemCount,
             adjustedFieldCount = appliedReport.adjustedFieldCount,
             exclusionReasons = appliedReport.exclusionReasons,

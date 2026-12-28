@@ -60,17 +60,20 @@ data class AutoBackupSettings(
         const val AUTO_BACKUP_SUFFIX = ".json"
         const val DEFAULT_MAX_GENERATIONS = 5
         val GENERATION_OPTIONS: List<Int> = listOf(3, 5, 10)
+        private val AUTO_BACKUP_TIMESTAMP_REGEX = Regex("""^\d{8}_(?:\d{4}|\d{6})$""")
 
         /** 保持世代数を有効範囲（選択肢外は既定値へフォールバックしない場合でも 1 以上）へ正規化する */
         fun normalizeMaxGenerations(raw: Int): Int =
             if (raw in GENERATION_OPTIONS) raw else DEFAULT_MAX_GENERATIONS
 
-        /** ファイル名が自動バックアップ専用命名規則に一致するか判定する */
+        /** ファイル名が自動バックアップ専用命名規則（yyyyMMdd_HHmm または yyyyMMdd_HHmmss）に一致するか判定する */
         fun isAutoBackupFileName(displayName: String): Boolean {
             val trimmed = displayName.trim()
-            return trimmed.startsWith(AUTO_BACKUP_PREFIX) &&
-                trimmed.endsWith(AUTO_BACKUP_SUFFIX) &&
-                trimmed.length > AUTO_BACKUP_PREFIX.length + AUTO_BACKUP_SUFFIX.length
+            if (!trimmed.startsWith(AUTO_BACKUP_PREFIX) || !trimmed.endsWith(AUTO_BACKUP_SUFFIX)) {
+                return false
+            }
+            val token = trimmed.removePrefix(AUTO_BACKUP_PREFIX).removeSuffix(AUTO_BACKUP_SUFFIX)
+            return AUTO_BACKUP_TIMESTAMP_REGEX.matches(token)
         }
 
         /** 日時スタンプ文字列から自動バックアップファイル名を組み立てる */

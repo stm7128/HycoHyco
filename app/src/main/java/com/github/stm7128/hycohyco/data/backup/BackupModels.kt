@@ -10,37 +10,26 @@ import kotlinx.serialization.Serializable
 data class BackupRootDto(
     /** バックアップフォーマットのバージョン */
     val version: Int = 1,
-
     /** エクスポート日時のミリ秒タイムスタンプ */
     val exportedAt: Long = System.currentTimeMillis(),
-
     /** テーマ・外観設定 */
     val themeSettings: BackupThemeDto = BackupThemeDto(),
-
     /** プレイヤー動作設定 */
     val playerSettings: BackupPlayerDto = BackupPlayerDto(),
-
     /** 弾幕表示設定 */
     val danmakuSettings: BackupDanmakuDto = BackupDanmakuDto(),
-
     /** コメント NG フィルター設定 */
     val ngConfig: BackupNgDto = BackupNgDto(),
-
     /** ローカルプレイリスト一覧 */
     val playlists: List<BackupPlaylistDto> = emptyList(),
-
     /** 視聴履歴一覧 */
     val watchHistory: List<BackupWatchHistoryDto> = emptyList(),
-
     /** 検索履歴・ピン留めタグ一覧 */
     val searchHistory: List<BackupSearchHistoryDto> = emptyList(),
-
     /** 日別再生統計一覧 */
     val playbackStats: List<BackupPlaybackStatsDto> = emptyList(),
-
     /** 視聴統計用の動画メタデータ一覧 */
     val playbackStatsVideoMeta: List<BackupPlaybackStatsVideoMetaDto> = emptyList(),
-
     /** タグウォッチ登録タグ一覧（旧バックアップ互換・省略可能） */
     val watchedTags: List<String> = emptyList(),
 )
@@ -166,6 +155,7 @@ data class BackupRestoreSummary(
     val searchHistoryCount: Int,
     val ngWordCount: Int,
     val playbackStatsCount: Int = 0,
+    val watchedTagCount: Int = 0,
     val excludedItemCount: Int = 0,
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),
@@ -180,13 +170,14 @@ data class BackupImportSections(
     val playerSettings: Boolean = true,
     val danmakuSettings: Boolean = true,
     val ngConfig: Boolean = true,
+    val watchedTags: Boolean = true,
     val playlists: Boolean = true,
     val watchHistory: Boolean = true,
     val searchHistory: Boolean = true,
     val playbackStats: Boolean = true,
 ) {
     val hasPreferenceSections: Boolean
-        get() = themeSettings || playerSettings || danmakuSettings || ngConfig
+        get() = themeSettings || playerSettings || danmakuSettings || ngConfig || watchedTags
 
     val hasLibrarySections: Boolean
         get() = playlists || watchHistory || searchHistory || playbackStats
@@ -199,6 +190,7 @@ data class BackupImportSections(
         playerSettings = playerSettings && other.playerSettings,
         danmakuSettings = danmakuSettings && other.danmakuSettings,
         ngConfig = ngConfig && other.ngConfig,
+        watchedTags = watchedTags && other.watchedTags,
         playlists = playlists && other.playlists,
         watchHistory = watchHistory && other.watchHistory,
         searchHistory = searchHistory && other.searchHistory,
@@ -211,6 +203,7 @@ data class BackupImportSections(
             playerSettings = false,
             danmakuSettings = false,
             ngConfig = false,
+            watchedTags = false,
             playlists = false,
             watchHistory = false,
             searchHistory = false,
@@ -236,6 +229,7 @@ data class BackupSectionReports(
     val playerSettings: BackupValidationReport = BackupValidationReport(),
     val danmakuSettings: BackupValidationReport = BackupValidationReport(),
     val ngConfig: BackupValidationReport = BackupValidationReport(),
+    val watchedTags: BackupValidationReport = BackupValidationReport(),
     val playlists: BackupValidationReport = BackupValidationReport(),
     val watchHistory: BackupValidationReport = BackupValidationReport(),
     val searchHistory: BackupValidationReport = BackupValidationReport(),
@@ -247,6 +241,7 @@ data class BackupSectionReports(
             if (sections.playerSettings) add(playerSettings)
             if (sections.danmakuSettings) add(danmakuSettings)
             if (sections.ngConfig) add(ngConfig)
+            if (sections.watchedTags) add(watchedTags)
             if (sections.playlists) add(playlists)
             if (sections.watchHistory) add(watchHistory)
             if (sections.searchHistory) add(searchHistory)
@@ -269,6 +264,7 @@ data class BackupImportPreview(
     val searchHistoryCount: Int,
     val ngWordCount: Int,
     val playbackStatsCount: Int = 0,
+    val watchedTagCount: Int = 0,
     val excludedItemCount: Int = 0,
     val adjustedFieldCount: Int = 0,
     val exclusionReasons: List<String> = emptyList(),

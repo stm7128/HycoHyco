@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.settings
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +20,7 @@ import com.github.stm7128.hycohyco.data.local.AutoBackupPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.AutoBackupInterval
 import com.github.stm7128.hycohyco.domain.model.AutoBackupSettings
 import com.github.stm7128.hycohyco.domain.model.AutoBackupStatus
+import com.github.stm7128.hycohyco.domain.util.DateTimeFormatters
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoArrowPreference
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoDropdownPreference
@@ -30,12 +32,11 @@ import com.github.stm7128.hycohyco.ui.settings.search.SettingsCatalog
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchTarget
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchAnchor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 設定画面のバックアップセクション内に配置する自動バックアップ設定ブロック。
@@ -68,10 +69,19 @@ internal fun SettingsAutoBackupBlock(
                 Toast.makeText(context, "フォルダへの永続アクセス権限を取得できませんでした", Toast.LENGTH_LONG).show()
                 return@rememberLauncherForActivityResult
             }
-            val displayName = AutoBackupExecutor.resolveTreeDisplayName(context, treeUri)
+            val newTreeUri = treeUri.toString()
             scope.launch {
                 try {
-                    preferences.setFolder(treeUri.toString(), displayName)
+                    val displayName = withContext(Dispatchers.IO) {
+                        AutoBackupExecutor.resolveTreeDisplayName(context, treeUri)
+                    }
+                    val oldTreeUri = preferences.settings.first().treeUri
+                    preferences.setFolder(newTreeUri, displayName)
+                    if (oldTreeUri.isNotBlank() && oldTreeUri != newTreeUri) {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(Uri.parse(oldTreeUri), flags)
+                        }.getOrNull()
+                    }
                     scheduler.syncSchedule(preferences.settings.first())
                     Toast.makeText(context, "保存先を「$displayName」に設定しました", Toast.LENGTH_SHORT).show()
                 } catch (ce: CancellationException) {
@@ -215,8 +225,7 @@ internal fun formatAutoBackupLastRunSummary(settings: AutoBackupSettings): Strin
             "まだ実行履歴がありません（タップして今すぐ保存）"
         }
     }
-    val formatter = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.JAPAN)
-    val dateText = formatter.format(Date(settings.lastRunAtMillis))
+    val dateText = DateTimeFormatters.formatEpochMillisToDateTime(settings.lastRunAtMillis)
     val detail = settings.lastMessage.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
     return "最終: $dateText（${settings.lastStatus.displayName}）$detail"
 }

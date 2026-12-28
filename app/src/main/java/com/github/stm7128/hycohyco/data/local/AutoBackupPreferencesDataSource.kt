@@ -35,27 +35,34 @@ class AutoBackupPreferencesDataSource(
         val KEY_LAST_MESSAGE = stringPreferencesKey("auto_backup_last_message")
     }
 
+    /** IO 例外を握りつぶさず伝播する設定 Flow（起動時スケジューラ整合で誤解除を防ぐ用途） */
+    val settingsStrict: Flow<AutoBackupSettings> = dataStore.data
+        .map { prefs -> mapPreferences(prefs) }
+        .distinctUntilChanged()
+
     val settings: Flow<AutoBackupSettings> = dataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
-        .map { prefs ->
-            val interval = AutoBackupInterval.fromStorageName(prefs[PreferencesKeys.KEY_INTERVAL])
-            val enabled = prefs[PreferencesKeys.KEY_ENABLED] ?: false
-            AutoBackupSettings(
-                enabled = enabled && interval != AutoBackupInterval.OFF,
-                interval = interval,
-                treeUri = prefs[PreferencesKeys.KEY_TREE_URI].orEmpty(),
-                folderDisplayName = prefs[PreferencesKeys.KEY_FOLDER_NAME].orEmpty(),
-                maxGenerations = AutoBackupSettings.normalizeMaxGenerations(
-                    prefs[PreferencesKeys.KEY_MAX_GENERATIONS] ?: AutoBackupSettings.DEFAULT_MAX_GENERATIONS
-                ),
-                lastRunAtMillis = prefs[PreferencesKeys.KEY_LAST_RUN_MS] ?: 0L,
-                lastStatus = AutoBackupStatus.fromStorageName(prefs[PreferencesKeys.KEY_LAST_STATUS]),
-                lastMessage = prefs[PreferencesKeys.KEY_LAST_MESSAGE].orEmpty(),
-            )
-        }
+        .map { prefs -> mapPreferences(prefs) }
         .distinctUntilChanged()
+
+    private fun mapPreferences(prefs: Preferences): AutoBackupSettings {
+        val interval = AutoBackupInterval.fromStorageName(prefs[PreferencesKeys.KEY_INTERVAL])
+        val enabled = prefs[PreferencesKeys.KEY_ENABLED] ?: false
+        return AutoBackupSettings(
+            enabled = enabled && interval != AutoBackupInterval.OFF,
+            interval = interval,
+            treeUri = prefs[PreferencesKeys.KEY_TREE_URI].orEmpty(),
+            folderDisplayName = prefs[PreferencesKeys.KEY_FOLDER_NAME].orEmpty(),
+            maxGenerations = AutoBackupSettings.normalizeMaxGenerations(
+                prefs[PreferencesKeys.KEY_MAX_GENERATIONS] ?: AutoBackupSettings.DEFAULT_MAX_GENERATIONS
+            ),
+            lastRunAtMillis = prefs[PreferencesKeys.KEY_LAST_RUN_MS] ?: 0L,
+            lastStatus = AutoBackupStatus.fromStorageName(prefs[PreferencesKeys.KEY_LAST_STATUS]),
+            lastMessage = prefs[PreferencesKeys.KEY_LAST_MESSAGE].orEmpty(),
+        )
+    }
 
     /** 保存先 SAF フォルダ URI と表示名を保存する */
     suspend fun setFolder(treeUri: String, folderDisplayName: String) {

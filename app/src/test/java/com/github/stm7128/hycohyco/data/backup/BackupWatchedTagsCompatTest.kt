@@ -33,6 +33,7 @@ class BackupWatchedTagsCompatTest {
         val prepared = decodePreparedBackupForImport(json, legacyJson.length.toLong()) {
             legacyJson.byteInputStream()
         }
+        assertFalse(prepared.presentSections.watchedTags)
         assertFalse(prepared.hasWatchedTags)
         assertTrue(prepared.root.watchedTags.isEmpty())
 
@@ -44,7 +45,6 @@ class BackupWatchedTagsCompatTest {
             compiledRegexes = prepared.compiledNgRegexes,
             sections = prepared.presentSections,
             watchedTagPreferences = watchedPrefs,
-            hasWatchedTags = prepared.hasWatchedTags,
         )
         assertEquals(listOf("既存タグ"), watchedPrefs.watchedTags.first())
     }
@@ -58,6 +58,7 @@ class BackupWatchedTagsCompatTest {
         val prepared = decodePreparedBackupForImport(json, backupJson.length.toLong()) {
             backupJson.byteInputStream()
         }
+        assertTrue(prepared.presentSections.watchedTags)
         assertTrue(prepared.hasWatchedTags)
         assertEquals(listOf("Vocaloid", "ゲーム"), prepared.root.watchedTags)
 
@@ -69,9 +70,73 @@ class BackupWatchedTagsCompatTest {
             compiledRegexes = prepared.compiledNgRegexes,
             sections = prepared.presentSections,
             watchedTagPreferences = watchedPrefs,
-            hasWatchedTags = prepared.hasWatchedTags,
         )
         assertEquals(listOf("Vocaloid", "ゲーム"), watchedPrefs.watchedTags.first())
+    }
+
+    @Test
+    fun `watchedTags未選択時は他のセクションを復元しても既存ウォッチタグを維持する`() = runBlocking {
+        val store = InMemoryPreferencesDataStore()
+        val watchedPrefs = WatchedTagPreferencesDataSource(store)
+        watchedPrefs.replaceTags(listOf("既存タグ"))
+
+        val backupJson = """{"version":1,"playlists":[{"id":"p1","title":"P","items":[{"videoId":"sm9"}]}],"watchedTags":["上書きタグ"]}"""
+        val prepared = decodePreparedBackupForImport(json, backupJson.length.toLong()) {
+            backupJson.byteInputStream()
+        }
+        assertTrue(prepared.presentSections.watchedTags)
+        assertTrue(prepared.presentSections.playlists)
+
+        val playlistsOnly = BackupImportSections.NONE.copy(playlists = true)
+        val effective = prepared.presentSections.intersect(playlistsOnly)
+        assertFalse(effective.watchedTags)
+        assertTrue(effective.playlists)
+
+        BackupPreferencesCoordinator.applyWithSnapshot(
+            themePreferences = ThemePreferencesDataSource(store),
+            playerPreferences = PlayerPreferencesDataSource(store),
+            ngPreferences = NgPreferencesDataSource(store),
+            root = prepared.root,
+            compiledRegexes = prepared.compiledNgRegexes,
+            sections = effective,
+            watchedTagPreferences = watchedPrefs,
+        )
+        assertEquals(listOf("既存タグ"), watchedPrefs.watchedTags.first())
+    }
+
+    @Test
+    fun `watchedTagsのみを含む部分JSONもプレビューと復元ができる`() = runBlocking {
+        val store = InMemoryPreferencesDataStore()
+        val watchedPrefs = WatchedTagPreferencesDataSource(store)
+
+        val onlyWatchedTagsJson = """{"version":1,"watchedTags":["VOCALOID","解説動画"]}"""
+        val prepared = decodePreparedBackupForImport(json, onlyWatchedTagsJson.encodeToByteArray().size.toLong()) {
+            onlyWatchedTagsJson.byteInputStream()
+        }
+        assertTrue(prepared.presentSections.watchedTags)
+        assertFalse(prepared.presentSections.themeSettings)
+        assertFalse(prepared.presentSections.playlists)
+        assertTrue(prepared.presentSections.hasAnySelected)
+
+        val preview = buildBackupImportPreview(prepared)
+        assertEquals(2, preview.watchedTagCount)
+        val rows = buildBackupImportConfirmRows(preview, preview.presentSections)
+        assertEquals(9, rows.size)
+        val watchedRow = rows.first { it.kind == BackupImportSectionKind.WATCHED_TAGS }
+        assertTrue(watchedRow.present)
+        assertTrue(watchedRow.checked)
+        assertEquals("2 件", watchedRow.detail)
+
+        BackupPreferencesCoordinator.applyWithSnapshot(
+            themePreferences = ThemePreferencesDataSource(store),
+            playerPreferences = PlayerPreferencesDataSource(store),
+            ngPreferences = NgPreferencesDataSource(store),
+            root = prepared.root,
+            compiledRegexes = prepared.compiledNgRegexes,
+            sections = preview.presentSections,
+            watchedTagPreferences = watchedPrefs,
+        )
+        assertEquals(listOf("VOCALOID", "解説動画"), watchedPrefs.watchedTags.first())
     }
 
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {

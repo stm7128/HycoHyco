@@ -22,6 +22,10 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.ROOT)
             .withZone(ZoneId.systemDefault())
 
+    private val BACKUP_SECOND_FILENAME_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)
+            .withZone(ZoneId.systemDefault())
+
     /**
      * Unix エポックミリ秒を "yyyy-MM-dd" 形式の文字列へ変換
      */
@@ -73,6 +77,18 @@ object DateTimeFormatters {
     fun formatCurrentForBackup(): String {
         return try {
             BACKUP_FILENAME_FORMATTER.format(Instant.now())
+        } catch (_: Exception) {
+            "backup"
+        }
+    }
+
+    /**
+     * 自動バックアップファイル名用の秒精度日時文字列 ("yyyyMMdd_HHmmss")
+     */
+    fun formatEpochMillisForBackup(millis: Long): String {
+        if (millis <= 0L) return "backup"
+        return try {
+            BACKUP_SECOND_FILENAME_FORMATTER.format(Instant.ofEpochMilli(millis))
         } catch (_: Exception) {
             "backup"
         }

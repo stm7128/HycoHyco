@@ -24,8 +24,9 @@ internal data class PreparedBackupPayload(
     val report: BackupValidationReport,
     val presentSections: BackupImportSections = BackupImportSections(),
     val sectionReports: BackupSectionReports = BackupSectionReports(),
-    val hasWatchedTags: Boolean = false,
-)
+) {
+    val hasWatchedTags: Boolean get() = presentSections.watchedTags
+}
 
 internal fun BackupRootDto.withValidatedVideos(): BackupRootDto =
     sanitizeBackupPayload(this).root
@@ -71,6 +72,7 @@ internal fun decodePreparedBackupForImport(
         playerSettings = jsonObject.hasBackupSection("playerSettings"),
         danmakuSettings = jsonObject.hasBackupSection("danmakuSettings"),
         ngConfig = jsonObject.hasBackupSection("ngConfig"),
+        watchedTags = jsonObject.hasBackupSection("watchedTags"),
         playlists = jsonObject.hasBackupSection("playlists"),
         watchHistory = jsonObject.hasBackupSection("watchHistory"),
         searchHistory = jsonObject.hasBackupSection("searchHistory"),
@@ -79,10 +81,9 @@ internal fun decodePreparedBackupForImport(
     require(presentSections.hasAnySelected) {
         "HycoHyco のバックアップファイルではないか、必要な項目が含まれていません"
     }
-    val hasWatchedTags = jsonObject.hasBackupSection("watchedTags")
     val sanitizedJsonObject = JsonObject(jsonObject.filterValues { it !is JsonNull })
     val root = json.decodeFromJsonElement<BackupRootDto>(sanitizedJsonObject)
-    return prepareValidatedBackup(root, presentSections).copy(hasWatchedTags = hasWatchedTags)
+    return prepareValidatedBackup(root, presentSections)
 }
 
 internal fun encodeValidatedBackupForExport(

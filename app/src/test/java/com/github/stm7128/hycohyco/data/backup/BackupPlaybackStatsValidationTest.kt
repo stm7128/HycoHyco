@@ -202,7 +202,7 @@ class BackupPlaybackStatsValidationTest {
     }
 
     @Test
-    fun `メタデータのみ含有するバックアップでも再生統計セクションが有効になり全8セクションを維持する`() {
+    fun `メタデータのみ含有するバックアップでも再生統計セクションが有効になり全9セクションを維持する`() {
         val metaOnly = """
             {
               "version": 1,
@@ -226,7 +226,7 @@ class BackupPlaybackStatsValidationTest {
         assertTrue(prepared.presentSections.playbackStats)
         assertEquals(1, prepared.root.playbackStatsVideoMeta.size)
         val preview = buildBackupImportPreview(prepared)
-        assertEquals(8, buildBackupImportConfirmRows(preview, preview.presentSections).size)
+        assertEquals(9, buildBackupImportConfirmRows(preview, preview.presentSections).size)
     }
 
     @Test

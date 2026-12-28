@@ -58,6 +58,7 @@ class BackupImportValidationTest {
         assertFalse(prepared.presentSections.playerSettings)
         assertFalse(prepared.presentSections.danmakuSettings)
         assertFalse(prepared.presentSections.ngConfig)
+        assertFalse(prepared.presentSections.watchedTags)
         assertFalse(prepared.presentSections.playlists)
         assertFalse(prepared.presentSections.watchHistory)
         assertFalse(prepared.presentSections.searchHistory)
