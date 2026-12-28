@@ -54,7 +54,8 @@ internal fun PlayerViewModel.resetPlaybackRequestsAndTimers() {
     seriesCountdownJob?.cancel(); seriesCountdownJob = null
     cancelPlaybackScopedJobs()
     queueMetadataJob?.cancel(); queueMetadataGeneration++
-    sleepTimerManager?.clearPendingVideoEndStop()
+    sleepTimerManager?.cancelTimer()
+    playbackManager.setVolume(1.0f)
 }
 
 internal fun buildClosedPlayerUiState(current: PlayerUiState): PlayerUiState =

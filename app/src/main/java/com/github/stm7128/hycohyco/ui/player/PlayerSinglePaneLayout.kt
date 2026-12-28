@@ -121,6 +121,7 @@ fun PlayerSinglePaneLayout(
                 PlayerBottomTab.COMMENTS -> {
                     CommentListSection(
                         comments = uiState.comments,
+                        videoId = uiState.resolvedCurrentVideoId,
                         isLoading = uiState.isCommentLoading,
                         danmakuSettings = uiState.danmakuSettings,
                         ngConfig = uiState.ngConfig,

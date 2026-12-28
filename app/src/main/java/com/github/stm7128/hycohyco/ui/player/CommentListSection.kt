@@ -83,6 +83,7 @@ fun CommentListSection(
     onResetToLatestComments: () -> Unit = {},
     playbackStateFlow: StateFlow<PlaybackState>? = null,
     highlightPeaks: List<DanmakuHighlightPeak> = emptyList(),
+    videoId: String? = null,
 ) {
     val livePlaybackState = playbackStateFlow?.collectAsStateWithLifecycle()?.value
     val effectivePositionMs = livePlaybackState?.currentPositionMs ?: currentPositionMs
@@ -96,10 +97,15 @@ fun CommentListSection(
     var selection by remember { mutableStateOf(CommentListFilterOption()) }
     val searchText = remember { TextFieldState() }
     val query = searchText.text.toString()
-    val filterOption = remember(selection, query) { selection.copy(searchQuery = query) }
     val ngFilteredComments = remember(comments, ngConfig) { CommentNgFilter.filter(comments, ngConfig) }
     val hasOwnerComments = remember(ngFilteredComments) {
         ngFilteredComments.any { it.fork == CommentFork.OWNER }
+    }
+    val filterOption = remember(selection, query, hasOwnerComments) {
+        selection.copy(
+            searchQuery = query,
+            onlyOwnerComments = selection.onlyOwnerComments && hasOwnerComments,
+        )
     }
     LaunchedEffect(hasOwnerComments) {
         if (!hasOwnerComments && selection.onlyOwnerComments) {
@@ -110,7 +116,14 @@ fun CommentListSection(
         CommentListFilter.apply(ngFilteredComments, filterOption)
     }
     val canFollow = canAutoScrollComments(filterOption)
-    val isLoadingNewComments = isLoading && comments.isEmpty() && pastLogDateLabel == null
+    LaunchedEffect(videoId) {
+        if (videoId != null) {
+            selection = CommentListFilterOption()
+            searchText.edit { replace(0, length, "") }
+            isSearchExpanded = false
+        }
+    }
+    val isLoadingNewComments = videoId == null && isLoading && comments.isEmpty() && pastLogDateLabel == null
     LaunchedEffect(isLoadingNewComments) {
         if (isLoadingNewComments) {
             selection = CommentListFilterOption()

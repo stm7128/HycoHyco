@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.player
 
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,11 +34,13 @@ class SleepTimerManager internal constructor(
     private val pausePlaybackAction: () -> Unit,
     private val setVolumeAction: (Float) -> Unit = {},
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     constructor(playbackManager: NicoPlaybackManager) : this(
         pausePlaybackAction = { playbackManager.pause() },
         setVolumeAction = { playbackManager.setVolume(it) },
         mainDispatcher = Dispatchers.Main,
+        elapsedRealtimeMs = { SystemClock.elapsedRealtime() },
     )
 
     private val scope = CoroutineScope(mainDispatcher + SupervisorJob())
@@ -77,7 +80,9 @@ class SleepTimerManager internal constructor(
         val nextSeconds = (currentRemaining.toLong() + deltaMinutes * 60L)
             .coerceAtMost(maxSeconds.toLong())
             .toInt()
-        startCountdown(_currentMode.value, nextSeconds)
+        val currentMode = _currentMode.value
+        val nextMode = if (currentMode.minutes != null) SleepTimerMode.CUSTOM else currentMode
+        startCountdown(nextMode, nextSeconds)
     }
 
     private fun stopAndReset(mode: SleepTimerMode) {
@@ -95,18 +100,22 @@ class SleepTimerManager internal constructor(
         pendingVideoEndStop.set(false)
         setVolumeAction(FULL_VOLUME)
         val initialSeconds = totalSeconds.coerceAtLeast(1)
+        val targetEndMs = elapsedRealtimeMs() + initialSeconds * 1000L
         _currentMode.value = mode
         _remainingSeconds.value = initialSeconds
 
         timerJob = scope.launch {
-            var currentSec = initialSeconds
-            while (isActive && currentSec > 0) {
-                delay(1000L)
-                currentSec--
-                _remainingSeconds.value = currentSec
-                if (currentSec in 1..FADE_OUT_SECONDS) {
-                    setVolumeAction(currentSec.toFloat() / FADE_OUT_SECONDS.toFloat())
+            while (isActive) {
+                val remainingMs = targetEndMs - elapsedRealtimeMs()
+                if (remainingMs <= 0L) break
+                delay(remainingMs.coerceAtMost(1000L))
+                val nextRemainingMs = targetEndMs - elapsedRealtimeMs()
+                val nextSec = if (nextRemainingMs <= 0L) 0 else ((nextRemainingMs + 999L) / 1000L).toInt()
+                _remainingSeconds.value = nextSec
+                if (nextSec in 1..FADE_OUT_SECONDS) {
+                    setVolumeAction(nextSec.toFloat() / FADE_OUT_SECONDS.toFloat())
                 }
+                if (nextSec <= 0) break
             }
             if (!isActive) return@launch
             try {

@@ -73,6 +73,7 @@ interface PlaybackEngine {
     fun seekBy(deltaMs: Long)
     fun setPlaybackSpeed(speed: Float)
     fun setRepeatOne(enabled: Boolean)
+    fun setVolume(volume: Float) {}
     fun stop()
     /** 同一動画の再試行用に、停止しても視聴統計の計測セッションを維持する。 */
     fun stopPreservingPlaybackStatsSession() = stop()

@@ -136,8 +136,8 @@ internal class NicoPlaybackTransitionGuard(
     ): Player.Listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             if (isTransitioning) return
-            onUpdateState()
             if (state == Player.STATE_ENDED) onVideoEnded()
+            onUpdateState()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

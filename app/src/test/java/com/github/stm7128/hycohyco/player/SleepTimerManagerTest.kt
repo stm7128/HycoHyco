@@ -60,6 +60,7 @@ class SleepTimerManagerTest {
         val manager = SleepTimerManager(
             pausePlaybackAction = { pauseCount++ },
             mainDispatcher = Dispatchers.Unconfined,
+            elapsedRealtimeMs = { 0L },
         )
 
         manager.onRepeatCycleEnded()
@@ -88,6 +89,7 @@ class SleepTimerManagerTest {
             pausePlaybackAction = {},
             setVolumeAction = { lastVolume = it },
             mainDispatcher = dispatcher,
+            elapsedRealtimeMs = { testScheduler.currentTime },
         )
 
         manager.setTimer(SleepTimerMode.MIN_45)
@@ -122,6 +124,7 @@ class SleepTimerManagerTest {
             pausePlaybackAction = { pauseCount++ },
             setVolumeAction = { volumes.add(it) },
             mainDispatcher = dispatcher,
+            elapsedRealtimeMs = { testScheduler.currentTime },
         )
 
         manager.setCustomMinutes(1)
@@ -171,5 +174,93 @@ class SleepTimerManagerTest {
         assertEquals(0.5f, volumes.last(), 0.001f)
         manager.cancelTimer()
         assertEquals(1.0f, volumes.last(), 0.001f)
+    }
+
+    @Test
+    fun `フェードアウト中のEND_OF_VIDEO切替と再設定で音量1が復元される`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val volumes = mutableListOf<Float>()
+        val manager = SleepTimerManager(
+            pausePlaybackAction = {},
+            setVolumeAction = { volumes.add(it) },
+            mainDispatcher = dispatcher,
+            elapsedRealtimeMs = { testScheduler.currentTime },
+        )
+
+        manager.setCustomMinutes(1)
+        advanceTimeBy(55_000L)
+        runCurrent()
+        assertEquals(0.5f, volumes.last(), 0.001f)
+
+        manager.setTimer(SleepTimerMode.END_OF_VIDEO)
+        assertEquals(SleepTimerMode.END_OF_VIDEO, manager.currentMode.value)
+        assertNull(manager.remainingSeconds.value)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+
+        manager.setTimer(SleepTimerMode.MIN_15)
+        advanceTimeBy(14 * 60_000L + 56_000L)
+        runCurrent()
+        assertEquals(0.4f, volumes.last(), 0.001f)
+
+        manager.setTimer(SleepTimerMode.MIN_30)
+        assertEquals(SleepTimerMode.MIN_30, manager.currentMode.value)
+        assertEquals(30 * 60, manager.remainingSeconds.value)
+        assertEquals(1.0f, volumes.last(), 0.001f)
+        manager.cancelTimer()
+    }
+
+    @Test
+    fun `extendMinutesは0以下を無視しプリセット延長時はCUSTOMモードへ切り替える`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val manager = SleepTimerManager(
+            pausePlaybackAction = {},
+            setVolumeAction = {},
+            mainDispatcher = dispatcher,
+            elapsedRealtimeMs = { testScheduler.currentTime },
+        )
+
+        manager.setTimer(SleepTimerMode.MIN_15)
+        assertEquals(SleepTimerMode.MIN_15, manager.currentMode.value)
+        assertEquals(15 * 60, manager.remainingSeconds.value)
+
+        manager.extendMinutes(0)
+        assertEquals(SleepTimerMode.MIN_15, manager.currentMode.value)
+        assertEquals(15 * 60, manager.remainingSeconds.value)
+
+        manager.extendMinutes(-5)
+        assertEquals(SleepTimerMode.MIN_15, manager.currentMode.value)
+        assertEquals(15 * 60, manager.remainingSeconds.value)
+
+        manager.extendMinutes(10)
+        assertEquals(SleepTimerMode.CUSTOM, manager.currentMode.value)
+        assertEquals(25 * 60, manager.remainingSeconds.value)
+        manager.cancelTimer()
+    }
+
+    @Test
+    fun `単調時計が進行した際に終了予定時刻基準でドリフトせず満了する`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var monotonicMs = 1_000L
+        var paused = 0
+        val manager = SleepTimerManager(
+            pausePlaybackAction = { paused++ },
+            setVolumeAction = {},
+            mainDispatcher = dispatcher,
+            elapsedRealtimeMs = { monotonicMs },
+        )
+
+        manager.setCustomMinutes(1)
+        monotonicMs += 59_500L
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, manager.remainingSeconds.value)
+        assertEquals(0, paused)
+
+        monotonicMs += 1_000L
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, paused)
+        assertEquals(SleepTimerMode.OFF, manager.currentMode.value)
+        assertNull(manager.remainingSeconds.value)
     }
 }

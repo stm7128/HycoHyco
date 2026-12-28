@@ -237,7 +237,7 @@ class NicoPlaybackManager(
     override fun setPlaybackSpeed(speed: Float) = exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 4.0f))
     override fun setRepeatOne(enabled: Boolean) { exoPlayer.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }
     /** 再生音量を設定する（0.0f〜1.0f にクランプ、スリープタイマーのフェードアウト用）。 */
-    fun setVolume(volume: Float) { exoPlayer.volume = volume.coerceIn(0f, 1f) }
+    override fun setVolume(volume: Float) { exoPlayer.volume = volume.coerceIn(0f, 1f) }
     override fun stop() = stopInternal(notifyExternal = false)
     override fun stopPreservingPlaybackStatsSession() = stopInternal(notifyExternal = false, preservePlaybackStatsSession = true)
 
@@ -249,6 +249,8 @@ class NicoPlaybackManager(
         stopPositionPolling()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
+        exoPlayer.volume = 1.0f
+        if (!preservePlaybackStatsSession) sleepTimerManager?.clearPendingVideoEndStop()
         _playbackState.value = PlaybackState.Idle
         snapshotStore?.updateFromPlayer(exoPlayer)
         if (notifyExternal) transitionGuard.notifyExternalStopHandlers(preStopSnapshot)
@@ -267,12 +269,10 @@ class NicoPlaybackManager(
     }
 
     fun release() {
-        statsBridge.closeSession()
-        transitionGuard.clear()
+        sleepTimerManager?.cancelTimer(); statsBridge.closeSession(); transitionGuard.clear()
         stopPositionPolling(); scope.cancel()
-        exoPlayer.removeListener(playerListener); exoPlayer.release()
-        _playbackState.value = PlaybackState.Idle
-        snapshotStore?.reset()
+        exoPlayer.volume = 1.0f; exoPlayer.removeListener(playerListener); exoPlayer.release()
+        _playbackState.value = PlaybackState.Idle; snapshotStore?.reset()
     }
 
     private fun getResolvedDuration(): Long = exoPlayer.duration.takeIf { it > 0L } ?: fallbackDurationMs
