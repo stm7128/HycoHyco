@@ -42,6 +42,7 @@ fun SettingsBackupSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isProcessing by remember { mutableStateOf(false) }
+    var isAutoBackupRunning by remember { mutableStateOf(false) }
     var pendingPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
 
     // エクスポート用 SAF ランチャー
@@ -94,13 +95,19 @@ fun SettingsBackupSection(
     }
 
     SettingsBackupSectionContent(
-        isProcessing = isProcessing,
+        isProcessing = isProcessing || isAutoBackupRunning,
         onExportClick = {
             val dateStr = DateTimeFormatters.formatCurrentForBackup()
             exportLauncher.launch("hycohyco_backup_$dateStr.json")
         },
         onImportClick = {
             importLauncher.launch(arrayOf("application/json", "*/*"))
+        },
+        autoBackupSlot = {
+            SettingsAutoBackupBlock(
+                isExternalProcessing = isProcessing,
+                onProcessingChanged = { isAutoBackupRunning = it },
+            )
         },
         modifier = modifier,
     )
@@ -133,6 +140,7 @@ internal fun SettingsBackupSectionContent(
     onExportClick: () -> Unit,
     onImportClick: () -> Unit,
     modifier: Modifier = Modifier,
+    autoBackupSlot: (@Composable () -> Unit)? = null,
 ) {
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.BACKUP),
@@ -178,6 +186,8 @@ internal fun SettingsBackupSectionContent(
                 )
             },
         )
+
+        autoBackupSlot?.invoke()
     }
 }
 

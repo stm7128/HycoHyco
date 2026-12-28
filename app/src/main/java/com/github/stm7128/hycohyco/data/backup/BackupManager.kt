@@ -41,28 +41,31 @@ class BackupManager(
     suspend fun exportBackup(context: Context, uri: Uri): Result<Int> =
         exportBackupWithReport(context, uri).map { it.exportedCount }
 
-    /** 検証による除外・補正レポート付きでバックアップを書き出す */
-    suspend fun exportBackupWithReport(context: Context, uri: Uri): Result<BackupExportSummary> =
+    /** 全設定・プレイリスト・視聴履歴・検索履歴・再生統計を検証付き JSON バイト列とサマリとして生成する */
+    suspend fun exportBackupBytesWithReport(): Result<Pair<ByteArray, BackupExportSummary>> =
         withContext(Dispatchers.IO) {
             suspendRunCatching {
                 val root = captureExportRoot()
                 val (backupBytes, prepared) = encodeBackupForExportWithReport(
-                    json,
-                    root,
-                    dbHelper.getAllSearchHistoryForBackup(),
+                    json, root, dbHelper.getAllSearchHistoryForBackup(),
                 )
-                openTruncatingOutputStream { mode ->
-                    context.contentResolver.openOutputStream(uri, mode)
-                }.use { os ->
-                    os.write(backupBytes)
-                }
-
-                BackupExportSummary(
+                val summary = BackupExportSummary(
                     exportedCount = prepared.root.playlists.size + prepared.root.watchHistory.size + prepared.root.playbackStats.size,
                     excludedItemCount = prepared.report.excludedItemCount,
                     adjustedFieldCount = prepared.report.adjustedFieldCount,
                     exclusionReasons = prepared.report.exclusionReasons,
                 )
+                backupBytes to summary
+            }
+        }
+
+    /** 検証による除外・補正レポート付きでバックアップを書き出す */
+    suspend fun exportBackupWithReport(context: Context, uri: Uri): Result<BackupExportSummary> =
+        withContext(Dispatchers.IO) {
+            exportBackupBytesWithReport().mapCatching { (backupBytes, summary) ->
+                openTruncatingOutputStream { mode -> context.contentResolver.openOutputStream(uri, mode) }
+                    .use { os -> os.write(backupBytes) }
+                summary
             }
         }
 
@@ -191,42 +194,18 @@ class BackupManager(
         val playlists = dbHelper.getAllPlaylists().map { pl ->
             val items = dbHelper.getPlaylistVideos(pl.id).map { item ->
                 BackupPlaylistItemDto(
-                    videoId = item.videoId,
-                    title = item.title,
-                    thumbnailUrl = item.thumbnailUrl,
-                    durationMs = item.durationMs,
-                    orderIndex = item.orderIndex,
-                    addedAt = item.addedAt,
-                    ownerName = item.ownerName,
-                    viewCounter = item.viewCounter,
-                    commentCounter = item.commentCounter,
-                    likeCounter = item.likeCounter,
-                    mylistCounter = item.mylistCounter,
+                    item.videoId, item.title, item.thumbnailUrl, item.durationMs,
+                    item.orderIndex, item.addedAt, item.ownerName, item.viewCounter,
+                    item.commentCounter, item.likeCounter, item.mylistCounter,
                 )
             }
-            BackupPlaylistDto(
-                id = pl.id,
-                title = pl.title,
-                createdAt = pl.createdAt,
-                updatedAt = pl.updatedAt,
-                items = items,
-            )
+            BackupPlaylistDto(pl.id, pl.title, pl.createdAt, pl.updatedAt, items)
         }
-
         val history = dbHelper.getAllWatchHistory().map { h ->
             BackupWatchHistoryDto(
-                videoId = h.videoId,
-                title = h.title,
-                thumbnailUrl = h.thumbnailUrl,
-                durationMs = h.durationMs,
-                lastPositionMs = h.lastPositionMs,
-                lastWatchedAt = h.lastWatchedAt,
-                ownerName = h.ownerName,
-                viewCounter = h.viewCounter,
-                commentCounter = h.commentCounter,
-                likeCounter = h.likeCounter,
-                mylistCounter = h.mylistCounter,
-                contentType = h.contentType.name,
+                h.videoId, h.title, h.thumbnailUrl, h.durationMs, h.lastPositionMs,
+                h.lastWatchedAt, h.ownerName, h.viewCounter, h.commentCounter,
+                h.likeCounter, h.mylistCounter, h.contentType.name,
             )
         }
 

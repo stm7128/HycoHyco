@@ -21,7 +21,7 @@ enum class SettingsCategoryId(val title: String) {
 }
 
 /**
- * 検索および自動スクロール移動先の安定設定項目 ID（基本58項目）。
+ * 検索および自動スクロール移動先の安定設定項目 ID（基本62項目）。
  * 列挙順を保存値や座標計算へ使ってはならない。
  */
 enum class SettingId {
@@ -81,9 +81,13 @@ enum class SettingId {
     WATCH_HISTORY_SAVED_RESULT,
     WATCH_HISTORY_CLEAR_IMPORTED,
 
-    // 10. データ管理・バックアップ (2)
+    // 10. データ管理・バックアップ (6)
     BACKUP_EXPORT,
     BACKUP_IMPORT,
+    BACKUP_AUTO_FOLDER,
+    BACKUP_AUTO_INTERVAL,
+    BACKUP_AUTO_GENERATIONS,
+    BACKUP_AUTO_RUN_NOW,
 
     // 11. ストレージ (3)
     STORAGE_OFFLINE_DOWNLOADS,

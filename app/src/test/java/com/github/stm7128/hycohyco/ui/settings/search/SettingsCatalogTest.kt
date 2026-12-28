@@ -15,7 +15,7 @@ class SettingsCatalogTest {
     @Test
     fun allSettingIdsAreUniqueAndCoverEveryEnumValue() {
         val ids = SettingsCatalog.entries.map { it.id }
-        assertEquals(58, ids.size)
+        assertEquals(62, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertEquals(SettingId.entries.toSet(), ids.toSet())
     }
@@ -174,5 +174,31 @@ class SettingsCatalogTest {
         assertEquals("視聴統計・振り返り", statsEntry.title)
         val targets = matcher.search("統計", context).map { it.target }
         assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.PLAYBACK_STATS)))
+    }
+
+    @Test
+    fun autoBackupEntriesAreRegisteredAndSearchable() {
+        val matcher = SettingsSearchMatcher()
+        val context = SettingsAvailabilityContext(
+            themeMode = AppThemeMode.MATERIAL_YOU,
+            darkThemeConfig = DarkThemeConfig.DARK,
+            sdkInt = 34,
+            isLoggedIn = false,
+            isWatchHistorySyncReady = false,
+            isAutoUpdateCheckEnabled = false,
+        )
+        listOf(
+            SettingId.BACKUP_AUTO_FOLDER,
+            SettingId.BACKUP_AUTO_INTERVAL,
+            SettingId.BACKUP_AUTO_GENERATIONS,
+            SettingId.BACKUP_AUTO_RUN_NOW,
+        ).forEach { id ->
+            assertEquals(SettingsCategoryId.BACKUP, SettingsCatalog.entryOf(id).categoryId)
+        }
+        val targets = matcher.search("自動バックアップ", context).map { it.target }
+        assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.BACKUP_AUTO_FOLDER)))
+        assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.BACKUP_AUTO_INTERVAL)))
+        assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.BACKUP_AUTO_GENERATIONS)))
+        assertTrue(targets.contains(SettingsSearchTarget.Item(SettingId.BACKUP_AUTO_RUN_NOW)))
     }
 }

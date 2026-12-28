@@ -1,11 +1,11 @@
 # ui/settings/search
 
 ## Overview
-設定画面の14カテゴリ・基本58項目を対象とした、個人データや現在値を含まない静的設定検索サブシステム。検索カタログ、表示条件・案内解決、正規化複数語 AND マッチング、座標安定待ち付きスクロール・一時強調・アクセシビリティ通知、合成期間限定の状態ホルダー、および常駐ボトムシート UI を提供する。
+設定画面の14カテゴリ・基本62項目を対象とした、個人データや現在値を含まない静的設定検索サブシステム。検索カタログ、表示条件・案内解決、正規化複数語 AND マッチング、座標安定待ち付きスクロール・一時強調・アクセシビリティ通知、合成期間限定の状態ホルダー、および常駐ボトムシート UI を提供する。
 
 ## Interface
-- `[SettingsSearchTarget.kt:SettingsCategoryId]` / `[SettingsSearchTarget.kt:SettingId]` / `[SettingsSearchTarget.kt:SettingCondition]` / `[SettingsSearchTarget.kt:SettingsSearchTarget]` / `[SettingsSearchTarget.kt:SettingsSearchEntry]` - 通常表示順14カテゴリ、安定ID 58項目、表示・有効条件 6 種、および `Category` / `Item` の sealed interface（`anchorKey` は `"category:${id.name}"` / `"item:${id.name}"`）。
-- `[SettingsCatalog.kt:SettingsCatalog]` / `[SettingsCatalogCoreEntries.kt:settingsCoreCatalogEntries]` / `[SettingsCatalogSystemEntries.kt:settingsSystemCatalogEntries]` - カテゴリ1〜8（32項目）とカテゴリ9〜14（26項目）を結合し `orderIndex`（`0..57`）を連番付与した静的カタログ（`categories`, `entries`, `entryOf`, `titleOf`）。
+- `[SettingsSearchTarget.kt:SettingsCategoryId]` / `[SettingsSearchTarget.kt:SettingId]` / `[SettingsSearchTarget.kt:SettingCondition]` / `[SettingsSearchTarget.kt:SettingsSearchTarget]` / `[SettingsSearchTarget.kt:SettingsSearchEntry]` - 通常表示順14カテゴリ、安定ID 62項目、表示・有効条件 6 種、および `Category` / `Item` の sealed interface（`anchorKey` は `"category:${id.name}"` / `"item:${id.name}"`）。
+- `[SettingsCatalog.kt:SettingsCatalog]` / `[SettingsCatalogCoreEntries.kt:settingsCoreCatalogEntries]` / `[SettingsCatalogSystemEntries.kt:settingsSystemCatalogEntries]` - カテゴリ1〜8（32項目）とカテゴリ9〜14（30項目）を結合し `orderIndex`（`0..61`）を連番付与した静的カタログ（`categories`, `entries`, `entryOf`, `titleOf`）。
 - `[SettingsSearchAvailability.kt:DYNAMIC_COLOR_MIN_SDK]` (`31`) / `[SettingsSearchAvailability.kt:BLUR_MIN_SDK]` (`33`) / `[SettingsSearchAvailability.kt:SettingsAvailabilityContext]` / `[SettingsSearchAvailability.kt:ResolvedSettingsAvailability]` / `[SettingsSearchAvailability.kt:resolveSettingsAvailability]` / `[SettingsSearchAvailability.kt:resolveExecutableTarget]` - テーマ・ダークモード・SDK・ログイン・同期準備・自動更新設定に応じた移動先・注記・折り畳み解決と、移動直前の再確認関数。
 - `[SettingsSearchMatcher.kt:SettingsSearchResult]` / `[SettingsSearchMatcher.kt:normalizeSettingsSearchText]` / `[SettingsSearchMatcher.kt:tokenizeSettingsSearchQuery]` / `[SettingsSearchMatcher.kt:SettingsSearchMatcher]` - NFKC・小文字化・カタカナ→ひらがな・英数字間ハイフン除去・空白正規化と複数語 AND 検索・関連度順ソート。
 - `[SettingsSearchAnchors.kt:SettingsAnchorSnapshot]` / `[SettingsSearchAnchors.kt:SettingsAnchorRegistry]` / `[SettingsSearchAnchors.kt:LocalSettingsAnchorRegistry]` / `[SettingsSearchAnchors.kt:LocalSettingsHighlightTarget]` / `[SettingsSearchAnchors.kt:Modifier.settingsSearchContainer]` / `[SettingsSearchAnchors.kt:Modifier.settingsSearchAnchor]` / `[SettingsSearchAnchors.kt:settingsAnchorTestTag]` - `token` 参照一致ガード付き座標レジストリ、純粋関数（`computeSettingsScrollTargetPx`, `shouldApplyCorrectionPass`, `isAnchorVisibleInViewport`）、および強調描画修飾子。
@@ -16,7 +16,7 @@
 - `[SettingsSearchResults.kt:SettingsSearchEntryRow]` / `[SettingsSearchResults.kt:SettingsSearchCategoryList]` / `[SettingsSearchResults.kt:SettingsSearchResultsList]` / `[SettingsSearchResults.kt:SettingsSearchEmptyState]` - 検索入口カードボタン、未入力時カテゴリ一覧、検索結果一覧、0件時案内表示。
 
 ## Invariants
-- `[SettingsCatalog.kt:SettingsCatalog.entries]` - 個人データ・現在値・入力内容・ログを含めない静的定義。`entryOf(id)` は `entriesById.getValue(id)` のため全 `SettingId`（58項目）の登録を前提とする（注: `SettingsCatalog.kt` の KDoc には旧記述「基本57項目」が残っている）。
+- `[SettingsCatalog.kt:SettingsCatalog.entries]` - 個人データ・現在値・入力内容・ログを含めない静的定義。`entryOf(id)` は `entriesById.getValue(id)` のため全 `SettingId`（62項目）の登録を前提とする。
 - `[SettingsSearchTarget.kt:SettingId]` - 列挙順を保存値や座標計算に使用しない。
 - `[SettingsSearchAvailability.kt:resolveSettingsAvailability]` - `MATERIAL_YOU_DYNAMIC_COLOR` / `MATERIAL_YOU_AMOLED` / `HYPER_OS_BLUR` はテーマ不一致時に `THEME_MODE` へ誘導し、`WATCH_HISTORY_SYNC_LOGIN_REQUIRED` は未ログインまたは未準備時に `Category(WATCH_HISTORY_SYNC)` へ折り畳む。`resolveExecutableTarget` は非表示 `Item` で `null` を返し別行添字での代用を行わない。
 - `[SettingsSearchMatcher.kt:SettingsSearchMatcher.search]` - 空白クエリは空リスト。複数トークンはタイトル・別名・カテゴリ名への AND 検索で、`SettingId` 重複除外・`collapseKey` 集約（最小 `rank` / `orderIndex`）の後に `rank` 昇順・`orderIndex` 昇順で返す。長音「ー」は保持する。

@@ -103,6 +103,9 @@ class KoinModulesVerificationTest {
             SessionCipher::class, CrashDiagnosticsStore::class, CrashDiagnosticsController::class,
             DanmakuFontPreferencesDataSource::class, DanmakuFontStorage::class, DanmakuFontDownloader::class,
             WatchedTagPreferencesDataSource::class,
+            AutoBackupPreferencesDataSource::class,
+            com.github.stm7128.hycohyco.data.backup.AutoBackupExecutor::class,
+            com.github.stm7128.hycohyco.data.backup.WorkManagerAutoBackupScheduler::class,
         ).forEach { requireDef(it, Kind.Singleton) }
 
         requireDef(CoroutineScope::class, Kind.Singleton, qualifierName = "applicationIoScope")

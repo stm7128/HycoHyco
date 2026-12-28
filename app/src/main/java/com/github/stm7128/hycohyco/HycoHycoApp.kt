@@ -2,10 +2,12 @@ package com.github.stm7128.hycohyco
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import com.github.stm7128.hycohyco.data.backup.WorkManagerAutoBackupScheduler
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsController
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsRuntime
 import com.github.stm7128.hycohyco.data.diagnostics.CrashDiagnosticsStore
 import com.github.stm7128.hycohyco.data.download.OfflineDownloadManager
+import com.github.stm7128.hycohyco.data.local.AutoBackupPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.DanmakuFontPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.DanmakuFontStorage
 import com.github.stm7128.hycohyco.di.appModule
@@ -17,7 +19,11 @@ import com.github.stm7128.hycohyco.player.PlaybackSnapshotStore
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.ui.widget.HycoWidgetUpdater
 import com.github.stm7128.hycohyco.util.SafeLogConfig
+import com.github.stm7128.hycohyco.util.safeLogW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
@@ -54,10 +60,22 @@ class HycoHycoApp : Application() {
         val snapshotStore = koin.get<PlaybackSnapshotStore>()
         HycoWidgetUpdater.startObserving(this, snapshotStore)
         koin.get<OfflineDownloadManager>().recoverInterruptedDownloadsAsync()
+        val appIoScope = koin.get<CoroutineScope>(named("applicationIoScope"))
         DanmakuFontRegistry.initializeAsync(
             storage = koin.get<DanmakuFontStorage>(),
             preferences = koin.get<DanmakuFontPreferencesDataSource>(),
-            scope = koin.get<CoroutineScope>(named("applicationIoScope")),
+            scope = appIoScope,
         )
+        val autoBackupPrefs = koin.get<AutoBackupPreferencesDataSource>()
+        val autoBackupScheduler = koin.get<WorkManagerAutoBackupScheduler>()
+        appIoScope.launch {
+            try {
+                autoBackupScheduler.syncSchedule(autoBackupPrefs.settings.first())
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("HycoHycoApp", "自動バックアップの起動時スケジュール整合に失敗しました", e)
+            }
+        }
     }
 }

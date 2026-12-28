@@ -61,6 +61,30 @@ internal val settingsSystemCatalogEntries: List<SettingsSearchEntry> = listOf(
         title = "バックアップから復元 (JSON)",
         aliases = listOf("JSON", "インポート", "読み込み", "引き継ぎ", "リストア", "復元"),
     ),
+    catalogEntry(
+        id = SettingId.BACKUP_AUTO_FOLDER,
+        category = SettingsCategoryId.BACKUP,
+        title = "自動バックアップ保存先フォルダ",
+        aliases = listOf("自動バックアップ", "フォルダ", "SAF", "保存先", "定期バックアップ"),
+    ),
+    catalogEntry(
+        id = SettingId.BACKUP_AUTO_INTERVAL,
+        category = SettingsCategoryId.BACKUP,
+        title = "自動バックアップ間隔",
+        aliases = listOf("自動バックアップ", "間隔", "毎日", "毎週", "定期", "スケジュール"),
+    ),
+    catalogEntry(
+        id = SettingId.BACKUP_AUTO_GENERATIONS,
+        category = SettingsCategoryId.BACKUP,
+        title = "自動バックアップ保持世代数",
+        aliases = listOf("自動バックアップ", "世代", "ローテーション", "件数", "保持"),
+    ),
+    catalogEntry(
+        id = SettingId.BACKUP_AUTO_RUN_NOW,
+        category = SettingsCategoryId.BACKUP,
+        title = "今すぐ自動バックアップを実行",
+        aliases = listOf("自動バックアップ", "今すぐ", "手動実行", "最終実行", "保存"),
+    ),
 
     // 11. ストレージ
     catalogEntry(

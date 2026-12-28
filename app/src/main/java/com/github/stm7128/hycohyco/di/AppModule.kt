@@ -8,7 +8,9 @@ import com.github.stm7128.hycohyco.data.api.GitHubReleaseApiClient
 import com.github.stm7128.hycohyco.data.api.HycoHttpClientProvider
 import com.github.stm7128.hycohyco.data.api.CloudRateLimitTracker
 import com.github.stm7128.hycohyco.data.api.NicoAuthApiClient
+import com.github.stm7128.hycohyco.data.backup.AutoBackupExecutor
 import com.github.stm7128.hycohyco.data.backup.BackupManager
+import com.github.stm7128.hycohyco.data.backup.WorkManagerAutoBackupScheduler
 import com.github.stm7128.hycohyco.data.api.NicoCloudApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCloudHistoryApiClient
 import com.github.stm7128.hycohyco.data.api.NicoCollectionPageApi
@@ -32,6 +34,7 @@ import com.github.stm7128.hycohyco.data.local.AndroidKeystoreSessionCipher
 import com.github.stm7128.hycohyco.data.local.AppUpdatePreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.AuthStoreMigration
+import com.github.stm7128.hycohyco.data.local.AutoBackupPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.DanmakuFontDownloader
 import com.github.stm7128.hycohyco.data.local.DanmakuFontPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.DanmakuFontStorage
@@ -118,8 +121,11 @@ val appModule = module {
     single<PlaybackStatsStore> { PlaybackStatsStoreImpl(dao = get()) }
     single { PlaybackStatsRecorder(store = get(), scope = get(org.koin.core.qualifier.named("applicationIoScope"))) }
 
-    // バックアップマネージャー
+    // バックアップマネージャー・自動バックアップ
     single { BackupManager(dbHelper = get(), themePreferences = get(), playerPreferences = get(), ngPreferences = get(), libraryRepository = get(), watchedTagPreferences = getOrNull()) }
+    single { AutoBackupPreferencesDataSource(dataStore = get()) }
+    single { AutoBackupExecutor(context = androidContext(), preferences = get(), backupManager = get()) }
+    single { WorkManagerAutoBackupScheduler(context = androidContext()) }
 
     // オフラインダウンロード DAO & リポジトリ
     single { DownloadDao(dbHelper = get()) }
