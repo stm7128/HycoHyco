@@ -84,13 +84,13 @@ fun MainShellScreen(
 
     var isFullscreen by remember { mutableStateOf(false) }
     var isGlobalLoginSheetVisible by remember { mutableStateOf(false) }
-    var isStatsSheetVisible by remember { mutableStateOf(false) }
-    var isStatsStoryVisible by remember { mutableStateOf(false) }
+    var isStatsSheetVisible by remember { mutableStateOf(false) }; var isStatsStoryVisible by remember { mutableStateOf(false) }
+    var isSettingsSubPageActive by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedTab) { if (selectedTab != MainTab.SETTINGS) isSettingsSubPageActive = false }
     LaunchedEffect(isInPip) { if (isInPip) { isStatsStoryVisible = false; isStatsSheetVisible = false } }
     val shellAuthRepository: AuthRepository = koinInject()
     val activity = context as? Activity
     val isPortraitVideo = playerUiState.videoDetail?.isPortraitVideo == true
-
     val toggleFullscreen: () -> Unit = {
         val next = !isFullscreen; isFullscreen = next; applyFullscreenSystemState(activity, next, isPortraitVideo)
     }
@@ -161,9 +161,7 @@ fun MainShellScreen(
                 modifier = Modifier.fillMaxSize(),
                 isChromeOccluded = isChromeOccluded,
                 topBar = {
-                    if (selectedTab != MainTab.SHORTS) {
-                        MainShellTopBar(selectedTab = selectedTab)
-                    }
+                    if (selectedTab != MainTab.SHORTS && !(selectedTab == MainTab.SETTINGS && isSettingsSubPageActive)) MainShellTopBar(selectedTab = selectedTab)
                 },
                 bottomBar = {
                     HycoBottomBar {
@@ -235,6 +233,8 @@ fun MainShellScreen(
                             onPlayVideo = { id -> actions.playStandardOrShort(id, null, false) },
                             onOpenShort = actions.openShort,
                             onOpenPlaybackStats = { isStatsSheetVisible = true },
+                            isTabSelected = selectedTab == MainTab.SETTINGS,
+                            onSubPageActiveChanged = { isSettingsSubPageActive = it },
                             externalOverlayActive = playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
                                 shortsUiState.isActiveOverlay || isStatsSheetVisible || isStatsStoryVisible ||
                                 openedUserId != null || openedMylistId != null || openedSeriesId != null,

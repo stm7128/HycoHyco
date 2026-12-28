@@ -1,0 +1,218 @@
+package com.github.stm7128.hycohyco.ui.settings
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.github.stm7128.hycohyco.R
+import com.github.stm7128.hycohyco.domain.model.ThemeSettings
+import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHeroEffectBackground
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
+import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
+import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchContainer
+
+private val ABOUT_HERO_HEIGHT = 248.dp
+private val ABOUT_ICON_BG_COLOR = Color(0xFF0F172A)
+
+/**
+ * AGSL 動くグラデーション背景＋スクロール連動スティッキーヒーローを備えた「このアプリについて」画面。
+ * `SettingsSearchNavigationEffect` の `ScrollState` と統合し、設定検索からの直接遷移・強調にも対応する。
+ */
+@Composable
+internal fun SettingsAboutPage(
+    themeSettings: ThemeSettings,
+    diagnosticInfo: DiagnosticInfo,
+    crashDiagnosticsSummary: String,
+    scrollState: ScrollState,
+    contentPadding: PaddingValues,
+    anchorRegistry: SettingsAnchorRegistry,
+    onBack: () -> Unit,
+    onOpenUpdatesCheck: () -> Unit,
+    onOpenCrashDiagnostics: () -> Unit,
+    onOpenOperationGuide: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
+    onCopyDiagnostics: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
+    val heroHeightPx = with(LocalDensity.current) { ABOUT_HERO_HEIGHT.toPx() }
+    val versionCode = remember(context) { resolveInstalledVersionCode(context) }
+    val scrollProgress by remember(scrollState, heroHeightPx) {
+        derivedStateOf {
+            if (heroHeightPx <= 0f) 0f else (scrollState.value / heroHeightPx).coerceIn(0f, 1f)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // スティッキーヒーロー背景（スクロールに応じてフェード＆縮小）
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ABOUT_HERO_HEIGHT + 56.dp)
+                .graphicsLayer {
+                    val scale = 1f - 0.05f * scrollProgress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = (1f - scrollProgress * 0.9f).coerceIn(0f, 1f)
+                },
+        ) {
+            HycoHeroEffectBackground(modifier = Modifier.fillMaxSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(top = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(ABOUT_ICON_BG_COLOR),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = "HycoHyco",
+                        modifier = Modifier.size(110.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                HycoText(
+                    text = "HycoHyco",
+                    style = HycoTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = HycoTheme.colors.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val versionLabel = if (versionCode > 0L) {
+                    "v${diagnosticInfo.appVersion} ($versionCode)"
+                } else {
+                    "v${diagnosticInfo.appVersion}"
+                }
+                HycoText(
+                    text = versionLabel,
+                    style = HycoTheme.typography.bodySmall,
+                    color = HycoTheme.colors.onSurfaceVariant,
+                )
+            }
+        }
+
+        // 本文スクロール領域（既存の SettingsSearchNavigationEffect と共通の ScrollState を使用）
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                    end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 20.dp,
+                )
+                .settingsSearchContainer(anchorRegistry),
+        ) {
+            Spacer(modifier = Modifier.height(ABOUT_HERO_HEIGHT))
+
+            SettingsAppInfoCardSection(
+                themeSettings = themeSettings,
+                diagnosticInfo = diagnosticInfo,
+                crashDiagnosticsSummary = crashDiagnosticsSummary,
+                onOpenCrashDiagnostics = onOpenCrashDiagnostics,
+                onCheckUpdatesShortcut = onOpenUpdatesCheck,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SettingsSupportCardSection(
+                diagnosticInfo = diagnosticInfo,
+                onOpenOperationGuide = onOpenOperationGuide,
+                onOpenExternalUrl = onOpenExternalUrl,
+                onCopyDiagnostics = onCopyDiagnostics,
+            )
+        }
+
+        // 戻る付き透明ヘッダー（スクロールに連動して背景とタイトルをフェードイン）
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .alpha(scrollProgress)
+                    .background(HycoTheme.colors.surface.copy(alpha = 0.96f)),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(56.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HycoIconButton(onClick = onBack) {
+                    HycoIcon(
+                        imageVector = HycoIcons.ArrowBack,
+                        contentDescription = "戻る",
+                        tint = HycoTheme.colors.onSurface,
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                HycoText(
+                    text = SettingsGroupId.ABOUT.title,
+                    style = HycoTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HycoTheme.colors.onSurface,
+                    modifier = Modifier.alpha(((scrollProgress - 0.3f) / 0.5f).coerceIn(0f, 1f)),
+                )
+            }
+        }
+    }
+}
+
+private fun resolveInstalledVersionCode(context: Context): Long =
+    runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_META_DATA)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    }.getOrDefault(0L)

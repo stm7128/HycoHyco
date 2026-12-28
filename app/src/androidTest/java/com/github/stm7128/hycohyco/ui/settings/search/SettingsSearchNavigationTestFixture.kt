@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.domain.model.AppThemeMode
+import com.github.stm7128.hycohyco.domain.model.AutoBackupSettings
 import com.github.stm7128.hycohyco.domain.model.CommentNgConfig
 import com.github.stm7128.hycohyco.domain.model.DarkThemeConfig
 import com.github.stm7128.hycohyco.domain.model.PlaybackStatsAnalyticsBuilder
@@ -41,6 +42,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoScaffold
 import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHasOtherActiveOverlay
 import com.github.stm7128.hycohyco.ui.settings.DiagnosticInfo
 import com.github.stm7128.hycohyco.ui.settings.SettingsAppInfoAndSupportContent
+import com.github.stm7128.hycohyco.ui.settings.SettingsAutoBackupBlockContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsBackupSectionContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsPlaybackStatsEntryContent
 import com.github.stm7128.hycohyco.ui.settings.SettingsSectionsColumn
@@ -232,8 +234,14 @@ internal fun setUpSettingsSearchNavigationHarness(
                                 backupSlot = {
                                     SettingsBackupSectionContent(
                                         isProcessing = false,
-                                        onExportClick = { spy.backupExport++ },
-                                        onImportClick = { spy.backupImport++ },
+                                        onExportClick = { spy.backupExport++ }, onImportClick = { spy.backupImport++ },
+                                        autoBackupSlot = {
+                                            SettingsAutoBackupBlockContent(
+                                                settings = AutoBackupSettings(), isBusy = false,
+                                                onSelectFolderClick = { spy.backupExport++ }, onSelectInterval = { spy.backupExport++ },
+                                                onSelectMaxGenerations = { spy.backupExport++ }, onRunNowClick = { spy.backupExport++ },
+                                            )
+                                        },
                                     )
                                 },
                                 storageSlot = {

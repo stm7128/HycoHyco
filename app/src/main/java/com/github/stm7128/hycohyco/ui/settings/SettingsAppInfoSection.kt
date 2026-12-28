@@ -156,39 +156,13 @@ internal fun SettingsAppInfoAndSupportContent(
     onOpenCrashDiagnostics: () -> Unit = {},
 ) {
     Column(modifier = modifier) {
-        HycoPreferenceSection(
-            title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO),
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.APP_INFO)),
-        ) {
-            HycoInfoPreference(
-                title = SettingsCatalog.titleOf(SettingId.APP_INFO_NAME),
-                summary = "${stringResource(R.string.app_name)} (ハイコハイコ)",
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_NAME)),
-            )
-            HycoInfoPreference(
-                title = SettingsCatalog.titleOf(SettingId.APP_INFO_VERSION),
-                summary = diagnosticInfo.appVersion,
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_VERSION)),
-            )
-            HycoInfoPreference(
-                title = SettingsCatalog.titleOf(SettingId.APP_INFO_DESIGN_SYSTEM),
-                summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
-                    "HyperOS (miuix)"
-                } else {
-                    "Material You (Material 3)"
-                },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_DESIGN_SYSTEM)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.APP_INFO_CRASH_DIAGNOSTICS),
-                summary = crashDiagnosticsSummary,
-                onClick = onOpenCrashDiagnostics,
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_CRASH_DIAGNOSTICS)),
-            )
-        }
-
+        SettingsAppInfoCardSection(
+            themeSettings = themeSettings,
+            diagnosticInfo = diagnosticInfo,
+            crashDiagnosticsSummary = crashDiagnosticsSummary,
+            onOpenCrashDiagnostics = onOpenCrashDiagnostics,
+        )
         Spacer(modifier = Modifier.height(16.dp))
-
         SettingsUpdateSectionContent(
             updateState = updateState,
             appVersion = diagnosticInfo.appVersion,
@@ -200,49 +174,109 @@ internal fun SettingsAppInfoAndSupportContent(
             onOpenChangelog = onOpenChangelog,
             onShowDebugSample = onShowDebugSample,
         )
-
         Spacer(modifier = Modifier.height(16.dp))
+        SettingsSupportCardSection(
+            diagnosticInfo = diagnosticInfo,
+            onOpenOperationGuide = onOpenOperationGuide,
+            onOpenExternalUrl = onOpenExternalUrl,
+            onCopyDiagnostics = onCopyDiagnostics,
+        )
+    }
+}
 
-        HycoPreferenceSection(
-            title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT),
-            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.SUPPORT)),
-        ) {
+@Composable
+internal fun SettingsAppInfoCardSection(
+    themeSettings: ThemeSettings,
+    diagnosticInfo: DiagnosticInfo,
+    crashDiagnosticsSummary: String,
+    onOpenCrashDiagnostics: () -> Unit,
+    onCheckUpdatesShortcut: (() -> Unit)? = null,
+) {
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.APP_INFO),
+        modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.APP_INFO)),
+    ) {
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.APP_INFO_NAME),
+            summary = "${stringResource(R.string.app_name)} (ハイコハイコ)",
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_NAME)),
+        )
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.APP_INFO_VERSION),
+            summary = diagnosticInfo.appVersion,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_VERSION)),
+        )
+        HycoInfoPreference(
+            title = SettingsCatalog.titleOf(SettingId.APP_INFO_DESIGN_SYSTEM),
+            summary = if (themeSettings.themeMode == AppThemeMode.HYPER_OS) {
+                "HyperOS (miuix)"
+            } else {
+                "Material You (Material 3)"
+            },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_DESIGN_SYSTEM)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.APP_INFO_CRASH_DIAGNOSTICS),
+            summary = crashDiagnosticsSummary,
+            onClick = onOpenCrashDiagnostics,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.APP_INFO_CRASH_DIAGNOSTICS)),
+        )
+        if (onCheckUpdatesShortcut != null) {
             HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPERATION_GUIDE),
-                summary = "ホーム編集・長押し・全画面・キュー・オフライン保存・検索の操作例を見られます",
-                onClick = onOpenOperationGuide,
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
-                summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
-                onClick = { onOpenExternalUrl(IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo)) },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_BUG_REPORT)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_FEATURE_REQUEST),
-                summary = "新機能や UI 改善のアイデアを提案するフォームを開きます",
-                onClick = { onOpenExternalUrl(IssueFeedbackHelper.FEATURE_REQUEST_URL) },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_FEATURE_REQUEST)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_COPY_DIAGNOSTICS),
-                summary = "バージョン・OS・機種・デザイン設定のみコピーします（個人情報なし）",
-                onClick = { onCopyDiagnostics(IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo)) },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_COPY_DIAGNOSTICS)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPEN_ISSUES),
-                summary = "既知の不具合や改善要望の一覧を確認します",
-                onClick = { onOpenExternalUrl(IssueFeedbackHelper.ISSUES_URL) },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPEN_ISSUES)),
-            )
-            HycoArrowPreference(
-                title = SettingsCatalog.titleOf(SettingId.SUPPORT_GITHUB_REPOSITORY),
-                summary = "ソースコード・ライセンス・リリース一覧をブラウザで開きます",
-                onClick = { onOpenExternalUrl(IssueFeedbackHelper.REPOSITORY_URL) },
-                modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_GITHUB_REPOSITORY)),
+                title = "更新を確認",
+                summary = "アップデート画面へ移動して最新バージョンを確認します",
+                onClick = onCheckUpdatesShortcut,
             )
         }
+    }
+}
+
+@Composable
+internal fun SettingsSupportCardSection(
+    diagnosticInfo: DiagnosticInfo,
+    onOpenOperationGuide: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
+    onCopyDiagnostics: (String) -> Unit,
+) {
+    HycoPreferenceSection(
+        title = SettingsCatalog.titleOf(SettingsCategoryId.SUPPORT),
+        modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Category(SettingsCategoryId.SUPPORT)),
+    ) {
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPERATION_GUIDE),
+            summary = "ホーム編集・長押し・全画面・キュー・オフライン保存・検索の操作例を見られます",
+            onClick = onOpenOperationGuide,
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPERATION_GUIDE)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_BUG_REPORT),
+            summary = "バージョン・OS・機種名を自動入力した報告フォームを開きます",
+            onClick = { onOpenExternalUrl(IssueFeedbackHelper.buildBugReportUrl(diagnosticInfo)) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_BUG_REPORT)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_FEATURE_REQUEST),
+            summary = "新機能や UI 改善のアイデアを提案するフォームを開きます",
+            onClick = { onOpenExternalUrl(IssueFeedbackHelper.FEATURE_REQUEST_URL) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_FEATURE_REQUEST)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_COPY_DIAGNOSTICS),
+            summary = "バージョン・OS・機種・デザイン設定のみコピーします（個人情報なし）",
+            onClick = { onCopyDiagnostics(IssueFeedbackHelper.buildDiagnosticSummaryText(diagnosticInfo)) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_COPY_DIAGNOSTICS)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_OPEN_ISSUES),
+            summary = "既知の不具合や改善要望の一覧を確認します",
+            onClick = { onOpenExternalUrl(IssueFeedbackHelper.ISSUES_URL) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_OPEN_ISSUES)),
+        )
+        HycoArrowPreference(
+            title = SettingsCatalog.titleOf(SettingId.SUPPORT_GITHUB_REPOSITORY),
+            summary = "ソースコード・ライセンス・リリース一覧をブラウザで開きます",
+            onClick = { onOpenExternalUrl(IssueFeedbackHelper.REPOSITORY_URL) },
+            modifier = Modifier.settingsSearchAnchor(SettingsSearchTarget.Item(SettingId.SUPPORT_GITHUB_REPOSITORY)),
+        )
     }
 }

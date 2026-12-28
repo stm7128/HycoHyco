@@ -2,12 +2,12 @@
 
 [依頼別の案内](../00_overview.md) ｜ [担当モジュール](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/EGM.md)
 
-設定画面は縦一列の14カテゴリ・基本62項目で構成する。検索機能は元の設定行をアンマウントせず、検索シートから該当行へ移動して約1.5秒間ハイライトする。設定変更や副作用は必ず元の行で利用者が明示操作する。
+設定画面は iOS / HyperOS 風の 2 階層構成（トップ画面 6 グループ一覧 → 戻る付きサブ画面）で14カテゴリ・基本62項目を整理する。トップ画面に検索入口・アカウント・視聴統計・6 グループ行（外観・ホーム / 再生・画質 / コメント・弾幕 / データ・同期・共有 / アップデート / このアプリについて）を常設し、「このアプリについて」は AGSL 動くグラデーション背景＋スクロール連動スティッキーヒーローで表示する。検索機能は元の設定行をアンマウントせず、検索シートからの選択時は所属グループへ自動遷移した上で該当行へスクロール＆約1.5秒間ハイライトする。設定変更や副作用は必ず元の行で利用者が明示操作する。
 
 ## 画面構成と所有者
 
-1. [SettingsScreen](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsScreen.kt) が認証・再生・NG 設定の購読、保存用 scope、共有の `SettingsWatchHistorySyncViewModel` / `AppUpdateController` 参照、合成期間限定の [SettingsSearchStateHolder](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchState.kt)、および [SettingsAnchorRegistry](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAnchors.kt) を所有する。
-2. [SettingsSectionsColumn](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsSectionsColumn.kt) が先頭の検索入口ボタンと14カテゴリを非スクロール基準コンテナ内に並べる。既存セクションのライフサイクル（`BackupSection` の SAF ランチャー、`StorageSection` の計測、`SettingsAppInfoSection` の単一 `ON_RESUME` 監視、NG 入力草稿、弾幕スライダー値、同期状態）を検索の開閉や入力で破壊しない。
+1. [SettingsScreen](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsScreen.kt) が認証・再生・NG 設定の購読、保存用 scope、共有の `SettingsWatchHistorySyncViewModel` / `HomeTabEditorViewModel` / `SettingsCrashDiagnosticsViewModel` / `AppUpdateController` 参照、単一 `ON_RESUME` 監視、2 階層状態（`activeGroup: SettingsGroupId?`）・`BackHandler`・別タブ切替時トップ復帰、合成期間限定の [SettingsSearchStateHolder](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchState.kt)、[SettingsAnchorRegistry](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchAnchors.kt)、および常時マウントオーバーレイ（[SettingsScreenOverlays](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsScreenOverlays.kt)）を所有する。
+2. [SettingsRootList](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsRootList.kt) がトップ画面（検索入口・アカウント・視聴統計・6 グループ行＋更新検知バッジ）を描画し、[SettingsSubPageHost](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsSubPageHost.kt) が各グループの戻る付きサブ画面を、[SettingsAboutPage](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsAboutPage.kt) が AGSL ヒーロー画面を描画する。サブ画面表示中は `onSubPageActiveChanged(true)` を `MainShellScreen` へ通知して外側のトップバーを隠す。互換コンテナ [SettingsSectionsColumn](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/SettingsSectionsColumn.kt) は `SettingsSearchNavigationTest` での全 62 項目アンカー検証に維持される。
 3. [SettingsSearchSheet](../../app/src/main/java/com/github/stm7128/hycohyco/ui/settings/search/SettingsSearchSheet.kt) は `HycoModalBottomSheet` の常設 `visible` 契約を使用する。未入力時はカテゴリ一覧（自動フォーカスなし）、入力中は関連度順の一致項目と必要条件、0件時は消去ボタンを表示する。Miuix `OverlayBottomSheet` の `SideEffect` ポータル遅延で古い検索語が書き戻されて IME 変換・カーソル位置・BS 長押しが壊れるのを防ぐため、入力草稿はシート内の同期 `MutableState<String>` で保持・更新し、要求ID変化（再オープン・アカウント切替）や完全閉鎖時のみ状態ホルダーの値へリセット同期する（閉鎖アニメーション中は検索語を保持する）。
 
 ## 検索ロジックと条件解決

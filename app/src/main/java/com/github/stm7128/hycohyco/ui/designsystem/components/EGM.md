@@ -28,6 +28,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoIcon.kt:HycoIcon]` / `[HycoIconButton.kt:HycoIconButton]` - `LocalContentColor`・Miuix `LocalContentColor` 同期付きのデュアルテーマ共通アイコンおよびアイコンボタン。
 - `[HycoDivider.kt:HycoHorizontalDivider]`, `[HycoDivider.kt:HycoVerticalDivider]` - デュアルテーマ共通水平／垂直区切り線。
 - `[HycoSurface.kt:HycoSurface]` - クリック／非クリック両対応のデュアルテーマ共通サーフェス（背景色に応じた前景色と両 `LocalContentColor` の同期提供）。
+- `[HycoHeroEffectBackground.kt:HycoHeroEffectBackground]`, `[HycoHeroEffectShaderApi33.kt:HycoHeroEffectShaderApi33]` - Miuix 公式デモ（Apache-2.0）のヒーロー背景演出思想に着想を得た独自 AGSL 動くグラデーション背景（`@RequiresApi(33)` 隔離・API 26〜32 および動きの軽減時は静止 `Brush` フォールバック・AMOLED ダーク時は純黒へフェード）。
 
 ## Invariants
 - すべての共通コンテナ／操作部品は `LocalAppThemeMode.current`（`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`）で分岐し、`LocalContentColor` と Miuix `LocalContentColor` の双方を提供してコントラスト欠落を防ぐ。

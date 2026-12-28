@@ -1,16 +1,16 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import android.content.pm.ApplicationInfo
 import android.os.Build
-import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,8 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.data.local.NgPreferencesDataSource
 import com.github.stm7128.hycohyco.data.local.PlayerPreferencesDataSource
@@ -35,28 +39,27 @@ import com.github.stm7128.hycohyco.domain.model.QualityPreference
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.domain.model.UserSession
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
+import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import com.github.stm7128.hycohyco.domain.repository.AuthRepository
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
 import com.github.stm7128.hycohyco.ui.common.AppUpdateController
+import com.github.stm7128.hycohyco.ui.common.HycoShareUtils
+import com.github.stm7128.hycohyco.ui.common.openExternalWebLink
 import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHasOtherActiveOverlay
-import com.github.stm7128.hycohyco.ui.guide.GuideEntryContext
-import com.github.stm7128.hycohyco.ui.guide.OperationGuideSheet
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.LocalSettingsHighlightTarget
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAvailabilityContext
-import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchEntryRow
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchNavigationEffect
-import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchSheet
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsSearchStateHolder
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * メイン設定画面
- *
- * 14カテゴリの購読・保存用 scope・検索状態ホルダー・アンカー移動先と各オーバーレイを管理する。
+ * メイン設定画面（iOS / HyperOS 風 2 階層構成）。
+ * トップ画面（検索・アカウント・視聴統計・6 グループ）とサブ画面を管理し、
+ * 設定検索からの選択時は所属グループへ自動遷移してから既存アンカー移動・強調を実行する。
  */
 @Composable
 fun SettingsScreen(
@@ -73,18 +76,30 @@ fun SettingsScreen(
     onPlayVideo: (String) -> Unit = {},
     onOpenShort: (String, List<VideoSummary>) -> Unit = { id, _ -> onPlayVideo(id) },
     onOpenPlaybackStats: () -> Unit = {},
+    isTabSelected: Boolean = true,
+    onSubPageActiveChanged: (Boolean) -> Unit = {},
     externalOverlayActive: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     authRepository: AuthRepository = koinInject(),
     playerPreferencesDataSource: PlayerPreferencesDataSource = koinInject(),
     ngPreferencesDataSource: NgPreferencesDataSource = koinInject(),
     appUpdateController: AppUpdateController = koinInject(),
+    appUpdateRepository: AppUpdateRepository = koinInject(),
     syncViewModel: SettingsWatchHistorySyncViewModel = koinViewModel(),
     homeTabEditorViewModel: HomeTabEditorViewModel = koinViewModel(),
+    crashDiagnosticsViewModel: SettingsCrashDiagnosticsViewModel = koinViewModel(),
 ) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
     val userSession by authRepository.userSession.collectAsStateWithLifecycle(initialValue = UserSession())
     val syncUiState by syncViewModel.uiState.collectAsStateWithLifecycle()
     val updateUiState by appUpdateController.uiState.collectAsStateWithLifecycle()
+    val crashUiState by crashDiagnosticsViewModel.uiState.collectAsStateWithLifecycle()
+    val editorUiState by homeTabEditorViewModel.uiState.collectAsStateWithLifecycle()
+
     val useNicovideoGay by playerPreferencesDataSource.useNicovideoGay.collectAsStateWithLifecycle(initialValue = false)
     val defaultQualityWifi by playerPreferencesDataSource.defaultQualityWifi.collectAsStateWithLifecycle(initialValue = QualityPreference.AUTO)
     val defaultQualityCellular by playerPreferencesDataSource.defaultQualityCellular.collectAsStateWithLifecycle(initialValue = QualityPreference.P360)
@@ -97,74 +112,85 @@ fun SettingsScreen(
     val danmakuSettings by playerPreferencesDataSource.danmakuSettings.collectAsStateWithLifecycle(initialValue = DanmakuDisplaySettings())
     val ngConfig by ngPreferencesDataSource.ngConfig.collectAsStateWithLifecycle(initialValue = CommentNgConfig())
 
+    var activeGroup by remember { mutableStateOf<SettingsGroupId?>(null) }
     var activeQualitySheet by remember { mutableStateOf<QualitySheetTarget?>(null) }
     var isLoginSheetVisible by remember { mutableStateOf(false) }
     var isGuideVisible by remember { mutableStateOf(false) }
     var isGuideDismissing by remember { mutableStateOf(false) }
+    var isChangelogVisible by remember { mutableStateOf(false) }
     var profileUserId by remember { mutableStateOf<Long?>(null) }
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val layoutDirection = LocalLayoutDirection.current
 
-    val isSyncReady = syncUiState.isLoggedIn &&
-        userSession.isLoggedIn &&
-        syncUiState.isSyncStateLoaded &&
-        syncUiState.accountId == userSession.userId
+    val rootScrollState = rememberScrollState()
+    val subScrollState = rememberScrollState()
+    val diagnosticInfo = remember(context, themeSettings.themeMode) {
+        IssueFeedbackHelper.collectDiagnosticInfo(context, themeSettings.themeMode)
+    }
+    val isDebuggable = remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+
+    LaunchedEffect(Unit) { appUpdateController.refreshInstallAvailability(context) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) appUpdateController.refreshInstallAvailability(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(isTabSelected) { if (!isTabSelected) activeGroup = null }
+    LaunchedEffect(activeGroup) {
+        onSubPageActiveChanged(activeGroup != null)
+        if (activeGroup != null) subScrollState.scrollTo(0)
+    }
+    DisposableEffect(Unit) { onDispose { onSubPageActiveChanged(false) } }
+
+    val isSyncReady = syncUiState.isLoggedIn && userSession.isLoggedIn &&
+        syncUiState.isSyncStateLoaded && syncUiState.accountId == userSession.userId
     val availabilityContext = remember(
-        themeSettings.themeMode,
-        themeSettings.darkThemeConfig,
-        userSession.isLoggedIn,
-        isSyncReady,
-        updateUiState.autoCheckEnabled,
+        themeSettings.themeMode, themeSettings.darkThemeConfig,
+        userSession.isLoggedIn, isSyncReady, updateUiState.autoCheckEnabled,
     ) {
         SettingsAvailabilityContext(
-            themeMode = themeSettings.themeMode,
-            darkThemeConfig = themeSettings.darkThemeConfig,
-            sdkInt = Build.VERSION.SDK_INT,
-            isLoggedIn = userSession.isLoggedIn,
-            isWatchHistorySyncReady = isSyncReady,
-            isAutoUpdateCheckEnabled = updateUiState.autoCheckEnabled,
+            themeMode = themeSettings.themeMode, darkThemeConfig = themeSettings.darkThemeConfig,
+            sdkInt = Build.VERSION.SDK_INT, isLoggedIn = userSession.isLoggedIn,
+            isWatchHistorySyncReady = isSyncReady, isAutoUpdateCheckEnabled = updateUiState.autoCheckEnabled,
         )
     }
 
     val anchorRegistry = remember { SettingsAnchorRegistry() }
     val searchStateHolder = remember { SettingsSearchStateHolder(initialContext = availabilityContext) }
     val searchUiState by searchStateHolder.uiState.collectAsStateWithLifecycle()
-    val editorUiState by homeTabEditorViewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(availabilityContext) {
-        searchStateHolder.updateAvailabilityContext(availabilityContext)
-    }
+    LaunchedEffect(availabilityContext) { searchStateHolder.updateAvailabilityContext(availabilityContext) }
     LaunchedEffect(userSession.userId, syncUiState.sessionGeneration) {
-        searchStateHolder.onAccountSessionChanged(
-            accountId = userSession.userId,
-            sessionGeneration = syncUiState.sessionGeneration,
-        )
+        searchStateHolder.onAccountSessionChanged(userSession.userId, syncUiState.sessionGeneration)
     }
-    DisposableEffect(searchStateHolder) {
-        onDispose { searchStateHolder.cancelNavigation() }
+    LaunchedEffect(searchUiState.activeScrollRequest) {
+        val req = searchUiState.activeScrollRequest ?: return@LaunchedEffect
+        val targetGroup = resolveSettingsGroup(req.target)
+        if (activeGroup != targetGroup) activeGroup = targetGroup
     }
-    DisposableEffect(homeTabEditorViewModel) {
-        onDispose { homeTabEditorViewModel.forceResetOnDispose() }
-    }
+    DisposableEffect(searchStateHolder) { onDispose { searchStateHolder.cancelNavigation() } }
+    DisposableEffect(homeTabEditorViewModel) { onDispose { homeTabEditorViewModel.forceResetOnDispose() } }
 
-    val searchOverlayTag = remember { Any() }
-    val guideOverlayTag = remember { Any() }
+    val searchOverlayTag = remember { Any() }; val guideOverlayTag = remember { Any() }
+    val crashOverlayTag = remember { Any() }; val changelogOverlayTag = remember { Any() }
     val hasOtherOverlay = rememberHasOtherActiveOverlay(excludingTag = searchOverlayTag)
     val hasCompetingOverlay = externalOverlayActive || updateUiState.activeRelease != null ||
-        isLoginSheetVisible || isGuideVisible || isGuideDismissing ||
+        isLoginSheetVisible || isGuideVisible || isGuideDismissing || isChangelogVisible ||
         profileUserId != null || activeQualitySheet != null || editorUiState.isVisible || hasOtherOverlay
 
     LaunchedEffect(externalOverlayActive, updateUiState.activeRelease) {
         if (externalOverlayActive || updateUiState.activeRelease != null) isGuideVisible = false
     }
+    BackHandler(enabled = activeGroup != null && !hasCompetingOverlay && !searchUiState.isSheetVisible) {
+        activeGroup = null
+    }
 
+    val activeScrollState = if (activeGroup == null) rootScrollState else subScrollState
     SettingsSearchNavigationEffect(
-        stateHolder = searchStateHolder,
-        uiState = searchUiState,
-        scrollState = scrollState,
-        anchorRegistry = anchorRegistry,
-        availabilityContext = availabilityContext,
+        stateHolder = searchStateHolder, uiState = searchUiState, scrollState = activeScrollState,
+        anchorRegistry = anchorRegistry, availabilityContext = availabilityContext,
         hasCompetingOverlay = hasCompetingOverlay,
     )
 
@@ -172,118 +198,102 @@ fun SettingsScreen(
         LocalSettingsAnchorRegistry provides anchorRegistry,
         LocalSettingsHighlightTarget provides searchUiState.highlightedTarget?.target,
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(
-                    start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
-                    end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                    top = contentPadding.calculateTopPadding() + 16.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                ),
-        ) {
-            SettingsSectionsColumn(
-                anchorRegistry = anchorRegistry,
-                userSession = userSession,
-                themeSettings = themeSettings,
-                onThemeModeChanged = onThemeModeChanged,
-                onDarkThemeConfigChanged = onDarkThemeConfigChanged,
-                onDynamicColorChanged = onDynamicColorChanged,
-                onAmoledBlackChanged = onAmoledBlackChanged,
-                onBlurEnabledChanged = onBlurEnabledChanged,
-                onDefaultHomeModeChanged = onDefaultHomeModeChanged,
-                showShortsBottomTab = showShortsBottomTab,
-                onShowShortsBottomTabChanged = { scope.launch { playerPreferencesDataSource.setShowShortsBottomTab(it) } },
-                gestureMode = gestureMode,
-                onGestureModeChanged = onGestureModeChanged,
-                doubleTapSeekSeconds = doubleTapSeekSeconds,
-                onDoubleTapSeekSecondsChanged = { scope.launch { playerPreferencesDataSource.setDoubleTapSeekSeconds(it) } },
-                isAutoplayEnabled = isAutoplayEnabled,
-                onAutoplayEnabledChanged = { scope.launch { playerPreferencesDataSource.setAutoplayEnabled(it) } },
-                isResumePlaybackEnabled = isResumePlaybackEnabled,
-                onResumePlaybackEnabledChanged = { scope.launch { playerPreferencesDataSource.setResumePlaybackEnabled(it) } },
-                isAutoEnterPip = isAutoEnterPip,
-                onAutoEnterPipChanged = { scope.launch { playerPreferencesDataSource.setAutoEnterPip(it) } },
-                isCoexistAudio = isCoexistAudio,
-                onCoexistAudioChanged = { scope.launch { playerPreferencesDataSource.setCoexistAudio(it) } },
-                defaultQualityWifi = defaultQualityWifi,
-                defaultQualityCellular = defaultQualityCellular,
-                onOpenQualitySheet = { activeQualitySheet = it },
-                danmakuSettings = danmakuSettings,
-                onUpdateDanmakuSettings = { scope.launch { playerPreferencesDataSource.setDanmakuSettings(it) } },
-                ngConfig = ngConfig,
-                onUpdateNgConfig = { scope.launch { ngPreferencesDataSource.saveNgConfig(it) } },
-                useNicovideoGay = useNicovideoGay,
-                onUseNicovideoGayChanged = { scope.launch { playerPreferencesDataSource.setUseNicovideoGay(it) } },
-                syncViewModel = syncViewModel,
-                syncUiState = syncUiState,
-                appUpdateController = appUpdateController,
-                onLoginClick = { isLoginSheetVisible = true },
-                onLogoutClick = { scope.launch { authRepository.logout() } },
-                onProfileClick = { userId -> profileUserId = userId },
-                homeTabEditorViewModel = homeTabEditorViewModel,
-                onOpenOperationGuide = {
-                    if (!searchUiState.isSheetVisible && !hasCompetingOverlay && !isGuideDismissing) {
-                        isGuideVisible = true
-                    }
-                },
-                onOpenPlaybackStats = onOpenPlaybackStats,
-                canOpenHomeTabEditor = { !searchUiState.isSheetVisible && !hasCompetingOverlay },
-                leadingContent = {
-                    SettingsSearchEntryRow(
-                        onClick = {
-                            if (!editorUiState.isVisible && !isGuideVisible && !isGuideDismissing && !hasOtherOverlay) {
-                                searchStateHolder.openSheet()
-                            }
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                },
-            )
+        AnimatedContent(
+            targetState = activeGroup,
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+            modifier = modifier.fillMaxSize(),
+            label = "settings_hierarchy",
+        ) { group ->
+            if (group == null) {
+                SettingsRootList(
+                    scrollState = rootScrollState, contentPadding = contentPadding,
+                    anchorRegistry = anchorRegistry, userSession = userSession,
+                    hasUpdateAvailable = updateUiState.activeRelease != null,
+                    onSearchClick = {
+                        if (!editorUiState.isVisible && !isGuideVisible && !isGuideDismissing && !hasOtherOverlay) {
+                            searchStateHolder.openSheet()
+                        }
+                    },
+                    onLoginClick = { isLoginSheetVisible = true },
+                    onLogoutClick = { scope.launch { authRepository.logout() } },
+                    onProfileClick = { profileUserId = it },
+                    onOpenPlaybackStats = onOpenPlaybackStats,
+                    onSelectGroup = { activeGroup = it },
+                )
+            } else {
+                SettingsSubPageHost(
+                    group = group, scrollState = subScrollState, contentPadding = contentPadding,
+                    anchorRegistry = anchorRegistry, userSession = userSession,
+                    themeSettings = themeSettings, onBack = { activeGroup = null },
+                    onSelectGroup = { activeGroup = it },
+                    onThemeModeChanged = onThemeModeChanged, onDarkThemeConfigChanged = onDarkThemeConfigChanged,
+                    onDynamicColorChanged = onDynamicColorChanged, onAmoledBlackChanged = onAmoledBlackChanged,
+                    onBlurEnabledChanged = onBlurEnabledChanged, onDefaultHomeModeChanged = onDefaultHomeModeChanged,
+                    showShortsBottomTab = showShortsBottomTab,
+                    onShowShortsBottomTabChanged = { scope.launch { playerPreferencesDataSource.setShowShortsBottomTab(it) } },
+                    gestureMode = gestureMode, onGestureModeChanged = onGestureModeChanged,
+                    doubleTapSeekSeconds = doubleTapSeekSeconds,
+                    onDoubleTapSeekSecondsChanged = { scope.launch { playerPreferencesDataSource.setDoubleTapSeekSeconds(it) } },
+                    isAutoplayEnabled = isAutoplayEnabled,
+                    onAutoplayEnabledChanged = { scope.launch { playerPreferencesDataSource.setAutoplayEnabled(it) } },
+                    isResumePlaybackEnabled = isResumePlaybackEnabled,
+                    onResumePlaybackEnabledChanged = { scope.launch { playerPreferencesDataSource.setResumePlaybackEnabled(it) } },
+                    isAutoEnterPip = isAutoEnterPip,
+                    onAutoEnterPipChanged = { scope.launch { playerPreferencesDataSource.setAutoEnterPip(it) } },
+                    isCoexistAudio = isCoexistAudio,
+                    onCoexistAudioChanged = { scope.launch { playerPreferencesDataSource.setCoexistAudio(it) } },
+                    defaultQualityWifi = defaultQualityWifi, defaultQualityCellular = defaultQualityCellular,
+                    onOpenQualitySheet = { activeQualitySheet = it },
+                    danmakuSettings = danmakuSettings,
+                    onUpdateDanmakuSettings = { scope.launch { playerPreferencesDataSource.setDanmakuSettings(it) } },
+                    ngConfig = ngConfig, onUpdateNgConfig = { scope.launch { ngPreferencesDataSource.saveNgConfig(it) } },
+                    useNicovideoGay = useNicovideoGay,
+                    onUseNicovideoGayChanged = { scope.launch { playerPreferencesDataSource.setUseNicovideoGay(it) } },
+                    syncViewModel = syncViewModel, syncUiState = syncUiState,
+                    updateState = updateUiState, diagnosticInfo = diagnosticInfo, isDebuggable = isDebuggable,
+                    crashDiagnosticsSummary = crashUiState.preferenceSummary,
+                    onOpenHomeTabEditor = { if (!searchUiState.isSheetVisible && !hasCompetingOverlay) homeTabEditorViewModel.openEditor() },
+                    onSetAutoCheckEnabled = appUpdateController::setAutoCheckEnabled,
+                    onSetCheckInterval = appUpdateController::setCheckInterval,
+                    onSetInstallMethod = { method -> appUpdateController.setInstallMethod(method, context) },
+                    onCheckUpdatesManually = { appUpdateController.checkManually(context) },
+                    onOpenChangelog = { isChangelogVisible = true },
+                    onShowDebugSample = { appUpdateController.showDebugSampleSheet(context) },
+                    onOpenCrashDiagnostics = crashDiagnosticsViewModel::openSheet,
+                    onOpenOperationGuide = {
+                        if (!searchUiState.isSheetVisible && !hasCompetingOverlay && !isGuideDismissing) isGuideVisible = true
+                    },
+                    onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },
+                    onCopyDiagnostics = { text -> HycoShareUtils.copyToClipboard(context, "環境情報", text) },
+                )
+            }
         }
     }
 
-    SettingsSearchSheet(
-        uiState = searchUiState,
-        onQueryChange = searchStateHolder::updateQuery,
-        onClearQuery = searchStateHolder::clearQuery,
-        onSelectTarget = searchStateHolder::selectTarget,
-        onDismissRequest = searchStateHolder::dismissSheet,
-        onDismissFinished = searchStateHolder::onSheetDismissFinished,
-        overlayTag = searchOverlayTag,
-    )
-
-    OperationGuideSheet(
-        visible = isGuideVisible, entryContext = GuideEntryContext.SETTINGS, gestureMode = gestureMode,
-        onDismissRequest = { isGuideDismissing = true; isGuideVisible = false },
-        onDismissFinished = { isGuideDismissing = false }, overlayTag = guideOverlayTag,
-    )
-
-    SettingsAccountOverlays(
-        isLoginSheetVisible = isLoginSheetVisible,
-        profileUserId = profileUserId,
-        authRepository = authRepository,
-        onDismissLoginSheet = { isLoginSheetVisible = false },
-        onLoginSuccess = { isLoginSheetVisible = false },
-        onDismissProfile = { profileUserId = null },
-        onPlayVideo = onPlayVideo,
-        onOpenShort = onOpenShort,
-    )
-
-    SettingsQualitySheetOverlay(
-        activeTarget = activeQualitySheet,
-        defaultQualityWifi = defaultQualityWifi,
+    SettingsScreenOverlays(
+        context = context, uriHandler = uriHandler, gestureMode = gestureMode,
+        diagnosticInfo = diagnosticInfo, isDebuggable = isDebuggable,
+        authRepository = authRepository, appUpdateRepository = appUpdateRepository,
+        homeTabEditorViewModel = homeTabEditorViewModel, crashDiagnosticsViewModel = crashDiagnosticsViewModel,
+        crashUiState = crashUiState, searchStateHolder = searchStateHolder, searchUiState = searchUiState,
+        searchOverlayTag = searchOverlayTag, guideOverlayTag = guideOverlayTag,
+        crashOverlayTag = crashOverlayTag, changelogOverlayTag = changelogOverlayTag,
+        isGuideVisible = isGuideVisible, isChangelogVisible = isChangelogVisible,
+        isLoginSheetVisible = isLoginSheetVisible, profileUserId = profileUserId,
+        activeQualitySheet = activeQualitySheet, defaultQualityWifi = defaultQualityWifi,
         defaultQualityCellular = defaultQualityCellular,
+        onGuideDismissRequest = { isGuideDismissing = true; isGuideVisible = false },
+        onGuideDismissFinished = { isGuideDismissing = false },
+        onDismissChangelog = { isChangelogVisible = false },
+        onDismissLoginSheet = { isLoginSheetVisible = false },
+        onDismissProfile = { profileUserId = null },
         onSelectQuality = { target, quality ->
             scope.launch {
-                if (target == QualitySheetTarget.WIFI) {
-                    playerPreferencesDataSource.setDefaultQualityWifi(quality)
-                } else {
-                    playerPreferencesDataSource.setDefaultQualityCellular(quality)
-                }
+                if (target == QualitySheetTarget.WIFI) playerPreferencesDataSource.setDefaultQualityWifi(quality)
+                else playerPreferencesDataSource.setDefaultQualityCellular(quality)
             }
         },
-        onDismissRequest = { activeQualitySheet = null },
+        onDismissQualitySheet = { activeQualitySheet = null },
+        onPlayVideo = onPlayVideo, onOpenShort = onOpenShort,
     )
 }
