@@ -77,6 +77,28 @@ class GitHubReleaseApiClientTest {
     }
 
     @Test
+    fun `rawCountが0件または不正Linkヘッダやpage非増加の場合はhasNextPageがfalseになる`() {
+        val validNextPage3 =
+            """<https://api.github.com/repos/stm7128/HycoHyco/releases?per_page=20&page=3>; rel="next""""
+        assertFalse(GitHubReleaseApiClient.hasNextReleasePage(validNextPage3, rawCount = 0, perPage = 20, currentPage = 2))
+
+        val nextPageToken =
+            """<https://api.github.com/repos/stm7128/HycoHyco/releases?per_page=20&page=3>; rel="nextpage""""
+        assertFalse(GitHubReleaseApiClient.hasNextReleasePage(nextPageToken, rawCount = 20, perPage = 20, currentPage = 2))
+
+        assertFalse(GitHubReleaseApiClient.hasNextReleasePage(validNextPage3, rawCount = 20, perPage = 20, currentPage = 3))
+        assertFalse(GitHubReleaseApiClient.hasNextReleasePage(validNextPage3, rawCount = 20, perPage = 20, currentPage = 4))
+
+        val foreignHost =
+            """<https://evil.example/repos/stm7128/HycoHyco/releases?per_page=20&page=3>; rel="next""""
+        assertFalse(GitHubReleaseApiClient.hasNextReleasePage(foreignHost, rawCount = 20, perPage = 20, currentPage = 2))
+
+        val multiRelToken =
+            """<https://api.github.com/repos/stm7128/HycoHyco/releases?per_page=20&page=3>; rel="prev next""""
+        assertTrue(GitHubReleaseApiClient.hasNextReleasePage(multiRelToken, rawCount = 20, perPage = 20, currentPage = 2))
+    }
+
+    @Test
     fun `pageとperPageは安全な範囲にクランプされる`() = runTest {
         var requestedUrl = ""
         val client = HttpClient(

@@ -72,6 +72,14 @@ class AppUpdateTimelineTest {
     }
 
     @Test
+    fun `recentReleasesにactiveReleaseより新しい版が混在していても除外する`() {
+        val active = release("v1.17.0")
+        val recent = listOf(release("v1.18.0"), release("v1.17.1"), release("v1.16.0"), release("v1.15.0"))
+        val result = resolveUnappliedReleases("1.14.0", active, recent)
+        assertEquals(listOf("v1.17.0", "v1.16.0", "v1.15.0"), result.map { it.tagName })
+    }
+
+    @Test
     fun `一覧取得失敗または空リスト時はactiveReleaseの1件へフォールバックする`() = runTest {
         val active = release("v1.17.0")
         val failingRepo = FakeAppUpdateRepository { Result.failure(IllegalStateException("timeout")) }

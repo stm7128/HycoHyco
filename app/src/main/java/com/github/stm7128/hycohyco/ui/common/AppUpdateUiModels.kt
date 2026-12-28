@@ -86,6 +86,7 @@ internal fun resolveUnappliedReleases(
     val olderUnapplied = recentReleases
         .asSequence()
         .filter { SemanticVersion.isNewer(currentVersion, it.tagName) }
+        .filter { !SemanticVersion.isNewer(activeRelease.tagName, it.tagName) }
         .filter { release -> seenTags.add(release.tagName.trim().lowercase(Locale.ROOT)) }
         .sortedByDescending { SemanticVersion.parse(it.tagName) }
         .toList()

@@ -6,6 +6,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 
@@ -47,6 +48,7 @@ class GitHubReleaseApiClient(
                     linkHeader = response.linkHeader,
                     rawCount = rawDtos.size,
                     perPage = safePerPage,
+                    currentPage = safePage,
                 ),
             )
         }
@@ -120,16 +122,42 @@ class GitHubReleaseApiClient(
         private const val GITHUB_API_VERSION_VALUE = "2022-11-28"
         private const val USER_AGENT_VALUE = "HycoHyco-Android"
         private const val RELEASE_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
-        private val LINK_NEXT_REGEX = Regex("""<[^>]+>\s*;\s*[^,]*rel\s*=\s*"?next"?""", RegexOption.IGNORE_CASE)
+        private val LINK_ENTRY_REGEX = Regex("""^<([^>]+)>\s*;(.+)$""")
+        private val WHITESPACE_REGEX = Regex("""\s+""")
+        private const val RELEASES_API_HOST = "api.github.com"
+        private const val RELEASES_API_PATH = "/repos/stm7128/HycoHyco/releases"
 
-        /** `Link` ヘッダの `rel="next"` で次ページ有無を判定し、欠落時は件数でフォールバックする */
+        /** `Link` ヘッダの `rel="next"`（トークン境界・公式エンドポイント・page 増加）で次ページ有無を判定する */
         internal fun hasNextReleasePage(
             linkHeader: String?,
             rawCount: Int,
             perPage: Int,
+            currentPage: Int = 1,
         ): Boolean {
+            if (rawCount <= 0) return false
             if (linkHeader.isNullOrBlank()) return rawCount >= perPage
-            return LINK_NEXT_REGEX.containsMatchIn(linkHeader)
+            return linkHeader.split(',').any { entry ->
+                isValidNextReleaseLinkEntry(entry, currentPage)
+            }
+        }
+
+        private fun isValidNextReleaseLinkEntry(entry: String, currentPage: Int): Boolean {
+            val match = LINK_ENTRY_REGEX.matchEntire(entry.trim()) ?: return false
+            val rawUrl = match.groupValues[1].trim()
+            val params = match.groupValues[2]
+            val hasNextRel = params.split(';').any { param ->
+                val kv = param.split('=', limit = 2)
+                if (kv.size != 2 || !kv[0].trim().equals("rel", ignoreCase = true)) return@any false
+                val relValue = kv[1].trim().removeSurrounding("\"")
+                relValue.split(WHITESPACE_REGEX).any { it.equals("next", ignoreCase = true) }
+            }
+            if (!hasNextRel) return false
+            val url = runCatching { Url(rawUrl) }.getOrNull() ?: return false
+            if (!url.protocol.name.equals("https", ignoreCase = true)) return false
+            if (!url.host.equals(RELEASES_API_HOST, ignoreCase = true)) return false
+            if (url.encodedPath != RELEASES_API_PATH) return false
+            val nextPage = url.parameters["page"]?.toIntOrNull() ?: return false
+            return nextPage > currentPage
         }
     }
 }

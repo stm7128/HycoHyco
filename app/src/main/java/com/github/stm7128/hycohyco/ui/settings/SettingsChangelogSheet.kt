@@ -32,6 +32,7 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoModalBottomShe
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTextButton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -49,22 +50,31 @@ internal fun SettingsChangelogSheetHost(
 ) {
     var uiState by remember { mutableStateOf<SettingsChangelogUiState>(SettingsChangelogUiState.Loading) }
     var reloadToken by remember { mutableIntStateOf(0) }
+    var consumedReloadToken by remember { mutableIntStateOf(0) }
+    var requestGeneration by remember { mutableIntStateOf(0) }
+    var loadMoreJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(visible, reloadToken) {
         if (!visible) return@LaunchedEffect
-        if (uiState is SettingsChangelogUiState.Success && reloadToken == 0) return@LaunchedEffect
+        val isExplicitReload = reloadToken != consumedReloadToken
+        if (uiState is SettingsChangelogUiState.Success && !isExplicitReload) return@LaunchedEffect
+        if (isExplicitReload) consumedReloadToken = reloadToken
+        loadMoreJob?.cancel()
+        loadMoreJob = null
+        val generation = ++requestGeneration
         uiState = SettingsChangelogUiState.Loading
         val result = try {
             appUpdateRepository.fetchReleasesPage(page = 1, perPage = CHANGELOG_PAGE_SIZE)
         } catch (e: CancellationException) {
             throw e
         }
+        if (generation != requestGeneration) return@LaunchedEffect
         uiState = result.fold(
             onSuccess = { page ->
-                SettingsChangelogUiState.Success(
-                    releases = mergeChangelogReleases(emptyList(), page.releases),
-                    nextPage = page.page + 1,
+                createInitialChangelogSuccessState(
+                    incoming = page.releases,
+                    pageNumber = page.page,
                     hasNextPage = page.hasNextPage,
                 )
             },
@@ -78,22 +88,24 @@ internal fun SettingsChangelogSheetHost(
     val loadNextPage: () -> Unit = {
         val current = uiState
         if (current is SettingsChangelogUiState.Success && current.hasNextPage && !current.isLoadingMore) {
+            val generation = requestGeneration
+            loadMoreJob?.cancel()
             uiState = current.copy(isLoadingMore = true, loadMoreError = null, isLoadMoreRateLimited = false)
-            scope.launch {
+            loadMoreJob = scope.launch {
                 val result = try {
                     appUpdateRepository.fetchReleasesPage(page = current.nextPage, perPage = CHANGELOG_PAGE_SIZE)
                 } catch (e: CancellationException) {
                     throw e
                 }
+                if (generation != requestGeneration) return@launch
                 val latest = uiState
                 if (latest !is SettingsChangelogUiState.Success) return@launch
                 uiState = result.fold(
                     onSuccess = { page ->
-                        latest.copy(
-                            releases = mergeChangelogReleases(latest.releases, page.releases),
-                            nextPage = page.page + 1,
+                        latest.applyNextChangelogPage(
+                            incoming = page.releases,
+                            pageNumber = page.page,
                             hasNextPage = page.hasNextPage,
-                            isLoadingMore = false,
                         )
                     },
                     onFailure = { error ->
@@ -144,7 +156,7 @@ internal fun SettingsChangelogSheet(
         hasMore = successState?.hasNextPage == true,
         isLoadingMore = successState?.isLoadingMore == true,
         loadMoreError = successState?.loadMoreError,
-        enabled = visible && successState != null,
+        enabled = visible && successState != null && !successState.autoLoadPausedForEmptyPages,
         loadWhenEmpty = true,
         triggerKey = successState?.nextPage,
         onLoadMore = onLoadMore,

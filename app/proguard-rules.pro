@@ -19,6 +19,7 @@
 -keep,allowobfuscation,allowshrinking class com.github.stm7128.hycohyco.data.backup.** { *; }
 
 # 2. Ktor Client & OkHttp（公式 META-INF/proguard/ktor.pro を自動適用）
+-keep class io.ktor.serialization.kotlinx.json.KotlinxSerializationJsonExtensionProvider { <init>(); }
 -dontwarn io.ktor.**
 -dontwarn okhttp3.**
 -dontwarn okio.**

@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.settings
 
+import com.github.stm7128.hycohyco.data.api.GitHubRateLimitException
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
 import com.github.stm7128.hycohyco.domain.model.ParsedReleaseNotes
 import org.junit.Assert.assertEquals
@@ -56,5 +57,32 @@ class SettingsChangelogHelperTest {
         val (otherMsg, otherRateLimited) = resolveChangelogError(IllegalStateException("timeout"))
         assertFalse(otherRateLimited)
         assertEquals("timeout", otherMsg)
+    }
+
+    @Test
+    fun `resolveChangelogErrorはGitHubRateLimitExceptionを文言に依らず型判定で識別する`() {
+        val (msg, isRateLimited) = resolveChangelogError(GitHubRateLimitException("too many requests"))
+        assertTrue(isRateLimited)
+        assertEquals("too many requests", msg)
+    }
+
+    @Test
+    fun `連続空ページが上限に達すると自動追従を停止し新規ページ取得でリセットされる`() {
+        val page1 = createInitialChangelogSuccessState(emptyList(), pageNumber = 1, hasNextPage = true)
+        assertEquals(1, page1.consecutiveEmptyPages)
+        assertFalse(page1.autoLoadPausedForEmptyPages)
+
+        val page2 = page1.applyNextChangelogPage(emptyList(), pageNumber = 2, hasNextPage = true)
+        assertEquals(2, page2.consecutiveEmptyPages)
+        assertFalse(page2.autoLoadPausedForEmptyPages)
+
+        val page3 = page2.applyNextChangelogPage(emptyList(), pageNumber = 3, hasNextPage = true)
+        assertEquals(MAX_CONSECUTIVE_EMPTY_CHANGELOG_PAGES, page3.consecutiveEmptyPages)
+        assertTrue(page3.autoLoadPausedForEmptyPages)
+
+        val recovered = page3.applyNextChangelogPage(listOf(release("v1.17.1")), pageNumber = 4, hasNextPage = true)
+        assertEquals(0, recovered.consecutiveEmptyPages)
+        assertFalse(recovered.autoLoadPausedForEmptyPages)
+        assertEquals(listOf("v1.17.1"), recovered.releases.map { it.tagName })
     }
 }
