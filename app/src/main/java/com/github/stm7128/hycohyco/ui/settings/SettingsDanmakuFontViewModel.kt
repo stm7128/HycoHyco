@@ -15,8 +15,10 @@ import com.github.stm7128.hycohyco.domain.model.DanmakuFontSlot
 import com.github.stm7128.hycohyco.domain.model.DanmakuFontSpecs
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +67,7 @@ class SettingsDanmakuFontViewModel(
     private val preferences: DanmakuFontPreferencesDataSource,
     private val storage: DanmakuFontStorage,
     private val downloader: DanmakuFontDownloader,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DanmakuFontUiState())
@@ -94,7 +97,7 @@ class SettingsDanmakuFontViewModel(
 
     fun refreshPackStatus() {
         viewModelScope.launch {
-            val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
+            val status = withContext(ioDispatcher) { storage.inspectPackStatus() }
             _uiState.update { it.copy(packStatus = status) }
         }
     }
@@ -111,7 +114,7 @@ class SettingsDanmakuFontViewModel(
         }
         viewModelScope.launch {
             preferences.setMode(mode)
-            DanmakuFontRegistry.reload(mode, storage)
+            DanmakuFontRegistry.reload(mode, storage, ioDispatcher)
             _uiState.update {
                 it.copy(
                     errorMessage = null,
@@ -139,7 +142,7 @@ class SettingsDanmakuFontViewModel(
                 result.fold(
                     onSuccess = { status ->
                         preferences.setMode(DanmakuFontMode.NOTO_COMPAT)
-                        DanmakuFontRegistry.reload(DanmakuFontMode.NOTO_COMPAT, storage)
+                        DanmakuFontRegistry.reload(DanmakuFontMode.NOTO_COMPAT, storage, ioDispatcher)
                         _uiState.update {
                             it.copy(
                                 packStatus = status,
@@ -151,7 +154,7 @@ class SettingsDanmakuFontViewModel(
                         }
                     },
                     onFailure = { error ->
-                        val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
+                        val status = withContext(ioDispatcher) { storage.inspectPackStatus() }
                         _uiState.update {
                             it.copy(
                                 packStatus = status,
@@ -163,14 +166,16 @@ class SettingsDanmakuFontViewModel(
                     },
                 )
             } catch (ce: CancellationException) {
-                val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
-                _uiState.update {
-                    it.copy(
-                        packStatus = status,
-                        isDownloading = false,
-                        downloadProgress = null,
-                        statusMessage = "ダウンロードをキャンセルしました。",
-                    )
+                withContext(NonCancellable + ioDispatcher) {
+                    val status = storage.inspectPackStatus()
+                    _uiState.update {
+                        it.copy(
+                            packStatus = status,
+                            isDownloading = false,
+                            downloadProgress = null,
+                            statusMessage = "ダウンロードをキャンセルしました。",
+                        )
+                    }
                 }
                 throw ce
             } finally {
@@ -198,11 +203,11 @@ class SettingsDanmakuFontViewModel(
         }
         viewModelScope.launch {
             val result = downloader.deleteNotoPackAndFallbackIfNeeded()
-            val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
+            val status = withContext(ioDispatcher) { storage.inspectPackStatus() }
             result.fold(
                 onSuccess = { fellBack ->
                     val nextMode = if (fellBack) DanmakuFontMode.SYSTEM else _uiState.value.config.mode
-                    DanmakuFontRegistry.reload(nextMode, storage)
+                    DanmakuFontRegistry.reload(nextMode, storage, ioDispatcher)
                     _uiState.update {
                         it.copy(
                             packStatus = status,
@@ -234,12 +239,12 @@ class SettingsDanmakuFontViewModel(
         val appContext = context.applicationContext
         viewModelScope.launch {
             val result = storage.importCustomFont(appContext, uri, slot)
-            val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
+            val status = withContext(ioDispatcher) { storage.inspectPackStatus() }
             result.fold(
                 onSuccess = { savedName ->
                     preferences.setCustomFileName(slot, savedName)
                     if (_uiState.value.config.mode == DanmakuFontMode.CUSTOM) {
-                        DanmakuFontRegistry.reload(DanmakuFontMode.CUSTOM, storage)
+                        DanmakuFontRegistry.reload(DanmakuFontMode.CUSTOM, storage, ioDispatcher)
                     }
                     _uiState.update {
                         it.copy(
@@ -266,11 +271,11 @@ class SettingsDanmakuFontViewModel(
         if (_uiState.value.isBusy || _uiState.value.isDownloading) return
         _uiState.update { it.copy(isBusy = true, statusMessage = null, errorMessage = null) }
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { storage.deleteCustomFont(slot) }
+            withContext(ioDispatcher) { storage.deleteCustomFont(slot) }
             preferences.clearCustomFileName(slot)
-            val status = withContext(Dispatchers.IO) { storage.inspectPackStatus() }
+            val status = withContext(ioDispatcher) { storage.inspectPackStatus() }
             if (_uiState.value.config.mode == DanmakuFontMode.CUSTOM) {
-                DanmakuFontRegistry.reload(DanmakuFontMode.CUSTOM, storage)
+                DanmakuFontRegistry.reload(DanmakuFontMode.CUSTOM, storage, ioDispatcher)
             }
             _uiState.update {
                 it.copy(

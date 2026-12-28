@@ -16,7 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +53,7 @@ internal fun SettingsDanmakuFontSheet(
     onImportCustomFont: (Uri, DanmakuFontSlot) -> Unit,
     onClearCustomFont: (DanmakuFontSlot) -> Unit,
 ) {
-    var pendingSlot by remember { mutableStateOf<DanmakuFontSlot?>(null) }
+    var pendingSlot by rememberSaveable { mutableStateOf<DanmakuFontSlot?>(null) }
     val documentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->

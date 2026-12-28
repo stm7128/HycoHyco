@@ -61,14 +61,22 @@ class HycoHycoApp : Application() {
         HycoWidgetUpdater.startObserving(this, snapshotStore)
         koin.get<OfflineDownloadManager>().recoverInterruptedDownloadsAsync()
         val appIoScope = koin.get<CoroutineScope>(named("applicationIoScope"))
+        val danmakuFontStorage = koin.get<DanmakuFontStorage>()
         DanmakuFontRegistry.initializeAsync(
-            storage = koin.get<DanmakuFontStorage>(),
+            storage = danmakuFontStorage,
             preferences = koin.get<DanmakuFontPreferencesDataSource>(),
             scope = appIoScope,
         )
         val autoBackupPrefs = koin.get<AutoBackupPreferencesDataSource>()
         val autoBackupScheduler = koin.get<WorkManagerAutoBackupScheduler>()
         appIoScope.launch {
+            try {
+                danmakuFontStorage.cleanupTempFiles()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                safeLogW("HycoHycoApp", "互換フォント一時ファイルの起動時清掃に失敗しました", e)
+            }
             try {
                 autoBackupScheduler.syncSchedule(autoBackupPrefs.settings.first())
             } catch (ce: CancellationException) {

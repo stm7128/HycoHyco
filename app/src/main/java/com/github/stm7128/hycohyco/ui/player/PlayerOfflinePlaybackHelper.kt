@@ -6,6 +6,7 @@ import com.github.stm7128.hycohyco.domain.model.clearAccountOwnership
 import com.github.stm7128.hycohyco.domain.usecase.OfflinePlaybackData
 import com.github.stm7128.hycohyco.player.PlaybackEngine
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuDisplaySettings
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
@@ -90,6 +91,7 @@ object PlayerOfflinePlaybackHelper {
         val fakeDetail = createOfflineVideoDetail(sanitizedOffline)
         val ngSnapshot = viewModel.uiState.value.ngConfig
         val settingsSnapshot = viewModel.uiState.value.danmakuSettings
+        val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
         val renderItems = buildOfflineDanmaku(sanitizedOffline, ngSnapshot, settingsSnapshot)
         if (!isStillCurrent()) return
         viewModel.tagMutationJob?.cancel()
@@ -99,6 +101,7 @@ object PlayerOfflinePlaybackHelper {
         var needsRecompute = false
         viewModel.updatePlayerUiState { current ->
             val canReuse = current.ngConfig == ngSnapshot &&
+                DanmakuFontRegistry.revision.value == fontRevisionSnapshot &&
                 !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
             // 構築中に設定が変わった場合はメインスレッドで再計算せず、
             // 状態反映後に非同期再計算へ委ねる

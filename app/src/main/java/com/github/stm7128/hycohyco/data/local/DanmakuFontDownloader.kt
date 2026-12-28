@@ -4,6 +4,8 @@ import com.github.stm7128.hycohyco.domain.model.DanmakuFontMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuFontPackStatus
 import com.github.stm7128.hycohyco.domain.model.DanmakuFontSpecs
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
@@ -14,6 +16,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -41,6 +44,7 @@ class DanmakuFontDownloader(
     private val preferences: DanmakuFontPreferencesDataSource,
     private val fontSources: List<NotoFontFileSpec> = DanmakuFontStorage.NOTO_FILES,
     private val maxFileBytes: Long = DanmakuFontSpecs.MAX_NOTO_FILE_BYTES,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /**
      * Noto 互換フォント 3 ファイルを一時領域へ順次取得・検証後、一括でアトミック配置する。
@@ -48,7 +52,7 @@ class DanmakuFontDownloader(
      */
     suspend fun downloadNotoPack(
         onProgress: (DanmakuFontDownloadProgress) -> Unit = {},
-    ): Result<DanmakuFontPackStatus> = withContext(Dispatchers.IO) {
+    ): Result<DanmakuFontPackStatus> = withContext(ioDispatcher) {
         val stagedPairs = mutableListOf<Pair<File, File>>()
         try {
             if (fontSources.isEmpty()) {
@@ -92,7 +96,7 @@ class DanmakuFontDownloader(
      *
      * @return 自動で `SYSTEM` へ切り替えた場合 `true`
      */
-    suspend fun deleteNotoPackAndFallbackIfNeeded(): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun deleteNotoPackAndFallbackIfNeeded(): Result<Boolean> = withContext(ioDispatcher) {
         try {
             val deleted = storage.deleteNotoPack()
             if (!deleted) {
@@ -128,7 +132,12 @@ class DanmakuFontDownloader(
                 overallFraction = fileIndex.toFloat() / totalFiles.toFloat(),
             ),
         )
-        httpClient.prepareGet(spec.downloadUrl).execute { response ->
+        httpClient.prepareGet(spec.downloadUrl) {
+            timeout {
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = DOWNLOAD_SOCKET_TIMEOUT_MS
+            }
+        }.execute { response ->
             if (!response.status.isSuccess()) {
                 throw IOException("フォントの取得に失敗しました (${spec.fileName}: HTTP ${response.status.value})")
             }
@@ -197,6 +206,7 @@ class DanmakuFontDownloader(
         private const val ALLOWED_HOST = "raw.githubusercontent.com"
         private const val ALLOWED_PATH_PREFIX = "/notofonts/noto-cjk/"
         private const val PROGRESS_THROTTLE_MS = 80L
+        private const val DOWNLOAD_SOCKET_TIMEOUT_MS = 30_000L
 
         /**
          * 公式 `notofonts/noto-cjk` の HTTPS URL のみを許可する。

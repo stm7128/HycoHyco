@@ -7,7 +7,9 @@ import com.github.stm7128.hycohyco.domain.model.CommentFont
 import com.github.stm7128.hycohyco.domain.model.DanmakuFontMode
 import com.github.stm7128.hycohyco.domain.model.DanmakuFontSlot
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -44,6 +48,8 @@ object DanmakuFontRegistry {
     @Volatile
     private var snapshot: DanmakuTypefaceSnapshot? = null
 
+    private val reloadMutex = Mutex()
+    private val reloadGeneration = AtomicLong(0L)
     private var observerJob: Job? = null
 
     /**
@@ -68,18 +74,24 @@ object DanmakuFontRegistry {
     suspend fun reload(
         mode: DanmakuFontMode,
         storage: DanmakuFontStorage,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) {
-        val next = withContext(Dispatchers.IO) {
-            try {
-                buildSnapshot(mode, storage)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                null
-            }
-        } ?: return
-        snapshot = next
-        _revision.update { it + 1L }
+        val generation = reloadGeneration.incrementAndGet()
+        reloadMutex.withLock {
+            if (generation != reloadGeneration.get()) return
+            val next = withContext(ioDispatcher) {
+                try {
+                    buildSnapshot(mode, storage)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
+            } ?: return
+            if (generation != reloadGeneration.get()) return
+            snapshot = next
+            _revision.update { it + 1L }
+        }
     }
 
     /**

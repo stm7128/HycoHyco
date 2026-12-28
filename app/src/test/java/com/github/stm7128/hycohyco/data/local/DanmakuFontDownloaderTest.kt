@@ -201,4 +201,45 @@ class DanmakuFontDownloaderTest {
             client.close()
         }
     }
+
+    @Test
+    fun `ContentLength欠落時でもストリーミング上限超過を検知し一時ファイルを掃除する`() = runTest {
+        val storage = createStorage()
+        val prefs = DanmakuFontPreferencesDataSource(FakePreferencesDataStore())
+        val client = HttpClient(
+            MockEngine {
+                val payload = fakeOtf("01234567890123456789")
+                respond(content = payload, status = HttpStatusCode.OK)
+            },
+        )
+        try {
+            val downloader = DanmakuFontDownloader(client, storage, prefs, maxFileBytes = 10L)
+            val result = downloader.downloadNotoPack()
+            assertTrue(result.isFailure)
+            assertFalse(storage.isNotoPackInstalled())
+            assertEquals(0, storage.notoDir.listFiles { f -> f.name.endsWith(".tmp") }?.size ?: 0)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun `空レスポンス時は失敗し一時ファイルを掃除する`() = runTest {
+        val storage = createStorage()
+        val prefs = DanmakuFontPreferencesDataSource(FakePreferencesDataStore())
+        val client = HttpClient(
+            MockEngine {
+                respond(content = ByteArray(0), status = HttpStatusCode.OK)
+            },
+        )
+        try {
+            val downloader = DanmakuFontDownloader(client, storage, prefs)
+            val result = downloader.downloadNotoPack()
+            assertTrue(result.isFailure)
+            assertFalse(storage.isNotoPackInstalled())
+            assertEquals(0, storage.notoDir.listFiles { f -> f.name.endsWith(".tmp") }?.size ?: 0)
+        } finally {
+            client.close()
+        }
+    }
 }

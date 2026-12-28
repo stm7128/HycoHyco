@@ -136,4 +136,22 @@ class DanmakuFontStorageTest {
         assertEquals(0, storage.notoDir.listFiles()?.size ?: 0)
         assertTrue(storage.customFileForSlot(DanmakuFontSlot.MINCHO).isFile)
     }
+
+    @Test
+    fun `cleanupTempFilesはnotoとcustom配下のtmpのみ削除し本番フォントを保持する`() {
+        val storage = createStorage()
+        storage.notoDir.mkdirs()
+        storage.customDir.mkdirs()
+        val notoReal = storage.notoFileForSlot(DanmakuFontSlot.DEFONT).apply { writeBytes(fakeOtfBytes("n")) }
+        val customReal = storage.customFileForSlot(DanmakuFontSlot.GOTHIC).apply { writeBytes(fakeOtfBytes("c")) }
+        val notoTmp = storage.tempFileFor(notoReal).apply { writeBytes(byteArrayOf(1)) }
+        val customTmp = storage.tempFileFor(customReal).apply { writeBytes(byteArrayOf(2)) }
+
+        storage.cleanupTempFiles()
+
+        assertTrue(notoReal.isFile)
+        assertTrue(customReal.isFile)
+        assertFalse(notoTmp.exists())
+        assertFalse(customTmp.exists())
+    }
 }

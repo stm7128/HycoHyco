@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.session.SessionRequestGuard
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import kotlin.coroutines.coroutineContext
@@ -67,6 +68,7 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     val rawComments = result.getOrDefault(emptyList())
     val ngSnapshot = uiState.value.ngConfig
     val settingsSnapshot = uiState.value.danmakuSettings
+    val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
     val isPortrait = DanmakuRenderPipeline.isPortraitVideo(videoId)
     val renderItems = withContext(danmakuDispatcher) {
         DanmakuRenderPipeline.filterAndBuild(
@@ -84,6 +86,7 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     updatePlayerUiState { current ->
         if (!isTargetCurrent()) return@updatePlayerUiState current
         val snapshotMatches = current.ngConfig == ngSnapshot &&
+            DanmakuFontRegistry.revision.value == fontRevisionSnapshot &&
             !DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, current.danmakuSettings)
         needsRecompute = !snapshotMatches
         current.copy(

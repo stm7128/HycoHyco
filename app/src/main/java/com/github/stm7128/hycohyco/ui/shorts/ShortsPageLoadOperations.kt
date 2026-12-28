@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.shorts
 
 import android.content.Context
 import com.github.stm7128.hycohyco.domain.model.toPlaybackStatsVideoMeta
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import com.github.stm7128.hycohyco.ui.common.video.VideoTagEditState
@@ -87,6 +88,7 @@ internal fun ShortsViewModel.loadPageInternal(
         val detail = pageData.detail
         val ngSnapshot = latestNgConfig
         val settingsSnapshot = latestDanmakuSettings
+        val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
         val (filteredComments, danmaku) = withContext(Dispatchers.Default) {
             DanmakuRenderPipeline.filterAndBuildWithComments(
                 rawComments = pageData.rawComments,
@@ -98,6 +100,10 @@ internal fun ShortsViewModel.loadPageInternal(
         if (!isSessionCurrent(guard) || activeShortGeneration != targetGeneration) return@launch
         danmakuRecomputeJob?.cancel(); danmakuRecomputeJob = null
         danmakuLayoutGeneration++
+
+        val needsRecompute = latestNgConfig != ngSnapshot ||
+            DanmakuFontRegistry.revision.value != fontRevisionSnapshot ||
+            DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, latestDanmakuSettings)
 
         updateUiState { state ->
             if (activeShortGeneration != targetGeneration) return@updateUiState state
@@ -122,15 +128,13 @@ internal fun ShortsViewModel.loadPageInternal(
                 isLoadingCurrentVideo = false,
                 activeDetail = detail,
                 comments = filteredComments,
-                danmakuItems = danmaku,
+                danmakuItems = if (needsRecompute) state.danmakuItems else danmaku,
                 isLiked = detail.isLiked,
                 likeCount = detail.likeCount,
                 isOwnerFollowed = detail.isOwnerFollowed,
             )
         }
-        if (latestNgConfig != ngSnapshot ||
-            DanmakuScaleMetrics.layoutKeyChanged(settingsSnapshot, latestDanmakuSettings)
-        ) {
+        if (needsRecompute) {
             recomputeActiveDanmakuLayout()
         }
 

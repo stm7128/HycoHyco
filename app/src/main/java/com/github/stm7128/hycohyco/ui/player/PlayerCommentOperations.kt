@@ -2,6 +2,7 @@ package com.github.stm7128.hycohyco.ui.player
 
 import com.github.stm7128.hycohyco.domain.model.CommentCommandParser
 import com.github.stm7128.hycohyco.domain.model.CommentItem
+import com.github.stm7128.hycohyco.player.danmaku.DanmakuFontRegistry
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuRenderPipeline
 import com.github.stm7128.hycohyco.player.danmaku.DanmakuScaleMetrics
 import kotlinx.coroutines.launch
@@ -109,6 +110,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                     if (it.id == tempId) realComment.copy(isMyComment = true) else it
                 }.sortedBy { it.vposMs }
                 val snapshotSettings = snapshot.danmakuSettings
+                val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
 
                 val newRenderItems = withContext(danmakuDispatcher) {
                     DanmakuRenderPipeline.filterAndBuild(
@@ -130,6 +132,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                     }.sortedBy { it.vposMs }
                     val canReuse = latestList == finalComments &&
                         current.ngConfig == snapshot.ngConfig &&
+                        DanmakuFontRegistry.revision.value == fontRevisionSnapshot &&
                         !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
                     // 事前計算を再利用できない場合はメインスレッドで再計算せず、
                     // リスト反映後に非同期再計算へ委ねる
@@ -219,6 +222,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
             val snapshot = uiState.value
             val restoredSnapshotList = insertRestoredComment(snapshot.comments, comment)
             val snapshotSettings = snapshot.danmakuSettings
+            val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
             val restoredRender = withContext(danmakuDispatcher) {
                 DanmakuRenderPipeline.filterAndBuild(
                     rawComments = restoredSnapshotList,
@@ -236,6 +240,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
                 val latestList = insertRestoredComment(current.comments, comment)
                 val canReuse = latestList == restoredSnapshotList &&
                     current.ngConfig == snapshot.ngConfig &&
+                    DanmakuFontRegistry.revision.value == fontRevisionSnapshot &&
                     !DanmakuScaleMetrics.layoutKeyChanged(snapshotSettings, current.danmakuSettings)
                 // 事前計算を再利用できない場合はメインスレッドで再計算せず、
                 // リスト反映後に非同期再計算へ委ねる
