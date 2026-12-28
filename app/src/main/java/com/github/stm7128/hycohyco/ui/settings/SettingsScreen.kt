@@ -188,13 +188,13 @@ fun SettingsScreen(
     )
 
     val density = LocalDensity.current
-    val aboutHeaderInsetPx = WindowInsets.statusBars.getTop(density) + with(density) { ABOUT_HEADER_HEIGHT.toPx() }
+    val subPageHeaderInsetPx = WindowInsets.statusBars.getTop(density) + with(density) { ABOUT_HEADER_HEIGHT.toPx() }
     val activeScrollState = if (activeGroup == null) rootScrollState else subScrollState
     SettingsSearchNavigationEffect(
         stateHolder = searchStateHolder, uiState = searchUiState, scrollState = activeScrollState,
         anchorRegistry = anchorRegistry, availabilityContext = availabilityContext,
         hasCompetingOverlay = hasCompetingOverlay,
-        topViewportInsetPx = if (activeGroup == SettingsGroupId.ABOUT) aboutHeaderInsetPx else 0f,
+        topViewportInsetPx = if (activeGroup != null) subPageHeaderInsetPx else 0f,
     )
 
     CompositionLocalProvider(

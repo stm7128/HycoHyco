@@ -42,17 +42,22 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoChromeBlurMode
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHeroBrandTitle
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHeroEffectBackground
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
+import com.github.stm7128.hycohyco.ui.designsystem.components.hycoBackdropSource
+import com.github.stm7128.hycohyco.ui.designsystem.components.hycoChromeBarSurface
+import com.github.stm7128.hycohyco.ui.designsystem.components.rememberHycoChromeBlurState
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchContainer
 
 internal val ABOUT_HEADER_HEIGHT = 56.dp
 private val ABOUT_HERO_HEIGHT = 276.dp
+private val ABOUT_HEADER_BLUR_FADE_DISTANCE = 96.dp
 private val ABOUT_ICON_BG_COLOR = Color(0xFF0F172A)
 private const val ABOUT_HERO_VISIBLE_PROGRESS_LIMIT = 0.99f
 
@@ -78,15 +83,28 @@ internal fun SettingsAboutPage(
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
-    val heroHeightPx = with(LocalDensity.current) { ABOUT_HERO_HEIGHT.toPx() }
+    val density = LocalDensity.current
+    val heroHeightPx = with(density) { ABOUT_HERO_HEIGHT.toPx() }
+    val headerBlurFadePx = with(density) { ABOUT_HEADER_BLUR_FADE_DISTANCE.toPx() }
     val versionCode = remember(context) { resolveInstalledVersionCode(context) }
     val scrollProgress by remember(scrollState, heroHeightPx) {
         derivedStateOf {
             if (heroHeightPx <= 0f) 0f else (scrollState.value / heroHeightPx).coerceIn(0f, 1f)
         }
     }
+    val headerBlurAlpha by remember(scrollState, headerBlurFadePx) {
+        derivedStateOf {
+            if (headerBlurFadePx <= 0f) 0f else (scrollState.value / headerBlurFadePx).coerceIn(0f, 1f)
+        }
+    }
+    val headerBlurState = rememberHycoChromeBlurState(isChromeOccluded = false)
 
     Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hycoBackdropSource(headerBlurState),
+        ) {
         // 画面全面のダイナミックバックグラウンド（スクロールに応じてフェードアウト、完全不可視時は駆動停止）
         HycoHeroEffectBackground(
             isAnimating = scrollProgress < ABOUT_HERO_VISIBLE_PROGRESS_LIMIT,
@@ -171,15 +189,39 @@ internal fun SettingsAboutPage(
                 onCopyDiagnostics = onCopyDiagnostics,
             )
         }
+        }
 
-        // 戻る付き透明ヘッダー（スクロールに連動して背景とタイトルをフェードイン）
+        // 戻る付き透明ヘッダー（スクロールに連動して背景ブラー／単色とタイトルをフェードイン）
+        val headerBgModifier = when (headerBlurState.mode) {
+            HycoChromeBlurMode.LIVE_MIUIX_BLUR -> Modifier.hycoChromeBarSurface(headerBlurState)
+            HycoChromeBlurMode.TRANSLUCENT_FALLBACK -> Modifier.background(headerBlurState.translucentSurfaceColor)
+            HycoChromeBlurMode.SOLID -> Modifier.background(HycoTheme.colors.surface.copy(alpha = 0.96f))
+        }
+        val showHeaderHairline = headerBlurState.mode != HycoChromeBlurMode.SOLID
         Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .alpha(scrollProgress)
-                    .background(HycoTheme.colors.surface.copy(alpha = 0.96f)),
-            )
+            if (headerBlurAlpha > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = headerBlurAlpha },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(headerBgModifier),
+                    )
+                }
+                if (showHeaderHairline) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .graphicsLayer { alpha = headerBlurAlpha }
+                            .background(headerBlurState.hairlineDividerColor),
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import com.github.stm7128.hycohyco.ui.common.AppUpdateUiState
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoScaffold
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoTopBar
 import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
@@ -116,19 +118,24 @@ internal fun SettingsSubPageHost(
     }
 
     val layoutDirection = LocalLayoutDirection.current
-    Column(modifier = Modifier.fillMaxSize()) {
-        HycoTopBar(
-            title = group.title,
-            navigationIcon = {
-                HycoIconButton(onClick = onBack) {
-                    HycoIcon(
-                        imageVector = HycoIcons.ArrowBack,
-                        contentDescription = "戻る",
-                        tint = HycoTheme.colors.onSurface,
-                    )
-                }
-            },
-        )
+    HycoScaffold(
+        modifier = Modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            HycoTopBar(
+                title = group.title,
+                navigationIcon = {
+                    HycoIconButton(onClick = onBack) {
+                        HycoIcon(
+                            imageVector = HycoIcons.ArrowBack,
+                            contentDescription = "戻る",
+                            tint = HycoTheme.colors.onSurface,
+                        )
+                    }
+                },
+            )
+        },
+    ) { topBarPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -136,7 +143,7 @@ internal fun SettingsSubPageHost(
                 .padding(
                     start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
                     end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                    top = 16.dp,
+                    top = topBarPadding.calculateTopPadding() + 16.dp,
                     bottom = contentPadding.calculateBottomPadding() + 20.dp,
                 )
                 .settingsSearchContainer(anchorRegistry),
