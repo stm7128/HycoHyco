@@ -49,7 +49,10 @@ fun HycoScaffold(
     val wrappedContent: @Composable (PaddingValues) -> Unit = { padding ->
         CompositionLocalProvider(
             LocalContentColor provides onBgColor,
-            MiuixLocalContentColor provides onBgColor
+            MiuixLocalContentColor provides onBgColor,
+            // Backdrop ソース配下のコンポーザブルが自身の Backdrop をブラー参照して
+            // RenderNode 循環参照クラッシュを起こすのを防ぐ
+            LocalHycoChromeBlur provides null
         ) {
             Box(
                 modifier = Modifier
