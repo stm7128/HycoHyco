@@ -196,6 +196,7 @@ internal fun SettingsSearchNavigationEffect(
     val latestContext by rememberUpdatedState(availabilityContext)
     val latestState by rememberUpdatedState(uiState)
     val latestHasCompetingOverlay by rememberUpdatedState(hasCompetingOverlay)
+    val latestScrollState by rememberUpdatedState(scrollState)
 
     LaunchedEffect(hasCompetingOverlay) {
         if (hasCompetingOverlay) {
@@ -224,10 +225,10 @@ internal fun SettingsSearchNavigationEffect(
                 resolveValidAnchorSnapshot(target, latestContext, anchorRegistry, expectedToken)
             },
             resolveContainerHeightPx = anchorRegistry::resolveContainerHeightPx,
-            getMaxScrollPx = { scrollState.maxValue },
-            getScrollValuePx = { scrollState.value },
-            getViewportSizePx = { scrollState.viewportSize },
-            animateScrollTo = { targetPx -> scrollState.animateScrollTo(targetPx) },
+            getMaxScrollPx = { latestScrollState.maxValue },
+            getScrollValuePx = { latestScrollState.value },
+            getViewportSizePx = { latestScrollState.viewportSize },
+            animateScrollTo = { targetPx -> latestScrollState.animateScrollTo(targetPx) },
             onArrived = stateHolder::onScrollArrived,
             onCancelled = stateHolder::onScrollCancelled,
         )
