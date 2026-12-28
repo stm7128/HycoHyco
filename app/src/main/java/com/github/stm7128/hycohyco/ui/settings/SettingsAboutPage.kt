@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.github.stm7128.hycohyco.R
 import com.github.stm7128.hycohyco.domain.model.ThemeSettings
 import com.github.stm7128.hycohyco.ui.designsystem.HycoTheme
+import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHeroBrandTitle
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoHeroEffectBackground
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIcon
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoIconButton
@@ -50,8 +51,10 @@ import com.github.stm7128.hycohyco.ui.designsystem.icons.HycoIcons
 import com.github.stm7128.hycohyco.ui.settings.search.SettingsAnchorRegistry
 import com.github.stm7128.hycohyco.ui.settings.search.settingsSearchContainer
 
-private val ABOUT_HERO_HEIGHT = 248.dp
+internal val ABOUT_HEADER_HEIGHT = 56.dp
+private val ABOUT_HERO_HEIGHT = 276.dp
 private val ABOUT_ICON_BG_COLOR = Color(0xFF0F172A)
+private const val ABOUT_HERO_VISIBLE_PROGRESS_LIMIT = 0.99f
 
 /**
  * AGSL 動くグラデーション背景＋スクロール連動スティッキーヒーローを備えた「このアプリについて」画面。
@@ -84,59 +87,58 @@ internal fun SettingsAboutPage(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // スティッキーヒーロー背景（スクロールに応じてフェード＆縮小）
-        Box(
+        // 画面全面のダイナミックバックグラウンド（スクロールに応じてフェードアウト、完全不可視時は駆動停止）
+        HycoHeroEffectBackground(
+            isAnimating = scrollProgress < ABOUT_HERO_VISIBLE_PROGRESS_LIMIT,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = (1f - scrollProgress).coerceIn(0f, 1f)
+                },
+        )
+
+        // スティッキーヒーロー（スクロールに応じてフェード＆わずかに縮小）
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ABOUT_HERO_HEIGHT + 56.dp)
+                .height(ABOUT_HERO_HEIGHT)
+                .statusBarsPadding()
+                .padding(top = 44.dp)
                 .graphicsLayer {
                     val scale = 1f - 0.05f * scrollProgress
                     scaleX = scale
                     scaleY = scale
-                    alpha = (1f - scrollProgress * 0.9f).coerceIn(0f, 1f)
+                    alpha = (1f - scrollProgress * 1.25f).coerceIn(0f, 1f)
                 },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            HycoHeroEffectBackground(modifier = Modifier.fillMaxSize())
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(top = 40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .size(88.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ABOUT_ICON_BG_COLOR),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(88.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(ABOUT_ICON_BG_COLOR),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                        contentDescription = "HycoHyco",
-                        modifier = Modifier.size(110.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                HycoText(
-                    text = "HycoHyco",
-                    style = HycoTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = HycoTheme.colors.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val versionLabel = if (versionCode > 0L) {
-                    "v${diagnosticInfo.appVersion} ($versionCode)"
-                } else {
-                    "v${diagnosticInfo.appVersion}"
-                }
-                HycoText(
-                    text = versionLabel,
-                    style = HycoTheme.typography.bodySmall,
-                    color = HycoTheme.colors.onSurfaceVariant,
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                    contentDescription = "HycoHyco",
+                    modifier = Modifier.size(110.dp),
                 )
             }
+            Spacer(modifier = Modifier.height(16.dp))
+            HycoHeroBrandTitle(text = "HycoHyco")
+            Spacer(modifier = Modifier.height(6.dp))
+            val versionLabel = if (versionCode > 0L) {
+                "v${diagnosticInfo.appVersion} ($versionCode)"
+            } else {
+                "v${diagnosticInfo.appVersion}"
+            }
+            HycoText(
+                text = versionLabel,
+                style = HycoTheme.typography.bodySmall,
+                color = HycoTheme.colors.onSurfaceVariant,
+            )
         }
 
         // 本文スクロール領域（既存の SettingsSearchNavigationEffect と共通の ScrollState を使用）
@@ -182,7 +184,7 @@ internal fun SettingsAboutPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .height(56.dp)
+                    .height(ABOUT_HEADER_HEIGHT)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

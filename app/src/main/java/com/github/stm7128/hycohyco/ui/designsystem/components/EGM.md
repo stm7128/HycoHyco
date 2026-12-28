@@ -5,7 +5,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 
 ## Interface
 - `[HycoOverlayHost.kt:HycoOverlayHost]`, `[HycoOverlayHost.kt:HycoAnimatedOverlaySlot]` - Activity 単一ウィンドウ最前面にルート `MiuixScaffold` の `popupHost` を占有するオーバーレイ統合ホスト・閉鎖待ちスロット・`hasActiveOverlay` 追跡（およびシート内階層判定用 `LocalInOverlaySheet`）。
-- `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲し、`isChromeOccluded` に連動して API 33+ ブラー用 `LayerBackdrop` を供給）。
+- `[HycoScaffold.kt:HycoScaffold]` - 配下画面向け Scaffold ラッパー（HyperOS 時は `popupHost = {}` でルート `HycoOverlayHost` へ委譲し、`isChromeOccluded` に連動して API 33+ ブラー用 `LayerBackdrop` をトップ／ボトムバーへ供給しつつ、`.hycoBackdropSource` 配下の `content` では `LocalHycoChromeBlur provides null` で上書きしてネストした `HycoTopBar` の RenderNode 自己参照ブラークラッシュを防ぐ）。
 - `[HycoBlur.kt:HycoChromeBlurMode]`, `[HycoBlur.kt:resolveChromeBlurMode]`, `[HycoBlurApi33.kt:HycoBlurApi33]` - `@RequiresApi(33)` 隔離ヘルパー経由の `miuix-blur` 制御（`rememberLayerBackdrop` 内で `drawRect(backgroundColor)` による不透明背景記録）・API 26〜32 半透明フォールバック・遮蔽時不透明制御。
 - `[HycoSheet.kt:HycoModalBottomSheet]` - 常駐 `visible` 契約のデュアルテーマ共通モーダルボトムシート（Miuix `BottomSheetDefaults` 準拠配色、M3 通常シート時は `rememberBottomSheetState` + `SheetValue.Hidden` で `sheetState.hide()` 完了まで閉鎖アニメを維持、`title` / `startAction` / `endAction` / 既定閉じるボタン / ドラッグ・保存中の `allowDismiss` 制御、IME/ナビゲーションバー対応、`LocalInOverlaySheet` 提供、`allowPartialExpand = true` 時は HyperOS・M3 ともに共通の自由高さシートを使用）。
 - `[HycoTwoStageSheet.kt:HyperOsTwoStageBottomSheet]`, `[HycoMaterialTwoStageSheet.kt:MaterialTwoStageBottomSheet]`, `[HycoTwoStageSheet.kt:TwoStageSheetBody]`, `[HycoTwoStageSheetState.kt:TwoStageSheetController]`, `[HycoSheetHeader.kt:TwoStageSheetHeader]`, `[HycoSheetHeader.kt:SheetTitleBarRow]`, `[HycoSheetHeightMath.kt]` - HyperOS 時は `MiuixPopupUtils.DialogLayout`、Material You 時はシステムバー外観同期＆ `FLAG_DIM_BEHIND` 解除済みフルスクリーン `Dialog` + `MutableTransitionState` 閉鎖アニメ経由で共通 `TwoStageSheetBody`（M3 時最大幅 `SheetMaxWidth`・横切り欠き配慮・48dp ハンドル・`PredictiveBackHandler` 対応）を描画する。
@@ -28,7 +28,7 @@ HyperOS（Miuix `0.9.4`）および Material You（Material 3）の双方に対�
 - `[HycoIcon.kt:HycoIcon]` / `[HycoIconButton.kt:HycoIconButton]` - `LocalContentColor`・Miuix `LocalContentColor` 同期付きのデュアルテーマ共通アイコンおよびアイコンボタン。
 - `[HycoDivider.kt:HycoHorizontalDivider]`, `[HycoDivider.kt:HycoVerticalDivider]` - デュアルテーマ共通水平／垂直区切り線。
 - `[HycoSurface.kt:HycoSurface]` - クリック／非クリック両対応のデュアルテーマ共通サーフェス（背景色に応じた前景色と両 `LocalContentColor` の同期提供）。
-- `[HycoHeroEffectBackground.kt:HycoHeroEffectBackground]`, `[HycoHeroEffectShaderApi33.kt:HycoHeroEffectShaderApi33]` - Miuix 公式デモ（Apache-2.0）のヒーロー背景演出思想に着想を得た独自 AGSL 動くグラデーション背景（`@RequiresApi(33)` 隔離・API 26〜32 および動きの軽減時は静止 `Brush` フォールバック・AMOLED ダーク時は純黒へフェード）。
+- `[HycoHeroEffectBackground.kt:HycoHeroEffectBackground]`, `[HycoHeroEffectBackground.kt:HycoHeroBrandTitle]`, `[HycoHeroEffectBackground.kt:rememberHycoReducedMotion]`, `[HycoHeroEffectShaderApi33.kt:HycoHeroEffectShaderApi33]` - Miuix 公式デモ `OS3_BG_FRAG`（Apache-2.0、改変通知付き）由来の AGSL 動的グラデーション背景（`@RequiresApi(33)` 隔離、`repeatOnLifecycle(RESUMED)` かつ `isAnimating` 時のみ駆動、`RuntimeShader` 例外保護と API 26〜32／動きの軽減時の静止 `Brush` フォールバック、`ON_RESUME` での動きの軽減再評価、AMOLED ダーク時の純黒下部フェード）と、HyperOS グラデーション文字／M3 見出し切替のブランドタイトル。
 
 ## Invariants
 - すべての共通コンテナ／操作部品は `LocalAppThemeMode.current`（`AppThemeMode.HYPER_OS` vs `AppThemeMode.MATERIAL_YOU`）で分岐し、`LocalContentColor` と Miuix `LocalContentColor` の双方を提供してコントラスト欠落を防ぐ。
