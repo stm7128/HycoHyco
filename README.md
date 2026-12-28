@@ -209,4 +209,8 @@ Temurin JDK 27 と Android SDK（`compileSdk = 37.1` / `minSdk = 26` / `targetSd
 
 本ソフトウェアは個人開発の非公式サードパーティ製クライアントであり、株式会社ドワンゴおよび「ニコニコ動画」公式サービスとは一切関係ありません。仕様変更等により一部または全部の機能が動作しなくなる場合があり、利用・再配布はすべて自己責任でお願いします。
 
+### クレジット・帰属表記
+
+- **動的背景シェーダー（このアプリについて画面）**: `HycoHeroEffectShaderApi33.kt` / `HycoHeroEffectBackground.kt` は、[compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) 公式デモの動的背景シェーダー（`OS3_BG_FRAG` / `BgEffectConfig` / `BgEffectPainter`、[Apache License 2.0](LICENSE)）を引用・改変（デュアルテーマフォールバック、AMOLED 下部フェード、ライフサイクル／表示状態連動停止、`RuntimeShader` 例外保護を追加）して利用しています。
+
 ライセンス: [Apache License 2.0](LICENSE)

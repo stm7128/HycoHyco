@@ -8,8 +8,8 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 ## Interface
 - `[NicoPlaybackTransitionGuard.kt:NicoPlaybackTransitionGuard]` - 単一 `ExoPlayer` 上での動画切替 `Transitioning` 状態機械（`transitionToken` 厳密一致・再生意図予約・外部停止ハンドラ登録・`Player.Listener` 委譲生成・再生／一時停止／シーク／終了／ループ／エラー通知・切替先スナップショット生成）。
 - `[NicoPlaybackSourceBuilder.kt:NicoPlaybackSourceBuilder]` - Domand HLS 再生用の `HlsMediaSource` ビルダー。
-- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`、`durationMs`、`attachExternalStopHandler`、`detachExternalStopHandler`、`beginTransition`、`abortTransition`、`resolvePipControlState`、`prepareAndPlay(..., transitionToken): Boolean` 等）。
-- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`、`sleepTimerManager: SleepTimerManager?`、`sessionControlDelegate`、`release()` 等）。
+- `[PlaybackEngine.kt:PlaybackEngine]` - ViewModel・UI ヘルパー向けの最小再生エンジンインターフェース（`ExternalStopSnapshot`、`isTransitioning`、`durationMs`、`attachExternalStopHandler`、`detachExternalStopHandler`、`beginTransition`、`abortTransition`、`resolvePipControlState`、`prepareAndPlay(..., transitionToken): Boolean`、`setVolume(volume: Float)` 等）。
+- `[NicoPlaybackManager.kt:NicoPlaybackManager]` - `PlaybackEngine` 実装の中核プレイヤーコントローラ（`exoPlayer: ExoPlayer`、`sleepTimerManager: SleepTimerManager?`、`sessionControlDelegate`、`setVolume(volume: Float)`、`release()` 等）。`release()` / `stopInternal()` 時にスリープタイマー解除と音量 `1.0f` 復元を行う。
 - `[NicoPlaybackSessionControlDelegate.kt:NicoPlaybackSessionControlDelegate]` - `NicoPlaybackManager` の切替ガードと停止処理を MediaSession 経路 (`PlaybackSessionControlDelegate`) へ公開する委譲実装。
 - `[PlaybackStatsPlaybackBridge.kt:PlaybackStatsPlaybackBridge]` - `NicoPlaybackManager` の再生イベントを `PlaybackStatsRecorder` へ橋渡しし、確定した動画 ID と同一動画の再試行・再準備時のセッション維持を判定する。
 - `[PlaybackSnapshotStore.kt:PlaybackSnapshotStore]` - `StateFlow<PlaybackSnapshot>` を公開し、`Player.Listener.onEvents` 等から得た再生状態・メタデータスナップショットを重複排除して配信するストア。
@@ -18,7 +18,7 @@ Media3 `ExoPlayer` 上で動作する動画再生サブシステム。Domand HLS
 - `[PlaybackCommandPolicies.kt:executeWidgetActionWithSession]` - `WidgetCommandResult`、`resolveWidgetCommandOutcome`、`resolvePlaybackToggleAction`、`resolveSeekTargetMs`、`startHycoPlaybackServiceSafely`、および `Transitioning` 中（`mediaItemCount == 0` 含む）ウィジェット操作判定を集約したポリシーモジュール。
 - `[LocalMediaSourceFactory.kt:LocalMediaSourceFactory]` - オフライン保存された HLS / 動画・音声ファイルから、存在・非空検証のうえ `mediaId` 付き `MediaSource` を構築する内部ヘルパー。
 - `[SleepTimerManager.kt:SleepTimerMode]` - タイマー種別列挙型（`OFF`, `MIN_15`, `MIN_30`, `MIN_45`, `MIN_60`, `CUSTOM`, `END_OF_VIDEO`）。
-- `[SleepTimerManager.kt:SleepTimerManager]` - `currentMode: StateFlow<SleepTimerMode>`、`remainingSeconds: StateFlow<Int?>`、`setTimer(mode)`、`setCustomMinutes(minutes)`、`extendMinutes(deltaMinutes)`、`onVideoEnded()`、`onRepeatCycleEnded()`、`consumePendingVideoEndStop()`、`clearPendingVideoEndStop()`、`cancelTimer()` を公開し、終了直前 10 秒の線形音量フェードアウトと全終了/解除経路での音量 `1.0f` 復元を担うスリープタイマー管理クラス。
+- `[SleepTimerManager.kt:SleepTimerManager]` - `currentMode: StateFlow<SleepTimerMode>`、`remainingSeconds: StateFlow<Int?>`、`setTimer(mode)`、`setCustomMinutes(minutes)`、`extendMinutes(deltaMinutes)`（プリセット延長時は `CUSTOM` モードへ遷移）、`onVideoEnded()`、`onRepeatCycleEnded()`、`consumePendingVideoEndStop()`、`clearPendingVideoEndStop()`、`cancelTimer()` を公開し、単調時計（`SystemClock.elapsedRealtime()`）ベースの残秒算出、終了直前 10 秒の線形音量フェードアウト、および全終了/解除経路での音量 `1.0f` 復元を担うスリープタイマー管理クラス。
 - [danmaku](./danmaku/EGM.md) - 仮想キャンバス弾幕レイアウトエンジンとゼロアロケーション Compose `Canvas` 描画器。
 - [gesture](./gesture/EGM.md) - タッチジェスチャー重ね合わせコンテナ（`PlayerGestureBox`）と HUD フィードバック（`PlayerGestureHud`）。
 - [model](./model/EGM.md) - `PlaybackState` シールドインターフェースと状態参照拡張。

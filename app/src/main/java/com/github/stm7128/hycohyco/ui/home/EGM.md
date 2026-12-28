@@ -7,7 +7,7 @@ Implements the main Home screen of HycoHyco, presenting five video discovery fee
 - `[HomeViewModel.kt:HomeRankingUiState]` - Sealed UI state (`Loading`, `Success`, `Error`) for the genre ranking tab.
 - `[HomeTabsUiState.kt:HomeTabsUiState]`, `[HomeTabsUiState.kt:resolveHomeTabLayoutTransition]`, `[HomeTabsUiState.kt:observeHomeTabLayoutInternal]` - ホーム上部タブの表示対象列・選択中 ID・配置準備状態をまとめる UI 状態と、設定監視・初回確定/変更遷移・フィード起動制御拡張。
 - `[HomeSessionOperations.kt]` - `AccountSessionTracker` によるセッション監視・切替時フィードリセット・フォロータイムライン詳細補完（`enrichFollowFeedInternal`）拡張。
-- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `tabsUiState`, `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `retryTabLayoutObservation`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`（注入可能な `scope` 統一）。
+- `[HomeViewModel.kt:HomeViewModel]` - ViewModel exposing `tabsUiState`, `homeMode`, `selectedGenre`, `selectedTerm`, `uiState`, `isRankingRefreshing`, `isUserLoggedIn`, `recommendFeed`, `isRecommendLoading`, `recommendError`, `followFeed`, `isFollowLoading`, `followError`, `shortsFeed`, `isShortsLoading`, `shortsError`, `tagWatchUiState`, and actions `selectHomeMode`, `selectGenre`, `selectTerm`, `refresh`, `retryTabLayoutObservation`, `loadRecommendFeed`, `loadShortsFeed`, `loadFollowFeed`, plus tag watch operations (`selectWatchTag`, `selectTagWatchSort`, `refreshTagWatch`, `loadNextTagWatchPage`, `addWatchedTag`, `removeWatchedTag`, `moveWatchedTag`, `clearTagWatchFeedback`)（注入可能な `scope` 統一・必須 `watchedTagPreferences` 注入対応）。
 - `[HomeTabBar.kt:HomeTabBar]`, `[HomeTabBar.kt:HomeScreenTags]` - 表示タブ数に応じたタブ列表示（1件時は省略）およびタブ配置読込エラー時の再試行バナー。
 - `[HomeRankingContent.kt:HomeRankingContent]` - 人気ランキングヘッダー・動画 ID 直接指定・ジャンル/期間選択・ランキング一覧コンポーザブル。
 - `[HomeScreen.kt:HomeScreen]` - Root home composable resolving tab bar and feed content from `tabsUiState`.
@@ -15,7 +15,7 @@ Implements the main Home screen of HycoHyco, presenting five video discovery fee
 - `[HomeFollowFeedView.kt:HomeFollowFeedView]` - Logged-in follow timeline feed (or login prompt when unauthenticated).
 - `[HomeFollowFeedView.kt:HomeRefreshButton]` - `internal` shared header refresh button displaying a spinner during loading.
 - `[HomeShortsFeedView.kt:HomeShortsFeedView]` - 2-column 9:16 vertical grid feed for recommended Nico Shorts（`HomeShortGridCard` に長押し＋右上丸ケバブボタン `⋮` を搭載し、再生数バッジを左上に配置）.
-- `[HomeTagWatchOperations.kt]` / `[HomeTagWatchView.kt]` / `[HomeTagWatchManageSheet.kt]` - タグウォッチタブの状態管理・既存タグ検索 API（`SearchTarget.TAG_EXACT`）再利用・無限スクロール・追加/上下並び替え/削除管理シート。
+- `[HomeTagWatchOperations.kt]` / `[HomeTagWatchView.kt]` / `[HomeTagWatchManageSheet.kt]` - タグウォッチタブの状態管理・既存タグ検索 API（`SearchTarget.TAG_EXACT`）再利用・無限スクロール（切替時の `videos` / `hasMore` / `tagWatchOffset` クリア＆初回 `.distinctBy { it.contentId }`）・`combine` による `watchedTags` / `sortOption` 購読一本化・DataStore 書込例外捕捉（`CancellationException` 再送出＋フィードバック通知）・追加/上下並び替え/削除管理シート。
 - Subdirectories: None.
 
 ## Invariants
@@ -31,6 +31,7 @@ Implements the main Home screen of HycoHyco, presenting five video discovery fee
 - `[HomeViewModel.kt:HomeViewModel]` - `themeRepository?.themeSettings` の `homeTabLayout` 変更を継続監視し、`sessionTracker.state` と協調してセッション切替時は非表示分を含め `recommendFeed` / おすすめタグ / `followFeed` / `shortsFeed` と進行中 Job を即座にクリアしてから必要に応じ再取得する（ランキングのジャンル・期間条件は保持し、推奨取得に失敗しても旧アカウントの結果を残さない）。
 - `[HomeViewModel.kt:HomeViewModel]` - Executes network requests via `videoRepository` (`getHomeRecommendFeed`, `getRecommendedShorts`, `getGenreRanking`, `getVideoSummaries` with `SessionRequestGuard`) and `cloudLibraryRepository` (`getFollowFeed`).
 - `[HomeViewModel.kt:HomeViewModel.videoSummaryCache]` - Populates an in-memory `[BoundedSummaryCache]` (`maxEntries = 500` LRU, cleared on session switch), mutates `MutableStateFlow` states, and writes logs via `[SafeLog.kt:safeLogD]` / `[SafeLog.kt:safeLogE]`.
+- `[HomeViewModel.kt:HomeViewModel]` - `watchedTagPreferences` の `watchedTags` / `sortOption` を `combine` で一本化購読し、タグ切替・並び替え切替時の再取得と追加／削除／並び替え／並び順保存を行う（書込例外は `CancellationException` を再送出した上でフィードバック表示へ変換）。
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`

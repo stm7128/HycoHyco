@@ -15,7 +15,7 @@
 
 ## 変更時に利用先まで確認すること
 
-- **プロセス起動**でクラッシュ診断の初期化、ウィジェットの再生状態監視、中断ダウンロードの復旧、弾幕互換フォントの非同期初期化が始まる。画面を開く前にも処理が走る。
+- **プロセス起動**でクラッシュ診断の初期化、ウィジェットの再生状態監視、中断ダウンロードの復旧、弾幕互換フォントの非同期初期化（`DanmakuFontRegistry.initializeAsync`）・一時ファイル清掃（`cleanupTempFiles`）、および SAF 自動バックアップのスケジュール整合（`WorkManagerAutoBackupScheduler.syncSchedule`）が始まる。画面を開く前にも処理が走る。
 - **再生**では通常動画とショートが同じプレイヤーを使う。Surface の接続先、スリープタイマー、メディア通知、PiP、ウィジェット、終了時の再生位置保存を一緒に確認する。
 - **ネットワークと認証**では HTTP クライアントや動画情報のキャッシュを共有する。ログイン用 WebView はセッション取得後に破棄し、アカウント切替時には送信前と応答の反映前に世代を確認する。
 - **端末への保存**では設定と認証情報の DataStore、ライブラリの SQLite、ダウンロード本体、バックアップの範囲が異なる。削除、移行、復元時には DB とファイルの両方、画面キャッシュと変更通知を確認する。
@@ -35,7 +35,7 @@
 
 - 共有 Ktor / OkHttp クライアントによるニコニコ Web API・Domand HLS・GitHub Releases API 通信。
 - Preferences DataStore（設定・認証情報・NG・テーマ）、SQLite DB（ライブラリ・視聴統計・同期状態・ダウンロード記録）、`noBackupFilesDir/crash_diagnostics/`、`cacheDir/updates/`、およびアプリ専用ストレージ上のオフラインメディアへの永続化。
-- フォアグラウンド `HycoPlaybackService`、`OfflineDownloadService`、WorkManager 定期同期ジョブ（`hyco_watch_history_periodic_sync`）、および Glance ウィジェット状態の更新。
+- フォアグラウンド `HycoPlaybackService`、`OfflineDownloadService`、WorkManager 定期同期ジョブ（`hyco_watch_history_periodic_sync`）、WorkManager 定期自動バックアップジョブ（`hyco_auto_backup_periodic`・SAF 保存先への JSON 書き出し）、および Glance ウィジェット状態の更新。
 
 ## System Verification
 
