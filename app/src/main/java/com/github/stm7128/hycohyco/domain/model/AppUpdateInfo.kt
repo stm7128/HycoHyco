@@ -87,6 +87,15 @@ data class AppReleaseInfo(
 )
 
 /**
+ * GitHub Releases 一覧 API の 1 ページ分の取得結果。
+ */
+data class AppReleasePage(
+    val releases: List<AppReleaseInfo>,
+    val page: Int,
+    val hasNextPage: Boolean,
+)
+
+/**
  * 起動時自動アップデート確認の実行間隔プリセット
  */
 enum class AppUpdateCheckInterval(

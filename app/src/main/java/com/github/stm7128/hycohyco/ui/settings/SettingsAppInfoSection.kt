@@ -129,6 +129,7 @@ fun SettingsAppInfoSection(
     SettingsChangelogSheetHost(
         visible = isChangelogVisible,
         appUpdateRepository = appUpdateRepository,
+        currentVersion = diagnosticInfo.appVersion,
         overlayTag = changelogOverlayTag,
         onDismissRequest = { isChangelogVisible = false },
         onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },

@@ -30,3 +30,12 @@ data class GitHubReleaseDto(
     val publishedAt: String = "",
     val assets: List<GitHubReleaseAssetDto> = emptyList(),
 )
+
+/**
+ * GitHub Releases 一覧 API のページング応答 DTO
+ */
+data class GitHubReleasePageDto(
+    val releases: List<GitHubReleaseDto>,
+    val page: Int,
+    val hasNextPage: Boolean,
+)

@@ -4,6 +4,7 @@ import com.github.stm7128.hycohyco.data.api.GitHubReleaseApiClient
 import com.github.stm7128.hycohyco.data.api.parseHttpsUrl
 import com.github.stm7128.hycohyco.data.model.GitHubReleaseDto
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
+import com.github.stm7128.hycohyco.domain.model.AppReleasePage
 import com.github.stm7128.hycohyco.domain.model.AppUpdatePolicy
 import com.github.stm7128.hycohyco.domain.model.ReleaseNotesParser
 import com.github.stm7128.hycohyco.domain.model.SemanticVersion
@@ -85,5 +86,14 @@ class AppUpdateRepositoryImpl(
     override suspend fun fetchRecentReleases(limit: Int): Result<List<AppReleaseInfo>> =
         apiClient.fetchRecentReleases(limit).map { dtos ->
             GitHubReleaseMapper.toDomainList(dtos)
+        }
+
+    override suspend fun fetchReleasesPage(page: Int, perPage: Int): Result<AppReleasePage> =
+        apiClient.fetchReleasesPage(page = page, perPage = perPage).map { pageDto ->
+            AppReleasePage(
+                releases = GitHubReleaseMapper.toDomainList(pageDto.releases),
+                page = pageDto.page,
+                hasNextPage = pageDto.hasNextPage,
+            )
         }
 }

@@ -6,7 +6,7 @@
 ## Interface
 - `[AuthRepositoryImpl.kt:AuthRepositoryImpl]`: `AuthRepository` 実装。`userSession`, `importSessionCookie()`, `refreshProfile()`, `logout()` を提供し、`AccountSessionTracker` と連携してログイン／ログアウト境界の世代を進める。
 - `[SessionCookieInput.kt:normalizeSessionCookie]`: 手動入力 `user_session` Cookie 文字列の制御文字・区切り・無効値検証・正規化純粋関数。
-- `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` 変換を行う。
+- `[AppUpdateRepositoryImpl.kt:AppUpdateRepositoryImpl]`, `[AppUpdateRepositoryImpl.kt:GitHubReleaseMapper]`: `AppUpdateRepository` 実装。`draft`/`prerelease` 除外、許可 GitHub Release URL 検証、`.apk` アセット解決、`AppReleaseInfo` / `AppReleasePage`（API 側の `hasNextPage` 保持）変換を行う。
 - `[CloudLibraryRepositoryImpl.kt:CloudLibraryRepositoryImpl]`: `CloudLibraryRepository` 実装。あとで見る・マイリスト・シリーズ (`getVideoCollection`)・フォロー新着・投稿者情報/動画/ショート/シリーズ/フォロー関係・ユーザー検索・クラウド各種履歴 CRUD を提供する。
 - `[CloudCollectionReader.kt:CloudCollectionReader]`: 入口別（`WatchLater`, `Mylist(OWNED/PUBLIC/UNKNOWN_OWNER)`, `Series`）の認証境界・経路固定（`UNKNOWN_OWNER` での初回 `404` かつ `[OwnedMylistListVerifier.kt:fetchOwnedMylistsVerified]` による所有一覧完全性検証・対象不在確定時のみ `v2` 切替）・所有公開フラグ補完を統括する。
 - `[OwnedMylistListVerifier.kt:fetchOwnedMylistsVerified]`: 所有マイリスト一覧の全ページ完全性（総数既知・不変・不正 ID なし・重複なし・早期終了なし・終端件数一致）を検証し、429/401/5xx 等の失敗理由を呼び出し元へそのまま返す。

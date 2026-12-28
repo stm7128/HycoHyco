@@ -1,6 +1,7 @@
 package com.github.stm7128.hycohyco.ui.common
 
 import com.github.stm7128.hycohyco.domain.model.AppReleaseInfo
+import com.github.stm7128.hycohyco.domain.model.AppReleasePage
 import com.github.stm7128.hycohyco.domain.model.ParsedReleaseNotes
 import com.github.stm7128.hycohyco.domain.repository.AppUpdateRepository
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,11 @@ class AppUpdateTimelineTest {
         override suspend fun fetchRecentReleases(limit: Int): Result<List<AppReleaseInfo>> {
             lastRequestedLimit = limit
             return recentHandler(limit)
+        }
+
+        override suspend fun fetchReleasesPage(page: Int, perPage: Int): Result<AppReleasePage> {
+            lastRequestedLimit = perPage
+            return recentHandler(perPage).map { AppReleasePage(it, page, hasNextPage = false) }
         }
     }
 
