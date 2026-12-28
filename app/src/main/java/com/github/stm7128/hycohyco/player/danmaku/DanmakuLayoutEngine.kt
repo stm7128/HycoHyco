@@ -16,7 +16,7 @@ object DanmakuLayoutEngine {
     /** 公式 `i_` 準拠の改行分割正規表現（CRLF / CR / LF） */
     private val LINE_BREAK_REGEX = Regex("\\r\\n|\\r|\\n")
 
-    /** 公式 `nvpc_next` の `s1` レイヤー別の占有リスト保持（`EASY` / `MAIN` / `OWNER` 独立） */
+    /** 公式 `data.comment.layers` 準拠のレイヤー別占有リスト保持（`OWNER` 背面 / `MAIN`・`EASY` 前面の 2 レイヤー） */
     private class ForkOccupancies {
         val naka = mutableListOf<DanmakuCollisionPlacer.NakaOccupancy>()
         val ue = mutableListOf<DanmakuCollisionPlacer.FixedOccupancy>()
@@ -38,8 +38,8 @@ object DanmakuLayoutEngine {
 
     /**
      * 生のコメントリストから、衝突回避連続 Y 配置および表示設定（文字倍率・速度倍率・表示領域）を適用した描画アイテム一覧を生成する。
-     * `isInvisible` のコメントは除外し、`vposMs` / `no` 昇順で `CommentFork` 別に独立配置した後に
-     * `startMs` / レイヤー順（`EASY` → `MAIN` → `OWNER`） / `no` 昇順で整列する。
+     * `isInvisible` のコメントは除外し、`vposMs` / `no` 昇順で 2 レイヤー（`OWNER` 背面 / `MAIN`・`EASY` 前面）別に独立配置した後に
+     * `startMs` / レイヤー順（`OWNER` 背面 → `MAIN`/`EASY` 前面） / `no` 昇順で整列する。
      */
     fun buildRenderItems(
         comments: List<CommentItem>,

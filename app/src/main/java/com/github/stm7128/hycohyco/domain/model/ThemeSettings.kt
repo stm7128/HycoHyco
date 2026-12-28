@@ -35,7 +35,7 @@ enum class DarkThemeConfig {
  * @property isBlurEnabled HyperOS モード時にトップ・ボトムバーへ API 33+ すりガラス効果を適用するか
  * @property isFirstLaunchCompleted 初回セットアップ（テーマ選択）が完了しているか
  * @property defaultHomeMode 起動時に最初に表示するホームタブ
- * @property homeTabOrder ホーム上部タブの並び順（非表示を含む全4タブ）
+ * @property homeTabOrder ホーム上部タブの並び順（非表示を含む全5タブ）
  * @property hiddenHomeTabs 非表示に設定されたホーム上部タブの集合
  */
 data class ThemeSettings(

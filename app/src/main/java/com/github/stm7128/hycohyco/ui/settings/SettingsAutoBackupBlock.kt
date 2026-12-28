@@ -78,9 +78,13 @@ internal fun SettingsAutoBackupBlock(
                     val oldTreeUri = preferences.settings.first().treeUri
                     preferences.setFolder(newTreeUri, displayName)
                     if (oldTreeUri.isNotBlank() && oldTreeUri != newTreeUri) {
-                        runCatching {
+                        try {
                             context.contentResolver.releasePersistableUriPermission(Uri.parse(oldTreeUri), flags)
-                        }.getOrNull()
+                        } catch (_: SecurityException) {
+                            // 既に失効・解放済みの場合は無視する
+                        } catch (_: IllegalArgumentException) {
+                            // 不正な旧 URI の場合は無視する
+                        }
                     }
                     scheduler.syncSchedule(preferences.settings.first())
                     Toast.makeText(context, "保存先を「$displayName」に設定しました", Toast.LENGTH_SHORT).show()

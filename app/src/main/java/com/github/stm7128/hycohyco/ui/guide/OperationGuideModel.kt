@@ -58,7 +58,7 @@ fun buildGuideItemSpecs(
         GuideItemSpec(
             id = GuideItemId.HOME_TABS,
             title = "ホームを自分好みにする",
-            summary = "上部4タブの並び順と表示・非表示を自由に編集できます。",
+            summary = "上部5タブの並び順と表示・非表示を自由に編集できます。",
             steps = listOf(
                 "「$settingsPrefix ＞ ホーム画面設定 ＞ ホームのタブを編集」を開きます。",
                 "各行のハンドルをドラッグするか「上へ」「下へ」ボタンで並び替えます。",
