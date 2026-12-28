@@ -41,8 +41,9 @@ import com.github.stm7128.hycohyco.ui.designsystem.components.HycoProgressIndica
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import com.github.stm7128.hycohyco.ui.designsystem.components.HycoText
-
-private const val DANMAKU_RESYNC_THRESHOLD_MS = 300L
+import com.github.stm7128.hycohyco.ui.player.DanmakuClockState
+import com.github.stm7128.hycohyco.ui.player.danmakuPositionMs
+import com.github.stm7128.hycohyco.ui.player.stepDanmakuClock
 
 /**
  * ニコニコショート 全画面縦スワイプ (VerticalPager) 視聴画面
@@ -79,26 +80,25 @@ fun ShortsPagerScreen(
     }
 
     var animPositionMs by remember { mutableLongStateOf(0L) }
-    val currentPosState by rememberUpdatedState(playbackState.currentPositionMs)
     val isPlaying = playbackState.isPlaying
-    val positionProvider = { if (isPlaying) animPositionMs else currentPosState }
+    val positionProvider = { danmakuPositionMs(playbackState, animPositionMs) }
     LaunchedEffect(isPlaying, uiState.currentIndex) {
-        if (isPlaying) {
-            var basePos = currentPosState
-            var baseTime = SystemClock.uptimeMillis()
-            animPositionMs = basePos
-            while (isActive) {
-                withFrameMillis {
-                    val cur = currentPosState
-                    val expected = basePos + (SystemClock.uptimeMillis() - baseTime)
-                    if (kotlin.math.abs(cur - expected) > DANMAKU_RESYNC_THRESHOLD_MS) {
-                        basePos = cur
-                        baseTime = SystemClock.uptimeMillis()
-                        animPositionMs = cur
-                    } else {
-                        animPositionMs = expected
-                    }
-                }
+        if (!isPlaying) return@LaunchedEffect
+        var clock = DanmakuClockState(
+            basePlayerPosMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+            baseUptimeMs = SystemClock.uptimeMillis(),
+            lastSpeed = exoPlayer.playbackParameters.speed.takeIf { it > 0f } ?: 1.0f,
+        )
+        animPositionMs = clock.positionMs
+        while (isActive) {
+            withFrameMillis {
+                clock = stepDanmakuClock(
+                    clock,
+                    exoPlayer.currentPosition.coerceAtLeast(0L),
+                    SystemClock.uptimeMillis(),
+                    exoPlayer.playbackParameters.speed,
+                )
+                animPositionMs = clock.positionMs
             }
         }
     }

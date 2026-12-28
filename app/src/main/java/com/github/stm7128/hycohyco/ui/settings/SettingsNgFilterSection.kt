@@ -51,8 +51,15 @@ fun SettingsNgFilterSection(
         }
     }
 
-    val scoreLevelIndex = NG_SCORE_LEVELS.indexOfFirst { it.first == ngConfig.minScoreThreshold }
-        .let { if (it >= 0) it else NG_SCORE_LEVELS.lastIndex }
+    val presetIndex = NG_SCORE_LEVELS.indexOfFirst { it.first == ngConfig.minScoreThreshold }
+    val scoreLevels = remember(ngConfig.minScoreThreshold, presetIndex) {
+        if (presetIndex >= 0) {
+            NG_SCORE_LEVELS
+        } else {
+            listOf(ngConfig.minScoreThreshold to "カスタム (${ngConfig.minScoreThreshold})") + NG_SCORE_LEVELS
+        }
+    }
+    val scoreLevelIndex = if (presetIndex >= 0) presetIndex else 0
 
     HycoPreferenceSection(
         title = SettingsCatalog.titleOf(SettingsCategoryId.NG_FILTER),
@@ -73,10 +80,10 @@ fun SettingsNgFilterSection(
         HycoDropdownPreference(
             title = SettingsCatalog.titleOf(SettingId.NG_SCORE_LEVEL),
             summary = "指定スコア未満の低評価コメントを自動非表示にします",
-            items = NG_SCORE_LEVELS.map { it.second },
+            items = scoreLevels.map { it.second },
             selectedIndex = scoreLevelIndex,
             onSelectedIndexChange = { index ->
-                NG_SCORE_LEVELS.getOrNull(index)?.let { (threshold, _) ->
+                scoreLevels.getOrNull(index)?.let { (threshold, _) ->
                     onUpdateNgConfig(ngConfig.copy(minScoreThreshold = threshold))
                 }
             },

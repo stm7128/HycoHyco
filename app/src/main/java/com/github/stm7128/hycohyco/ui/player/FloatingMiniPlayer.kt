@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.player
 
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -104,13 +105,26 @@ fun FloatingMiniPlayer(
     var draggedOffset by remember { mutableStateOf<Offset?>(null) }
     var isDragging by remember { mutableStateOf(false) }
 
-    // ExoPlayer の実再生位置に 120fps/60fps 完全同期する弾幕位置
-    var livePositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
+    // ExoPlayer の実再生位置とフレーム補間クロックに同期する弾幕位置
+    var animPositionMs by remember { mutableLongStateOf(0L) }
+    val playbackSpeedState by rememberUpdatedState(playbackSpeed)
     LaunchedEffect(livePlaybackState.isPlaying) {
         if (!livePlaybackState.isPlaying) return@LaunchedEffect
+        var clock = DanmakuClockState(
+            basePlayerPosMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+            baseUptimeMs = SystemClock.uptimeMillis(),
+            lastSpeed = if (playbackSpeedState > 0f) playbackSpeedState else 1.0f,
+        )
+        animPositionMs = clock.positionMs
         while (isActive) {
             withFrameMillis {
-                livePositionMs = exoPlayer.currentPosition
+                clock = stepDanmakuClock(
+                    clock,
+                    exoPlayer.currentPosition.coerceAtLeast(0L),
+                    SystemClock.uptimeMillis(),
+                    playbackSpeedState,
+                )
+                animPositionMs = clock.positionMs
             }
         }
     }
@@ -174,7 +188,7 @@ fun FloatingMiniPlayer(
         if (danmakuSettings.isEnabled) {
             DanmakuCanvas(
                 renderItems = danmakuItems,
-                positionProvider = { danmakuPositionMs(livePlaybackState, livePositionMs) },
+                positionProvider = { danmakuPositionMs(livePlaybackState, animPositionMs) },
                 settings = danmakuSettings,
                 isPortraitMode = isPortraitMode,
                 isAnimating = livePlaybackState.isPlaying,

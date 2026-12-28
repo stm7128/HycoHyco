@@ -49,15 +49,18 @@ class DanmakuOfficialCompatTest {
             isFull = false,
             isEnder = false,
         )
+        val rawTextWidth = DanmakuScaleMetrics.calculateMaxLineWidth(longLines, DanmakuConfig.FONT_SIZE_MEDIUM)
         val step1Font = DanmakuConfig.getResizedFontSize(CommentSize.MEDIUM)
         val step1Width = DanmakuScaleMetrics.calculateMaxLineWidth(longLines, step1Font)
         assertTrue("前提: 臨界改行後も幅上限 512f を超えること", step1Width > DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT)
 
-        val expectedRatio = DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT / step1Width
+        val expectedRatio = DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT / rawTextWidth
         assertEquals(DanmakuConfig.FONT_SIZE_MEDIUM * expectedRatio, metrics.fontSize, 0.001f)
         assertEquals(DanmakuConfig.LINE_HEIGHT_MEDIUM * expectedRatio, metrics.lineHeight, 0.001f)
-        // 二重縮小ではないため、step1Font * expectedRatio より大きい
-        assertTrue(metrics.fontSize > step1Font * expectedRatio)
+        assertTrue(
+            "縮小後幅が安全上限内であること: ${metrics.textWidth}",
+            metrics.textWidth <= DanmakuConfig.NORMAL_FIXED_WIDTH_LIMIT + 0.1f,
+        )
     }
 
     @Test

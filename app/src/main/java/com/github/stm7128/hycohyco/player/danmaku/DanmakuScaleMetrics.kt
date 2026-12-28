@@ -192,12 +192,14 @@ object DanmakuScaleMetrics {
         val candidateFontSize: Float
         val candidateLineHeight: Float
         if (overflowAfterStep1 && isFixed) {
-            val widthRatio = maxSafeWidth / step1TextWidth
             if (applyOfficialDRevert) {
-                // 公式 Z_ (`d` 補正): 臨界改行縮小後も幅超過した固定コメントは二重縮小せず元サイズへ ratio を掛け直す
+                // 公式 Z_ (`d` 補正): 臨界改行縮小後も幅超過した固定コメントは縮小前の幅を基準に元サイズへ ratio を掛ける
+                val rawTextWidth = calculateMaxLineWidth(lines, rawFontSize, font, measureLineWidth)
+                val widthRatio = if (rawTextWidth > 0f) maxSafeWidth / rawTextWidth else 1f
                 candidateFontSize = rawFontSize * widthRatio
                 candidateLineHeight = rawLineHeight * widthRatio
             } else {
+                val widthRatio = maxSafeWidth / step1TextWidth
                 candidateFontSize = step1FontSize * widthRatio
                 candidateLineHeight = step1LineHeight * widthRatio
             }

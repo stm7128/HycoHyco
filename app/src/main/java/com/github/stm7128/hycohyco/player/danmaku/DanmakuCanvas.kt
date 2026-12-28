@@ -187,13 +187,14 @@ fun DanmakuCanvas(
                         strokePaint.typeface = targetTypeface
                     }
 
-                    // 不透明度計算 (半透明コマンド _live 対応)
+                    // 不透明度計算 (半透明コマンド _live および 8 桁 HEX のアルファ値に対応)
+                    val commentColor = item.comment.colorInt
+                    val colorAlpha = android.graphics.Color.alpha(commentColor) / 255f
                     val commentAlpha = if (item.comment.isTranslucent) 0.5f else 1.0f
-                    val finalAlpha = (globalAlpha * commentAlpha * 255f).roundToInt().coerceIn(0, 255)
+                    val finalAlpha = (globalAlpha * commentAlpha * colorAlpha * 255f).roundToInt().coerceIn(0, 255)
                     val strokeAlpha = (finalAlpha * DanmakuConfig.STROKE_ALPHA_RATIO).roundToInt().coerceIn(0, 255)
 
                     // 公式 getShadowColor 準拠: 純黒 (#000000) のみ白縁取り、それ以外は黒縁取り
-                    val commentColor = item.comment.colorInt
                     val isPureBlack = (commentColor and 0x00FFFFFF) == 0
                     val targetStrokeColor = if (isPureBlack) android.graphics.Color.WHITE else android.graphics.Color.BLACK
                     if (strokePaint.color != targetStrokeColor) {
