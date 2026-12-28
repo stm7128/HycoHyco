@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.stm7128.hycohyco.data.local.WatchedTagPreferencesDataSource
 import com.github.stm7128.hycohyco.domain.model.WatchedTagMutationResult
 import com.github.stm7128.hycohyco.domain.model.WatchedTagSettings
+import com.github.stm7128.hycohyco.util.safeLogW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -44,7 +46,15 @@ fun ProvideWatchedTagActions(
             isWatched = { tag -> WatchedTagSettings.containsTag(watchedTags, tag) },
             onToggleWatchTag = { tag ->
                 scope.launch {
-                    val outcome = dataSource.toggleTag(tag)
+                    val outcome = try {
+                        dataSource.toggleTag(tag)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        safeLogW("WatchedTagActions", "タグウォッチ更新に失敗しました", e)
+                        Toast.makeText(context, "タグウォッチの保存に失敗しました", Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
                     val message = when (outcome) {
                         is WatchedTagMutationResult.Added -> "「${outcome.tag}」をタグウォッチに追加しました"
                         is WatchedTagMutationResult.Removed -> "「${outcome.tag}」をタグウォッチから解除しました"

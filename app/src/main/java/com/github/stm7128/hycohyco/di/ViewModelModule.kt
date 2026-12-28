@@ -65,7 +65,7 @@ val viewModelModule = module {
             cloudLibraryRepository = get(),
             themeRepository = get(),
             accountSessionTracker = getOrNull(),
-            watchedTagPreferences = getOrNull(),
+            watchedTagPreferences = get(),
         )
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -188,6 +189,9 @@ fun HomeTagWatchView(
 
                     else -> {
                         val listState = rememberLazyListState()
+                        LaunchedEffect(state.selectedTag, state.sortOption) {
+                            listState.scrollToItem(0)
+                        }
                         EndlessScrollEffect(
                             listState = listState,
                             hasMore = state.hasMore,

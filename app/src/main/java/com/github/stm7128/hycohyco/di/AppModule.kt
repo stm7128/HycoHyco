@@ -122,7 +122,7 @@ val appModule = module {
     single { PlaybackStatsRecorder(store = get(), scope = get(org.koin.core.qualifier.named("applicationIoScope"))) }
 
     // バックアップマネージャー・自動バックアップ
-    single { BackupManager(dbHelper = get(), themePreferences = get(), playerPreferences = get(), ngPreferences = get(), libraryRepository = get(), watchedTagPreferences = getOrNull()) }
+    single { BackupManager(dbHelper = get(), themePreferences = get(), playerPreferences = get(), ngPreferences = get(), libraryRepository = get(), watchedTagPreferences = get()) }
     single { AutoBackupPreferencesDataSource(dataStore = get()) }
     single { AutoBackupExecutor(context = androidContext(), preferences = get(), backupManager = get()) }
     single { WorkManagerAutoBackupScheduler(context = androidContext()) }

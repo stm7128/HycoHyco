@@ -1,5 +1,6 @@
 package com.github.stm7128.hycohyco.ui.home
 
+import com.github.stm7128.hycohyco.domain.model.HomeMode
 import com.github.stm7128.hycohyco.domain.model.SearchTarget
 import com.github.stm7128.hycohyco.domain.model.TagWatchSortOption
 import com.github.stm7128.hycohyco.domain.model.VideoSummary
@@ -8,10 +9,10 @@ import com.github.stm7128.hycohyco.domain.model.WatchedTagSettings
 import com.github.stm7128.hycohyco.util.safeLogE
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG_WATCH_PAGE_SIZE = 30
@@ -35,10 +36,15 @@ data class HomeTagWatchUiState(
 
 internal fun HomeViewModel.observeWatchedTagsInternal() {
     val prefs = watchedTagPreferences ?: return
-    prefs.watchedTags
+    combine(
+        prefs.watchedTags.distinctUntilChanged(),
+        prefs.sortOption.distinctUntilChanged(),
+    ) { tags, sort -> tags to sort }
         .distinctUntilChanged()
-        .onEach { tags ->
-            val previousSelected = tagWatchUiState.value.selectedTag
+        .onEach { (tags, sort) ->
+            val current = tagWatchUiState.value
+            val previousSelected = current.selectedTag
+            val previousSort = current.sortOption
             val nextSelected = when {
                 tags.isEmpty() -> null
                 previousSelected != null && WatchedTagSettings.containsTag(tags, previousSelected) ->
@@ -46,11 +52,13 @@ internal fun HomeViewModel.observeWatchedTagsInternal() {
                 else -> tags.first()
             }
             val selectionChanged = nextSelected != previousSelected
+            val sortChanged = sort != previousSort
             updateTagWatchUiState { state ->
                 if (tags.isEmpty()) {
                     state.copy(
                         watchedTags = emptyList(),
                         selectedTag = null,
+                        sortOption = sort,
                         videos = emptyList(),
                         isLoading = false,
                         isRefreshing = false,
@@ -60,30 +68,18 @@ internal fun HomeViewModel.observeWatchedTagsInternal() {
                         loadMoreError = null,
                     )
                 } else {
-                    state.copy(watchedTags = tags, selectedTag = nextSelected)
+                    state.copy(watchedTags = tags, selectedTag = nextSelected, sortOption = sort)
                 }
             }
             if (tags.isEmpty()) {
+                tagWatchOffset = 0
                 cancelTagWatchJobs()
-            } else if (selectionChanged && tabsUiState.value.selectedMode == HomeModeOrNull.TAG_WATCH) {
-                refreshTagWatch(keepExistingContent = false)
-            }
-        }
-        .launchIn(scope)
-
-    prefs.sortOption
-        .distinctUntilChanged()
-        .onEach { sort ->
-            val changed = tagWatchUiState.value.sortOption != sort
-            updateTagWatchUiState { it.copy(sortOption = sort) }
-            if (changed && tabsUiState.value.selectedMode == HomeModeOrNull.TAG_WATCH && tagWatchUiState.value.selectedTag != null) {
+            } else if ((selectionChanged || sortChanged) && tabsUiState.value.selectedMode == HomeMode.TAG_WATCH) {
                 refreshTagWatch(keepExistingContent = false)
             }
         }
         .launchIn(scope)
 }
-
-private typealias HomeModeOrNull = com.github.stm7128.hycohyco.domain.model.HomeMode
 
 internal fun HomeViewModel.ensureTagWatchLoadedInternal() {
     val state = tagWatchUiState.value
@@ -106,7 +102,16 @@ fun HomeViewModel.selectWatchTag(tag: String) {
 fun HomeViewModel.selectTagWatchSort(sort: TagWatchSortOption) {
     if (tagWatchUiState.value.sortOption == sort) return
     updateTagWatchUiState { it.copy(sortOption = sort) }
-    scope.launch { watchedTagPreferences?.setSortOption(sort) }
+    scope.launch {
+        try {
+            watchedTagPreferences?.setSortOption(sort)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            safeLogE("HomeViewModel", "タグウォッチ並び替え保存失敗", e)
+            updateTagWatchUiState { it.copy(feedbackMessage = "並び替え設定の保存に失敗しました") }
+        }
+    }
     if (tagWatchUiState.value.selectedTag != null) {
         refreshTagWatch(keepExistingContent = false)
     }
@@ -116,16 +121,31 @@ fun HomeViewModel.refreshTagWatch(keepExistingContent: Boolean = tagWatchUiState
     val tag = tagWatchUiState.value.selectedTag ?: return
     val sort = tagWatchUiState.value.sortOption
     cancelTagWatchJobs()
-    tagWatchJob = scope.launch {
+    if (!keepExistingContent) {
+        tagWatchOffset = 0
         updateTagWatchUiState {
             it.copy(
-                isLoading = !keepExistingContent,
-                isRefreshing = keepExistingContent,
+                videos = emptyList(),
+                isLoading = true,
+                isRefreshing = false,
+                isLoadingMore = false,
+                hasMore = false,
+                errorMessage = null,
+                loadMoreError = null,
+            )
+        }
+    } else {
+        updateTagWatchUiState {
+            it.copy(
+                isLoading = false,
+                isRefreshing = true,
                 isLoadingMore = false,
                 errorMessage = null,
                 loadMoreError = null,
             )
         }
+    }
+    tagWatchJob = scope.launch {
         val result = try {
             videoRepository.searchVideos(
                 query = tag,
@@ -142,7 +162,7 @@ fun HomeViewModel.refreshTagWatch(keepExistingContent: Boolean = tagWatchUiState
             tagWatchOffset = list.size
             updateTagWatchUiState {
                 it.copy(
-                    videos = list,
+                    videos = list.distinctBy { video -> video.contentId },
                     isLoading = false,
                     isRefreshing = false,
                     hasMore = list.size >= TAG_WATCH_PAGE_SIZE,
@@ -206,7 +226,15 @@ fun HomeViewModel.loadNextTagWatchPage() {
 fun HomeViewModel.addWatchedTag(rawTag: String) {
     val prefs = watchedTagPreferences ?: return
     scope.launch {
-        val result = prefs.addTag(rawTag)
+        val result = try {
+            prefs.addTag(rawTag)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            safeLogE("HomeViewModel", "ウォッチタグ追加失敗", e)
+            updateTagWatchUiState { it.copy(feedbackMessage = "タグの追加に失敗しました") }
+            return@launch
+        }
         val message = when (result) {
             is WatchedTagMutationResult.Added -> "「${result.tag}」を追加しました"
             is WatchedTagMutationResult.AlreadyExists -> "「${result.tag}」はすでに登録済みです"
@@ -215,8 +243,13 @@ fun HomeViewModel.addWatchedTag(rawTag: String) {
             is WatchedTagMutationResult.Removed -> null
         }
         if (result is WatchedTagMutationResult.Added) {
+            val current = tagWatchUiState.value
+            val needsRefresh = current.selectedTag != result.tag ||
+                (current.videos.isEmpty() && !current.isLoading)
             updateTagWatchUiState { it.copy(selectedTag = result.tag, feedbackMessage = message) }
-            refreshTagWatch(keepExistingContent = false)
+            if (needsRefresh && tabsUiState.value.selectedMode == HomeMode.TAG_WATCH) {
+                refreshTagWatch(keepExistingContent = false)
+            }
         } else if (message != null) {
             updateTagWatchUiState { it.copy(feedbackMessage = message) }
         }
@@ -225,12 +258,30 @@ fun HomeViewModel.addWatchedTag(rawTag: String) {
 
 fun HomeViewModel.removeWatchedTag(rawTag: String) {
     val prefs = watchedTagPreferences ?: return
-    scope.launch { prefs.removeTag(rawTag) }
+    scope.launch {
+        try {
+            prefs.removeTag(rawTag)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            safeLogE("HomeViewModel", "ウォッチタグ削除失敗", e)
+            updateTagWatchUiState { it.copy(feedbackMessage = "タグの削除に失敗しました") }
+        }
+    }
 }
 
 fun HomeViewModel.moveWatchedTag(fromIndex: Int, toIndex: Int) {
     val prefs = watchedTagPreferences ?: return
-    scope.launch { prefs.moveTag(fromIndex, toIndex) }
+    scope.launch {
+        try {
+            prefs.moveTag(fromIndex, toIndex)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            safeLogE("HomeViewModel", "ウォッチタグ並び替え失敗", e)
+            updateTagWatchUiState { it.copy(feedbackMessage = "タグの並び替えに失敗しました") }
+        }
+    }
 }
 
 fun HomeViewModel.clearTagWatchFeedback() {
