@@ -2,14 +2,10 @@ package com.github.stm7128.hycohyco.ui.settings
 
 import android.content.pm.ApplicationInfo
 import android.os.Build
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,9 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -112,22 +110,21 @@ fun SettingsScreen(
     val danmakuSettings by playerPreferencesDataSource.danmakuSettings.collectAsStateWithLifecycle(initialValue = DanmakuDisplaySettings())
     val ngConfig by ngPreferencesDataSource.ngConfig.collectAsStateWithLifecycle(initialValue = CommentNgConfig())
 
-    var activeGroup by remember { mutableStateOf<SettingsGroupId?>(null) }
+    var activeGroup by rememberSaveable { mutableStateOf<SettingsGroupId?>(null) }
     var activeQualitySheet by remember { mutableStateOf<QualitySheetTarget?>(null) }
-    var isLoginSheetVisible by remember { mutableStateOf(false) }
-    var isGuideVisible by remember { mutableStateOf(false) }
-    var isGuideDismissing by remember { mutableStateOf(false) }
-    var isChangelogVisible by remember { mutableStateOf(false) }
+    var isLoginSheetVisible by remember { mutableStateOf(false) }; var isGuideVisible by remember { mutableStateOf(false) }
+    var isGuideDismissing by remember { mutableStateOf(false) }; var isChangelogVisible by remember { mutableStateOf(false) }
     var profileUserId by remember { mutableStateOf<Long?>(null) }
+    val updateActiveGroup: (SettingsGroupId?) -> Unit = { nextGroup ->
+        activeGroup = nextGroup
+        onSubPageActiveChanged(nextGroup != null)
+    }
 
-    val rootScrollState = rememberScrollState()
-    val subScrollState = rememberScrollState()
+    val rootScrollState = rememberScrollState(); val subScrollState = rememberScrollState()
     val diagnosticInfo = remember(context, themeSettings.themeMode) {
         IssueFeedbackHelper.collectDiagnosticInfo(context, themeSettings.themeMode)
     }
-    val isDebuggable = remember(context) {
-        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-    }
+    val isDebuggable = remember(context) { (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 }
 
     LaunchedEffect(Unit) { appUpdateController.refreshInstallAvailability(context) }
     DisposableEffect(lifecycleOwner, context) {
@@ -137,11 +134,7 @@ fun SettingsScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(isTabSelected) { if (!isTabSelected) activeGroup = null }
-    LaunchedEffect(activeGroup) {
-        onSubPageActiveChanged(activeGroup != null)
-        if (activeGroup != null) subScrollState.scrollTo(0)
-    }
+    LaunchedEffect(isTabSelected) { if (!isTabSelected && activeGroup != null) updateActiveGroup(null) }
     DisposableEffect(Unit) { onDispose { onSubPageActiveChanged(false) } }
 
     val isSyncReady = syncUiState.isLoggedIn && userSession.isLoggedIn &&
@@ -161,6 +154,10 @@ fun SettingsScreen(
     val searchStateHolder = remember { SettingsSearchStateHolder(initialContext = availabilityContext) }
     val searchUiState by searchStateHolder.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(activeGroup) {
+        onSubPageActiveChanged(activeGroup != null)
+        if (activeGroup != null && searchUiState.activeScrollRequest == null) subScrollState.scrollTo(0)
+    }
     LaunchedEffect(availabilityContext) { searchStateHolder.updateAvailabilityContext(availabilityContext) }
     LaunchedEffect(userSession.userId, syncUiState.sessionGeneration) {
         searchStateHolder.onAccountSessionChanged(userSession.userId, syncUiState.sessionGeneration)
@@ -168,7 +165,7 @@ fun SettingsScreen(
     LaunchedEffect(searchUiState.activeScrollRequest) {
         val req = searchUiState.activeScrollRequest ?: return@LaunchedEffect
         val targetGroup = resolveSettingsGroup(req.target)
-        if (activeGroup != targetGroup) activeGroup = targetGroup
+        if (activeGroup != targetGroup) updateActiveGroup(targetGroup)
     }
     DisposableEffect(searchStateHolder) { onDispose { searchStateHolder.cancelNavigation() } }
     DisposableEffect(homeTabEditorViewModel) { onDispose { homeTabEditorViewModel.forceResetOnDispose() } }
@@ -183,32 +180,35 @@ fun SettingsScreen(
     LaunchedEffect(externalOverlayActive, updateUiState.activeRelease) {
         if (externalOverlayActive || updateUiState.activeRelease != null) isGuideVisible = false
     }
-    BackHandler(enabled = activeGroup != null && !hasCompetingOverlay && !searchUiState.isSheetVisible) {
-        activeGroup = null
-    }
+    val predictiveBackState = rememberSettingsPredictiveBackState()
+    SettingsPredictiveBackHandler(
+        enabled = activeGroup != null && !hasCompetingOverlay && !searchUiState.isSheetVisible,
+        state = predictiveBackState,
+        onComplete = { updateActiveGroup(null) },
+    )
 
+    val density = LocalDensity.current
+    val aboutHeaderInsetPx = WindowInsets.statusBars.getTop(density) + with(density) { ABOUT_HEADER_HEIGHT.toPx() }
     val activeScrollState = if (activeGroup == null) rootScrollState else subScrollState
     SettingsSearchNavigationEffect(
         stateHolder = searchStateHolder, uiState = searchUiState, scrollState = activeScrollState,
         anchorRegistry = anchorRegistry, availabilityContext = availabilityContext,
         hasCompetingOverlay = hasCompetingOverlay,
+        topViewportInsetPx = if (activeGroup == SettingsGroupId.ABOUT) aboutHeaderInsetPx else 0f,
     )
 
     CompositionLocalProvider(
         LocalSettingsAnchorRegistry provides anchorRegistry,
         LocalSettingsHighlightTarget provides searchUiState.highlightedTarget?.target,
     ) {
-        AnimatedContent(
-            targetState = activeGroup,
-            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
-            modifier = modifier.fillMaxSize(),
-            label = "settings_hierarchy",
-        ) { group ->
-            if (group == null) {
+        SettingsHierarchyContainer(
+            activeGroup = activeGroup, predictiveBackState = predictiveBackState, modifier = modifier.fillMaxSize(),
+            rootContent = {
                 SettingsRootList(
                     scrollState = rootScrollState, contentPadding = contentPadding,
                     anchorRegistry = anchorRegistry, userSession = userSession,
                     hasUpdateAvailable = updateUiState.activeRelease != null,
+                    registerSearchContainer = activeGroup == null,
                     onSearchClick = {
                         if (!editorUiState.isVisible && !isGuideVisible && !isGuideDismissing && !hasOtherOverlay) {
                             searchStateHolder.openSheet()
@@ -218,14 +218,15 @@ fun SettingsScreen(
                     onLogoutClick = { scope.launch { authRepository.logout() } },
                     onProfileClick = { profileUserId = it },
                     onOpenPlaybackStats = onOpenPlaybackStats,
-                    onSelectGroup = { activeGroup = it },
+                    onSelectGroup = updateActiveGroup,
                 )
-            } else {
+            },
+            subPageContent = { group ->
                 SettingsSubPageHost(
                     group = group, scrollState = subScrollState, contentPadding = contentPadding,
                     anchorRegistry = anchorRegistry, userSession = userSession,
-                    themeSettings = themeSettings, onBack = { activeGroup = null },
-                    onSelectGroup = { activeGroup = it },
+                    themeSettings = themeSettings, onBack = { updateActiveGroup(null) },
+                    onSelectGroup = updateActiveGroup,
                     onThemeModeChanged = onThemeModeChanged, onDarkThemeConfigChanged = onDarkThemeConfigChanged,
                     onDynamicColorChanged = onDynamicColorChanged, onAmoledBlackChanged = onAmoledBlackChanged,
                     onBlurEnabledChanged = onBlurEnabledChanged, onDefaultHomeModeChanged = onDefaultHomeModeChanged,
@@ -260,14 +261,12 @@ fun SettingsScreen(
                     onOpenChangelog = { isChangelogVisible = true },
                     onShowDebugSample = { appUpdateController.showDebugSampleSheet(context) },
                     onOpenCrashDiagnostics = crashDiagnosticsViewModel::openSheet,
-                    onOpenOperationGuide = {
-                        if (!searchUiState.isSheetVisible && !hasCompetingOverlay && !isGuideDismissing) isGuideVisible = true
-                    },
+                    onOpenOperationGuide = { if (!searchUiState.isSheetVisible && !hasCompetingOverlay && !isGuideDismissing) isGuideVisible = true },
                     onOpenExternalUrl = { url -> openExternalWebLink(context, uriHandler, url) },
                     onCopyDiagnostics = { text -> HycoShareUtils.copyToClipboard(context, "環境情報", text) },
                 )
-            }
-        }
+            },
+        )
     }
 
     SettingsScreenOverlays(
@@ -280,12 +279,9 @@ fun SettingsScreen(
         crashOverlayTag = crashOverlayTag, changelogOverlayTag = changelogOverlayTag,
         isGuideVisible = isGuideVisible, isChangelogVisible = isChangelogVisible,
         isLoginSheetVisible = isLoginSheetVisible, profileUserId = profileUserId,
-        activeQualitySheet = activeQualitySheet, defaultQualityWifi = defaultQualityWifi,
-        defaultQualityCellular = defaultQualityCellular,
-        onGuideDismissRequest = { isGuideDismissing = true; isGuideVisible = false },
-        onGuideDismissFinished = { isGuideDismissing = false },
-        onDismissChangelog = { isChangelogVisible = false },
-        onDismissLoginSheet = { isLoginSheetVisible = false },
+        activeQualitySheet = activeQualitySheet, defaultQualityWifi = defaultQualityWifi, defaultQualityCellular = defaultQualityCellular,
+        onGuideDismissRequest = { isGuideDismissing = true; isGuideVisible = false }, onGuideDismissFinished = { isGuideDismissing = false },
+        onDismissChangelog = { isChangelogVisible = false }, onDismissLoginSheet = { isLoginSheetVisible = false },
         onDismissProfile = { profileUserId = null },
         onSelectQuality = { target, quality ->
             scope.launch {
@@ -293,7 +289,6 @@ fun SettingsScreen(
                 else playerPreferencesDataSource.setDefaultQualityCellular(quality)
             }
         },
-        onDismissQualitySheet = { activeQualitySheet = null },
-        onPlayVideo = onPlayVideo, onOpenShort = onOpenShort,
+        onDismissQualitySheet = { activeQualitySheet = null }, onPlayVideo = onPlayVideo, onOpenShort = onOpenShort,
     )
 }

@@ -21,7 +21,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 internal const val SETTINGS_HIGHLIGHT_DURATION_MS = 1_500L
-internal const val MAX_LAYOUT_WAIT_FRAMES = 20
+// 120Hz 端末（約 8.3ms/frame）でもサブ画面入場遷移（220ms）を十分跨げる待機上限
+internal const val MAX_LAYOUT_WAIT_FRAMES = 40
 internal const val REQUIRED_STABLE_FRAMES = 2
 internal const val ANCHOR_STABILITY_TOLERANCE_PX = 1f
 
@@ -114,6 +115,8 @@ internal suspend fun executeSettingsSearchScroll(
     getMaxScrollPx: () -> Int,
     getScrollValuePx: () -> Int,
     getViewportSizePx: () -> Int,
+    topViewportInsetPx: Float = 0f,
+    getTopViewportInsetPx: () -> Float = { topViewportInsetPx },
     awaitFrame: suspend () -> Unit = { withFrameNanos { } },
     animateScrollTo: suspend (Int) -> Unit,
     onArrived: (Long, SettingsSearchTarget) -> Unit,
@@ -133,7 +136,7 @@ internal suspend fun executeSettingsSearchScroll(
         // 1. 受付時の有効性・競合確認
         if (!isStillValid()) return false
 
-        // 2. 座標待機（安定2フレームで早期終了、最大20フレーム）
+        // 2. 座標待機（安定2フレームで早期終了、最大 MAX_LAYOUT_WAIT_FRAMES フレーム）
         val stabilized = awaitStableSettingsAnchorSnapshot(
             awaitFrame = awaitFrame,
             isStillValid = isStillValid,
@@ -144,7 +147,11 @@ internal suspend fun executeSettingsSearchScroll(
         if (!isStillValid()) return false
         val beforeInitial = resolveSnapshot(request.target, stabilized.token) ?: return false
 
-        val initialTargetPx = computeSettingsScrollTargetPx(beforeInitial.yPx, getMaxScrollPx())
+        val initialTargetPx = computeSettingsScrollTargetPx(
+            anchorTopPx = beforeInitial.yPx,
+            maxScrollPx = getMaxScrollPx(),
+            topViewportInsetPx = getTopViewportInsetPx(),
+        )
         animateScrollTo(initialTargetPx)
 
         // 4. 初回スクロール完了後の再確認（消失・差し替え・手動中断・競合なら即終了）
@@ -153,20 +160,32 @@ internal suspend fun executeSettingsSearchScroll(
         val afterInitial = resolveSnapshot(request.target, beforeInitial.token) ?: return false
 
         // 5. 補正スクロール開始直前の再確認（最大1回のみ）
-        val correctedTargetPx = computeSettingsScrollTargetPx(afterInitial.yPx, getMaxScrollPx())
+        val correctedTargetPx = computeSettingsScrollTargetPx(
+            anchorTopPx = afterInitial.yPx,
+            maxScrollPx = getMaxScrollPx(),
+            topViewportInsetPx = getTopViewportInsetPx(),
+        )
         if (shouldApplyCorrectionPass(initialTargetPx, correctedTargetPx)) {
             animateScrollTo(correctedTargetPx)
             awaitFrame()
             if (!isStillValid()) return false
         }
 
-        // 6. 最終到着確定時の再確認と可視性確認
+        // 6. 最終到着確定時の再確認と可視性確認（上部固定ヘッダー裏は不可視扱い）
         if (!isStillValid()) return false
         val finalSnapshot = resolveSnapshot(request.target, beforeInitial.token) ?: return false
 
         val containerHeightPx = resolveContainerHeightPx() ?: getViewportSizePx().toFloat()
         val viewportHeightPx = getViewportSizePx().takeIf { it > 0 } ?: containerHeightPx.toInt()
-        if (!isAnchorVisibleInViewport(finalSnapshot.yPx, finalSnapshot.heightPx, getScrollValuePx(), viewportHeightPx)) {
+        if (
+            !isAnchorVisibleInViewport(
+                anchorTopPx = finalSnapshot.yPx,
+                anchorHeightPx = finalSnapshot.heightPx,
+                scrollPx = getScrollValuePx(),
+                viewportHeightPx = viewportHeightPx,
+                topViewportInsetPx = getTopViewportInsetPx(),
+            )
+        ) {
             return false
         }
 
@@ -192,11 +211,13 @@ internal fun SettingsSearchNavigationEffect(
     anchorRegistry: SettingsAnchorRegistry,
     availabilityContext: SettingsAvailabilityContext,
     hasCompetingOverlay: Boolean,
+    topViewportInsetPx: Float = 0f,
 ) {
     val latestContext by rememberUpdatedState(availabilityContext)
     val latestState by rememberUpdatedState(uiState)
     val latestHasCompetingOverlay by rememberUpdatedState(hasCompetingOverlay)
     val latestScrollState by rememberUpdatedState(scrollState)
+    val latestTopViewportInsetPx by rememberUpdatedState(topViewportInsetPx)
 
     LaunchedEffect(hasCompetingOverlay) {
         if (hasCompetingOverlay) {
@@ -228,6 +249,8 @@ internal fun SettingsSearchNavigationEffect(
             getMaxScrollPx = { latestScrollState.maxValue },
             getScrollValuePx = { latestScrollState.value },
             getViewportSizePx = { latestScrollState.viewportSize },
+            topViewportInsetPx = latestTopViewportInsetPx,
+            getTopViewportInsetPx = { latestTopViewportInsetPx },
             animateScrollTo = { targetPx -> latestScrollState.animateScrollTo(targetPx) },
             onArrived = stateHolder::onScrollArrived,
             onCancelled = stateHolder::onScrollCancelled,

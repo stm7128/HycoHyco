@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,9 +62,21 @@ internal fun SettingsRootList(
     onProfileClick: (Long) -> Unit,
     onOpenPlaybackStats: () -> Unit,
     onSelectGroup: (SettingsGroupId) -> Unit,
+    registerSearchContainer: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val currentTopPadding = contentPadding.calculateTopPadding()
+    var stableTopPadding by remember { mutableStateOf(currentTopPadding) }
+    if (registerSearchContainer && currentTopPadding > 0.dp) {
+        stableTopPadding = currentTopPadding
+    }
+    val effectiveTopPadding = if (registerSearchContainer) currentTopPadding else stableTopPadding
+    val searchContainerModifier = if (registerSearchContainer) {
+        Modifier.settingsSearchContainer(anchorRegistry)
+    } else {
+        Modifier
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -68,10 +84,10 @@ internal fun SettingsRootList(
             .padding(
                 start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
                 end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                top = contentPadding.calculateTopPadding() + 16.dp,
+                top = effectiveTopPadding + 16.dp,
                 bottom = contentPadding.calculateBottomPadding() + 16.dp,
             )
-            .settingsSearchContainer(anchorRegistry),
+            .then(searchContainerModifier),
     ) {
         SettingsSearchEntryRow(onClick = onSearchClick)
         Spacer(modifier = Modifier.height(16.dp))

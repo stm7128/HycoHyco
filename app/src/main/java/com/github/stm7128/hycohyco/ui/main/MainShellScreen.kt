@@ -237,7 +237,7 @@ fun MainShellScreen(
                             onSubPageActiveChanged = { isSettingsSubPageActive = it },
                             externalOverlayActive = playerUiState.displayMode == PlayerDisplayMode.EXPANDED ||
                                 shortsUiState.isActiveOverlay || isStatsSheetVisible || isStatsStoryVisible ||
-                                openedUserId != null || openedMylistId != null || openedSeriesId != null,
+                                isGlobalLoginSheetVisible || openedUserId != null || openedMylistId != null || openedSeriesId != null,
                             contentPadding = innerPadding
                         )
                     }

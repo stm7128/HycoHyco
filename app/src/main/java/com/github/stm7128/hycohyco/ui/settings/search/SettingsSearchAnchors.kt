@@ -32,14 +32,17 @@ data class SettingsAnchorSnapshot(
 )
 
 /**
- * スクロール対象コンテナ先頭からの相対 Y 座標を `0..maxScrollPx` に安全に丸める純粋関数。
+ * スクロール対象コンテナ先頭からの相対 Y 座標から上部固定インセット [topViewportInsetPx] を差し引き、
+ * `0..maxScrollPx` に安全に丸める純粋関数。
  */
 internal fun computeSettingsScrollTargetPx(
     anchorTopPx: Float,
     maxScrollPx: Int,
+    topViewportInsetPx: Float = 0f,
 ): Int {
     if (maxScrollPx <= 0 || !anchorTopPx.isFinite()) return 0
-    return anchorTopPx.roundToInt().coerceIn(0, maxScrollPx)
+    val safeTopInset = if (topViewportInsetPx.isFinite() && topViewportInsetPx > 0f) topViewportInsetPx else 0f
+    return (anchorTopPx - safeTopInset).roundToInt().coerceIn(0, maxScrollPx)
 }
 
 /**
@@ -52,7 +55,8 @@ internal fun shouldApplyCorrectionPass(
 ): Boolean = abs(currentTargetPx - initialTargetPx) > tolerancePx
 
 /**
- * 対象行またはその先頭が現在のビューポート表示領域と交差しているかを判定する純粋関数。
+ * 対象行またはその先頭が現在のビューポート表示領域（上部固定インセット [topViewportInsetPx] を除く）と
+ * 交差しているかを判定する純粋関数。
  * 末尾項目や画面より高い NG 編集ブロックでも一部が見えていれば可視と判定する。
  */
 internal fun isAnchorVisibleInViewport(
@@ -60,11 +64,14 @@ internal fun isAnchorVisibleInViewport(
     anchorHeightPx: Float,
     scrollPx: Int,
     viewportHeightPx: Int,
+    topViewportInsetPx: Float = 0f,
 ): Boolean {
     if (!anchorTopPx.isFinite() || !anchorHeightPx.isFinite() || viewportHeightPx <= 0) return false
+    val safeTopInset = if (topViewportInsetPx.isFinite() && topViewportInsetPx > 0f) topViewportInsetPx else 0f
     val safeHeight = anchorHeightPx.coerceAtLeast(1f)
-    val viewportTop = scrollPx.toFloat()
-    val viewportBottom = viewportTop + viewportHeightPx.toFloat()
+    val viewportTop = scrollPx.toFloat() + safeTopInset
+    val viewportBottom = scrollPx.toFloat() + viewportHeightPx.toFloat()
+    if (viewportBottom <= viewportTop) return false
     val anchorBottom = anchorTopPx + safeHeight
     return anchorBottom > viewportTop && anchorTopPx < viewportBottom
 }
