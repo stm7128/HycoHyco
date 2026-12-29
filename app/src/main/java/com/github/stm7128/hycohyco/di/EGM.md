@@ -20,5 +20,5 @@
 
 ## Verification
 - Run: `./gradlew :app:assembleDebug`
-- JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（[KoinVerificationTestFakes](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinVerificationTestFakes.kt) のテスト用偽装を利用、`playbackModule.verify()`・全 4 モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
-- Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・対象 9 ViewModel 生成と `ViewModelStore.clear()`；`viewModelModule` の定義総数は `SettingsDanmakuFontViewModel` / `PlaybackStatsViewModel` を含む全 11 ViewModel）。MediaController 試験と同様に、ExoPlayer を生成する `NicoPlaybackManager` はメインスレッドで解決する。
+- JVM 検証: [KoinModulesVerificationTest](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinModulesVerificationTest.kt)（[KoinVerificationTestFakes](../../../../../../../test/java/com/github/stm7128/hycohyco/di/KoinVerificationTestFakes.kt) のテスト用偽装を利用、`playbackModule.verify()`・全モジュールの定義/寿命/副バインド検査・独立コンテナでの純 Kotlin ラムダ実解決・欠落時の負のテスト）
+- Android 検証: [KoinGraphAndroidTest](../../../../../../../androidTest/java/com/github/stm7128/hycohyco/di/KoinGraphAndroidTest.kt)（実 `HycoHycoApp` 上での Android 依存シングルトン・各 ViewModel 生成と `ViewModelStore.clear()`；定義一覧は `viewModelModule` を参照）。MediaController 試験と同様に、ExoPlayer を生成する `NicoPlaybackManager` はメインスレッドで解決する。

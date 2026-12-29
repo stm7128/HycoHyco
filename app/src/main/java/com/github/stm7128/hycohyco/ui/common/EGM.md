@@ -9,7 +9,7 @@
 - `[AppUpdateController.kt:AppUpdateController]`, `[AppUpdateUiModels.kt:AppUpdateUiState]`, `[AppUpdateUiModels.kt:AppUpdatePhase]`, `[AppUpdateUiModels.kt:toAppUpdatePhase]`, `[AppUpdateUiModels.kt:resolveUnappliedReleases]`, `[AppUpdateUiModels.kt:fetchUnappliedReleases]`, `[AppUpdateUiModels.kt:hasImportantRelease]` - 起動時設定間隔クールダウン自動チェック・手動確認・未適用バージョン降順抽出（`activeRelease` より新しい版を除外、上限 20 件・重複排除・失敗時最新 1 件フォールバック）・スキップ記憶・直接 APK ダウンロード進捗/インストール制御・複数バージョン Debug サンプルシート表示を統括するアプリ共有コントローラー。
 - `[BoundedSummaryCache.kt:BoundedSummaryCache]` - 最大保持件数（既定 500 件）付きのスレッドセーフ LRU メモリキャッシュ（`invalidate` / `invalidateAll` / `clear` 対応）。
 - `[DanmakuSettingsOptions.kt:DanmakuSettingsOptions]` - 弾幕設定画面・プレイヤー設定パネルで共有する文字サイズ倍率・速度倍率・同時表示数上限の選択肢定数。
-- `[EndlessScrollEffect.kt:shouldAutoLoadMore]`, `[EndlessScrollEffect.kt:EndlessScrollEffect]` - 10 箇所の画面／シートで共有する `LazyColumn` 末尾スクロール自動追加読込エフェクト（`threshold`・`loadWhenEmpty`・`triggerKey` 引数化、エラー時は自動再要求停止）。
+- `[EndlessScrollEffect.kt:shouldAutoLoadMore]`, `[EndlessScrollEffect.kt:EndlessScrollEffect]` - 複数画面／シートで共有する `LazyColumn` 末尾スクロール自動追加読込エフェクト（`threshold`・`loadWhenEmpty`・`triggerKey` 引数化、エラー時は自動再要求停止）。
 - `[HycoAsyncImage.kt:HycoAsyncImage]` - Ktor 通信と `LruCache` メモリキャッシュを備えた軽量非同期画像ローダー（Stage 1B で `ui/designsystem/components/` から移設）。
 - `[HycoImageDownloadGuard.kt:HycoImageDownloadGuard]` - 同時画像取得数上限（`MAX_CONCURRENT_IMAGE_FETCHES = 6`）・受信サイズ上限（`MAX_ASYNC_IMAGE_BYTES = 8 MiB`）・nicovideo.jp/nimg.jp 配下のHTTPS URL検証を適用する画像取得ガード。画像クライアントはリダイレクトを無効化する。
 - `[HycoFollowButton.kt:HycoFollowButton]` - 視聴画面投稿者カードとユーザー詳細画面ヘッダーで共有するフォロー／フォロー中トグルボタン。
