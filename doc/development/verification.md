@@ -132,33 +132,7 @@ if ($LASTEXITCODE -ne 0) { throw "カバレッジ計測に失敗しました" }
 python -B .github/scripts/summarize_coverage.py
 ```
 
-[summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `$Companion` 等の一律除外およびクラス単位合算による重複計上を廃し、JaCoCo 標準の `<sourcefile>` `LINE` カウンター（欠落時は `<line>` 要素または `<package>` `LINE` カウンター）でソース本文を含まないパッケージ別・主要領域別の集計値（covered / missed / total / 率）と `<report>` ルート値との差分を出力する（除外対象なし、`ComposableSingletons$` 等の実ソース行も標準値と整合するため除外しない）。
-
-M74 第3段階完了後（JaCoCo ルートと差分 0）は全体 **15,630 / 46,822 行（未カバー 31,192 行、33.4%、第2段階比 +541 行 / +0.5 pt）**。
-
-| 領域 | カバー / 合計（未カバー） | 率 | 第2段階終了時 (`98a6bce`) |
-| --- | --- | --- | --- |
-| `domain` | 1,669 / 1,995（326） | 83.7% | 1,666 / 1,992（83.6%） |
-| `util` | 50 / 80（30） | 62.5% | 50 / 80（62.5%） |
-| `di` | 149 / 259（110） | 57.5% | 143 / 252（56.7%） |
-| `data` | 4,750 / 9,827（5,077） | 48.3% | 4,406 / 9,354（47.1%） |
-| `ui` | 195 / 413（218） | 47.2% | 195 / 413（47.2%） |
-| `player` | 956 / 2,043（1,087） | 46.8% | 956 / 2,043（46.8%） |
-| `ui/library` | 1,902 / 5,602（3,700） | 34.0% | 1,902 / 5,602（34.0%） |
-| `ui/shorts` | 666 / 1,961（1,295） | 34.0% | 666 / 1,961（34.0%） |
-| `ui/settings` | 1,513 / 4,639（3,126） | 32.6% | 1,325 / 4,222（31.4%） |
-| `ui/home` | 328 / 1,011（683） | 32.4% | 328 / 1,011（32.4%） |
-| `ui/guide` | 553 / 1,838（1,285） | 30.1% | 553 / 1,838（30.1%） |
-| `ui/player` | 1,812 / 7,550（5,738） | 24.0% | 1,812 / 7,550（24.0%） |
-| `ui/widget` | 77 / 359（282） | 21.4% | 77 / 359（21.4%） |
-| `ui/user` | 262 / 1,329（1,067） | 19.7% | 262 / 1,329（19.7%） |
-| `ui/search` | 149 / 793（644） | 18.8% | 149 / 793（18.8%） |
-| `ui/common` | 259 / 1,994（1,735） | 13.0% | 259 / 1,994（13.0%） |
-| `ui/designsystem` | 332 / 3,316（2,984） | 10.0% | 332 / 3,316（10.0%） |
-| `ui/main` | 8 / 1,260（1,252） | 0.6% | 8 / 1,260（0.6%） |
-| `(root)` / `ui/series` / `ui/setup` | 0 / 18・0 / 134・0 / 401 | 0.0% | 0 / 12・0 / 134・0 / 401 |
-
-※M74 第2段階（704 件時点）は 15,089 / 45,916 行（32.9%）、M74-F1c（680 件時点）は 14,689 / 45,905 行（32.0%）、旧参考値（クラス合算＋`$Companion` 等除外の旧方式、668 件時点）は 14,666 / 45,884 行（32.0%）。
+[summarize_coverage.py](../../.github/scripts/summarize_coverage.py) は `$Companion` 等の一律除外およびクラス単位合算による重複計上を廃し、JaCoCo 標準の `<sourcefile>` `LINE` カウンター（欠落時は `<line>` 要素または `<package>` `LINE` カウンター）でソース本文を含まないパッケージ別・主要領域別の集計値（covered / missed / total / 率）と `<report>` ルート値との差分を出力する（除外対象なし、`ComposableSingletons$` 等の実ソース行も標準値と整合するため除外しない）。最新のカバレッジは都度コマンド実行で確認する。
 
 ### JVM テスト補強・Koin 依存解決検証の責務と限界
 
@@ -204,7 +178,7 @@ M74 第3段階完了後（JaCoCo ルートと差分 0）は全体 **15,630 / 46,
 - **Dependabot とサプライチェーン**: [.github/dependabot.yml](../../.github/dependabot.yml) で `gradle` と `github-actions` をルート対象・週次・各上限 2 件・自動マージなしで構成。関連ライブラリの minor/patch のみ狭くグループ化し、`kotlin-toolchain`（`org.jetbrains.kotlin:*` / `org.jetbrains.kotlin.plugin.*`）に `exclude-patterns: ["org.jetbrains.kotlinx:*"]` を設定して `kotlinx` グループとの重複を解消している。メジャー更新・AGP・Shevery・Gradle Wrapper は個別確認とする。全外部 Action は 40 桁 SHA と `# vX.Y.Z` コメントを必須とし、`test_supply_chain_pinning.py` で検査する。
 - **Python 検査依存**: `test_ci_policy.py` と `test_supply_chain_pinning.py` が使用する `PyYAML` は [.github/scripts/requirements-ci.txt](../../.github/scripts/requirements-ci.txt) に `PyYAML==6.0.5`（Python 3.12〜3.15 でバイナリ wheel 提供を確認）として明示固定する。`docs-ci.yml` と `release.yml` は `$RUNNER_TEMP/ci-venv` へ明示導入してから `unittest` を実行し、導入失敗時は検査をスキップせず失敗させる。ローカルでクリーン環境を確認する場合も `python -m venv .venv; .venv\Scripts\python.exe -m pip install -r .github/scripts/requirements-ci.txt`（Linux/macOS は `python3 -m venv .venv && .venv/bin/python -m pip install -r .github/scripts/requirements-ci.txt`）で導入できる。
 - **Gradle キャッシュ**: ローカルは [gradle.properties](../../gradle.properties) で Build Cache と Configuration Cache を有効化している（実測例: `:app:testDebugUnitTest --tests '*PlaybackQueueBridgeTest'` で初回保存 186.68s → CC 再利用 3.03s / `--no-configuration-cache` 4.37s）。CI は `setup-gradle` で PR を `cache-read-only: ${{ github.event_name == 'pull_request' }}`、リリースを `cache-read-only: true` に制限し、署名鍵や個人設定を共有キャッシュへ書かない。CI 実行時の `--no-configuration-cache` は GitHub Actions 上の再現性・安全性未検証のため当面維持する。
-- **静的解析**: 現行の `lintDebug`（0 error / 12 warning / 1 hint）と Python 検査群を継続する。Detekt は Kotlin 2.5・JDK 27 との重複・保守負荷のため現時点では見送る。
+- **静的解析**: 現行の `lintDebug`（エラー 0 件維持）と Python 検査群を継続する。Detekt は Kotlin 2.5・JDK 27 との重複・保守負荷のため現時点では見送る。
 
 文書・規約 CI はリンク先の削除も検出するため、README の掲載画像だけを変更したときも実行する。検査スクリプトの回帰テスト、外部 Action と Gradle 配布物の固定確認、デザインシステム隔離検査、Kotlin 300 行制限・レイヤー境界検査もここで実行する。
 
