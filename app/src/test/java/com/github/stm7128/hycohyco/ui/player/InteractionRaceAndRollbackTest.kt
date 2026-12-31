@@ -59,7 +59,7 @@ class InteractionRaceAndRollbackTest {
         val vm = createPlayerViewModel(scope, videoRepo, interactionRepo)
 
         vm.playVideo("smA")
-        awaitState(vm.uiState) { it.videoDetail?.id == "smA" && it.comments.size == 2 }
+        awaitState(vm.uiState) { it.videoDetail?.id == "smA" && it.comments.size == 2 && it.danmakuRenderItems.size == 2 }
         assertEquals(listOf("c1", "c2"), vm.uiState.value.comments.map { it.id })
 
         val deleteGate = CompletableDeferred<Result<Unit>>()
@@ -73,7 +73,12 @@ class InteractionRaceAndRollbackTest {
         interactionRepo.postCommentQueue += CompletableDeferred(Result.success(comment("c3", 3_000L, "新着")))
         vm.submitComment("新着", emptyList())
         vm.updateNgConfig(CommentNgConfig(ngWords = listOf("通常")))
-        awaitState(vm.uiState) { !it.isCommentSubmitting && it.comments.any { c -> c.id == "c3" } && it.ngConfig.ngWords == listOf("通常") && it.danmakuRenderItems.size == 1 }
+        awaitState(vm.uiState) {
+            !it.isCommentSubmitting &&
+                it.comments.any { c -> c.id == "c3" } &&
+                it.ngConfig.ngWords == listOf("通常") &&
+                it.danmakuRenderItems.map { item -> item.comment.body } == listOf("新着")
+        }
         assertEquals(listOf("c1", "c3"), vm.uiState.value.comments.map { it.id })
         assertEquals(listOf("新着"), vm.uiState.value.danmakuRenderItems.map { it.comment.body })
 
