@@ -94,4 +94,52 @@ class DanmakuVisibilityLimitTest {
         assertTrue(shouldDrawDanmakuItem(owner, settings, drawnNormalCount = 50))
         assertTrue(shouldDrawDanmakuItem(mine, settings, drawnNormalCount = 50))
     }
+
+    @Test
+    fun `selectVisibleFrameIndicesは上限超過時に古い通常コメントからFIFO押し出しし公式Z順で並べる`() {
+        fun timedItem(
+            id: String,
+            no: Long,
+            vposMs: Long,
+            startMs: Long,
+            endMs: Long,
+            position: CommentPosition = CommentPosition.NAKA,
+            fork: CommentFork = CommentFork.MAIN,
+        ): DanmakuRenderItem {
+            val comment = CommentItem(id = id, no = no, vposMs = vposMs, body = id, position = position, fork = fork)
+            return DanmakuRenderItem(
+                comment = comment,
+                lines = listOf(id),
+                startMs = startMs,
+                endMs = endMs,
+                virtualY = 0f,
+                fontSize = 36f,
+                lineHeight = 40f,
+                totalHeight = 40f,
+                textWidth = 100f,
+            )
+        }
+
+        // startMs 昇順で格納（naka_new は startMs=3000 だが vposMs=5000、ue_old は startMs=4000 だが vposMs=4000）
+        val items = listOf(
+            timedItem("naka_1", no = 1L, vposMs = 3_000L, startMs = 1_000L, endMs = 7_000L),
+            timedItem("naka_2", no = 2L, vposMs = 3_500L, startMs = 1_500L, endMs = 7_500L),
+            timedItem("owner_1", no = 3L, vposMs = 5_500L, startMs = 2_000L, endMs = 8_000L, fork = CommentFork.OWNER),
+            timedItem("naka_new", no = 4L, vposMs = 5_000L, startMs = 3_000L, endMs = 9_000L),
+            timedItem("ue_old", no = 5L, vposMs = 4_000L, startMs = 4_000L, endMs = 7_000L, position = CommentPosition.UE),
+        )
+        val scratch = DanmakuFrameScratch()
+        selectVisibleFrameIndices(
+            renderItems = items,
+            startIndex = 0,
+            currentPositionMs = 5_000L,
+            settings = DanmakuDisplaySettings(maxVisibleComments = 2),
+            scratch = scratch,
+        )
+
+        val selectedIds = (0 until scratch.size).map { items[scratch.indices[it]].comment.id }
+        // 通常4件のうち古い naka_1・naka_2 が押し出され、新しい naka_new・ue_old と優先 owner_1 が残る。
+        // Z順は OWNER 背面 (owner_1) -> MAIN/EASY 前面で vposMs 昇順 (ue_old[4000] -> naka_new[5000])
+        assertEquals(listOf("owner_1", "ue_old", "naka_new"), selectedIds)
+    }
 }

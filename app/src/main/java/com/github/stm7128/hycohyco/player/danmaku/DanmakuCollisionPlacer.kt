@@ -24,7 +24,7 @@ internal object DanmakuCollisionPlacer {
      * 流れるコメント (`NAKA`) の連続 Y 空き探索（公式 `getStagingY` / `u(e, f)` 準拠）。
      * - 期限切れ区間（`occ.vEndMs <= vStartMs`）をインプレース圧縮除去する。
      * - 公式 `u(e, f)`（`e.initialX <= x(f, e.vStartMs) + f.width || x(e, f.vEndMs) <= f.targetX + f.width`）で衝突判定する。
-     * - 満杯時も既存区間を破壊・融合せず、最速解消（尾が `initialX` を通過する時刻が最小）位置へ決定論的フォールバックして独立追加する。
+     * - 満杯時も既存区間を破壊・融合せず、公式 `F_` 準拠で画面縦方向全体へ決定論的一様分散して独立追加する。
      */
     fun assignContinuousNakaY(
         vStartMs: Long,
@@ -36,6 +36,7 @@ internal object DanmakuCollisionPlacer {
         occupancies: MutableList<NakaOccupancy>,
         usableTop: Float,
         usableBottom: Float,
+        overflowSeed: Long = 0L,
     ): Float {
         removeExpiredNakaInPlace(occupancies, vStartMs)
 
@@ -69,9 +70,7 @@ internal object DanmakuCollisionPlacer {
         val resolvedY = if (!overflow) {
             candidateY.coerceIn(usableTop, maxAllowedY)
         } else {
-            val fallbackIdx = findEarliestNakaReleaseIndex(occupancies, vStartMs, vEndMs, initialX, targetX)
-            if (fallbackIdx < 0) usableTop.coerceIn(usableTop, maxAllowedY)
-            else occupancies[fallbackIdx].topY.coerceIn(usableTop, maxAllowedY)
+            resolveOverflowY(usableTop, maxAllowedY, overflowSeed)
         }
 
         occupancies.add(
@@ -93,7 +92,7 @@ internal object DanmakuCollisionPlacer {
      * - 期限切れ区間（`occ.endMs <= startMs`）をインプレース圧縮除去して肥大化を防ぐ。
      * - 先行固定コメントの残存時間が `FIXED_REUSE_GRACE_MS`（200ms）以下の場合は衝突とみなさず再利用する。
      * - 空き探索は `do ... while` で重なる区間があれば `UE` は `occ.bottomY`、`SHITA` は `occ.topY - totalHeight` へ移動し再スキャンする。
-     * - 満杯時も既存区間を書き換えて融合・延長せず、最速終了区間位置への決定論的フォールバックとして独立追加する。
+     * - 満杯時も既存区間を書き換えて融合・延長せず、公式 `F_` 準拠で画面縦方向全体へ決定論的一様分散して独立追加する。
      */
     fun assignContinuousFixedY(
         startMs: Long,
@@ -103,6 +102,7 @@ internal object DanmakuCollisionPlacer {
         isBottomUp: Boolean,
         usableTop: Float,
         usableBottom: Float,
+        overflowSeed: Long = 0L,
     ): Float {
         removeExpiredFixedInPlace(occupancies, startMs)
 
@@ -145,18 +145,30 @@ internal object DanmakuCollisionPlacer {
         val resolvedY = if (!overflow) {
             candidateY.coerceIn(usableTop, maxAllowedY)
         } else {
-            val fallbackIdx = findEarliestEndingFixedIndex(occupancies, startMs)
-            if (fallbackIdx < 0) {
-                (if (isBottomUp) maxAllowedY else usableTop).coerceIn(usableTop, maxAllowedY)
-            } else {
-                val fallbackOcc = occupancies[fallbackIdx]
-                val rawY = if (!isBottomUp) fallbackOcc.topY else fallbackOcc.bottomY - totalHeight
-                rawY.coerceIn(usableTop, maxAllowedY)
-            }
+            resolveOverflowY(usableTop, maxAllowedY, overflowSeed)
         }
 
         occupancies.add(FixedOccupancy(topY = resolvedY, bottomY = resolvedY + totalHeight, endMs = endMs))
         return resolvedY
+    }
+
+    /**
+     * 公式 `F_`（`y + Math.random() * (height - commentHeight)`）に相当する満杯時の決定論的一様分散。
+     * SplitMix64 ミキサーで `overflowSeed` を `0f..1f` へ写像し、1 レーン集中を防ぎつつ再計算時の再現性を保つ。
+     */
+    internal fun resolveOverflowY(
+        usableTop: Float,
+        maxAllowedY: Float,
+        overflowSeed: Long,
+    ): Float {
+        val span = (maxAllowedY - usableTop).coerceAtLeast(0f)
+        if (span <= 0f) return usableTop
+        var z = overflowSeed + 0x9E3779B97F4A7C15UL.toLong()
+        z = (z xor (z ushr 30)) * 0xBF58476D1CE4E5B9UL.toLong()
+        z = (z xor (z ushr 27)) * 0x94D049BB133111EBUL.toLong()
+        z = z xor (z ushr 31)
+        val unit = (z ushr 40).toFloat() / 16_777_216f
+        return (usableTop + span * unit).coerceIn(usableTop, maxAllowedY)
     }
 
     private fun overlapsY(candidateY: Float, height: Float, occTopY: Float, occBottomY: Float): Boolean =
@@ -165,13 +177,6 @@ internal object DanmakuCollisionPlacer {
     private fun xAt(occ: NakaOccupancy, timeMs: Long): Float {
         val duration = (occ.vEndMs - occ.vStartMs).coerceAtLeast(1L).toFloat()
         return occ.initialX + (occ.targetX - occ.initialX) * ((timeMs - occ.vStartMs) / duration)
-    }
-
-    private fun nakaTailEnterMs(occ: NakaOccupancy): Long {
-        val duration = (occ.vEndMs - occ.vStartMs).coerceAtLeast(1L).toFloat()
-        val distance = (occ.initialX - occ.targetX).coerceAtLeast(1e-4f)
-        val speed = distance / duration
-        return occ.vStartMs + (occ.textWidth / speed).toLong()
     }
 
     /** 公式 `u(e, f)`: `e.initialX <= x(f, e.vStartMs) + f.width || x(e, f.vEndMs) <= f.targetX + f.width` */
@@ -200,35 +205,6 @@ internal object DanmakuCollisionPlacer {
         while (occupancies.size > writeIdx) occupancies.removeAt(occupancies.lastIndex)
     }
 
-    private fun findEarliestNakaReleaseIndex(
-        occupancies: List<NakaOccupancy>,
-        selfVStartMs: Long,
-        selfVEndMs: Long,
-        selfInitialX: Float,
-        selfTargetX: Float,
-    ): Int {
-        var bestIdx = -1
-        var bestTailEnterMs = Long.MAX_VALUE
-        for (i in 0 until occupancies.size) {
-            val occ = occupancies[i]
-            if (!nakaCollidesInTime(occ, selfVStartMs, selfVEndMs, selfInitialX, selfTargetX)) continue
-            val tailEnterMs = nakaTailEnterMs(occ)
-            if (tailEnterMs < bestTailEnterMs) {
-                bestTailEnterMs = tailEnterMs
-                bestIdx = i
-            }
-        }
-        if (bestIdx >= 0) return bestIdx
-        for (i in 0 until occupancies.size) {
-            val tailEnterMs = nakaTailEnterMs(occupancies[i])
-            if (tailEnterMs < bestTailEnterMs) {
-                bestTailEnterMs = tailEnterMs
-                bestIdx = i
-            }
-        }
-        return bestIdx
-    }
-
     private fun removeExpiredFixedInPlace(occupancies: MutableList<FixedOccupancy>, startMs: Long) {
         var writeIdx = 0
         for (readIdx in 0 until occupancies.size) {
@@ -239,27 +215,5 @@ internal object DanmakuCollisionPlacer {
             }
         }
         while (occupancies.size > writeIdx) occupancies.removeAt(occupancies.lastIndex)
-    }
-
-    private fun findEarliestEndingFixedIndex(occupancies: List<FixedOccupancy>, startMs: Long): Int {
-        var bestIdx = -1
-        var bestEndMs = Long.MAX_VALUE
-        for (i in 0 until occupancies.size) {
-            val occ = occupancies[i]
-            if (occ.endMs - startMs <= DanmakuConfig.FIXED_REUSE_GRACE_MS) continue
-            if (occ.endMs < bestEndMs) {
-                bestEndMs = occ.endMs
-                bestIdx = i
-            }
-        }
-        if (bestIdx >= 0) return bestIdx
-        for (i in 0 until occupancies.size) {
-            val endMs = occupancies[i].endMs
-            if (endMs < bestEndMs) {
-                bestEndMs = endMs
-                bestIdx = i
-            }
-        }
-        return bestIdx
     }
 }

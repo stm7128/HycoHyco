@@ -23,10 +23,20 @@ object DanmakuLayoutEngine {
         val shita = mutableListOf<DanmakuCollisionPlacer.FixedOccupancy>()
     }
 
-    private val PLACEMENT_COMPARATOR = compareBy<CommentItem>({ it.vposMs }, { it.no })
+    /** 配置前のタイミング算出済みエントリ（公式 `E_.sort` 準拠で `startMs` 昇順配置するための軽量保持） */
+    private class StagedComment(
+        val comment: CommentItem,
+        val vStartMs: Long,
+        val vEndMs: Long,
+        val startMs: Long,
+        val endMs: Long,
+    )
+
+    private val STAGING_COMPARATOR = compareBy<StagedComment>({ it.startMs }, { it.comment.no })
     private val RENDER_COMPARATOR = compareBy<DanmakuRenderItem>(
         { it.startMs },
         { forkLayerOrder(it.comment.fork) },
+        { it.comment.vposMs },
         { it.comment.no },
     )
 
@@ -38,18 +48,17 @@ object DanmakuLayoutEngine {
 
     /**
      * 生のコメントリストから、衝突回避連続 Y 配置および表示設定（文字倍率・速度倍率・表示領域）を適用した描画アイテム一覧を生成する。
-     * `isInvisible` のコメントは除外し、`vposMs` / `no` 昇順で 2 レイヤー（`OWNER` 背面 / `MAIN`・`EASY` 前面）別に独立配置した後に
-     * `startMs` / レイヤー順（`OWNER` 背面 → `MAIN`/`EASY` 前面） / `no` 昇順で整列する。
+     * `isInvisible` のコメントは除外し、公式 `w_` 準拠の終盤前倒し（`contentLengthMs` 指定時）と `vStagingMs` (`startMs`) / `no` 昇順で
+     * 2 レイヤー（`OWNER` 背面 / `MAIN`・`EASY` 前面）別に独立配置した後に整列する。
      */
     fun buildRenderItems(
         comments: List<CommentItem>,
         isPortraitMode: Boolean = false,
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuScaleMetrics::estimateLineWidth,
+        contentLengthMs: Long? = null,
     ): List<DanmakuRenderItem> {
         val scaleSpec = DanmakuScaleMetrics.fromSettings(settings)
-        val sortedComments = comments.sortedWith(PLACEMENT_COMPARATOR)
-        val renderItems = ArrayList<DanmakuRenderItem>(sortedComments.size)
         val virtualWidth = if (isPortraitMode) DanmakuConfig.PORTRAIT_VIRTUAL_WIDTH else DanmakuConfig.VIRTUAL_WIDTH
         val moveTravelWidth = if (isPortraitMode) DanmakuConfig.PORTRAIT_BASE_WIDTH else DanmakuConfig.BASE_WIDTH
         val moveStartX = (virtualWidth + moveTravelWidth) / 2f
@@ -61,10 +70,34 @@ object DanmakuLayoutEngine {
         val preAppearMs = DanmakuScaleMetrics.resolvePreAppearMs(scaleSpec.speedScale)
         val frontAdjustMs = if (isPortraitMode) 0L else DanmakuScaleMetrics.resolveFrontAdjustStagingMs(scaleSpec.speedScale)
         val behindAdjustMs = if (isPortraitMode) 0L else DanmakuScaleMetrics.resolveBehindAdjustViewMs(scaleSpec.speedScale)
+        val validContentLengthMs = contentLengthMs?.takeIf { it > 0L }
 
-        for (comment in sortedComments) {
+        val stagedComments = ArrayList<StagedComment>(comments.size)
+        for (comment in comments) {
             if (comment.isInvisible) continue
+            val durationMs = DanmakuScaleMetrics.resolveDurationMs(
+                position = comment.position,
+                speedScale = scaleSpec.speedScale,
+                customDurationMs = comment.customDurationMs,
+                isPortraitMode = isPortraitMode,
+            )
+            val isNaka = comment.position == CommentPosition.NAKA
+            var vStartMs = if (isNaka) comment.vposMs - preAppearMs else comment.vposMs
+            var vEndMs = vStartMs + durationMs
+            // 公式 w_ 準拠: 動画終盤（vEndMs > contentLengthMs）は動画終了と同時に見終わるよう前倒し
+            if (validContentLengthMs != null && vEndMs > validContentLengthMs) {
+                vEndMs = validContentLengthMs
+                vStartMs = validContentLengthMs - durationMs
+            }
+            val startMs = if (isNaka) vStartMs - frontAdjustMs else vStartMs
+            val endMs = if (isNaka) vEndMs + behindAdjustMs else vEndMs
+            stagedComments.add(StagedComment(comment, vStartMs, vEndMs, startMs, endMs))
+        }
+        stagedComments.sortWith(STAGING_COMPARATOR)
 
+        val renderItems = ArrayList<DanmakuRenderItem>(stagedComments.size)
+        for (staged in stagedComments) {
+            val comment = staged.comment
             val normalizedBody = if ('\t' in comment.body) {
                 comment.body.replace("\t", TAB_REPLACEMENT)
             } else {
@@ -85,31 +118,17 @@ object DanmakuLayoutEngine {
                 measureLineWidth = measureLineWidth,
             )
 
-            val durationMs = DanmakuScaleMetrics.resolveDurationMs(
-                position = comment.position,
-                speedScale = scaleSpec.speedScale,
-                customDurationMs = comment.customDurationMs,
-                isPortraitMode = isPortraitMode,
-            )
-            val vStartMs = if (comment.position == CommentPosition.NAKA) {
-                comment.vposMs - preAppearMs
-            } else {
-                comment.vposMs
-            }
-            val vEndMs = vStartMs + durationMs
-            val startMs = if (comment.position == CommentPosition.NAKA) vStartMs - frontAdjustMs else vStartMs
-            val endMs = if (comment.position == CommentPosition.NAKA) vEndMs + behindAdjustMs else vEndMs
-
             val forkOccupancies = when (comment.fork) {
                 CommentFork.OWNER -> ownerOccupancies
                 CommentFork.MAIN, CommentFork.EASY -> viewerOccupancies
             }
             val targetX = moveStartX - moveTravelWidth - metrics.textWidth
+            val overflowSeed = (comment.no * 31L) xor (comment.vposMs * 131L) xor comment.id.hashCode().toLong()
 
             val virtualY = when (comment.position) {
                 CommentPosition.NAKA -> DanmakuCollisionPlacer.assignContinuousNakaY(
-                    vStartMs = vStartMs,
-                    vEndMs = vEndMs,
+                    vStartMs = staged.vStartMs,
+                    vEndMs = staged.vEndMs,
                     initialX = moveStartX,
                     targetX = targetX,
                     totalHeight = metrics.totalHeight,
@@ -117,24 +136,27 @@ object DanmakuLayoutEngine {
                     occupancies = forkOccupancies.naka,
                     usableTop = usableTop,
                     usableBottom = usableBottom,
+                    overflowSeed = overflowSeed,
                 )
                 CommentPosition.UE -> DanmakuCollisionPlacer.assignContinuousFixedY(
-                    startMs = vStartMs,
-                    endMs = vEndMs,
+                    startMs = staged.vStartMs,
+                    endMs = staged.vEndMs,
                     totalHeight = metrics.totalHeight,
                     occupancies = forkOccupancies.ue,
                     isBottomUp = false,
                     usableTop = usableTop,
                     usableBottom = usableBottom,
+                    overflowSeed = overflowSeed,
                 )
                 CommentPosition.SHITA -> DanmakuCollisionPlacer.assignContinuousFixedY(
-                    startMs = vStartMs,
-                    endMs = vEndMs,
+                    startMs = staged.vStartMs,
+                    endMs = staged.vEndMs,
                     totalHeight = metrics.totalHeight,
                     occupancies = forkOccupancies.shita,
                     isBottomUp = true,
                     usableTop = usableTop,
                     usableBottom = usableBottom,
+                    overflowSeed = overflowSeed,
                 )
             }
 
@@ -142,8 +164,8 @@ object DanmakuLayoutEngine {
                 DanmakuRenderItem(
                     comment = comment,
                     lines = lines,
-                    startMs = startMs,
-                    endMs = endMs,
+                    startMs = staged.startMs,
+                    endMs = staged.endMs,
                     fontSize = metrics.fontSize,
                     lineHeight = metrics.lineHeight,
                     textWidth = metrics.textWidth,
@@ -155,8 +177,8 @@ object DanmakuLayoutEngine {
                     effectiveTextScale = metrics.effectiveTextScale,
                     moveStartX = moveStartX,
                     moveTravelWidth = moveTravelWidth,
-                    vStartMs = vStartMs,
-                    vEndMs = vEndMs,
+                    vStartMs = staged.vStartMs,
+                    vEndMs = staged.vEndMs,
                 ),
             )
         }

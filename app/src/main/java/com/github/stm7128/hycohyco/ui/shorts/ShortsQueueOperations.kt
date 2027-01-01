@@ -114,6 +114,7 @@ internal suspend fun ShortsViewModel.fetchShortPageData(
                 ngConfig = ngSnapshot,
                 settings = settingsSnapshot,
                 isPortraitMode = true,
+                contentLengthMs = detail.durationSeconds.takeIf { it > 0L }?.times(1000L),
             )
         }
         ShortPageCache(detail = detail, streamSession = stream, rawComments = comments, danmakuItems = danmaku)
@@ -227,12 +228,14 @@ internal fun ShortsViewModel.recomputeActiveDanmakuLayout() {
     val expectedTarget = DanmakuRecomputeTarget(activeId, targetNg, targetSettings)
     danmakuRecomputeJob?.cancel()
     danmakuRecomputeJob = scope.launch {
+        val contentLengthMs = uiState.value.activeDetail?.durationSeconds?.takeIf { it > 0L }?.times(1000L)
         val (filtered, danmaku) = withContext(Dispatchers.Default) {
             DanmakuRenderPipeline.filterAndBuildWithComments(
                 rawComments = rawComments,
                 ngConfig = targetNg,
                 settings = targetSettings,
                 isPortraitMode = true,
+                contentLengthMs = contentLengthMs,
             )
         }
         if (!isSessionCurrent(guard) ||

@@ -50,6 +50,7 @@ object PlayerOfflinePlaybackHelper {
             ngConfig = ngConfig,
             settings = danmakuSettings,
             isPortraitMode = DanmakuRenderPipeline.isPortraitVideo(offline.videoId),
+            contentLengthMs = offline.durationMs.takeIf { it > 0L },
         )
     }
 

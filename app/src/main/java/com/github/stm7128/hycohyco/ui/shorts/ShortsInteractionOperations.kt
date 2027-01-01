@@ -156,7 +156,8 @@ fun ShortsViewModel.submitComment(body: String, commands: List<String>) {
                 val ngConfigSnapshot = latestNgConfig
                 val settingsSnapshot = latestDanmakuSettings
                 val (filtered, danmaku) = withContext(Dispatchers.Default) {
-                    DanmakuRenderPipeline.filterAndBuildWithComments(updatedRaw.sortedBy { it.vposMs }, ngConfigSnapshot, settingsSnapshot, isPortraitMode = true)
+                    val contentLengthMs = uiState.value.activeDetail?.durationSeconds?.takeIf { it > 0L }?.times(1000L)
+                    DanmakuRenderPipeline.filterAndBuildWithComments(updatedRaw.sortedBy { it.vposMs }, ngConfigSnapshot, settingsSnapshot, isPortraitMode = true, contentLengthMs = contentLengthMs)
                 }
                 if (!isShortInteractionCurrent(guard, targetVideoId, shortGen)) return@launch
                 commentDraftStore.clearDraft(accountKey, targetVideoId)

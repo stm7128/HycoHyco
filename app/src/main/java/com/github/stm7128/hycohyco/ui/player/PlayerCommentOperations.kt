@@ -118,6 +118,7 @@ fun PlayerViewModel.submitComment(body: String, commands: List<String>) {
                         ngConfig = snapshot.ngConfig,
                         settings = snapshotSettings,
                         isPortraitMode = isPortrait,
+                        contentLengthMs = detail.durationSeconds.takeIf { it > 0L }?.times(1000L),
                     )
                 }
                 if (!isStillCurrent()) return@launch
@@ -229,6 +230,7 @@ fun PlayerViewModel.deleteComment(comment: CommentItem) {
                     ngConfig = snapshot.ngConfig,
                     settings = snapshotSettings,
                     isPortraitMode = isPortrait,
+                    contentLengthMs = detail.durationSeconds.takeIf { it > 0L }?.times(1000L),
                 )
             }
             if (!isStillCurrent()) return@launch

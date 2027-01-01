@@ -64,6 +64,7 @@ internal fun PlayerViewModel.launchDanmakuRecompute(
         ngConfig = targetNgConfig,
         settings = targetSettings,
     )
+    val contentLengthMs = uiState.value.videoDetail?.durationSeconds?.takeIf { it > 0L }?.times(1000L)
     val expectedGeneration = ++danmakuLayoutGeneration
     danmakuRecomputeJob?.cancel()
     danmakuRecomputeJob = scope.launch {
@@ -74,6 +75,7 @@ internal fun PlayerViewModel.launchDanmakuRecompute(
                 ngConfig = targetNgConfig,
                 settings = targetSettings,
                 isPortraitMode = isPortrait,
+                contentLengthMs = contentLengthMs,
             )
         }
         updatePlayerUiState { current ->

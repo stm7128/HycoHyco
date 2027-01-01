@@ -70,12 +70,14 @@ internal suspend fun PlayerViewModel.loadCommentsWithTimestamp(
     val settingsSnapshot = uiState.value.danmakuSettings
     val fontRevisionSnapshot = DanmakuFontRegistry.revision.value
     val isPortrait = DanmakuRenderPipeline.isPortraitVideo(videoId)
+    val contentLengthMs = uiState.value.videoDetail?.durationSeconds?.takeIf { it > 0L }?.times(1000L)
     val renderItems = withContext(danmakuDispatcher) {
         DanmakuRenderPipeline.filterAndBuild(
             rawComments = rawComments,
             ngConfig = ngSnapshot,
             settings = settingsSnapshot,
             isPortraitMode = isPortrait,
+            contentLengthMs = contentLengthMs,
         )
     }
     coroutineContext.ensureActive()

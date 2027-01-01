@@ -80,9 +80,12 @@ class DanmakuOfficialLayerAndMotionTest {
             isBottomUp = false,
             usableTop = 0f,
             usableBottom = 100f,
+            overflowSeed = 42L,
         )
-        // 最速終了区間 (40..60, endMs=4_000) の topY=40f にフォールバックし、既存区間は一切書き換えられない
-        assertEquals(40f, overflowY, 0.001f)
+        // 公式 F_ 準拠の決定論的一様分散で [0, 50] に収まり、既存区間は一切書き換えられない
+        val expectedOverflowY = DanmakuCollisionPlacer.resolveOverflowY(0f, 50f, 42L)
+        assertEquals(expectedOverflowY, overflowY, 0.001f)
+        assertTrue(overflowY in 0f..50f)
         assertEquals(snapshot, occupancies.take(3).map { Triple(it.topY, it.bottomY, it.endMs) })
         assertEquals(4, occupancies.size)
 
@@ -170,5 +173,43 @@ class DanmakuOfficialLayerAndMotionTest {
         assertEquals(500L, fast.endMs - fast.vEndMs)
         assertEquals(normal.calculateVirtualX(normal.startMs), fast.calculateVirtualX(fast.startMs), 0.05f)
         assertEquals(normal.calculateVirtualX(normal.endMs), fast.calculateVirtualX(fast.endMs), 0.05f)
+    }
+
+    @Test
+    fun `満杯時は1レーン集中せず画面縦方向へ決定論的一様分散される`() {
+        val burst = (1..30).map { i ->
+            CommentItem("b$i", i.toLong(), 5_000L, "コメント$i", CommentPosition.NAKA, CommentSize.MEDIUM)
+        }
+        val firstRun = DanmakuLayoutEngine.buildRenderItems(burst)
+        val secondRun = DanmakuLayoutEngine.buildRenderItems(burst)
+
+        // 決定論的再現性
+        assertEquals(firstRun.map { it.virtualY }, secondRun.map { it.virtualY })
+
+        // 後半の溢れコメント群が 1 レーンへ集中せず複数 Y へ分散すること
+        val overflowYs = firstRun.drop(13).map { it.virtualY.toInt() }.toSet()
+        assertTrue("溢れコメントが複数 Y へ分散すること: $overflowYs", overflowYs.size >= 5)
+    }
+
+    @Test
+    fun `動画終盤のコメントはcontentLengthMsに収まるよう前倒しされる`() {
+        val nakaEnd = CommentItem("end_naka", 1L, 59_500L, "終盤流れ", CommentPosition.NAKA, CommentSize.MEDIUM)
+        val ueEnd = CommentItem("end_ue", 2L, 59_000L, "終盤上固定", CommentPosition.UE, CommentSize.MEDIUM)
+        val byId = DanmakuLayoutEngine.buildRenderItems(
+            comments = listOf(nakaEnd, ueEnd),
+            contentLengthMs = 60_000L,
+        ).associateBy { it.comment.id }
+
+        val naka = byId.getValue("end_naka")
+        assertEquals(56_000L, naka.vStartMs)
+        assertEquals(60_000L, naka.vEndMs)
+        assertEquals(55_000L, naka.startMs)
+        assertEquals(61_000L, naka.endMs)
+
+        val ue = byId.getValue("end_ue")
+        assertEquals(57_000L, ue.vStartMs)
+        assertEquals(60_000L, ue.vEndMs)
+        assertEquals(57_000L, ue.startMs)
+        assertEquals(60_000L, ue.endMs)
     }
 }

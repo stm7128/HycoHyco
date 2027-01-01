@@ -95,6 +95,7 @@ internal fun ShortsViewModel.loadPageInternal(
                 ngConfig = ngSnapshot,
                 settings = settingsSnapshot,
                 isPortraitMode = true,
+                contentLengthMs = detail.durationSeconds.takeIf { it > 0L }?.times(1000L),
             )
         }
         if (!isSessionCurrent(guard) || activeShortGeneration != targetGeneration) return@launch

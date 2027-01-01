@@ -33,12 +33,14 @@ object DanmakuRenderPipeline {
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
         measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
+        contentLengthMs: Long? = null,
     ): List<DanmakuRenderItem> =
         DanmakuLayoutEngine.buildRenderItems(
             comments = filteredComments,
             isPortraitMode = isPortraitMode,
             settings = settings,
             measureLineWidth = measureLineWidth,
+            contentLengthMs = contentLengthMs,
         )
 
     /**
@@ -50,6 +52,7 @@ object DanmakuRenderPipeline {
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
         measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
+        contentLengthMs: Long? = null,
     ): List<DanmakuRenderItem> {
         val filtered = CommentNgFilter.filter(rawComments, ngConfig)
         return buildFromFiltered(
@@ -57,6 +60,7 @@ object DanmakuRenderPipeline {
             settings = settings,
             isPortraitMode = isPortraitMode,
             measureLineWidth = measureLineWidth,
+            contentLengthMs = contentLengthMs,
         )
     }
 
@@ -69,6 +73,7 @@ object DanmakuRenderPipeline {
         settings: DanmakuDisplaySettings = DanmakuDisplaySettings(),
         isPortraitMode: Boolean = false,
         measureLineWidth: (String, Float, CommentFont) -> Float = DanmakuTextMeasurer.createPaintLineWidthMeasurer(),
+        contentLengthMs: Long? = null,
     ): Pair<List<CommentItem>, List<DanmakuRenderItem>> {
         val filtered = CommentNgFilter.filter(rawComments, ngConfig)
         val renderItems = buildFromFiltered(
@@ -76,6 +81,7 @@ object DanmakuRenderPipeline {
             settings = settings,
             isPortraitMode = isPortraitMode,
             measureLineWidth = measureLineWidth,
+            contentLengthMs = contentLengthMs,
         )
         return filtered to renderItems
     }
