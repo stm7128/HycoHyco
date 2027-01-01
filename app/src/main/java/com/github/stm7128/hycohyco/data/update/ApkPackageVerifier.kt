@@ -125,13 +125,39 @@ object ApkPackageVerifier {
             archiveCurrent !in installed.signerDigests
     }
 
+    /**
+     * APK アーカイブ解析用の `PackageManager` フラグを解決する。
+     * AOSP の Android 9〜10（API 28〜29）では `getPackageArchiveInfo` が `GET_SIGNATURES` 未指定時に
+     * 証明書収集をスキップし `signingInfo == null` となるため、`GET_SIGNING_CERTIFICATES` と併用する。
+     */
+    @Suppress("DEPRECATION")
+    internal fun resolveArchivePackageInfoFlags(sdkInt: Int): Int = when {
+        sdkInt >= Build.VERSION_CODES.R -> PackageManager.GET_SIGNING_CERTIFICATES
+        sdkInt >= Build.VERSION_CODES.P -> PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        else -> PackageManager.GET_SIGNATURES
+    }
+
+    /** `SigningInfo` 優先・空または `null` 時は旧 `signatures` へフォールバックする純粋解決ヘルパー */
+    internal fun resolveSigningProfile(
+        signingInfoDigests: List<String>?,
+        hasMultipleSignersFromSigningInfo: Boolean,
+        legacyDigests: List<String>,
+    ): ApkSigningProfile {
+        if (!signingInfoDigests.isNullOrEmpty()) {
+            return ApkSigningProfile(
+                hasMultipleSigners = hasMultipleSignersFromSigningInfo,
+                signerDigests = signingInfoDigests,
+            )
+        }
+        return ApkSigningProfile(
+            hasMultipleSigners = legacyDigests.size > 1,
+            signerDigests = legacyDigests,
+        )
+    }
+
     @Suppress("DEPRECATION")
     private fun getInstalledPackageInfo(pm: PackageManager, packageName: String): PackageInfo? {
-        val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
+        val flag = resolveArchivePackageInfoFlags(Build.VERSION.SDK_INT)
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flag.toLong()))
@@ -143,11 +169,7 @@ object ApkPackageVerifier {
 
     @Suppress("DEPRECATION")
     private fun getArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? {
-        val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
+        val flag = resolveArchivePackageInfoFlags(Build.VERSION.SDK_INT)
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(flag.toLong()))
@@ -159,23 +181,27 @@ object ApkPackageVerifier {
 
     @Suppress("DEPRECATION")
     private fun extractSigningProfile(info: PackageInfo): ApkSigningProfile {
+        val legacyDigests = (info.signatures ?: emptyArray()).map { sha256Hex(it.toByteArray()) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = info.signingInfo ?: return ApkSigningProfile(false, emptyList())
-            val multi = signingInfo.hasMultipleSigners()
-            val signatures: Array<Signature> = if (multi) {
-                signingInfo.apkContentsSigners ?: emptyArray()
-            } else {
-                signingInfo.signingCertificateHistory ?: emptyArray()
+            val signingInfo = info.signingInfo
+            val multi = signingInfo?.hasMultipleSigners() == true
+            val signingInfoDigests = signingInfo?.let { si ->
+                val signatures: Array<Signature> = if (multi) {
+                    si.apkContentsSigners ?: emptyArray()
+                } else {
+                    si.signingCertificateHistory ?: emptyArray()
+                }
+                signatures.map { sha256Hex(it.toByteArray()) }
             }
-            return ApkSigningProfile(
-                hasMultipleSigners = multi,
-                signerDigests = signatures.map { sha256Hex(it.toByteArray()) },
+            return resolveSigningProfile(
+                signingInfoDigests = signingInfoDigests,
+                hasMultipleSignersFromSigningInfo = multi,
+                legacyDigests = legacyDigests,
             )
         }
-        val signatures = info.signatures ?: emptyArray()
         return ApkSigningProfile(
-            hasMultipleSigners = signatures.size > 1,
-            signerDigests = signatures.map { sha256Hex(it.toByteArray()) },
+            hasMultipleSigners = legacyDigests.size > 1,
+            signerDigests = legacyDigests,
         )
     }
 }

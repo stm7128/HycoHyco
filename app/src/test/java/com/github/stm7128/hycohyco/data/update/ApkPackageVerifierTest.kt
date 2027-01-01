@@ -1,5 +1,8 @@
 package com.github.stm7128.hycohyco.data.update
 
+import android.content.pm.PackageManager
+import android.os.Build
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,5 +73,39 @@ class ApkPackageVerifierTest {
             ApkPackageVerifier.verifyMetadata(pkg, 10L, signer, pkg, 9L, signer, allowSameVersion = true)
                 is ApkVerificationResult.Invalid
         )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `Android9と10ではGET_SIGNING_CERTIFICATESとGET_SIGNATURESを併用する`() {
+        val expectedApi28And29 = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        assertEquals(PackageManager.GET_SIGNATURES, ApkPackageVerifier.resolveArchivePackageInfoFlags(Build.VERSION_CODES.O_MR1))
+        assertEquals(expectedApi28And29, ApkPackageVerifier.resolveArchivePackageInfoFlags(Build.VERSION_CODES.P))
+        assertEquals(expectedApi28And29, ApkPackageVerifier.resolveArchivePackageInfoFlags(Build.VERSION_CODES.Q))
+        assertEquals(PackageManager.GET_SIGNING_CERTIFICATES, ApkPackageVerifier.resolveArchivePackageInfoFlags(Build.VERSION_CODES.R))
+    }
+
+    @Test
+    fun `SigningInfoが欠落または空のときは旧signaturesへフォールバックする`() {
+        val fromSigningInfo = ApkPackageVerifier.resolveSigningProfile(
+            signingInfoDigests = listOf("k1", "k2"),
+            hasMultipleSignersFromSigningInfo = false,
+            legacyDigests = listOf("legacy"),
+        )
+        assertEquals(ApkSigningProfile(hasMultipleSigners = false, signerDigests = listOf("k1", "k2")), fromSigningInfo)
+
+        val fallbackFromNull = ApkPackageVerifier.resolveSigningProfile(
+            signingInfoDigests = null,
+            hasMultipleSignersFromSigningInfo = false,
+            legacyDigests = listOf("legacy1"),
+        )
+        assertEquals(ApkSigningProfile(hasMultipleSigners = false, signerDigests = listOf("legacy1")), fallbackFromNull)
+
+        val fallbackFromEmpty = ApkPackageVerifier.resolveSigningProfile(
+            signingInfoDigests = emptyList(),
+            hasMultipleSignersFromSigningInfo = false,
+            legacyDigests = listOf("legacy1", "legacy2"),
+        )
+        assertEquals(ApkSigningProfile(hasMultipleSigners = true, signerDigests = listOf("legacy1", "legacy2")), fallbackFromEmpty)
     }
 }

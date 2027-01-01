@@ -6,7 +6,7 @@ GitHub Releases 上の公式 APK アセットの直接ダウンロード、署�
 ## Interface
 - `[ApkDigestUtils.kt:toLowerHex]`, `[ApkDigestUtils.kt:sha256Hex]`, `[ApkDigestUtils.kt:computeFileSha256Digest]`, `[ApkDigestUtils.kt:computeFileSha256Hex]` - ロケール非依存の小文字 16 進変換および SHA-256 ダイジェスト算出（`expectedSize` 厳密照合対応）を集約する内部ヘルパー。
 - `[ApkUpdateDownloader.kt:ApkUpdateDownloader]` - `cacheDir/updates/` へのストリーミング APK 取得・進捗通知・キャンセル削除・SHA-256 ダイジェスト照合（キャッシュ再利用時・取得完了後）・検証失敗時破棄および不要キャッシュ掃除を行う。
-- `[ApkPackageVerifier.kt:ApkPackageVerifier]`, `[ApkPackageVerifier.kt:ApkSigningProfile]` - `PackageManager` と `SigningInfo` を用いて現行アプリとのパッケージ名一致・署名検証（複数署名は全集合一致、単独署名は順方向鍵更新のみ許可）・非ダウングレード（既定 `allowSameVersion = false` で同一 `versionCode` も拒否）を検証する。
+- `[ApkPackageVerifier.kt:ApkPackageVerifier]`, `[ApkPackageVerifier.kt:ApkSigningProfile]` - `PackageManager` と `SigningInfo`（API 28〜29 の `getPackageArchiveInfo` 対策として `GET_SIGNING_CERTIFICATES or GET_SIGNATURES` 併用および `signatures` フォールバック付き）を用いて現行アプリとのパッケージ名一致・署名検証（複数署名は全集合一致、単独署名は順方向鍵更新のみ許可）・非ダウングレード（既定 `allowSameVersion = false` で同一 `versionCode` も拒否）を検証する。
 - `[ApkInstaller.kt:ApkInstallCoordinator]`, `[ApkInstaller.kt:ApkInstallOutcome]` - 端末上の各方式の利用可否・権限状態を判定し、選択方式のインストーラーを起動するファサード。
 - `[IntentApkInstaller.kt:IntentApkInstaller]` - `FileProvider` URI と `ClipData` を付与し、標準方式（`REQUEST_INSTALL_PACKAGES` 確認＋許可画面誘導付き・非自アプリのシステムパッケージインストーラーを優先解決し既定解決へフォールバック）または InstallerX Revived（`com.rosan.installer.x.revived`）を起動する。
 - `[PrivilegedApkInstaller.kt:PrivilegedApkInstaller]`, `[ShizukuInstallUserService.kt:ShizukuInstallUserService]` - `Shizuku` / `SheveryPrivilege` の権限定期待機および UserService AIDL（`IApkInstallUserService`）経由で `pm install-create / write / commit` を実行する。
